@@ -16,6 +16,7 @@ function run(changes: Partial<Run>): Run {
         unscored: 0,
         failedFeeds: [],
         stopped: [],
+        groupingStopped: null,
         ...changes,
     };
 }
@@ -56,5 +57,6 @@ describe(went, () => {
 
     it('blames scoring when nothing else is wrong', () => {
         expect(went(run({ stopped: ['overloaded'] }))).toBe('Scoring had trouble');
+        expect(went(run({ groupingStopped: 'overloaded' }))).toBe('Grouping had trouble');
     });
 });

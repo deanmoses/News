@@ -33,7 +33,9 @@ const SUMMARY = valibot.object({
     scored: valibot.optional(valibot.number()),
     unscored: valibot.optional(valibot.number()),
     stopped: valibot.optional(valibot.array(valibot.string())),
-    /** The last stage's, which says the run got through all three. */
+    /** Missing from a run before there was grouping, and null when grouping had no trouble. */
+    groupingStopped: valibot.optional(valibot.nullable(valibot.string())),
+    /** The last stage's, which says the run got through them all. */
     pagesAsked: valibot.optional(valibot.number()),
 });
 
@@ -44,13 +46,14 @@ function summaryOf(row: Row): valibot.InferOutput<typeof SUMMARY> {
 
 /** Whether every part of a run worked: it ended without an error, got through every stage, and left nothing undone. */
 function isGood(row: Row): boolean {
-    const { failedFeeds, unscored, stopped, pagesAsked } = summaryOf(row);
+    const { failedFeeds, unscored, stopped, groupingStopped = null, pagesAsked } = summaryOf(row);
     return (
         row.finishedAt !== null &&
         row.error === null &&
         pagesAsked !== undefined &&
         failedFeeds?.length === 0 &&
         stopped?.length === 0 &&
+        groupingStopped === null &&
         unscored === 0
     );
 }
@@ -164,6 +167,7 @@ function report(row: Row, now: Date, error: string | null): Run {
         unscored: summary.unscored ?? null,
         failedFeeds: summary.failedFeeds ?? [],
         stopped: summary.stopped ?? [],
+        groupingStopped: summary.groupingStopped ?? null,
     };
 }
 

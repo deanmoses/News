@@ -1,7 +1,6 @@
 # The pipeline
 
-Built, except grouping. It replaced a Python prototype: `prototype/` in the repository's history, removed in
-December 2026. What the prototype knew about grouping is under Grouping.
+Built. It replaced a Python prototype: `prototype/` in the repository's history, removed in December 2026.
 
 A cron trigger starts a Workflow each day at 13:00 UTC: 6am in California in summer, 5am in winter. It runs
 these stages:
@@ -14,14 +13,13 @@ these stages:
    a one-line reason: what a kept item offers, or why one was left out. "Duplicate" marks the weaker of two
    items in a batch that cover one story and names the other, which the left-out list links to; "Lower ranked"
    is an item with nothing against it but its quality; "Other" is a reason no category names.
-4. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
+4. **Group** items that repeat one another into stories, which the page shows as one. See Grouping.
+5. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
    `twitter:image` on the article page, reading up to 1.5 MB. Resolve once. Fetch each site's favicon once.
-5. **Group** items that cover the same event, matching new items against existing stories. Leave it until
-   daily runs show it matters: the prototype found 2 groups among 360 kept items. See Grouping.
 
-Stages 1 to 4 are in `api/src/pipeline/`: `run.ts` holds the stages, `runs.ts` the record of each run and `workflow.ts` the Workflow,
-`news-pipeline`. Its steps are "fetch and store", "score" and "pictures". A failed step is tried again on its
-own; scoring only once, since every try can spend money. Each stage works from what the database holds, so a
+The stages are in `api/src/pipeline/`: `run.ts` holds the stages, `runs.ts` the record of each run and `workflow.ts` the Workflow,
+`news-pipeline`. Its steps are "fetch and store", "score", "group" and "pictures". A failed step is tried again on its
+own; scoring and grouping only once, since every try can spend money. Each stage works from what the database holds, so a
 run picks up what an earlier one left undone and a run with nothing new changes nothing. A feed that fails is
 asked again the next day.
 
@@ -41,8 +39,8 @@ of its code runs is still on record; one started by the command above writes its
 ending is settled by the next run, which asks Cloudflare what became of it while Cloudflare still remembers (7
 days). Rows are kept 90 days.
 
-Health is worked out when it is read, never stored. A run is good only when no step threw, no feed failed and
-nothing it meant to score was left unscored: the Workflow says Completed even when the model refused every request.
+Health is worked out when it is read, never stored. A run is good only when no step threw, no feed failed,
+nothing it meant to score was left unscored and the grouping answer, if one was asked for, could be used: the Workflow says Completed even when the model refused every request.
 All is not well when the latest run was not good, when a run has been silent for 10 minutes, or when a scheduled
 run is 10 minutes overdue and none has started. The header's warning is amber when the latest run finished with
 some part missing, and red when it did not finish or a run is overdue. The schedule is written only in `api/wrangler.jsonc`: each firing
@@ -128,33 +126,43 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
 
 ## Grouping
 
-Not built. The page already shows a story's versions as one item per tab, led by the best-scored, with the
-others in its "Also:" line (`api/src/page/layout.ts`); the two stories in the database came from the
-prototype. What is missing is the stage that finds them. The prototype did it this way, and it worked:
+The page shows a story's versions as one item per tab, led by the best-scored, with the others in its "Also:"
+line (`api/src/page/layout.ts`). The group stage finds the stories: `group.ts` is the request and
+`grouping.ts` what is done with its answer.
 
-- One request for every item scoring 50 or more, each listed as id, source, format, date, headline and the
-  first 200 characters of its summary, under "Here are N items." It asked again for everything on each run;
-  the real stage should match new items against existing stories instead.
-- The scoring model at medium effort, answering as JSON held to a schema: `groups`, each a `story` label and
-  a list of `ids`. Streamed, with room for 32,000 tokens.
-- From the answer it dropped ids it had not sent, kept an item only in the first group that named it, and
-  dropped any group left with fewer than two. An answer that stopped early changed nothing.
+Two kinds of repeat reach the page, and the prompt names both. One piece can appear twice, as when a
+publisher carries an essay in its magazine's feed and its newsletter's under different headlines, or posts an
+episode and its transcript. And several outlets cover one event. In December 2026, among 462 items the page
+could show, there were seven pairs of the first kind and three groups of the second, of 5, 4 and 2 items.
+That is 17 items too many, but five of the ten best-scored articles.
 
-The system prompt:
+- **One request for everything the page could show**, read or not, each listed as id, source, format, date,
+  headline and the first 200 characters of its summary. About 50,000 tokens in and 3,500 out: 0.7 cents.
+- **Only on a run that scored something.** A run started with `'{"group":true}'` asks regardless:
+  `npx wrangler workflows trigger news-pipeline '{"group":true}'`.
+- **The answer only adds.** An item with no story joins the one story the rest of its group is in, or a
+  group with no story starts one. An item never leaves a story or moves to another, and two stories are never
+  joined, so the page holds still when the model's answers differ from day to day.
+- **A wild answer is not used.** One that holds a group of fewer than two items, or would start more than 12
+  stories at once, changes nothing. The run then counts as finished with a part missing, the status page says
+  why, and the next run that scores something asks again.
+- **A story any version of which the reader closed stays closed.** A piece that joins it later never reaches
+  the page; the search still finds it.
+- **To undo a wrong story,** delete its row; its items go back to standing alone, and the model may group
+  them again: `npx wrangler d1 execute news --remote --command "DELETE FROM story WHERE id = 7"`.
 
-```text
-You are helping lay out a one-reader newspaper. Several sources often cover the same piece of news, and the
-reader wants those shown together as one entry rather than scattered down the page.
+What was tried, on those 462 items, two or three runs each:
 
-You will get a list of items (id, source, format, date, headline, summary). Return groups of items that are
-about the same underlying news: the same event, announcement, discovery, study, release or decision. For
-example, three outlets covering one telescope's first images are one group, and a video about those same
-images belongs with them.
-
-Sharing a topic is not enough. Two different pieces about housing policy, or two unrelated AI results, are
-not a group. Two instalments of one author's ongoing series are not a group. When unsure, leave the items
-ungrouped: a missed group costs little, but a wrong one hides something the reader wanted.
-
-Only return groups with two or more items. Each item may appear in at most one group. Give each group a
-short plain label for the story.
-```
+- The prototype's prompt, which described only several outlets covering one piece of news, found every group
+  on one run with one wrong addition. On the other it answered 104 groups, 88 of them of one item or none, and
+  7 of the remaining 16 were wrong: two parts of a series, two clips of one interview, two pieces on one field.
+- The prompt as it is now gave the same answer twice: all ten groups and nothing else.
+- Asking only about the newest items, against the rest as what is already held, grouped nothing wrongly but
+  missed between two and five of six. It costs the same, since the whole list is sent either way.
+- Matching words without a model finds five of the seven same-piece pairs and no event reliably. One pair
+  shares no word at all.
+- The scoring request's own "Duplicate" category sees only the 30 items of its batch, and repeats arrive on
+  different days: no item has been marked. One essay with one summary scored 66 from one feed and 78 from the
+  other, so which of two is "the weaker" is chance.
+- A larger topic penalty in the layout cannot part five pieces scoring 82 to 88 without pushing down
+  everything else on their topic.

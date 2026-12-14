@@ -31,5 +31,8 @@ export function went(run: Run): string {
             : `${String(failed)}${run.feeds === null ? '' : ` of ${String(run.feeds)}`} ${failed === 1 ? 'feed' : 'feeds'} failed`,
         run.unscored !== null && run.unscored > 0 ? `${count(run.unscored, 'item', 'items')} not scored` : null,
     ].filter((part) => part !== null);
-    return parts.length > 0 ? parts.join(', ') : 'Scoring had trouble';
+    if (parts.length > 0) {
+        return parts.join(', ');
+    }
+    return run.stopped.length > 0 ? 'Scoring had trouble' : 'Grouping had trouble';
 }

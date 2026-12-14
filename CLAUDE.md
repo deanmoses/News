@@ -5,7 +5,7 @@ sources, has a model score each against his stated preferences, and serves a pag
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
 Built: the page, login, deploy, the daily pipeline, which runs at 13:00 UTC and adds to the items imported
-from the Python prototype it replaced, and a status page of its runs. Not built: grouping stories, and what is under Later.
+from the Python prototype it replaced, grouping of items that repeat one another, and a status page of its runs. Not built: what is under Later.
 `docs/pipeline.md` covers the pipeline and scoring; `README.md` covers setting up a checkout.
 
 ## Standing rules

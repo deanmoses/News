@@ -19,7 +19,7 @@ export const RUN = valibot.object({
     startedAt: valibot.string(),
     finishedAt: valibot.nullable(valibot.string()),
     startedBy: RUN_STARTER,
-    /** `good` only when every part worked: no step threw, no feed failed and nothing was left unscored. */
+    /** `good` only when every part worked: no step threw, no feed failed, nothing was left unscored and grouping had no trouble. */
     state: valibot.picklist(['running', 'good', 'failed']),
     /** Why the run as a whole stopped, when it did. */
     error: valibot.nullable(valibot.string()),
@@ -39,6 +39,8 @@ export const RUN = valibot.object({
     ),
     /** Why each request to the scoring model that scored nothing did so. */
     stopped: valibot.array(valibot.string()),
+    /** Why the model's answer about which items repeat one another was not used, when it was not. */
+    groupingStopped: valibot.nullable(valibot.string()),
 });
 export type Run = valibot.InferOutput<typeof RUN>;
 

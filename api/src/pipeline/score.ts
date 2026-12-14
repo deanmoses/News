@@ -129,7 +129,8 @@ export interface BatchResult {
 
 const FORMAT_NAMES: Record<SourceKind, string> = { read: 'article', watch: 'video', listen: 'podcast' };
 
-function listing(item: ScorableItem): string {
+/** An item as a request lists it. */
+export function listing(item: ScorableItem): string {
     return [
         `id: ${item.id}`,
         `source: ${item.source}`,
