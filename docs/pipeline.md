@@ -53,6 +53,8 @@ after a change: `npm run score:compare --workspace api`, which scores a sample o
 - Many podcast feeds give every episode the same link, or none. Fall back to the audio enclosure URL.
 - YouTube feeds (`/feeds/videos.xml?channel_id=...`) carry the thumbnail in `media:thumbnail`;
   `media:content` is the player. Take the channel id from the channel page's canonical link.
+- YouTube feeds mix Shorts in with full videos, linked under `/shorts/`. Leave them out: they are made to
+  grab attention. The page hides any collected before.
 - YouTube descriptions are mostly standing links. Cut at the first URL or promo line; if under 40 characters
   remain, show no summary.
 - Some feeds have whitespace before the XML declaration. Trim before parsing.

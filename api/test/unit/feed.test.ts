@@ -218,10 +218,10 @@ describe(parseFeed, () => {
         ]);
     });
 
-    function video(description: string): string {
+    function video(description: string, link = 'https://example.com/watch'): string {
         return atom(`<entry>
             <title>A video</title>
-            <link rel="alternate" href="https://example.com/watch"/>
+            <link rel="alternate" href="${link}"/>
             <published>2001-06-15T10:00:00+00:00</published>
             <media:group>
                 <media:content url="https://example.com/player" type="application/x-shockwave-flash"/>
@@ -247,6 +247,13 @@ describe(parseFeed, () => {
 
     it('shows no summary when little of a video description is left', () => {
         expect(parseFeed(video('New video!\nhttps://example.com/sub'), NOW)[0]?.summary).toBe('');
+    });
+
+    it('leaves out a YouTube Short, and keeps a full video', () => {
+        const description = 'How the long bridge was built, and why it took so long.';
+
+        expect(parseFeed(video(description, 'https://www.youtube.com/shorts/abc123'), NOW)).toStrictEqual([]);
+        expect(parseFeed(video(description, 'https://www.youtube.com/watch?v=abc123'), NOW)).toHaveLength(1);
     });
 
     it('refuses text with no XML in it', () => {
