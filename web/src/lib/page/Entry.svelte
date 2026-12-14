@@ -6,6 +6,7 @@
   article. Swipe.svelte does both.
 -->
 <script lang="ts">
+    import { opening } from './opening.ts';
     import type { ItemState, PageItem } from '@news/shared';
     import { displayDate } from '#lib/dates.ts';
     import { isBlank } from './icon.ts';
@@ -41,7 +42,7 @@
 </script>
 
 {#snippet picture()}
-    <a class="picture" href={item.link} tabindex="-1" target="_blank">
+    <a class="picture" {...opening(item.link)} tabindex="-1">
         {#if item.image !== null && !broken}
             <img alt="" loading="lazy" onerror={onImageError} src={item.image} />
         {/if}
@@ -65,7 +66,7 @@
 {/snippet}
 
 {#snippet title()}
-    <a href={item.link} target="_blank">{item.title}</a>
+    <a {...opening(item.link)}>{item.title}</a>
 {/snippet}
 
 {#snippet also()}
@@ -74,7 +75,7 @@
             Also:
             {#each item.also as version, index (version.link)}
                 {#if index > 0}<span class="dot">·</span>{/if}
-                <a href={version.link} target="_blank">
+                <a {...opening(version.link)}>
                     {KIND_MARKS[version.tab]}{version.source}
                 </a>
             {/each}

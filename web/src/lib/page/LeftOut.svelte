@@ -6,6 +6,7 @@
   start folded; the search, which shows what it found the same way, starts them open. An item swipes away as one on the page does.
 -->
 <script lang="ts">
+    import { opening } from './opening.ts';
     import type { ItemState, LeftOut } from '@news/shared';
     import type { Closable } from '#lib/page/closed.ts';
     import { closeUp } from '#lib/page/closeUp.ts';
@@ -39,7 +40,7 @@
                     >
                         {#if item.duplicateOf !== null}
                             <div class="why">
-                                Same story as <a href={item.duplicateOf.link} target="_blank">
+                                Same story as <a {...opening(item.duplicateOf.link)}>
                                     {item.duplicateOf.title}
                                 </a>
                                 <span class="meta">{item.duplicateOf.source}</span>
