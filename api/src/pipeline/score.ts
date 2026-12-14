@@ -8,6 +8,9 @@ import * as valibot from 'valibot';
 /** The model that scores, and the one for an occasional check against a stronger model. */
 export const SCORING_MODEL = 'claude-haiku-5-5';
 
+/** How hard the model thinks before it scores. */
+export type Effort = NonNullable<NonNullable<Anthropic.MessageCreateParams['output_config']>['effort']>;
+
 /** How many items go in one request. */
 export const BATCH_SIZE = 30;
 
@@ -133,12 +136,14 @@ function listing(item: ScorableItem): string {
  * stay unscored for the next run instead of being stored wrong.
  *
  * @param system - The scoring prompt, from scoringPrompt().
+ * @param effort - Medium unless given; score:compare tries others.
  */
 export async function scoreBatch(
     client: Pick<Anthropic, 'messages'>,
     system: string,
     batch: readonly ScorableItem[],
     model: string = SCORING_MODEL,
+    effort: Effort = 'medium',
 ): Promise<BatchResult> {
     const response = await client.messages.create({
         model,
@@ -152,7 +157,7 @@ export async function scoreBatch(
                 content: `Score these ${String(batch.length)} items.\n\n${batch.map(listing).join('\n\n')}`,
             },
         ],
-        output_config: { effort: 'medium', format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
+        output_config: { effort, format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
     });
     const usage = {
         inputTokens: response.usage.input_tokens,

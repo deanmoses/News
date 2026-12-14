@@ -4,7 +4,14 @@ import Anthropic from '@anthropic-ai/sdk';
 import { SOURCE_KIND } from '@news/shared';
 import * as valibot from 'valibot';
 import { scoringPrompt, scoringPromptFor } from '../src/pipeline/prompt.ts';
-import { BATCH_SIZE, type ItemScore, SCORING_MODEL, type ScorableItem, scoreBatch } from '../src/pipeline/score.ts';
+import {
+    BATCH_SIZE,
+    type Effort,
+    type ItemScore,
+    SCORING_MODEL,
+    type ScorableItem,
+    scoreBatch,
+} from '../src/pipeline/score.ts';
 import { PREFERENCES_FILE } from '../src/seed/preferences.ts';
 import { readJson } from './d1.ts';
 
@@ -14,8 +21,9 @@ import { readJson } from './d1.ts';
 // prototype's prompt run again, so how far it lands from the prototype's scores is how far one run lands from another.
 // The prototype's items and scores are private/prototype/items.json and auto_scores.json. Writes nothing. Needs ANTHROPIC_API_KEY, from the environment or .env at the repo's root.
 //
-// Usage, from api/: node scripts/compare-scores.ts [--items=<count>] [--list] [--singly]
+// Usage, from api/: node scripts/compare-scores.ts [--items=<count>] [--effort=<level>] [--list] [--singly]
 //   --items   how many items to score; 210 unless given. Each 30 costs about a cent across both runs.
+//   --effort  low, medium, high, xhigh or max; medium, as the pipeline scores, unless given.
 //   --list    also print each item the two runs show or hide differently from the prototype.
 //   --singly  instead, measure scoring one item per request against scoring in batches: the prompt from the rows
 //             three times, twice in batches and once singly. The two batch runs show how far one run lands from
@@ -51,16 +59,25 @@ interface Judgment {
     category: string;
 }
 
+const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+
 const flags = process.argv.slice(2);
 const list = flags.includes('--list');
 const singly = flags.includes('--singly');
-const count = Number(flags.find((flag) => flag.startsWith('--items='))?.slice('--items='.length) ?? 210);
+const option = (name: string): string | undefined =>
+    flags.find((flag) => flag.startsWith(`--${name}=`))?.slice(`--${name}=`.length);
+const count = Number(option('items') ?? 210);
+const effort = EFFORTS.find((level) => level === (option('effort') ?? 'medium'));
 if (
     !Number.isInteger(count) ||
     count < 1 ||
-    flags.some((flag) => !['--list', '--singly'].includes(flag) && !flag.startsWith('--items='))
+    effort === undefined ||
+    flags.some(
+        (flag) =>
+            !['--list', '--singly'].includes(flag) && !flag.startsWith('--items=') && !flag.startsWith('--effort='),
+    )
 ) {
-    throw new Error('Usage: node scripts/compare-scores.ts [--items=<count>] [--list] [--singly]');
+    throw new Error('Usage: node scripts/compare-scores.ts [--items=<count>] [--effort=<level>] [--list] [--singly]');
 }
 
 try {
@@ -111,7 +128,7 @@ async function run(system: string, size = BATCH_SIZE): Promise<Map<string, Judgm
         const results = await Promise.all(
             batches
                 .slice(start, start + (start === 0 ? 1 : CONCURRENCY))
-                .map(async (batch) => scoreBatch(client, system, batch)),
+                .map(async (batch) => scoreBatch(client, system, batch, SCORING_MODEL, effort)),
         );
         for (const result of results) {
             if (result.stopped !== null) {
@@ -198,7 +215,7 @@ function report(name: string, scores: ReadonlyMap<string, Judgment>, reference: 
 const preferences = valibot.parse(PREFERENCES_FILE, readJson('private/preferences.json'));
 const reference = new Map(Object.entries(prototype));
 if (singly) {
-    console.log(`Scoring ${String(items.length)} items three times on ${SCORING_MODEL}`);
+    console.log(`Scoring ${String(items.length)} items three times on ${SCORING_MODEL} at ${effort} effort`);
     const system = scoringPrompt(preferences, today);
     const batched = await run(system);
     console.log(`In batches of ${String(BATCH_SIZE)}: ${spent()}`);
@@ -212,7 +229,7 @@ if (singly) {
     report('Batches, against the prototype', batched, reference);
     report('One at a time, against the prototype', alone, reference);
 } else {
-    console.log(`Scoring ${String(items.length)} items twice on ${SCORING_MODEL}`);
+    console.log(`Scoring ${String(items.length)} items twice on ${SCORING_MODEL} at ${effort} effort`);
     const document = readFileSync(path.join(ROOT, 'private/preferences.md'), 'utf8');
     const fromRows = await run(scoringPrompt(preferences, today));
     const fromDocument = await run(scoringPromptFor(document, today));
