@@ -110,8 +110,9 @@ checkout stays on `main` with no changes of its own.
 - **After your pull request merges,** run `git pull --ff-only` in the main checkout. A session the desktop
   app did not start then removes its worktree and local branch from there:
   `git worktree remove .claude/worktrees/<name>` and `git branch -D <branch>` (`-D`, since a squash merge
-  leaves the branch looking unmerged). GitHub has already deleted the remote branch. A desktop-app session leaves its
-  worktree alone: the app locks it while the session is open, and removes it when the session is archived.
+  leaves the branch looking unmerged). GitHub has already deleted the remote branch. A desktop-app
+  session leaves its worktree alone: the app locks it while the session is open and removes it when the
+  session is archived.
 - `scripts/clean-worktrees.sh` removes any worktree and local branch whose work has reached main, unless
   locked, changed or in use. A hook runs it as every session starts.
 
