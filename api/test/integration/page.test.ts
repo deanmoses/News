@@ -146,16 +146,26 @@ describe('GET /api/page', () => {
         ]);
     });
 
-    it('lists what was left out by reason, the commonest reason first', async () => {
+    it('lists what was left out by reason: lower ranked first, other last, the commonest first between', async () => {
         await item('aaaaaaaaa1', 1, 10, { category: 'Opinion or column' });
         await item('aaaaaaaaa2', 1, 30, { category: 'Markets and finance' });
         await item('aaaaaaaaa3', 1, 40, { category: 'Markets and finance' });
+        await item('aaaaaaaaa4', 1, 20, { category: 'Other' });
+        await item('aaaaaaaaa5', 1, 25, { category: 'Other' });
+        await item('aaaaaaaaa6', 1, 25, { category: 'Other' });
+        await item('aaaaaaaaa7', 1, 45, { category: 'Lower ranked' });
         const { items, leftOut } = await page();
 
         expect(items).toStrictEqual([]);
-        expect(leftOut.map((group) => [group.reason, group.items.map((left) => left.title)])).toStrictEqual([
-            ['Markets and finance', ['Title of aaaaaaaaa3', 'Title of aaaaaaaaa2']],
-            ['Opinion or column', ['Title of aaaaaaaaa1']],
+        expect(leftOut.map((group) => [group.reason, group.items.length])).toStrictEqual([
+            ['Lower ranked', 1],
+            ['Markets and finance', 2],
+            ['Opinion or column', 1],
+            ['Other', 3],
+        ]);
+        expect(leftOut[1]?.items.map((left) => left.title)).toStrictEqual([
+            'Title of aaaaaaaaa3',
+            'Title of aaaaaaaaa2',
         ]);
     });
 
