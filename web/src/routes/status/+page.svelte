@@ -1,8 +1,8 @@
 <!--
   @component
 
-  The status page: the pipeline's latest runs, newest first, each with what it did and what went wrong, and a button
-  that starts one now
+  The status page: the pipeline's latest runs, newest first, each a mark, when it started and a line saying how it
+  went, which opens to show what went wrong. A button starts a run now
 -->
 <script lang="ts">
     import type { Run } from '@news/shared';
@@ -15,8 +15,11 @@
     /** How often the list is read again while a run is going. */
     const REREAD_MS = 3000;
     const THIS_YEAR = new Date().getFullYear();
-    const STARTED_BY = { schedule: 'on schedule', reader: 'from this page', hand: 'by command' } as const;
-    const STATE = { good: 'Good', failed: 'Failed', running: 'Running' } as const;
+    /** Said after a run's time when the schedule did not start it. */
+    const STARTED_BY = { schedule: null, reader: 'started from the web', hand: 'started by command' } as const;
+
+    /** How a row is marked: a run that did not finish is worse than one that finished with something missing. */
+    type Mark = 'good' | 'warning' | 'failed' | 'running';
 
     let { data }: PageProps = $props();
     let isStarting = $state(false);
@@ -43,15 +46,34 @@
         isStarting = false;
     }
 
-    /** What a run did, in a line, as far as it got. */
-    function did(run: Run): string {
+    function markOf(run: Run): Mark {
+        if (run.state !== 'failed') {
+            return run.state;
+        }
+        return run.error === null ? 'warning' : 'failed';
+    }
+
+    function count(number: number, one: string, many: string): string {
+        return `${String(number)} ${number === 1 ? one : many}`;
+    }
+
+    /** How a run went, in a line. */
+    function went(run: Run): string {
+        if (run.state === 'running') {
+            return 'Running…';
+        }
+        if (run.state === 'good') {
+            return `All feeds retrieved, ${count(run.newItems ?? 0, 'new item', 'new items')}`;
+        }
+        const failed = run.failedFeeds.length;
         const parts = [
-            run.feeds === null ? null : `${String(run.feeds)} feeds`,
-            run.newItems === null ? null : `${String(run.newItems)} new`,
-            run.scored === null ? null : `${String(run.scored)} scored`,
-            run.unscored === null || run.unscored === 0 ? null : `${String(run.unscored)} not scored`,
-        ];
-        return parts.filter((part) => part !== null).join(' · ');
+            run.error === null ? null : 'The run did not finish',
+            failed === 0
+                ? null
+                : `${String(failed)}${run.feeds === null ? '' : ` of ${String(run.feeds)}`} ${failed === 1 ? 'feed' : 'feeds'} failed`,
+            run.unscored !== null && run.unscored > 0 ? `${count(run.unscored, 'item', 'items')} not scored` : null,
+        ].filter((part) => part !== null);
+        return parts.length > 0 ? parts.join(', ') : 'Scoring had trouble';
     }
 </script>
 
@@ -75,35 +97,63 @@
 
     <ol>
         {#each data.runs as run (run.id)}
+            {@const mark = markOf(run)}
             <li>
-                <div class="when">
-                    <span class={run.state}>{STATE[run.state]}</span>
-                    {dayAndTime(new Date(run.startedAt))}
-                    <span class="meta">{STARTED_BY[run.startedBy]}</span>
+                <svg class={mark} aria-hidden="true" viewBox="0 0 24 24">
+                    {#if mark === 'good'}
+                        <circle cx="12" cy="12" r="9.5" />
+                        <path d="m7.5 12.5 3 3 6-6.5" />
+                    {:else if mark === 'running'}
+                        <circle cx="12" cy="12" r="9.5" />
+                        <path d="M12 7v5l3 2" />
+                    {:else if mark === 'failed'}
+                        <circle cx="12" cy="12" r="9.5" />
+                        <path d="m8.5 8.5 7 7m0-7-7 7" />
+                    {:else}
+                        <path d="M12 3.5 2.5 20h19z" />
+                        <path d="M12 10v4.5M12 17.4v.1" />
+                    {/if}
+                </svg>
+                <div>
+                    <div>
+                        {dayAndTime(new Date(run.startedAt))}
+                        {#if STARTED_BY[run.startedBy] !== null}
+                            <span class="meta">• {STARTED_BY[run.startedBy]}</span>
+                        {/if}
+                    </div>
+                    {#if mark === 'good' || mark === 'running'}
+                        <div class="meta">{went(run)}</div>
+                    {:else}
+                        <details>
+                            <summary>{went(run)}</summary>
+                            <ul>
+                                {#if run.error !== null}
+                                    <li>{run.error}</li>
+                                {/if}
+                                {#each run.failedFeeds as feed (feed)}
+                                    <li>
+                                        {feed.source}: {feed.error}
+                                        <span class="meta">
+                                            {feed.lastCollected === null
+                                                ? 'has never answered'
+                                                : `last answered ${displayDate(feed.lastCollected, THIS_YEAR)}`}
+                                        </span>
+                                    </li>
+                                {/each}
+                                {#each run.stopped as reason, index (index)}
+                                    <li>Scoring: {reason}</li>
+                                {/each}
+                                {#if run.newItems !== null}
+                                    <li class="meta">
+                                        {count(run.newItems, 'new item', 'new items')}{run.scored === null
+                                            ? ''
+                                            : `, ${String(run.scored)} scored`}
+                                    </li>
+                                {/if}
+                            </ul>
+                        </details>
+                    {/if}
                 </div>
-                {#if did(run) !== ''}
-                    <div class="meta">{did(run)}</div>
-                {/if}
-                {#if run.error !== null}
-                    <div class="bad">{run.error}</div>
-                {/if}
-                {#if run.failedFeeds.length > 0 || run.stopped.length > 0}
-                    <ul>
-                        {#each run.failedFeeds as feed (feed)}
-                            <li>
-                                {feed.source}: {feed.error}
-                                <span class="meta">
-                                    {feed.lastCollected === null
-                                        ? 'has never answered'
-                                        : `last answered ${displayDate(feed.lastCollected, THIS_YEAR)}`}
-                                </span>
-                            </li>
-                        {/each}
-                        {#each run.stopped as reason, index (index)}
-                            <li>Scoring: {reason}</li>
-                        {/each}
-                    </ul>
-                {/if}
             </li>
         {/each}
     </ol>
@@ -152,8 +202,44 @@
     }
 
     ol > li {
+        display: flex;
+        gap: 10px;
         padding: 14px 0;
         border-top: 1px solid var(--line);
+    }
+
+    svg {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        margin-top: 2px;
+        fill: none;
+        stroke: currentcolor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+    }
+
+    .good {
+        color: var(--ok);
+    }
+
+    .warning {
+        color: var(--warn);
+    }
+
+    .failed,
+    .bad {
+        color: var(--no);
+    }
+
+    .running {
+        color: var(--mut);
+    }
+
+    summary {
+        font-size: 14px;
+        cursor: pointer;
     }
 
     ul {
@@ -164,21 +250,6 @@
         margin: 4px 0;
         font-size: 14px;
         overflow-wrap: anywhere;
-    }
-
-    .when span:first-child {
-        display: inline-block;
-        min-width: 64px;
-        font-weight: 600;
-    }
-
-    .good {
-        color: var(--ok);
-    }
-
-    .failed,
-    .bad {
-        color: var(--no);
     }
 
     .bad {
