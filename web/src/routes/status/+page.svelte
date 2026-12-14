@@ -97,6 +97,9 @@
                                 {#each run.stopped as reason, index (index)}
                                     <li>Scoring: {reason}</li>
                                 {/each}
+                                {#if run.groupingStopped !== null}
+                                    <li>Grouping: {run.groupingStopped}</li>
+                                {/if}
                                 {#if run.newItems !== null}
                                     <li class="meta">
                                         {count(run.newItems, 'new item', 'new items')}{run.scored === null

@@ -276,7 +276,7 @@ export const score = sqliteTable(
     ],
 );
 
-/** One event, announcement or discovery that several items cover. */
+/** What several items repeat: one event, announcement or discovery, or one piece a publisher carries twice. */
 export const story = sqliteTable(
     'story',
     {

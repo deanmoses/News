@@ -3,6 +3,7 @@ import { asc, eq } from 'drizzle-orm';
 import { orm, schema } from '../db';
 import { PARSER_VERSION, parseFeed } from './feed';
 import { type Validators, fetchFeed } from './fetch';
+import { type GroupingOutcome, NOT_GROUPED, groupItems } from './grouping';
 import { userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
@@ -26,7 +27,7 @@ export interface CollectOutcome {
 }
 
 /** What one run did, which is what its log line says. */
-export interface RunSummary extends CollectOutcome, ScoringOutcome, ImageOutcome {}
+export interface RunSummary extends CollectOutcome, ScoringOutcome, GroupingOutcome, ImageOutcome {}
 
 /** What a run can be given. */
 export interface RunOptions {
@@ -35,13 +36,15 @@ export interface RunOptions {
     client?: Pick<Anthropic, 'messages'>;
     /** The names of sources whose items are all scored again, as after a change to the preferences. */
     rescoreSources?: readonly string[];
+    /** Whether to look for repeats even when the run scores nothing, as after a change to the grouping. */
+    group?: boolean;
 }
 
 function asError(error: unknown): Error {
     return error instanceof Error ? error : new Error(String(error));
 }
 
-// A run is three stages, each working from what the database holds rather than from what the stage before did this
+// A run is four stages, each working from what the database holds rather than from what the stage before did this
 // run. So a run picks up whatever an earlier one left undone, a run with nothing new changes nothing, and a stage can
 // be tried again on its own, which is how api/src/pipeline/workflow.ts runs them.
 
@@ -100,18 +103,30 @@ export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
     return outcome;
 }
 
+/** The real model. A request that hangs is given up on well inside a step's ten minutes, and tried once more. */
+function model(env: Env): Anthropic {
+    return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
+}
+
 /** Scores what has no score, and everything from the sources named in `rescoreSources`. */
 export async function score(
     env: Env,
     { now = new Date(), client, rescoreSources }: RunOptions,
 ): Promise<ScoringOutcome> {
-    return scoreItems(
-        orm(env.DB),
-        // A request that hangs is given up on well inside the step's ten minutes, and tried once more.
-        client ?? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 }),
-        now.toISOString().slice(0, 10),
-        rescoreSources,
-    );
+    return scoreItems(orm(env.DB), client ?? model(env), now.toISOString().slice(0, 10), rescoreSources);
+}
+
+/**
+ * Stores as stories the items that repeat one another, when the run scored something or `group` asks for it. This is
+ * the one stage that goes by what the stage before it did: nothing in the database says which items it has yet to
+ * look at, and a day on which nothing was scored has nothing new to find.
+ */
+export async function group(
+    env: Env,
+    scoring: Pick<ScoringOutcome, 'scored'>,
+    { now = new Date(), client, group: isAsked = false }: RunOptions,
+): Promise<GroupingOutcome> {
+    return scoring.scored > 0 || isAsked ? groupItems(orm(env.DB), client ?? model(env), now) : NOT_GROUPED;
 }
 
 /** Finds an image and a site icon for what the page can show and has none. */
@@ -123,5 +138,6 @@ export async function picture(env: Env): Promise<ImageOutcome> {
 export async function runPipeline(env: Env, options: RunOptions = {}): Promise<RunSummary> {
     const collected = await collect(env, options.now ?? new Date());
     const scoring = await score(env, options);
-    return { ...collected, ...scoring, ...(await picture(env)) };
+    const grouping = await group(env, scoring, options);
+    return { ...collected, ...scoring, ...grouping, ...(await picture(env)) };
 }

@@ -1,16 +1,18 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { orm } from '../db';
-import { type RunSummary, collect, picture, score } from './run';
+import { type RunSummary, collect, group, picture, score } from './run';
 import { recordEnd, recordStart } from './runs';
 
-/** What a run started by hand can be given: `npx wrangler workflows trigger news-pipeline '{"rescoreSources":["…"]}'`. */
+/** What a run started by hand can be given: `npx wrangler workflows trigger news-pipeline '{"rescoreSources":["…"]}'`, or `'{"group":true}'`. */
 const PARAMS = valibot.nullish(
     valibot.object({
         /** The names of sources whose items are all scored again, as after a change to the preferences. */
         rescoreSources: valibot.optional(valibot.array(valibot.string()), []),
+        /** Whether to look for repeats even when the run scores nothing. */
+        group: valibot.optional(valibot.boolean(), false),
     }),
-    { rescoreSources: [] },
+    { rescoreSources: [], group: false },
 );
 
 /**
@@ -20,7 +22,7 @@ const PARAMS = valibot.nullish(
  */
 export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
     override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<RunSummary> {
-        const { rescoreSources } = valibot.parse(PARAMS, event.payload);
+        const { rescoreSources, group: isGroupAsked } = valibot.parse(PARAMS, event.payload);
         await step.do('record the start', async () => recordStart(this.env, event.instanceId, new Date()));
         const done: Partial<RunSummary> = {};
         try {
@@ -32,8 +34,13 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
                 score(this.env, { rescoreSources }),
             );
             Object.assign(done, scoring);
+            // Grouping keeps a failed request to itself as scoring does, and is tried again as sparingly.
+            const grouping = await step.do('group', { retries: { limit: 1, delay: '1 minute' } }, async () =>
+                group(this.env, scoring, { group: isGroupAsked }),
+            );
+            Object.assign(done, grouping);
             const pictures = await step.do('pictures', async () => picture(this.env));
-            const summary = { ...collected, ...scoring, ...pictures };
+            const summary = { ...collected, ...scoring, ...grouping, ...pictures };
             await step.do('record the end', async () => recordEnd(orm(this.env.DB), event.instanceId, summary, null));
             console.log({ event: 'pipeline_run', ...summary });
             return summary;

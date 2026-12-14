@@ -8,7 +8,7 @@ const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</tit
 <link>https://paper.example/bridge</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
 
 describe('the daily run', () => {
-    it('is a Workflow the cron trigger starts, which fetches, scores and pictures', async () => {
+    it('is a Workflow the cron trigger starts, which fetches, scores, groups and pictures', async () => {
         const database = orm(env.DB);
         await database
             .insert(schema.source)
@@ -50,6 +50,12 @@ describe('the daily run', () => {
             cacheWriteTokens: 0,
             cacheReadTokens: 0,
             outputTokens: 20,
+            groupingAsked: 0,
+            storiesAdded: 0,
+            itemsGrouped: 0,
+            groupingStopped: null,
+            groupingInputTokens: 0,
+            groupingOutputTokens: 0,
             pagesAsked: 1,
             imagesFound: 0,
             sitesAsked: 1,

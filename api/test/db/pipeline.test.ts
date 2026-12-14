@@ -35,12 +35,30 @@ function site(pages: Record<string, { body: string | Uint8Array; type: string }>
     return asked;
 }
 
-/** A model that gives each item the score `scores` has for its headline, and records each request. */
-function model(scores: Record<string, number>) {
+/**
+ * A model that gives each item the score `scores` has for its headline, and records each request. Asked which items
+ * repeat one another, it says the ones whose headlines `repeats` lists do.
+ */
+function model(scores: Record<string, number>, repeats: readonly string[] = []) {
     const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async (body) => {
         const said = body.messages[0]?.content;
         const content = typeof said === 'string' ? said : '';
         const listings = [...content.matchAll(/^id: (?<id>.+)\n(?:.+\n)*?headline: (?<title>.+)$/gmv)];
+        if (content.startsWith('Here are')) {
+            const ids = listings
+                .filter(({ groups }) => repeats.includes(groups?.['title'] ?? ''))
+                .map((found) => found.groups?.['id']);
+            return {
+                stop_reason: 'end_turn',
+                content: [
+                    {
+                        type: 'text',
+                        text: JSON.stringify({ groups: ids.length > 1 ? [{ story: 'One story', ids }] : [] }),
+                    },
+                ],
+                usage: { input_tokens: 300, output_tokens: 10 },
+            };
+        }
         const items = listings.map(({ groups }) => {
             const score = scores[groups?.['title'] ?? ''] ?? 0;
             return {
@@ -168,9 +186,9 @@ describe(runPipeline, () => {
         'https://paper.example/icon.png': { type: 'image/png', body: PNG },
     };
 
-    it('stores, scores and pictures what is new, under its own name', async () => {
+    it('stores, scores, groups and pictures what is new, under its own name', async () => {
         const asked = site(PAGES);
-        const { create, client } = model({ 'A bridge': 80, 'A canal': 60, 'A match': 10 });
+        const { create, client } = model({ 'A bridge': 80, 'A canal': 60, 'A match': 10 }, ['A bridge', 'A canal']);
 
         const summary = await runPipeline(env, { now: NOW, client });
 
@@ -186,6 +204,12 @@ describe(runPipeline, () => {
             cacheWriteTokens: 0,
             cacheReadTokens: 0,
             outputTokens: 20,
+            groupingAsked: 2,
+            storiesAdded: 1,
+            itemsGrouped: 2,
+            groupingStopped: null,
+            groupingInputTokens: 300,
+            groupingOutputTokens: 10,
             pagesAsked: 1,
             imagesFound: 1,
             sitesAsked: 1,
@@ -214,6 +238,8 @@ describe(runPipeline, () => {
         await expect(database.select().from(schema.siteIcon).all()).resolves.toMatchObject([
             { host: 'paper.example', dataUrl: `data:image/png;base64,${PNG.toBase64()}` },
         ]);
+        await expect(database.select().from(schema.story).all()).resolves.toMatchObject([{ label: 'One story' }]);
+        await expect(database.select().from(schema.storyItem).all()).resolves.toHaveLength(2);
     });
 
     it('changes nothing on a second run, and asks no page, site or model again', async () => {
@@ -352,7 +378,8 @@ describe(runPipeline, () => {
         const summary = await runPipeline(env, { now: NOW, client, rescoreSources: ['Paper'] });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 3, unscored: 0 });
-        expect(create.mock.calls).toHaveLength(1);
+        // One request to score, and one to ask which of the two items it kept repeat one another.
+        expect(create.mock.calls).toHaveLength(2);
         const scores = await database
             .select({ title: schema.item.title, score: schema.score.score })
             .from(schema.score)
