@@ -17,16 +17,16 @@ these stages:
 5. **Apple Podcasts**: give each podcast episode young enough to reach the page its page in Apple Podcasts, the
    only place the page links one, so that an iPad or iPhone opens it in the Podcasts app. An episode without one is
    not shown anywhere until it has one (`api/src/page/link.ts`). Feeds do not carry it: Apple's directory reads the
-   feeds, and they never learn its ids. A podcast
-   whose entry in `private/feeds.json` has an `apple` key, its id there (the number after `id` in its address), is
+   feeds, and they never learn its ids. A podcast whose entry in `private/feeds.json` has an `apple` key, its id there (the number after `id` in its address), is
    asked of Apple's public lookup once per run, one show at a time, for its latest 200 episodes. An episode matches
-   by its audio file or, punctuation and case aside, its title. One Apple does not list yet is asked about again
-   next run; Apple not answering does not fail the run.
+   by its audio file, else by its title with punctuation and case aside, else by the one title that holds the other.
+   One Apple does not list yet is asked about again next run; Apple not answering does not fail the run.
 6. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
    `twitter:image` on the article page, reading up to 1.5 MB. Resolve once. Fetch each site's favicon once.
+7. **Back up** the sources and preferences. See Backups.
 
 The stages are in `api/src/pipeline/`: `run.ts` holds the stages, `runs.ts` the record of each run and `workflow.ts` the Workflow,
-`news-pipeline`. Its steps are "fetch and store", "score", "group", "apple podcasts" and "pictures". A failed step is tried again on its
+`news-pipeline`. Its steps are "fetch and store", "score", "group", "apple podcasts", "pictures" and "back up the settings". A failed step is tried again on its
 own; scoring and grouping only once, since every try can spend money. Each stage works from what the database holds, so a
 run picks up what an earlier one left undone and a run with nothing new changes nothing. A feed that fails is
 asked again the next day.
@@ -65,12 +65,38 @@ Feed parsing and the prompt were checked against the prototype and matched it. T
 after a change: `npm run score:compare --workspace api`, which scores a sample of the prototype's items
 (`private/prototype/items.json`) and compares with the scores it gave them (`auto_scores.json` beside it).
 
+## Backups
+
+D1 can restore the whole database to any minute of the last 30 days: `npx wrangler d1 time-travel restore news
+--timestamp=<RFC 3339 time>`, from `api/`. Past that, only the sources and preferences are kept, since they are
+the one part nothing rebuilds: items come back from the feeds and scores from the model, but read marks, stories
+and older scores do not.
+
+The last step of each run, `api/src/pipeline/backup.ts`, writes them to the R2 bucket `news-backup` in the seed's
+two formats, `feeds.json` and `preferences.json`, when they differ from the copy there. `latest/` holds the
+current pair and `history/<time>/` every pair written, never deleted. A source retired without a reason is left
+out, since the seed retires what its file does not list, and so is the item an example links to. Trouble writing
+fails the run, which the status page shows.
+
+To load a copy back, from `api/`, then seed with it:
+
+```bash
+npx wrangler r2 object get news-backup/latest/feeds.json --remote --file ../private/feeds.json
+npx wrangler r2 object get news-backup/latest/preferences.json --remote --file ../private/preferences.json
+```
+
+An older pair is fetched the same way, with `history/<time>/` in place of `latest/`. Wrangler cannot list a
+bucket: the times are in the dashboard's view of it, and each run's log line names the one it wrote as
+`settingsBackedUp`.
+
 ## What the platform needs
 
 - **Workers Paid**, which the account is on. The free plan's 10 ms of compute per Workflow step does not fit
   parsing a feed.
 - **`ANTHROPIC_API_KEY` as a Worker secret**, which `scripts/cloudflare-setup.sh` copies from `.env` to the
   Worker and to `api/.dev.vars`. A deploy fails without it.
+- **R2**, turned on once for the account in the dashboard, which Wrangler cannot do. `scripts/cloudflare-setup.sh`
+  then creates the bucket, which has to exist before a deploy.
 - **An honest User-Agent** on every request. The prototype asked article pages and favicons as a browser, so
   it found more pictures than the pipeline does.
 

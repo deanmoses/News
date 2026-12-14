@@ -8,7 +8,7 @@ const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</tit
 <link>https://paper.example/bridge</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
 
 describe('the daily run', () => {
-    it('is a Workflow the cron trigger starts, which fetches, scores, groups and pictures', async () => {
+    it('is a Workflow the cron trigger starts, which fetches, scores, groups, pictures and backs up', async () => {
         const database = orm(env.DB);
         await database
             .insert(schema.source)
@@ -66,6 +66,10 @@ describe('the daily run', () => {
         await expect(database.select().from(schema.score).all()).resolves.toMatchObject([{ score: 80 }]);
         await expect(database.select().from(schema.run).all()).resolves.toMatchObject([
             { startedBy: 'schedule', cron: '0 13 * * *', error: null },
+        ]);
+        const backup = await env.BACKUP.get('latest/feeds.json');
+        await expect(backup?.json()).resolves.toStrictEqual([
+            { name: 'Paper', url: 'https://paper.example/feed', kind: 'read', cadence: 'weekly' },
         ]);
     });
 });

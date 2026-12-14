@@ -206,8 +206,9 @@ The reader likes how it behaves; change it only when he asks.
   `web/src/lib/page/closeUp.ts`, attached to each list's container. Cards and the lines of the two-column list
   do not, and nothing moves for a reader who asked their device for less motion.
 - The address holds the tab and the search (`/?tab=watch`, `/?q=tea`; `web/src/lib/page/place.ts`), and the route
-  reads both from it. Opening the search is a step the browser's Back undoes; choosing a tab and typing replace
-  the current step. Keep neither in state of its own.
+  reads both from it. The articles are where the page starts: leaving them for another tab, and opening the
+  search, are each a step the browser's Back undoes, so Back from either other tab is the articles. Going between
+  the other two tabs, and typing, replace the current step. Keep neither in state of its own.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
 - The M at the top left has a warning beside it when all is not well, and no date: its tooltip names the day of
   the pipeline's latest run. It links to `/status`, which lists the latest runs with what went wrong in each and has a "Run now" button. Errors
