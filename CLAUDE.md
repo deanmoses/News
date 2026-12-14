@@ -91,6 +91,9 @@ after it. A push that changes only markdown does not deploy. Never deploy by han
   main without your branch when another session's change lands: merge main and push to bring yours back.
 - The workflow uses the repository secret `CLOUDFLARE_API_TOKEN`: an account token from the "Edit Cloudflare
   Workers" template plus D1 Edit. Making it is the one dashboard step.
+- Dependabot's weekly pull requests merge themselves when `merge-ok` passes, majors included
+  (`.github/workflows/dependabot-auto-merge.yml`). They are not deployed from their branch or by their merge: an
+  update goes out with the next deploy. One whose check fails waits for a session to fix it.
 - Loading data and making invites run from Moses's Mac, under his `wrangler login`: `db:seed` and
   `db:import-prototype` without `:local`, and `invite` with `--remote`.
 - `scripts/cloudflare-setup.sh` makes what a deploy does not (the database, the session secret,
