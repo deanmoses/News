@@ -167,9 +167,11 @@ The reader likes how it behaves; change it only when he asks.
   writing, choose the slower.
 - `PUT` and `DELETE /api/item-state` mark and unmark. An item carries the ids of every version of its story.
 - Under "Left out" on the articles tab is "Closed": what the reader closed, read or not, latest first, one list with
-  a quiet heading per day. A swipe either way puts an item back, as does the "put back" a mouse's hover shows.
+  a quiet heading per day. A swipe either way puts an item back, as does the ↩ a mouse's hover shows.
   `GET /api/closed` answers it a hundred at a time, one row per story, when the section is first opened. It shows
   no count. A left-out item swipes away to it as one on the page does.
+- The page's compact list, Left out and Closed all draw their rows with `web/src/lib/page/Line.svelte`, so each
+  swipes, shows its buttons on hover and opens on a click the same way. Keep it so.
 - Swipe right or ✓ means read, swipe left or ✕ means won't read; `web/src/lib/page/swipe.ts`.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
 - The date at the top is the day of the pipeline's latest run, with a warning beside it when all is not well. It
