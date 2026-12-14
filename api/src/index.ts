@@ -1,12 +1,14 @@
-import { runPipeline } from './pipeline/run';
 import { createApp } from './routes/app';
+
+export { PipelineWorkflow } from './pipeline/workflow';
 
 const app = createApp();
 
 export default {
     fetch: app.fetch,
-    // The daily run. It is awaited, so the run's failure is the handler's, and one log line says what the run did.
+    // The cron trigger in wrangler.jsonc. The run itself is the Workflow's, which outlives this call.
     async scheduled(_controller, env) {
-        console.log({ event: 'pipeline_run', ...(await runPipeline(env)) });
+        const run = await env.PIPELINE.create();
+        console.log({ event: 'pipeline_started', id: run.id });
     },
 } satisfies ExportedHandler<Env>;
