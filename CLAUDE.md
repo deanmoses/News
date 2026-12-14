@@ -119,7 +119,8 @@ Passkeys and a signed, stateless session cookie, ported from the gallery's `api/
 
 The reader likes how it behaves; change it only when he asks.
 
-- `GET /api/page` answers every eligible item in order, all three tabs, plus what was left out. The browser
+- `GET /api/page` answers every eligible item in order, all three tabs, plus what was left out, reading
+  only items young enough to reach the page. The browser
   shows the top of each tab (`web/src/lib/page/sections.ts`) and brings the next in as items are cleared.
 - Ordering is `api/src/page/layout.ts`: items scoring 50 or more, with a penalty for repeating a topic or
   source, one item per story per tab. It is worked out before cleared items are dropped, so clearing never
