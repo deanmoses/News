@@ -23,23 +23,32 @@ export function readJson(file: string): unknown {
     return JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
 }
 
-/**
- * Runs the statements in order as one file. The file holds personal rows, so it is written outside the repo and removed
- * afterwards, and Wrangler's own output is not echoed.
- */
-export function execute(statements: readonly string[], where: '--local' | '--remote'): void {
+/** Runs this checkout's Wrangler from api/. Its own output is not echoed, since it can show rows and addresses; what it says of a failure is. */
+export function wrangler(args: readonly string[]): void {
+    // npm finds this checkout's Wrangler wherever it was installed, and --no refuses to download one.
+    execFileSync('npm', ['exec', '--no', '--', 'wrangler', ...args], {
+        cwd: API,
+        env: { ...process.env, WRANGLER_HIDE_BANNER: 'true' },
+        stdio: ['ignore', 'ignore', 'inherit'],
+    });
+}
+
+/** Gives `use` a folder outside the repo for files that hold personal rows, and removes it afterwards. */
+export function withScratch(use: (folder: string) => void): void {
     const scratch = mkdtempSync(path.join(tmpdir(), 'news-load-'));
-    const file = path.join(scratch, 'load.sql');
     try {
-        writeFileSync(file, statements.map((statement) => `${statement};\n`).join(''));
-        // npm finds this checkout's Wrangler wherever it was installed, and --no refuses to download one.
-        execFileSync(
-            'npm',
-            ['exec', '--no', '--', 'wrangler', 'd1', 'execute', 'DB', where, '--yes', `--file=${file}`],
-            { cwd: API, stdio: ['ignore', 'ignore', 'inherit'] },
-        );
+        use(scratch);
     } finally {
         rmSync(scratch, { recursive: true });
     }
+}
+
+/** Runs the statements in order as one file, written outside the repo and removed afterwards. */
+export function execute(statements: readonly string[], where: '--local' | '--remote'): void {
+    withScratch((scratch) => {
+        const file = path.join(scratch, 'load.sql');
+        writeFileSync(file, statements.map((statement) => `${statement};\n`).join(''));
+        wrangler(['d1', 'execute', 'DB', where, '--yes', `--file=${file}`]);
+    });
     console.log(`Ran ${String(statements.length)} statements against the ${where.slice(2)} database`);
 }

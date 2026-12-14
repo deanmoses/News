@@ -66,6 +66,7 @@ npm run types --workspace api        # after editing api/wrangler.jsonc
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
 npm run db:rebuild --workspace api -- '<reason>'  # then, if it rebuilds a table others point at
 npm run db:seed:local --workspace api              # load sources and preferences from private/
+npm run db:copy-production --workspace api         # make the local database a copy of production's, logins aside
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
 npm run session:local --workspace api -- <name>    # print a cookie that logs a browser in to the local Worker for a day
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
