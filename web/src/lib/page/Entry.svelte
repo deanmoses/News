@@ -160,6 +160,26 @@
         width: 80px;
     }
 
+    /* On a phone a wide thumbnail leaves the headline too narrow a column. */
+    @media (width < 500px) {
+        .row,
+        .row.square {
+            grid-template-columns: 72px 1fr;
+            gap: 12px;
+            padding: 12px 4px;
+        }
+
+        .row .picture,
+        .row.square .picture {
+            width: 72px;
+            height: 72px;
+        }
+
+        h3 {
+            font-size: 16px;
+        }
+    }
+
     .pad {
         display: flex;
         flex: 1;
