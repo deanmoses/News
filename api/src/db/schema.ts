@@ -15,6 +15,13 @@ import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-cor
 // Every rule about a single row is a constraint here, so that no code path can write a row the rules forbid. A check
 // whose expression comes out NULL passes, so every rule below says what it needs to be non-null.
 //
+// Two timestamps are compared only when SQLite's clock wrote both. One the Worker wrote, such as `expires_at` or
+// `finished_at`, is from another clock, and a rule that one follows the other would fail on the clocks' disagreement.
+//
+// SQLite cannot add a check to a table that exists, so a new one rebuilds its table: drizzle-kit writes a migration
+// that copies the rows into a new table, drops the old and renames the new. That is safe only for a table nothing
+// points at, and lint refuses it for any other; see "Database" in CLAUDE.md before changing a check on such a table.
+//
 // The reader's preferences are rows, not a document: `interest`, `exclusion`, `style_rule` and `example`, plus each
 // source's stance. The scoring prompt is assembled from them, and `preferences_version` records each state they have
 // been in. The rows themselves are personal and are never in a migration; api/scripts/seed.ts loads them.
@@ -50,6 +57,19 @@ function filledOrNullSql(column: string): string {
     return `${column} IS NULL OR ${filledSql(column)}`;
 }
 
+/** `column` is null or a timestamp in the format the defaults write. */
+function timestampOrNullSql(column: string): string {
+    return `${column} IS NULL OR ${timestampSql(column)}`;
+}
+
+/**
+ * `column` is a whole number of at least `least`. SQLite keeps text it cannot read as a number in an integer column,
+ * and text compares greater than every number, so a comparison alone lets it through.
+ */
+function wholeSql(column: string, least: number): string {
+    return `typeof(${column}) = 'integer' AND ${column} >= ${String(least)}`;
+}
+
 /**
  * When each row was made and last changed, both from SQLite's clock. Drizzle's update builder sets `updated_at` on its
  * own; an upsert sets it in its conflict clause.
@@ -74,6 +94,10 @@ function timestampChecks(table: string): ReturnType<typeof check>[] {
 /** Where a preference row sits among its table's rows when the prompt lists them; earlier ranks higher. */
 const position = integer('position').notNull();
 
+function positionCheck(table: string): ReturnType<typeof check> {
+    return check(`${table}_position_check`, sql.raw(wholeSql('position', 0)));
+}
+
 /** A feed the pipeline collects from. */
 export const source = sqliteTable(
     'source',
@@ -87,14 +111,12 @@ export const source = sqliteTable(
         feedUrl: text('feed_url').notNull().unique(),
         kind: text('kind', { enum: SOURCE_KIND.options }).notNull(),
         /**
-         * How often it publishes, which sets how long its items keep their full score on the page. It has no check
-         * constraint, unlike the other word lists: adding one to a table that exists means rebuilding the table. The
-         * seed checks it instead. The default only filled the rows that existed when the column was added; the seed
-         * sets every source's.
+         * How often it publishes, which sets how long its items keep their full score on the page. The default only
+         * filled the rows that existed when the column was added; the seed sets every source's.
          */
         cadence: text('cadence', { enum: SOURCE_CADENCE.options }).notNull().default('weekly'),
         stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
-        /** Why the stance, in the reader's words; part of the scoring prompt. */
+        /** Why the stance, in the reader's words; part of the scoring prompt. Only a stance that is not `normal` has one. */
         stanceNote: text('stance_note'),
         /** An inactive source is no longer fetched; its items stay. */
         active: integer('active', { mode: 'boolean' }).notNull().default(true),
@@ -113,7 +135,6 @@ export const source = sqliteTable(
         /**
          * When the feed last answered, with a new copy or word that it had not changed, as `2001-06-15T12:34:56.789Z`.
          * Null until it has. A run says it of each feed that fails, which tells a bad day from a feed that is gone.
-         * Added by ALTER TABLE, which cannot add a table's check, so its format is not checked.
          */
         feedCollectedAt: text('feed_collected_at'),
         ...timestamps,
@@ -123,9 +144,17 @@ export const source = sqliteTable(
         check('source_name_check', sql.raw(filledSql('name'))),
         check('source_feed_url_check', sql.raw(`feed_url GLOB 'http://?*' OR feed_url GLOB 'https://?*'`)),
         check('source_kind_check', sql.raw(`kind IN (${sqlList(SOURCE_KIND.options)})`)),
+        check('source_cadence_check', sql.raw(`cadence IN (${sqlList(SOURCE_CADENCE.options)})`)),
         check('source_stance_check', sql.raw(`stance IN (${sqlList(SOURCE_STANCE.options)})`)),
         check('source_stance_note_check', sql.raw(filledOrNullSql('stance_note'))),
+        check('source_stance_note_needs_stance', sql.raw(`stance_note IS NULL OR stance <> 'normal'`)),
         check('source_active_check', sql.raw('active IN (0, 1)')),
+        check('source_feed_etag_check', sql.raw(filledOrNullSql('feed_etag'))),
+        check('source_feed_last_modified_check', sql.raw(filledOrNullSql('feed_last_modified'))),
+        check('source_feed_parser_check', sql.raw(`feed_parser IS NULL OR (${wholeSql('feed_parser', 0)})`)),
+        check('source_feed_collected_at_format', sql.raw(timestampOrNullSql('feed_collected_at'))),
+        // The copy's validators and parser are stored in the same write that says the feed answered.
+        check('source_feed_parser_needs_collected', sql.raw('feed_parser IS NULL OR feed_collected_at IS NOT NULL')),
         ...timestampChecks('source'),
     ],
 );
@@ -220,7 +249,7 @@ export const score = sqliteTable(
         category: text('category').notNull(),
         /** The subject area, which the layout uses to keep a mix. Also the prompt's list. */
         topic: text('topic').notNull(),
-        /** One line on what the piece offers, shown under the title. */
+        /** One line on what the piece offers, shown under the title. Empty when the scorer gave none. */
         reason: text('reason').notNull(),
         /** The model that scored it, as the API names it. */
         model: text('model').notNull(),
@@ -313,6 +342,7 @@ export const interest = sqliteTable(
         check('interest_fed_by_check', sql.raw(`fed_by IN (${sqlList(INTEREST_FED_BY.options)})`)),
         check('interest_wants_check', sql.raw(`wants IN (${sqlList(INTEREST_WANTS.options)})`)),
         check('interest_note_check', sql.raw(filledOrNullSql('note'))),
+        positionCheck('interest'),
         ...timestampChecks('interest'),
     ],
 );
@@ -330,6 +360,7 @@ export const exclusion = sqliteTable(
     () => [
         check('exclusion_name_check', sql.raw(filledSql('name'))),
         check('exclusion_description_check', sql.raw(filledSql('description'))),
+        positionCheck('exclusion'),
         ...timestampChecks('exclusion'),
     ],
 );
@@ -343,7 +374,11 @@ export const styleRule = sqliteTable(
         position,
         ...timestamps,
     },
-    () => [check('style_rule_body_check', sql.raw(filledSql('body'))), ...timestampChecks('style_rule')],
+    () => [
+        check('style_rule_body_check', sql.raw(filledSql('body'))),
+        positionCheck('style_rule'),
+        ...timestampChecks('style_rule'),
+    ],
 );
 
 /**
@@ -366,14 +401,10 @@ export const example = sqliteTable(
         check('example_title_check', sql.raw(filledSql('title'))),
         check('example_verdict_check', sql.raw(`verdict IN (${sqlList(EXAMPLE_VERDICT.options)})`)),
         check('example_note_check', sql.raw(filledOrNullSql('note'))),
+        positionCheck('example'),
         ...timestampChecks('example'),
     ],
 );
-
-/** `column` is null or a timestamp in the format the defaults write. */
-function timestampOrNullSql(column: string): string {
-    return `${column} IS NULL OR ${timestampSql(column)}`;
-}
 
 /**
  * Who may log in. The name is what the session cookie carries. No row is in a migration: api/scripts/invite.ts adds
@@ -411,8 +442,13 @@ export const passkey = sqliteTable(
     () => [
         check('passkey_credential_id_check', sql.raw(`credential_id <> ''`)),
         check('passkey_public_key_check', sql.raw(`public_key <> ''`)),
-        check('passkey_counter_check', sql.raw(`counter >= 0`)),
+        check('passkey_counter_check', sql.raw(wholeSql('counter', 0))),
+        check(
+            'passkey_transports_check',
+            sql.raw(`transports IS NULL OR (json_valid(transports) AND json_type(transports) = 'array')`),
+        ),
         check('passkey_last_used_at_format', sql.raw(timestampOrNullSql('last_used_at'))),
+        check('passkey_used_after_created', sql.raw('last_used_at IS NULL OR last_used_at >= created_at')),
         ...timestampChecks('passkey'),
     ],
 );
@@ -437,6 +473,7 @@ export const invite = sqliteTable(
         check('invite_token_hash_format', sql.raw(`length(token_hash) = 64 AND token_hash NOT GLOB '*[^0-9a-f]*'`)),
         check('invite_expires_at_format', sql.raw(timestampSql('expires_at'))),
         check('invite_used_at_format', sql.raw(timestampOrNullSql('used_at'))),
+        check('invite_used_after_created', sql.raw('used_at IS NULL OR used_at >= created_at')),
         ...timestampChecks('invite'),
     ],
 );
@@ -455,6 +492,7 @@ export const spentChallenge = sqliteTable(
     (table) => [
         // Each login clears the expired ones, reading only what it deletes.
         index('spent_challenge_expires_at').on(table.expiresAt),
+        check('spent_challenge_challenge_check', sql.raw(filledSql('challenge'))),
         check('spent_challenge_expires_at_format', sql.raw(timestampSql('expires_at'))),
         ...timestampChecks('spent_challenge'),
     ],
@@ -495,7 +533,11 @@ export const run = sqliteTable(
         check('run_instance_id_check', sql.raw(filledSql('instance_id'))),
         check('run_started_by_check', sql.raw(`started_by IN (${sqlList(RUN_STARTER.options)})`)),
         check('run_cron_check', sql.raw(filledOrNullSql('cron'))),
-        check('run_finished_at_format', sql.raw(`finished_at IS NULL OR ${timestampSql('finished_at')}`)),
+        // Only the schedule has a cron expression, and every scheduled run has the one that fired it.
+        check('run_cron_is_the_schedules', sql.raw(`(cron IS NOT NULL) = (started_by = 'schedule')`)),
+        check('run_finished_at_format', sql.raw(timestampOrNullSql('finished_at'))),
+        // A run says what it did and why it stopped only as it ends.
+        check('run_ending_needs_finished', sql.raw('finished_at IS NOT NULL OR (summary IS NULL AND error IS NULL)')),
         check(
             'run_summary_check',
             sql.raw(`summary IS NULL OR (json_valid(summary) AND json_type(summary) = 'object')`),

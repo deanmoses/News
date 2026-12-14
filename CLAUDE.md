@@ -115,6 +115,18 @@ Several Claude sessions work at once, each in its own worktree under `.claude/wo
 edit a migration; lint fails when migrations and schema disagree. Migrations only add: a removal says why
 on a `-- non-additive: <reason>` line.
 
+Every rule about a single row is a check constraint, tested in `api/test/db/constraints.test.ts`. SQLite
+cannot add a check to a table that exists, so drizzle-kit rebuilds the table: copy the rows to a new one,
+drop the old, rename the new. D1 always enforces foreign keys, which makes that rebuild wrong for a table
+others point at, and lint refuses it:
+
+- **`item` and `story` cannot be rebuilt.** Dropping either deletes every score, item state and story
+  membership with it. Give a new column its rule in the code that writes it, and say so in its comment.
+- **`source`, `user` and `preferences_version`** can be, with the one hand edit a migration may have: put
+  `PRAGMA defer_foreign_keys = on` first, and in place of the rename, copy the rows aside, drop the table,
+  create it under its own name and insert the rows back. The migration ending `_violet_impossible_man.sql` is the
+  pattern. Try it on a local database with rows in every table first.
+
 No personal row is in a migration. `api/scripts/seed.ts` loads `private/feeds.json` and
 `private/preferences.json`; run it again after editing either. `api/feeds.example.json` and
 `api/preferences.example.json` show the formats. Preferences are rows (interest, exclusion, style rule, example), each change recorded as a
