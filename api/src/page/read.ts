@@ -68,8 +68,8 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
 }
 
 /**
- * What scored too low to show and the reader has not closed, grouped by the reason it was left out, the commonest
- * reason first. A duplicate links to the item that covers its story better, when that item is still among those read,
+ * What scored too low to show and the reader has not closed, grouped by the reason it was left out: "Lower ranked"
+ * first, "Other" last, and the commonest reason first between them. A duplicate links to the item that covers its story better, when that item is still among those read,
  * closed or not.
  */
 function leftOut(
@@ -109,8 +109,21 @@ function leftOut(
             }),
         }))
         .toSorted(
-            (first, second) => second.items.length - first.items.length || first.reason.localeCompare(second.reason),
+            (first, second) =>
+                placeOf(first.reason) - placeOf(second.reason) ||
+                second.items.length - first.items.length ||
+                first.reason.localeCompare(second.reason),
         );
+}
+
+/** Where a left-out reason goes when it does not go among the rest: "Lower ranked" first, "Other" last. */
+const PLACES = new Map([
+    ['Lower ranked', -1],
+    ['Other', 1],
+]);
+
+function placeOf(reason: string): number {
+    return PLACES.get(reason) ?? 0;
 }
 
 /** Records that the reader has read these items, or won't, replacing what was recorded before. Unknown ids are ignored. */
