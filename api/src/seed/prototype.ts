@@ -2,12 +2,12 @@ import * as valibot from 'valibot';
 import { insert, literal } from './sql.ts';
 
 // A one-time load of what the Python prototype had collected and scored, so the real version starts with that backlog
-// instead of paying to fetch and score it again. The files are the prototype's own outputs in prototype/, which git
-// ignores. Every statement leaves an existing row alone, so running it twice changes nothing.
+// instead of paying to fetch and score it again. The files are the prototype's own outputs, kept in private/prototype/, which
+// git ignores. Every statement leaves an existing row alone, so running it twice changes nothing.
 
 const HTTP_URL = valibot.pipe(valibot.string(), valibot.regex(/^https?:\/\/./v));
 
-/** `prototype/items.json`. */
+/** `items.json`. */
 const ITEMS_FILE = valibot.array(
     valibot.object({
         id: valibot.pipe(valibot.string(), valibot.regex(/^[0-9a-f]{10}$/v)),
@@ -23,7 +23,7 @@ const ITEMS_FILE = valibot.array(
     }),
 );
 
-/** `prototype/auto_scores.json`, keyed by item id. */
+/** `auto_scores.json`, keyed by item id. */
 const SCORES_FILE = valibot.record(
     valibot.string(),
     valibot.object({
@@ -34,10 +34,10 @@ const SCORES_FILE = valibot.record(
     }),
 );
 
-/** `prototype/groups.json`. */
+/** `groups.json`. */
 const GROUPS_FILE = valibot.array(valibot.object({ story: valibot.string(), ids: valibot.array(valibot.string()) }));
 
-/** `prototype/icons.json`: a data URL per host, or nothing where the site had no icon. */
+/** `icons.json`: a data URL per host, or nothing where the site had no icon. */
 const ICONS_FILE = valibot.record(valibot.string(), valibot.nullable(valibot.string()));
 
 /** The prototype's four output files, as read from disk. */

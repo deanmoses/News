@@ -20,7 +20,6 @@
         "pipeline:local": "curl --fail-with-body --silent --show-error http://localhost:8787/cdn-cgi/local/scheduled",
         "invite": "node scripts/invite.ts",
         "score:compare": "node scripts/compare-scores.ts",
-        "feeds:compare": "node scripts/compare-feeds.ts",
         "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test"
     },
     "dependencies": {
