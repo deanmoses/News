@@ -94,20 +94,23 @@
         align-items: center;
         justify-content: space-between;
         margin-bottom: 28px;
-        padding: 7px 2px;
+        padding: 3px 2px;
         color: var(--mut);
     }
 
     .logo {
         display: block;
-        width: 30px;
-        height: 30px;
+        width: 40px;
+        height: 40px;
     }
 
+    /* Large enough to hit with a thumb, which the M alone is not. */
     a {
         display: flex;
         gap: 8px;
         align-items: center;
+        min-width: 44px;
+        min-height: 44px;
     }
 
     .warning {
