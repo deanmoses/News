@@ -17,6 +17,10 @@
         run: RunHealth | null;
         /** Whether the search is showing in place of the tabs' items. Choosing a tab leaves it. */
         searching: boolean;
+        /** Called with the tab the reader chose. */
+        ontab: (tab: SourceKind) => void;
+        /** Called when the reader presses the search button, which opens the search or leaves it. */
+        onsearch: () => void;
     }
 
     const TABS = [
@@ -24,7 +28,7 @@
         { tab: 'watch', label: 'Videos' },
         { tab: 'listen', label: 'Podcasts' },
     ] as const;
-    let { tab = $bindable(), run, searching = $bindable() }: Props = $props();
+    let { tab, run, searching, ontab, onsearch }: Props = $props();
     let isUnwell = $derived(run !== null && run.health !== 'good');
 </script>
 
@@ -47,8 +51,7 @@
                     aria-label={choice.label}
                     aria-selected={!searching && tab === choice.tab}
                     onclick={() => {
-                        tab = choice.tab;
-                        searching = false;
+                        ontab(choice.tab);
                     }}
                     role="tab"
                     title={choice.label}
@@ -62,9 +65,7 @@
             class="search"
             aria-label="Search"
             aria-pressed={searching}
-            onclick={() => {
-                searching = !searching;
-            }}
+            onclick={onsearch}
             title="Search"
             type="button"
         >

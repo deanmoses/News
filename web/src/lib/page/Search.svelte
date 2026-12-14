@@ -8,7 +8,6 @@
 -->
 <script lang="ts">
     import type { ItemState } from '@news/shared';
-    import { onDestroy } from 'svelte';
     import { CLOSED, closedDays } from '#lib/page/closed.ts';
     import { closeUp } from '#lib/page/closeUp.ts';
     import ClosedDays from '#lib/page/ClosedDays.svelte';
@@ -20,21 +19,18 @@
     interface Props {
         /** What searches, holds what was found, and closes or restores an item of it. */
         reading: Reading;
+        /** Called with what the box holds each time the reader changes it. */
+        ontype: (query: string) => void;
         /** Called when the reader leaves the search, with Cancel or Escape. */
         onclose: () => void;
     }
 
-    let { reading, onclose }: Props = $props();
+    let { reading, ontype, onclose }: Props = $props();
     let found = $derived(reading.found);
     /** Whether anything shows in the sections under what is on the page. */
     let hasSections = $derived(
         found !== null && (found.leftOut.length > 0 || found.read.length > 0 || found.skipped.length > 0),
     );
-
-    // The next search starts with an empty box.
-    onDestroy(() => {
-        reading.seek('');
-    });
 </script>
 
 <div class="box">
@@ -50,7 +46,7 @@
         }}
         placeholder="Search everything"
         type="search"
-        bind:value={() => reading.query, reading.seek}
+        bind:value={() => reading.query, ontype}
         {@attach (node: HTMLInputElement) => {
             node.focus();
         }}
