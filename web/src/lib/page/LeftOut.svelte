@@ -25,7 +25,7 @@
             <ul>
                 {#each group.items as item (item.link)}
                     <li>
-                        <a href={item.link} rel="noopener noreferrer" target="_blank">{item.title}</a>
+                        <a href={item.link} target="_blank">{item.title}</a>
                         <span class="meta">{item.source} · {displayDate(item.publishedOn, THIS_YEAR)}</span>
                     </li>
                 {/each}
