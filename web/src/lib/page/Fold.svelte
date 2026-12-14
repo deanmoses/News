@@ -8,14 +8,12 @@
 
     interface Props {
         label: string;
-        /** How many items it holds, said after its label. Absent for a section that does not count. */
-        count?: number | undefined;
         /** Called each time it is opened. */
         onopen?: (() => void) | undefined;
         children: Snippet;
     }
 
-    let { label, count, onopen, children }: Props = $props();
+    let { label, onopen, children }: Props = $props();
 </script>
 
 <details
@@ -25,10 +23,7 @@
         }
     }}
 >
-    <summary>
-        {label}
-        {#if count !== undefined}<span>({count})</span>{/if}
-    </summary>
+    <summary>{label}</summary>
     {@render children()}
 </details>
 
@@ -44,11 +39,5 @@
     summary {
         font-weight: 600;
         cursor: pointer;
-    }
-
-    span {
-        color: var(--mut);
-        font-weight: 400;
-        font-size: var(--fs-meta);
     }
 </style>

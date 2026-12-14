@@ -18,10 +18,9 @@
     }
 
     let { groups, onclear }: Props = $props();
-    let total = $derived(groups.reduce((sum, group) => sum + group.items.length, 0));
 </script>
 
-<Fold count={total} label="Left out">
+<Fold label="Left out">
     {#each groups as group (group.reason)}
         <details>
             <summary>{group.reason} <span class="meta">({group.items.length})</span></summary>
