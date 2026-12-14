@@ -18,9 +18,11 @@
         "db:import-prototype:local": "node scripts/import-prototype.ts --local",
         "db:import-prototype": "node scripts/import-prototype.ts --remote",
         "invite": "node scripts/invite.ts",
+        "score:compare": "node scripts/compare-scores.ts",
         "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test"
     },
     "dependencies": {
+        "@anthropic-ai/sdk": "^1.20.0",
         "@news/shared": "*",
         "@simplewebauthn/server": "^14.2.0",
         "drizzle-orm": "^0.45.4",
