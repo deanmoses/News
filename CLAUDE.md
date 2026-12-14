@@ -77,7 +77,8 @@ origin, so the hostname is settled before one is registered.
    prototype's output on the same items before trusting it.
 5. **API and login.**
 6. **The page,** matching the prototype's behaviour described below.
-7. **Deploy,** with the daily schedule running.
+7. **Deploy,** with the daily schedule running. The Worker has been deployed since 2026-12-13, answering
+   only a health check; see Deploying below. The schedule comes with the pipeline.
 8. Moses uses it for a week or two. Then ask him whether `prototype/` can go.
 
 ## Commands and tooling
@@ -93,6 +94,7 @@ npm test                             # every workspace's tests
 npm run dev --workspace api          # the Worker and the built app on localhost:8787
 npm run dev --workspace web          # the app with hot reload on localhost:5173
 npm run types --workspace api        # regenerate the Worker's binding types
+npm run deploy --workspace api       # build the app, migrate the deployed database, deploy the Worker
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
 npm run db:seed:local --workspace api              # load sources and preferences from private/
 npm run db:import-prototype:local --workspace api  # load the prototype's items and scores, after the seed
@@ -149,8 +151,22 @@ No personal row is ever in a migration. Two scripts load them, each taking `--lo
 - `api/scripts/import-prototype.ts` loads the prototype's items, scores, stories and icons, once, after the
   seed. It leaves existing rows alone.
 
-`wrangler dev` applies migrations to the local database on start. The `database_id` in `wrangler.jsonc` is a
-placeholder until the first deploy creates the real database.
+`wrangler dev` applies migrations to the local database on start.
+
+## Deploying
+
+`npm run deploy --workspace api`, from a Mac where `wrangler login` allowed the "deanmoses.com" account, is
+the only way to production today; nothing deploys on merge. It builds the web app, applies new migrations
+to the deployed database, then deploys the Worker, which makes the hostname's DNS record and certificate.
+
+- `scripts/cloudflare-setup.sh` makes what a deploy does not: so far the D1 database. It is idempotent;
+  add a step there, not in the dashboard.
+- `api/wrangler.jsonc` names the account, so a Wrangler command cannot reach the gallery's.
+- The Worker has no `workers.dev` address and no preview URLs, so `news.deanmoses.com` is its only origin.
+- The zone does not redirect plain HTTP, and Wrangler's login cannot change zone settings. Until that is
+  settled, the Worker must not serve anything private over HTTP.
+- The deployed database has the schema but no rows yet: run the seed and the prototype import with
+  `--remote` once login protects the routes that read them.
 
 ## Data model
 
