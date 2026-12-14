@@ -9,37 +9,34 @@
     import type { ClosedItem } from '@news/shared';
     import { goto } from '$app/navigation';
     import { untrack } from 'svelte';
-    import { errorText } from '#lib/auth/api.ts';
+    import { errorText } from '#lib/http.ts';
     import { displayDate } from '#lib/dates.ts';
     import { loadClosed } from '#lib/page/api.ts';
     import { closedDays } from '#lib/page/closed.ts';
+    import Fold from '#lib/page/Fold.svelte';
     import Line from '#lib/page/Line.svelte';
 
     interface Props {
         /** What was closed since the page loaded, the latest first. */
         recent: ClosedItem[];
-        /** The page as last fetched: when it is fetched again, so is this list, if it has been opened. */
-        fetched: unknown;
+        /** How many times the page has been fetched again: when it is, so is this list, if it has been opened. */
+        fetches: number;
         /** Puts an item back on the page, answering whether it did. */
         onputback: (item: ClosedItem) => Promise<boolean>;
     }
 
-    const THIS_YEAR = new Date().getFullYear();
-
-    let { recent, fetched, onputback }: Props = $props();
+    let { recent, fetches, onputback }: Props = $props();
     /** What the server answered; null until the list is first opened. */
     let loaded = $state<ClosedItem[] | null>(null);
     /** What to ask for to get the items closed before those loaded; null when there are none. */
     let next = $state<string | null>(null);
     let loading = $state(false);
     let problem = $state<string | null>(null);
-    /** How many times putting an item back has failed. Its row has slid away by then, so the rows are drawn again. */
-    let failures = $state(0);
     let days = $derived(closedDays(recent, loaded ?? []));
 
-    // Runs again whenever the page is fetched again, which is what reading `fetched` is for.
+    // Runs again whenever the page is fetched again, which is what reading `fetches` is for.
     $effect(() => {
-        if (fetched !== undefined && untrack(() => loaded !== null)) {
+        if (fetches > 0 && untrack(() => loaded !== null)) {
             void load(null);
         }
     });
@@ -63,33 +60,32 @@
         }
     }
 
-    async function putBack(item: ClosedItem): Promise<void> {
-        if (await onputback(item)) {
+    async function putBack(item: ClosedItem): Promise<boolean> {
+        const isBack = await onputback(item);
+        if (isBack) {
             loaded = (loaded ?? []).filter((other) => other.id !== item.id);
-        } else {
-            failures += 1;
         }
+        return isBack;
     }
 </script>
 
-<details
-    class="all"
-    ontoggle={(event) => {
-        if (event.currentTarget.open && loaded === null && !loading) {
+<Fold
+    label="Closed"
+    onopen={() => {
+        if (loaded === null && !loading) {
             void load(null);
         }
     }}
 >
-    <summary>Closed</summary>
     {#each days as { day, items } (day)}
-        <h3>{displayDate(day, THIS_YEAR)}</h3>
+        <h3>{displayDate(day)}</h3>
         <ul>
-            {#each items as item (`${item.id} ${String(failures)}`)}
+            {#each items as item (item.id)}
                 <Line
                     does="back"
                     link={item.link}
                     mark={item.state}
-                    onswipe={() => void putBack(item)}
+                    onswipe={async () => putBack(item)}
                     publishedOn={item.publishedOn}
                     source={item.source}
                     title={item.title}
@@ -108,37 +104,15 @@
         {@const before = next}
         <button class="more" disabled={loading} onclick={() => void load(before)} type="button">More</button>
     {/if}
-</details>
+</Fold>
 
 <style>
-    .all {
-        padding: 8px 0;
-        border-bottom: 1px solid var(--line);
-
-        /* An item slid aside by a swipe must not widen the page. */
-        overflow-x: clip;
-    }
-
     /* A day's heading is quiet, so that the eye runs down the headlines. */
     h3 {
         margin: 14px 8px 2px;
         color: var(--mut);
         font-weight: 400;
         font-size: 12px;
-    }
-
-    summary {
-        cursor: pointer;
-    }
-
-    .all > summary {
-        font-weight: 600;
-    }
-
-    ul {
-        margin: 0;
-        padding-left: 0;
-        list-style: none;
     }
 
     p {

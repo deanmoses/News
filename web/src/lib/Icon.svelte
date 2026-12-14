@@ -1,0 +1,60 @@
+<!--
+  @component
+
+  One of the app's line-drawn icons, in the colour of the text around it. It says nothing to a screen reader: what it
+  stands for is its button's or its row's to say.
+-->
+<script lang="ts">
+    interface Props {
+        name: 'read' | 'watch' | 'listen' | 'search' | 'good' | 'running' | 'failed' | 'warning';
+        /** Its width and height, in pixels. */
+        size?: number;
+    }
+
+    let { name, size = 20 }: Props = $props();
+</script>
+
+<svg style:width="{size}px" style:height="{size}px" aria-hidden="true" viewBox="0 0 24 24">
+    {#if name === 'read'}
+        <path d="M5 6h14M5 10h14M5 14h14M5 18h9" />
+    {:else if name === 'watch'}
+        <rect height="13" rx="4" width="19" x="2.5" y="5.5" />
+        <path class="fill" d="M10 9.2v5.6l5-2.8z" />
+    {:else if name === 'listen'}
+        <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+        <rect height="6.5" rx="1.8" width="4.5" x="3" y="14" />
+        <rect height="6.5" rx="1.8" width="4.5" x="16.5" y="14" />
+    {:else if name === 'search'}
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="m15.5 15.5 5 5" />
+    {:else if name === 'good'}
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="m7.5 12.5 3 3 6-6.5" />
+    {:else if name === 'running'}
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M12 7v5l3 2" />
+    {:else if name === 'failed'}
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="m8.5 8.5 7 7m0-7-7 7" />
+    {:else}
+        <path d="M12 3.5 2.5 20h19z" />
+        <path d="M12 10v4.5M12 17.4v.1" />
+    {/if}
+</svg>
+
+<style>
+    svg {
+        display: block;
+        flex: none;
+        fill: none;
+        stroke: currentcolor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.7;
+    }
+
+    .fill {
+        fill: currentcolor;
+        stroke-width: 1;
+    }
+</style>

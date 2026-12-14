@@ -11,10 +11,10 @@ export interface ClosedDay {
 /** What the closed list shows of an item, which one on the page and one left out both have. */
 export type Closable = Pick<PageItem, 'id' | 'ids' | 'link' | 'title' | 'source' | 'publishedOn'>;
 
-/** An item just closed on the page, as the closed list shows it before the server has answered it. */
-export function justClosed(item: Closable, state: ItemState, now: Date): ClosedItem {
+/** An item closed on the page just now, as the closed list shows it before the server has answered it. */
+export function justClosed(item: Closable, state: ItemState): ClosedItem {
     const { id, ids, link, title, source, publishedOn } = item;
-    return { id, ids, link, title, source, publishedOn, state, closedAt: now.toISOString() };
+    return { id, ids, link, title, source, publishedOn, state, closedAt: new Date().toISOString() };
 }
 
 /**

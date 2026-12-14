@@ -2,28 +2,29 @@
   @component
 
   One item on the page, in one of three shapes: a card with a large image, a row with a thumbnail, or a line in the
-  compact list, which Line.svelte draws. Swiping it, or its ✓ and ✕ buttons, clears it; a click anywhere on it opens the article.
+  compact list, which Line.svelte draws. Swiping it, or its ✓ and ✕ buttons, clears it; a click anywhere on it opens the
+  article. Swipe.svelte does both.
 -->
 <script lang="ts">
     import type { ItemState, PageItem } from '@news/shared';
     import { displayDate } from '#lib/dates.ts';
     import Line from './Line.svelte';
-    import { swipe } from './swipe.ts';
+    import Swipe from './Swipe.svelte';
 
     interface Props {
         item: PageItem;
         shape: 'card' | 'row' | 'line';
-        /** Called once the item has slid away, with what the reader meant. */
-        onclear: (state: ItemState) => void;
+        /** Called once the item has slid away, with what the reader meant. It answers whether the item was cleared. */
+        onclear: (state: ItemState) => Promise<boolean>;
     }
 
     /** What marks a version of the story that is not an article. */
-    const MARKS = { read: '', watch: '▶ ', listen: '🎧 ' } as const;
+    const KIND_MARKS = { read: '', watch: '▶ ', listen: '🎧 ' } as const;
 
     let { item, shape, onclear }: Props = $props();
     /** Whether the image failed to load, as it does from a site that refuses requests from other pages. */
     let broken = $state(false);
-    let date = $derived(displayDate(item.publishedOn, new Date().getFullYear()));
+    let date = $derived(displayDate(item.publishedOn));
 
     function onImageError(): void {
         broken = true;
@@ -55,7 +56,7 @@
             {#each item.also as version, index (version.link)}
                 {#if index > 0}<span class="dot">·</span>{/if}
                 <a href={version.link} target="_blank">
-                    {MARKS[version.tab]}{version.source}
+                    {KIND_MARKS[version.tab]}{version.source}
                 </a>
             {/each}
         </p>
@@ -67,16 +68,8 @@
     {#if item.why !== ''}<p class="why">{item.why}</p>{/if}
 {/snippet}
 
-{#snippet actions()}
-    <div class="actions">
-        <button aria-label="I've read it" data-clear="read" title="I've read it" type="button">✓</button>
-        <button aria-label="Won't read" data-clear="skipped" title="Won't read" type="button">✕</button>
-    </div>
-    <div class="swipe" data-swipe="read"></div>
-{/snippet}
-
 {#if shape === 'card'}
-    <div class="item card" {@attach swipe(item.link, onclear)}>
+    <div class="card">
         {@render picture()}
         <div class="pad">
             {@render meta()}
@@ -84,11 +77,11 @@
             {@render also()}
             <p>{item.summary}</p>
             {@render why()}
-            {@render actions()}
         </div>
+        <Swipe does="clear" link={item.link} onswipe={onclear} {shape} />
     </div>
 {:else if shape === 'row'}
-    <div class="item row" class:square={item.tab === 'listen'} {@attach swipe(item.link, onclear)}>
+    <div class="row" class:square={item.tab === 'listen'}>
         {@render picture()}
         <div>
             {@render meta()}
@@ -96,7 +89,7 @@
             {@render also()}
             {@render why()}
         </div>
-        {@render actions()}
+        <Swipe does="clear" link={item.link} onswipe={onclear} {shape} />
     </div>
 {:else}
     <Line
@@ -115,15 +108,6 @@
 {/if}
 
 <style>
-    .item {
-        position: relative;
-        cursor: pointer;
-        user-select: none;
-
-        /* Vertical scrolling stays the browser's; a sideways drag is the swipe. */
-        touch-action: pan-y;
-    }
-
     .card {
         display: flex;
         flex-direction: column;
@@ -244,83 +228,5 @@
 
     .under .also {
         margin: 2px 0;
-    }
-
-    /* What a swipe shows over the item: the colour and words of what letting go would mean. */
-    .swipe {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: inherit;
-        background: var(--ok);
-        color: #ffffff;
-        font-weight: 600;
-        font-size: 22px;
-        line-height: 1;
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    .swipe:global([data-swipe='skipped']) {
-        background: var(--no);
-    }
-
-    /* The ✓ and ✕ buttons float at the right edge without taking layout space. Their backdrop lets clicks through, so
-       a link beneath it still works. */
-    .actions {
-        position: absolute;
-        inset: 0 0 0 auto;
-        display: none;
-        gap: 10px;
-        align-items: center;
-        padding: 0 14px 0 56px;
-        border-radius: inherit;
-        background: linear-gradient(to right, transparent, var(--bg) 44px);
-        pointer-events: none;
-    }
-
-    .card .actions {
-        top: auto;
-        padding: 12px 14px 12px 56px;
-        background: linear-gradient(to right, transparent, var(--card) 44px);
-    }
-
-    .actions button {
-        width: 52px;
-        height: 52px;
-        border: 1.5px solid var(--tint);
-        border-radius: 50%;
-        background: var(--card);
-        color: var(--tint);
-        font-size: 24px;
-        line-height: 1;
-        cursor: pointer;
-        pointer-events: auto;
-    }
-
-    .actions button:hover {
-        background: var(--tint);
-        color: #ffffff;
-    }
-
-    [data-clear='read'] {
-        --tint: var(--ok);
-    }
-
-    [data-clear='skipped'] {
-        --tint: var(--no);
-    }
-
-    @media (hover: hover) {
-        .item:hover .actions {
-            display: flex;
-        }
-    }
-
-    /* Once the item is being swiped the buttons are in the way of what the swipe shows. */
-    .item:global([data-swiping]) .actions {
-        display: none;
     }
 </style>
