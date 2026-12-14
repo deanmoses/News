@@ -1,0 +1,347 @@
+import {
+    EXAMPLE_VERDICT,
+    INTEREST_FED_BY,
+    INTEREST_STRENGTH,
+    INTEREST_WANTS,
+    ITEM_STATE,
+    SOURCE_KIND,
+    SOURCE_STANCE,
+} from '@news/shared';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+// Every rule about a single row is a constraint here, so that no code path can write a row the rules forbid. A check
+// whose expression comes out NULL passes, so every rule below says what it needs to be non-null.
+//
+// The reader's preferences are rows, not a document: `interest`, `exclusion`, `style_rule` and `example`, plus each
+// source's stance. The scoring prompt is assembled from them, and `preferences_version` records each state they have
+// been in. The rows themselves are personal and are never in a migration; api/scripts/seed.ts loads them.
+
+function sqlList(values: readonly string[]): string {
+    return values.map((value) => `'${value}'`).join(', ');
+}
+
+/** SQLite's clock in the format `created_at` and `updated_at` hold: `2001-06-15T12:34:56.789Z`. */
+export const NOW = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
+
+/**
+ * `column` is a timestamp in the one format the defaults write. SQLite reads the text as a date and writes it out again
+ * in that format, so only a real date spelled exactly that way comes back unchanged; `IS` rather than `=` so that text
+ * SQLite cannot read as a date, which comes back as null, fails.
+ */
+function timestampSql(column: string): string {
+    return `strftime('%Y-%m-%dT%H:%M:%fZ', ${column}) IS ${column}`;
+}
+
+/** `column` is a calendar day spelled `2001-06-15`, or, when `nullable`, null. */
+function daySql(column: string, { nullable = false } = {}): string {
+    return `${nullable ? `${column} IS NULL OR ` : ''}date(${column}) IS ${column}`;
+}
+
+/** `column` is text with something in it once spaces, tabs and line breaks are trimmed. */
+function filledSql(column: string): string {
+    return `trim(${column}, char(32, 9, 10, 13)) <> ''`;
+}
+
+/** `column` is null or text with something in it. */
+function filledOrNullSql(column: string): string {
+    return `${column} IS NULL OR ${filledSql(column)}`;
+}
+
+/**
+ * When each row was made and last changed, both from SQLite's clock. Drizzle's update builder sets `updated_at` on its
+ * own; an upsert sets it in its conflict clause.
+ */
+const timestamps = {
+    createdAt: text('created_at').notNull().default(NOW),
+    updatedAt: text('updated_at')
+        .notNull()
+        .default(NOW)
+        .$onUpdate(() => NOW),
+};
+
+/** The constraints every table's timestamps meet, named after the table since a check's name is per database. */
+function timestampChecks(table: string): ReturnType<typeof check>[] {
+    return [
+        check(`${table}_created_at_format`, sql.raw(timestampSql('created_at'))),
+        check(`${table}_updated_at_format`, sql.raw(timestampSql('updated_at'))),
+        check(`${table}_updated_after_created`, sql.raw('updated_at >= created_at')),
+    ];
+}
+
+/** Where a preference row sits among its table's rows when the prompt lists them; earlier ranks higher. */
+const position = integer('position').notNull();
+
+/** A feed the pipeline collects from. */
+export const source = sqliteTable(
+    'source',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        /**
+         * The name shown beside each item. Several feeds can share one, as the sections of one magazine do; the page
+         * treats them as one source. The feed is what identifies the row.
+         */
+        name: text('name').notNull(),
+        feedUrl: text('feed_url').notNull().unique(),
+        kind: text('kind', { enum: SOURCE_KIND.options }).notNull(),
+        stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
+        /** Why the stance, in the reader's words; part of the scoring prompt. */
+        stanceNote: text('stance_note'),
+        /** An inactive source is no longer fetched; its items stay. */
+        active: integer('active', { mode: 'boolean' }).notNull().default(true),
+        ...timestamps,
+    },
+    (table) => [
+        index('source_name').on(table.name),
+        check('source_name_check', sql.raw(filledSql('name'))),
+        check('source_feed_url_check', sql.raw(`feed_url GLOB 'http://?*' OR feed_url GLOB 'https://?*'`)),
+        check('source_kind_check', sql.raw(`kind IN (${sqlList(SOURCE_KIND.options)})`)),
+        check('source_stance_check', sql.raw(`stance IN (${sqlList(SOURCE_STANCE.options)})`)),
+        check('source_stance_note_check', sql.raw(filledOrNullSql('stance_note'))),
+        check('source_active_check', sql.raw('active IN (0, 1)')),
+        ...timestampChecks('source'),
+    ],
+);
+
+/**
+ * Each site's favicon as a data URL, fetched once so the page never waits on one. A null `data_url` records that the
+ * site was asked and had none, so it is not asked again.
+ */
+export const siteIcon = sqliteTable(
+    'site_icon',
+    {
+        /** The host of the item links the icon is for, as `URL.host` spells it. */
+        host: text('host').primaryKey(),
+        dataUrl: text('data_url'),
+        ...timestamps,
+    },
+    () => [
+        check('site_icon_host_check', sql.raw(`host <> '' AND host NOT GLOB '*[/ ]*'`)),
+        check('site_icon_data_url_check', sql.raw(`data_url IS NULL OR data_url GLOB 'data:image/?*'`)),
+        ...timestampChecks('site_icon'),
+    ],
+);
+
+/** One article, video or podcast episode. `created_at` is when the pipeline first saw it. */
+export const item = sqliteTable(
+    'item',
+    {
+        /** The first ten hex digits of the SHA-1 of `link`, as the prototype made them, so its scores carry over. */
+        id: text('id').primaryKey(),
+        sourceId: integer('source_id')
+            .notNull()
+            .references(() => source.id),
+        title: text('title').notNull(),
+        /** Where the item is read, watched or heard. For a podcast with no page of its own, the audio file. */
+        link: text('link').notNull().unique(),
+        /** Empty when the feed gave nothing worth showing. */
+        summary: text('summary').notNull().default(''),
+        /** The day the source published it. Shown on the page, never sorted by. */
+        publishedOn: text('published_on').notNull(),
+        imageUrl: text('image_url'),
+        /** Whether the article page has been asked for an image, which happens at most once. */
+        imageLookedUp: integer('image_looked_up', { mode: 'boolean' }).notNull().default(false),
+        ...timestamps,
+    },
+    (table) => [
+        index('item_source_id').on(table.sourceId),
+        check('item_id_format', sql.raw(`length(id) = 10 AND id NOT GLOB '*[^0-9a-f]*'`)),
+        check('item_title_check', sql.raw(filledSql('title'))),
+        check('item_link_check', sql.raw(`link GLOB 'http://?*' OR link GLOB 'https://?*'`)),
+        check('item_published_on_format', sql.raw(daySql('published_on'))),
+        check(
+            'item_image_url_check',
+            sql.raw(`image_url IS NULL OR image_url GLOB 'http://?*' OR image_url GLOB 'https://?*'`),
+        ),
+        check('item_image_looked_up_check', sql.raw('image_looked_up IN (0, 1)')),
+        ...timestampChecks('item'),
+    ],
+);
+
+/**
+ * Each state the preferences have been in. `snapshot` is the preference tables and source stances as JSON at that
+ * version, so a score can be traced to the preferences that produced it and a change can be undone.
+ */
+export const preferencesVersion = sqliteTable(
+    'preferences_version',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        /** What changed, in a line. */
+        note: text('note').notNull(),
+        snapshot: text('snapshot').notNull(),
+        ...timestamps,
+    },
+    () => [
+        check('preferences_version_note_check', sql.raw(filledSql('note'))),
+        check('preferences_version_snapshot_check', sql.raw(`json_valid(snapshot) AND json_type(snapshot) = 'object'`)),
+        ...timestampChecks('preferences_version'),
+    ],
+);
+
+/** The scorer's judgment of an item: one row per item, replaced when the item is rescored. */
+export const score = sqliteTable(
+    'score',
+    {
+        itemId: text('item_id')
+            .primaryKey()
+            .references(() => item.id, { onDelete: 'cascade' }),
+        /** 0 to 100; 50 or more is eligible for the page. */
+        score: integer('score').notNull(),
+        /** `keep`, or the reason the item is left out. The list belongs to the scoring prompt, so it is not checked. */
+        category: text('category').notNull(),
+        /** The subject area, which the layout uses to keep a mix. Also the prompt's list. */
+        topic: text('topic').notNull(),
+        /** One line on what the piece offers, shown under the title. */
+        reason: text('reason').notNull(),
+        /** The model that scored it, as the API names it. */
+        model: text('model').notNull(),
+        preferencesVersionId: integer('preferences_version_id')
+            .notNull()
+            .references(() => preferencesVersion.id),
+        ...timestamps,
+    },
+    () => [
+        check('score_score_range', sql.raw(`typeof(score) = 'integer' AND score BETWEEN 0 AND 100`)),
+        check('score_category_check', sql.raw(filledSql('category'))),
+        check('score_topic_check', sql.raw(filledSql('topic'))),
+        check('score_model_check', sql.raw(filledSql('model'))),
+        ...timestampChecks('score'),
+    ],
+);
+
+/** One event, announcement or discovery that several items cover. */
+export const story = sqliteTable(
+    'story',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        /** A short plain name for the story, from the grouping model. */
+        label: text('label').notNull(),
+        ...timestamps,
+    },
+    () => [check('story_label_check', sql.raw(filledSql('label'))), ...timestampChecks('story')],
+);
+
+/** Which story an item belongs to. An item is in at most one. */
+export const storyItem = sqliteTable(
+    'story_item',
+    {
+        itemId: text('item_id')
+            .primaryKey()
+            .references(() => item.id, { onDelete: 'cascade' }),
+        storyId: integer('story_id')
+            .notNull()
+            .references(() => story.id, { onDelete: 'cascade' }),
+        ...timestamps,
+    },
+    (table) => [index('story_item_story_id').on(table.storyId), ...timestampChecks('story_item')],
+);
+
+/** What the reader did with an item, kept here so every device agrees. No row means it is still on the page. */
+export const itemState = sqliteTable(
+    'item_state',
+    {
+        itemId: text('item_id')
+            .primaryKey()
+            .references(() => item.id, { onDelete: 'cascade' }),
+        state: text('state', { enum: ITEM_STATE.options }).notNull(),
+        ...timestamps,
+    },
+    () => [
+        check('item_state_state_check', sql.raw(`state IN (${sqlList(ITEM_STATE.options)})`)),
+        ...timestampChecks('item_state'),
+    ],
+);
+
+/** Something the reader wants to read about. Interests come and go, some within weeks. */
+export const interest = sqliteTable(
+    'interest',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        name: text('name').notNull().unique(),
+        /** The interest in the reader's own words, nuance included; the prompt carries it verbatim. */
+        description: text('description').notNull(),
+        strength: text('strength', { enum: INTEREST_STRENGTH.options }).notNull(),
+        position,
+        /** The last day the interest counts; null for one with no end. */
+        endsOn: text('ends_on'),
+        /** At most this many of its items on the page at once; null for no limit. */
+        pageCap: integer('page_cap'),
+        fedBy: text('fed_by', { enum: INTEREST_FED_BY.options }).notNull().default('feeds'),
+        wants: text('wants', { enum: INTEREST_WANTS.options }).notNull().default('trickle'),
+        /** Anything else worth keeping about the interest that is not for the scorer. */
+        note: text('note'),
+        ...timestamps,
+    },
+    () => [
+        check('interest_name_check', sql.raw(filledSql('name'))),
+        check('interest_description_check', sql.raw(filledSql('description'))),
+        check('interest_strength_check', sql.raw(`strength IN (${sqlList(INTEREST_STRENGTH.options)})`)),
+        check('interest_ends_on_format', sql.raw(daySql('ends_on', { nullable: true }))),
+        check(
+            'interest_page_cap_check',
+            sql.raw(`page_cap IS NULL OR (typeof(page_cap) = 'integer' AND page_cap > 0)`),
+        ),
+        check('interest_fed_by_check', sql.raw(`fed_by IN (${sqlList(INTEREST_FED_BY.options)})`)),
+        check('interest_wants_check', sql.raw(`wants IN (${sqlList(INTEREST_WANTS.options)})`)),
+        check('interest_note_check', sql.raw(filledOrNullSql('note'))),
+        ...timestampChecks('interest'),
+    ],
+);
+
+/** A kind of piece the reader does not want shown. */
+export const exclusion = sqliteTable(
+    'exclusion',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        name: text('name').notNull().unique(),
+        description: text('description').notNull(),
+        position,
+        ...timestamps,
+    },
+    () => [
+        check('exclusion_name_check', sql.raw(filledSql('name'))),
+        check('exclusion_description_check', sql.raw(filledSql('description'))),
+        ...timestampChecks('exclusion'),
+    ],
+);
+
+/** A rule about voice, tone or balance that is neither a subject wanted nor one left out. A handful of rows. */
+export const styleRule = sqliteTable(
+    'style_rule',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        body: text('body').notNull(),
+        position,
+        ...timestamps,
+    },
+    () => [check('style_rule_body_check', sql.raw(filledSql('body'))), ...timestampChecks('style_rule')],
+);
+
+/**
+ * A piece the reader liked or disliked, to show the scorer what is meant. `item_id` is set when the piece is one the
+ * pipeline collected; an example from before then has only its title.
+ */
+export const example = sqliteTable(
+    'example',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        title: text('title').notNull(),
+        itemId: text('item_id').references(() => item.id, { onDelete: 'set null' }),
+        verdict: text('verdict', { enum: EXAMPLE_VERDICT.options }).notNull(),
+        /** What about the piece earned the verdict. */
+        note: text('note'),
+        position,
+        ...timestamps,
+    },
+    () => [
+        check('example_title_check', sql.raw(filledSql('title'))),
+        check('example_verdict_check', sql.raw(`verdict IN (${sqlList(EXAMPLE_VERDICT.options)})`)),
+        check('example_note_check', sql.raw(filledOrNullSql('note'))),
+        ...timestampChecks('example'),
+    ],
+);
+
+export type NewSource = typeof source.$inferInsert;
+export type NewItem = typeof item.$inferInsert;
+export type NewItemState = typeof itemState.$inferInsert;
+export type NewInterest = typeof interest.$inferInsert;

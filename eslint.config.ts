@@ -194,8 +194,8 @@ const WEB_CODE: Forbidden = {
 
 export default defineConfig(
     includeIgnoreFile(path.resolve(import.meta.dirname, '.gitignore')),
-    // Generated: Wrangler's types and the lockfile.
-    { ignores: ['api/worker-configuration.d.ts', 'package-lock.json'] },
+    // Generated: Wrangler's types, drizzle-kit's migration snapshots and the lockfile.
+    { ignores: ['api/worker-configuration.d.ts', 'api/migrations/meta/', 'package-lock.json'] },
     {
         linterOptions: {
             reportUnusedDisableDirectives: 'error',
@@ -254,7 +254,7 @@ export default defineConfig(
 
     {
         name: 'node',
-        files: ['*.ts', 'scripts/**/*.ts', 'api/*.ts', 'web/*.ts', 'shared/*.ts'],
+        files: ['*.ts', 'scripts/**/*.ts', 'api/*.ts', 'api/scripts/**/*.ts', 'web/*.ts', 'shared/*.ts'],
         extends: asErrors(node.configs['flat/recommended']),
         languageOptions: { globals: globals.node },
     },
@@ -506,6 +506,14 @@ export default defineConfig(
         name: 'javascript',
         files: ['**/*.js', '**/*.mjs'],
         rules: { '@typescript-eslint/explicit-function-return-type': 'off' },
+    },
+    {
+        name: 'test setup',
+        files: ['api/test/setup.ts'],
+        rules: {
+            // Hooks here sit at the top level so that they run around every test in every file.
+            'vitest/require-top-level-describe': 'off',
+        },
     },
     {
         name: 'turned off',

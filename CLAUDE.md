@@ -44,7 +44,7 @@ These came out of testing with the reader and are settled.
 
 | Area           | Decision                                                                                                  |
 | -------------- | --------------------------------------------------------------------------------------------------------- |
-| Hosting        | One Cloudflare Worker at `news.tacocat.com`. Production only, no staging                                  |
+| Hosting        | One Cloudflare Worker at `news.deanmoses.com`, in its own Cloudflare account. Production only, no staging |
 | Web app        | SvelteKit 5 static single-page app, served by the Worker                                                  |
 | API            | Hono                                                                                                      |
 | Database       | D1 with Drizzle. No IndexedDB; the page loads from the API                                                |
@@ -61,16 +61,18 @@ project. Read its `CLAUDE.md` and `docs/` before setting anything up, especially
 `docs/Development.md` and `api/src/auth/`. Copy its approach; do not copy what this project doesn't
 need: staging, OpenTofu, R2, Queues, Containers, end-to-end tests, performance tooling.
 
-The `tacocat.com` zone is already on Cloudflare. The gallery declares its hostnames in `wrangler.jsonc` as
-`"routes": [{ "pattern": "...", "custom_domain": true }]`; do the same here. Settle the hostname before
-registering a passkey, since a passkey is bound to its origin.
+News runs in a Cloudflare account of its own, apart from the Tacocat account that holds the gallery, so the
+two share no Workers list, database, token, zone setting or bill, and removing this experiment never goes
+near the gallery. Moses decided this on 2026-12-13. The account holds the `deanmoses.com` zone; the domain
+stays registered at DreamHost with its nameservers pointed at Cloudflare. The gallery declares its hostnames in `wrangler.jsonc` as
+`"routes": [{ "pattern": "...", "custom_domain": true }]`; do the same here. A passkey is bound to its
+origin, so the hostname is settled before one is registered.
 
 ## Build order
 
 1. **Clean the git history.** Done 2026-12-13; see the section below.
 2. **Tooling.** Done 2026-12-13; see Commands and tooling below.
-3. **Schema and seed.** Tables below. Sources and preferences are loaded from `private/` by a script, not
-   from committed files.
+3. **Schema and seed.** Done 2026-12-13; see The database below.
 4. **Pipeline in TypeScript:** fetch, images, score, group. Unit-test it, and check it against the Python
    prototype's output on the same items before trusting it.
 5. **API and login.**
@@ -91,6 +93,9 @@ npm test                             # every workspace's tests
 npm run dev --workspace api          # the Worker and the built app on localhost:8787
 npm run dev --workspace web          # the app with hot reload on localhost:5173
 npm run types --workspace api        # regenerate the Worker's binding types
+npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
+npm run db:seed:local --workspace api              # load sources and preferences from private/
+npm run db:import-prototype:local --workspace api  # load the prototype's items and scores, after the seed
 ```
 
 The configs were derived from the gallery's on 2026-12-13 and keep its comments, which say why each rule is
@@ -111,8 +116,8 @@ every check to have something to check.
 
 Left out on purpose, compared with the gallery: the old-browser floor (see Browsers above), Playwright and browser-run component
 tests, OpenTofu and Dockerfile checks, and generated agent docs. To add when their
-subject arrives: the migration checks in the gallery's `scripts/lint.sh` (with the schema), the Worker's
-layer rules in its `eslint.config.ts` (with the layers), and a deploy workflow.
+subject arrives: the Worker's layer rules in its `eslint.config.ts` (with the layers), and a deploy
+workflow.
 
 ## Git history and private files
 
@@ -128,12 +133,33 @@ here on, which makes the no-personal-details rule a hard one.
 - `private/` also holds the original notes (`original-brief.md`) and the real preferences
   (`preferences.md`). Both are worth reading for context. Nothing in `private/` may be committed.
 
+## The database
+
+`api/src/db/schema.ts` is the source of truth, in Drizzle, and every rule about a single row is a check
+constraint there. `npm run db:generate --workspace api` writes the migration; never hand-write or edit one,
+and lint fails when the migrations and the schema disagree. Migrations only add: a removal says why on a
+`-- non-additive: <reason>` line.
+
+No personal row is ever in a migration. Two scripts load them, each taking `--local` or `--remote`:
+
+- `api/scripts/seed.ts` reads `private/feeds.json` and `private/preferences.json`. Run it again after editing
+  either: sources are matched by feed URL, the preference rows are replaced, and a new preferences version
+  is recorded. `api/preferences.example.json` shows the format. `private/preferences.md` is the prose the JSON
+  was converted from, kept for reference; it is no longer what loads.
+- `api/scripts/import-prototype.ts` loads the prototype's items, scores, stories and icons, once, after the
+  seed. It leaves existing rows alone.
+
+`wrangler dev` applies migrations to the local database on start. The `database_id` in `wrangler.jsonc` is a
+placeholder until the first deploy creates the real database.
+
 ## Data model
 
-Rough shape; refine it while building.
+As built, with what differs from the first sketch noted.
 
 - **source**: name, feed URL, kind (`read`, `watch`, `listen`), stance (normal, favourite, exempt) with a
-  note, active flag.
+  note, active flag. The feed URL identifies it; several feeds can share a name, as a magazine's sections
+  do, and the page should treat those as one source.
+- **site_icon**: a favicon per host as a data URL, or null where the site had none.
 - **item**: source, title, link, summary, published date, image URL, first-seen time. The id is a hash of
   the link.
 - **score**: item, score 0 to 100, category, topic, one-line reason, model, preferences version.
@@ -142,14 +168,15 @@ Rough shape; refine it while building.
   devices agree.
 - **interest**: name, description, strength, optional end date, optional cap ("at most one on the page"),
   how it is fed (feeds, web search, or both), what it wants (an ongoing trickle or a one-time briefing),
-  free-text note.
+  free-text note. Strength is `priority` for the standing subjects, ranked by position, or `boost` for a
+  narrower or passing interest. Every preference table has a position, since order carries meaning.
 - **exclusion**: name, description.
 - **style_rule**: short free text. A handful of rows.
-- **example**: an item, liked or disliked, with a note. This is where learning from actions would later
-  plug in.
+- **example**: a title, liked or disliked, with a note, and the item when it is one the pipeline collected.
+  This is where learning from actions would later plug in.
 - **preferences_version**: bumped on any change to the four tables above, so scores record what produced
-  them and a change can be undone.
-- Login tables as in the gallery.
+  them and a change can be undone. Each holds a JSON snapshot of the preferences at that version.
+- Login tables as in the gallery: not built yet.
 
 The scoring prompt is assembled from the interest, exclusion, style rule, example and source-stance rows.
 Keep the free-text fields: some of the best rules are nuance that will not fit columns ("local good news

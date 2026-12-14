@@ -7,5 +7,5 @@
         "tsBuildInfoFile": "../../node_modules/.cache/tsc/test.tsbuildinfo",
         "types": ["node", "@cloudflare/vitest-plugin/types"]
     },
-    "include": [".", "../src", "../worker-configuration.d.ts"]
+    "include": [".", "../src", "../preferences.example.json", "../worker-configuration.d.ts"]
 }

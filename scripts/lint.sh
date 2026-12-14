@@ -10,6 +10,9 @@
 # caught locally, because `npm run check` always covers the whole project.
 #
 # --docs runs only the checks that can fail on a change to markdown, for a CI run in which nothing else changed.
+#
+# The migration checks look at what changed. A full run compares the working tree with HEAD, or with the branch named in
+# LINT_BASE_REF when that is set, which is how CI sees every commit of a pull request.
 
 set -uo pipefail
 
@@ -117,6 +120,30 @@ finish() {
     echo -e "${GREEN}Lint PASSED${NC}"
 }
 
+# Migrations changed, by git's --diff-filter letters: in the index for a staged run; in the working tree and every
+# commit since the branch left LINT_BASE_REF, or since HEAD when that is unset, for a full run.
+#
+# A move that keeps a migration's file name and content is not a change, because Wrangler records a migration by its
+# file name alone. So the diff covers the whole repo rather than just the migrations directory, which lets git pair an
+# exact move (-M100%) instead of seeing a deletion and an addition, and such a move is dropped.
+changed_migrations() {
+    local diff base=HEAD
+    if [ "$STAGED" = "1" ]; then
+        diff=$(git diff --cached --name-status -M100% --diff-filter="$1")
+    else
+        if [ -n "${LINT_BASE_REF:-}" ]; then
+            base=$(git merge-base "$LINT_BASE_REF" HEAD)
+        fi
+        diff=$(git diff "$base" --name-status -M100% --diff-filter="$1")
+        if [ "$1" = "A" ]; then
+            diff+=$'\n'$(git ls-files --others --exclude-standard | sed 's/^/A\t/')
+        fi
+    fi
+    echo "$diff" |
+        awk -F'\t' '$1 ~ /^R100/ { n = split($2, from, "/"); m = split($3, to, "/"); if (from[n] == to[m]) next } { print $NF }' |
+        grep -E '^api/migrations/[^/]*\.sql$'
+}
+
 if [ "$STAGED" = "1" ]; then
     echo "Running lint checks on staged files"
 elif [ "$DOCS" = "1" ]; then
@@ -147,6 +174,53 @@ over_files eslint --max-warnings 0 --no-warn-ignored -- '*.ts' '*.mjs' '*.js' '*
 
 echo -n "Lint: Stylelint (CSS and Svelte styles)... "
 over_files stylelint --max-warnings 0 -- '*.css' '*.svelte'
+
+# Wrangler records applied migrations by filename, so an edit to one never reaches a database that already has it, and
+# a renamed one would run twice.
+echo -n "Migrations: committed ones are unchanged... "
+frozen=$(changed_migrations MDR)
+if [ -z "$frozen" ]; then
+    report 0
+else
+    report 1 "Add a new migration instead of changing, renaming or deleting a committed one:
+$frozen"
+fi
+
+# During a deploy the old Worker version still runs against the new schema, so a migration must not take away a table
+# or column it uses. A migration that has to, such as the later release removing a column the code no longer reads,
+# says why on a `-- non-additive: <reason>` line.
+echo -n "Migrations: new ones only add... "
+removals=""
+for migration in $(changed_migrations A); do
+    grep -qiE '^--[[:space:]]*non-additive:[[:space:]]*[^[:space:]]' "$migration" && continue
+    found=$(grep -niE '\b(drop[[:space:]]+(table|column)|rename)\b' "$migration")
+    [ -n "$found" ] && removals+="$migration:"$'\n'"$found"$'\n'
+done
+if [ -z "$removals" ]; then
+    report 0
+else
+    report 1 "${removals}Split the removal into a later release, or add a \`-- non-additive: <reason>\` line."
+fi
+
+# The migrations are what a database gets and schema.ts is what the code's types promise, so a schema change without
+# `npm run db:generate` compiles and passes tests against a database that lacks it. Generating into a copy of the
+# migrations shows whether anything is missing without writing to the working tree. drizzle-kit exits 0 even when it
+# fails, so only its all-clear messages count as a pass. Whole schema either way, like the migrations it is diffed with.
+echo -n "Migrations: match api/src/db/schema.ts (drizzle-kit)... "
+scratch=$(mktemp -d)
+cp -R api/migrations "$scratch/migrations"
+drift=$(
+    cd "$scratch" &&
+        drizzle-kit check --dialect sqlite --out migrations 2>&1 &&
+        drizzle-kit generate --dialect sqlite --schema "$DIR/api/src/db/schema.ts" --out migrations </dev/null 2>&1
+)
+rm -rf "$scratch"
+if grep -q "Everything's fine" <<<"$drift" && grep -q 'nothing to migrate' <<<"$drift"; then
+    report 0
+else
+    report 1 "$drift
+Run \`npm run db:generate --workspace api\` after changing the schema, and never edit a generated migration or snapshot."
+fi
 
 # Whole project either way, since the package.json files and the lockfile are read together.
 echo -n "Dependencies: one copy across workspaces... "
