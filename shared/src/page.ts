@@ -1,0 +1,57 @@
+import * as valibot from 'valibot';
+import { ITEM_STATE, SOURCE_KIND } from './vocabulary.ts';
+
+/** Another version of an item's story, linked from its "Also:" line. */
+const ALSO = valibot.object({ source: valibot.string(), link: valibot.string(), tab: SOURCE_KIND });
+
+/** One item on the page. */
+export const PAGE_ITEM = valibot.object({
+    id: valibot.string(),
+    /** Every item of its story, itself included, in every tab: what removing it removes. */
+    ids: valibot.array(valibot.string()),
+    tab: SOURCE_KIND,
+    link: valibot.string(),
+    title: valibot.string(),
+    summary: valibot.string(),
+    /** The one line on why it is here. */
+    why: valibot.string(),
+    source: valibot.string(),
+    /** A calendar day, as `2026-12-07`. */
+    publishedOn: valibot.string(),
+    image: valibot.nullable(valibot.string()),
+    /** Where the site's icon is served, when it has one. */
+    icon: valibot.nullable(valibot.string()),
+    also: valibot.array(ALSO),
+});
+export type PageItem = valibot.InferOutput<typeof PAGE_ITEM>;
+
+/** What was scored too low to show, under one reason for leaving it out. */
+const LEFT_OUT = valibot.object({
+    reason: valibot.string(),
+    items: valibot.array(
+        valibot.object({
+            link: valibot.string(),
+            title: valibot.string(),
+            source: valibot.string(),
+            publishedOn: valibot.string(),
+        }),
+    ),
+});
+export type LeftOut = valibot.InferOutput<typeof LEFT_OUT>;
+
+/**
+ * What `GET /api/page` answers: every item the reader could still be shown, best first across all three tabs, and what
+ * was left out. The page shows the top of each tab and brings the next ones in as the reader clears those above.
+ */
+export const PAGE = valibot.object({ items: valibot.array(PAGE_ITEM), leftOut: valibot.array(LEFT_OUT) });
+export type Page = valibot.InferOutput<typeof PAGE>;
+
+const IDS = valibot.pipe(valibot.array(valibot.string()), valibot.minLength(1), valibot.maxLength(50));
+
+/** The body of `PUT /api/item-state`: the reader has read these items, or won't. */
+export const MARK_BODY = valibot.object({ ids: IDS, state: ITEM_STATE });
+export type MarkBody = valibot.InferOutput<typeof MARK_BODY>;
+
+/** The body of `DELETE /api/item-state`: undo, so the items show again. */
+export const UNMARK_BODY = valibot.object({ ids: IDS });
+export type UnmarkBody = valibot.InferOutput<typeof UNMARK_BODY>;

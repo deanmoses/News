@@ -15,6 +15,12 @@ export const API = {
     loginOptions: `${AUTH_PREFIX}/login/options`,
     loginVerify: `${AUTH_PREFIX}/login/verify`,
     logout: `${AUTH_PREFIX}/logout`,
+    /** GET: the page's items and what was left out. */
+    page: '/api/page',
+    /** PUT marks items read or skipped; DELETE undoes it. */
+    itemState: '/api/item-state',
+    /** GET, with a host after it: that site's icon. */
+    icon: '/api/icon',
 } as const;
 
 /** Who is logged in: the reader's name, or null for anyone else. */

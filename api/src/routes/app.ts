@@ -14,6 +14,7 @@ import {
 } from '../auth/passkeys';
 import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
+import { icon, markItems, page, unmarkItems } from './page';
 
 /** The bindings, and the site a passkey request comes from, which the origin check below leaves for its handlers. */
 interface App {
@@ -114,6 +115,11 @@ export function createApp(): Hono<App> {
         const session = await readerSession(context.req.raw, context.env);
         return session === null ? failure(401, 'Unauthorized') : next();
     });
+
+    app.get(API.page, async (context) => page(context.env));
+    app.put(API.itemState, async (context) => markItems(context.req.raw, context.env));
+    app.delete(API.itemState, async (context) => unmarkItems(context.req.raw, context.env));
+    app.get(`${API.icon}/:host`, async (context) => icon(context.env, context.req.param('host')));
 
     app.all('/api/*', () => failure(404, 'Not Found'));
     // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the reader's:

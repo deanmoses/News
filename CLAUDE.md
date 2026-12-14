@@ -76,7 +76,8 @@ origin, so the hostname is settled before one is registered.
 4. **Pipeline in TypeScript:** fetch, images, score, group. Unit-test it, and check it against the Python
    prototype's output on the same items before trusting it.
 5. **API and login.** Login done 2026-12-13; see Login below. The API for the page comes with the page.
-6. **The page,** matching the prototype's behaviour described below.
+6. **The page.** Done 2026-12-13, ahead of the pipeline, on the prototype's items; see The page as built
+   below.
 7. **Deploy,** with the daily schedule running. The Worker has been deployed since 2026-12-13, answering
    only a health check; see Deploying below. The schedule comes with the pipeline.
 8. Moses uses it for a week or two. Then ask him whether `prototype/` can go.
@@ -102,8 +103,7 @@ npm run invite --workspace api -- <name> --local   # print a one-time link that 
 ```
 
 The configs were derived from the gallery's on 2026-12-13 and keep its comments, which say why each rule is
-on or off. Today the three workspaces hold only a health route, a date formatter and their tests, enough for
-every check to have something to check.
+on or off.
 
 - **Browsers:** the latest release of Safari, Firefox and Chrome, nothing older. Use whatever of the web
   platform all three have; `web/` builds with no lowering for older browsers.
@@ -168,6 +168,21 @@ to the deployed database, then deploys the Worker, which makes the hostname's DN
   redirects it. That is why every request goes through the Worker, the app's files included.
 - The deployed database has the schema but no rows yet: run the seed and the prototype import with
   `--remote` once login protects the routes that read them.
+
+## The page as built
+
+- `GET /api/page` answers every eligible item in the page's order, all three tabs together, and what was left
+  out. The browser shows the top of each tab (`web/src/lib/page/sections.ts`) and brings the next in as items
+  are cleared, with no further request.
+- The ordering rules are `api/src/page/layout.ts`. The order is worked out over everything eligible and what
+  the reader has cleared is dropped afterwards, so clearing an item never reshuffles the rest.
+- Checked against the prototype on the same 819 items: the same 356 items with the same text, and the same
+  order except among equal scores, which the prototype breaks by feed order and this breaks by item id.
+- `PUT /api/item-state` marks items read or skipped and `DELETE` undoes it. An item carries the ids of every
+  version of its story, so clearing it clears them all.
+- Site icons are served from `/api/icon/<host>` and cached by the browser for a week, not inlined.
+- "Left out" groups by the score's category.
+- Swipe, click and trackpad handling is `web/src/lib/page/swipe.ts`, ported from the prototype.
 
 ## Login
 
