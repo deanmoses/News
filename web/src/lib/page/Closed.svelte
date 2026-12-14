@@ -18,15 +18,15 @@
     interface Props {
         /** What was closed since the page loaded, the latest first. */
         recent: ClosedItem[];
-        /** The page as last fetched: when it is fetched again, so is this list, if it has been opened. */
-        fetched: unknown;
+        /** How many times the page has been fetched again: when it is, so is this list, if it has been opened. */
+        fetches: number;
         /** Puts an item back on the page, answering whether it did. */
         onputback: (item: ClosedItem) => Promise<boolean>;
     }
 
     const THIS_YEAR = new Date().getFullYear();
 
-    let { recent, fetched, onputback }: Props = $props();
+    let { recent, fetches, onputback }: Props = $props();
     /** What the server answered; null until the list is first opened. */
     let loaded = $state<ClosedItem[] | null>(null);
     /** What to ask for to get the items closed before those loaded; null when there are none. */
@@ -35,9 +35,9 @@
     let problem = $state<string | null>(null);
     let days = $derived(closedDays(recent, loaded ?? []));
 
-    // Runs again whenever the page is fetched again, which is what reading `fetched` is for.
+    // Runs again whenever the page is fetched again, which is what reading `fetches` is for.
     $effect(() => {
-        if (fetched !== undefined && untrack(() => loaded !== null)) {
+        if (fetches > 0 && untrack(() => loaded !== null)) {
             void load(null);
         }
     });
