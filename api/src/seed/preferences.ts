@@ -17,7 +17,10 @@ import { NOW_SQL, insert, literal } from './sql.ts';
 const TEXT = valibot.pipe(valibot.string(), valibot.trim(), valibot.nonEmpty());
 const DAY = valibot.pipe(valibot.string(), valibot.isoDate());
 
-/** `private/feeds.json`: the source list, as `api/feeds.example.json` shows. Any other key, such as the prototype's `group`, is not kept. */
+/**
+ * `private/feeds.json`: the source list, as `api/feeds.example.json` shows. It also holds the sources turned down, each
+ * with why, so that the list is the record of what was tried. Any other key, such as the prototype's `group`, is not kept.
+ */
 export const FEEDS_FILE = valibot.array(
     valibot.object({
         name: TEXT,
@@ -25,6 +28,8 @@ export const FEEDS_FILE = valibot.array(
         kind: SOURCE_KIND,
         /** How often it publishes; when in doubt, the slower. No default, so a new source gets a deliberate choice. */
         cadence: SOURCE_CADENCE,
+        /** Why it is not collected. A feed with a reason is loaded inactive; take the key away to collect it. */
+        inactive: valibot.optional(TEXT),
     }),
 );
 export type FeedsFile = valibot.InferOutput<typeof FEEDS_FILE>;
@@ -111,8 +116,8 @@ export function seedStatements(feeds: FeedsFile, preferences: PreferencesFile): 
 }
 
 /**
- * Adds or updates each source by feed, retires the ones the file no longer lists, and sets every stance. A stance
- * applies to every feed of its name.
+ * Adds or updates each source by feed, inactive with its reason when the file gives one, retires the ones the file no
+ * longer lists, and sets every stance. A stance applies to every feed of its name.
  */
 function sourceStatements(feeds: FeedsFile, preferences: PreferencesFile): string[] {
     const listed = feeds.map((feed) => literal(feed.url)).join(', ');
@@ -120,8 +125,15 @@ function sourceStatements(feeds: FeedsFile, preferences: PreferencesFile): strin
         ...feeds.map((feed) =>
             insert(
                 'source',
-                { name: feed.name, feed_url: feed.url, kind: feed.kind, cadence: feed.cadence },
-                `ON CONFLICT (feed_url) DO UPDATE SET name = excluded.name, kind = excluded.kind, cadence = excluded.cadence, active = 1, updated_at = ${NOW_SQL.raw}`,
+                {
+                    name: feed.name,
+                    feed_url: feed.url,
+                    kind: feed.kind,
+                    cadence: feed.cadence,
+                    active: feed.inactive === undefined,
+                    inactive_reason: feed.inactive ?? null,
+                },
+                `ON CONFLICT (feed_url) DO UPDATE SET name = excluded.name, kind = excluded.kind, cadence = excluded.cadence, active = excluded.active, inactive_reason = excluded.inactive_reason, updated_at = ${NOW_SQL.raw}`,
             ),
         ),
         `UPDATE source SET active = 0, updated_at = ${NOW_SQL.raw} WHERE active = 1 AND feed_url NOT IN (${listed || 'NULL'})`,

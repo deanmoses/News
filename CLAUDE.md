@@ -35,6 +35,9 @@ Settled with the reader.
 5. **Nothing counts, streaks or rewards.** No unread counts or progress indicators. No "save for later".
 6. **Preferences are plain English** that the reader can read and change.
 7. **Finding sources is part of the value.**
+   A source turned down stays in `private/feeds.json` with an `inactive` key saying why, and the seed loads it as
+   an inactive row with that reason. Read those before suggesting sources, and add one whenever a source is
+   rejected or dropped, saying who decided.
 
 ## Stack
 
@@ -195,8 +198,10 @@ The reader likes how it behaves; change it only when he asks.
 - Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it": say it that way wherever the
   reader sees it, and "Restore" for undoing either. `web/src/lib/page/Swipe.svelte` makes the element
   it is put in swipeable and draws the overlay and buttons; `swipe.ts` is the gesture alone.
-- Closing an item, undoing that and restoring one are `web/src/lib/page/reading.svelte.ts`, which has tests. The
-  route only lays the page out.
+- `web/src/lib/page/reading.svelte.ts`, which has tests, alone holds what the server answered: the page, the two
+  closed lists and what a search found. It closes an item, undoes that and restores one, and every list is the
+  server's answer with what the reader has done since laid over it, so a move shows at once in every section. The
+  route and the components only draw it: give none a copy of its own to keep in step.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
 - The M at the top left has a warning beside it when all is not well, and no date: its tooltip names the day of
   the pipeline's latest run. It links to `/status`, which lists the latest runs with what went wrong in each and has a "Run now" button. Errors

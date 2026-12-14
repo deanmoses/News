@@ -71,6 +71,8 @@ function wayOf(state: ItemState): number {
 
 export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
     let item: HTMLElement | null = null;
+    /** Whether the item has slid away and what that means is being done, when it answers nothing more. */
+    let leaving = false;
 
     /** Moves the item with the pointer. */
     function slide(dx: number): void {
@@ -83,6 +85,7 @@ export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
 
     /** Springs the item back to where it was. */
     function settle(): void {
+        leaving = false;
         onslide(null);
         const node = item;
         if (node === null) {
@@ -104,9 +107,10 @@ export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
 
     /** Slides the item off to the side, then says so. */
     function commit(state: ItemState): void {
-        if (item === null) {
+        if (item === null || leaving) {
             return;
         }
+        leaving = true;
         item.style.transition = `transform ${String(SETTLE_MS)}ms, opacity ${String(SETTLE_MS)}ms`;
         item.style.transform = `translateX(${String(wayOf(state) * 110)}%)`;
         item.style.opacity = '0';
@@ -170,7 +174,7 @@ export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
             'pointerdown',
             (event) => {
                 const onButton = event.target instanceof Element && event.target.closest('button') !== null;
-                if (event.button !== 0 || onButton) {
+                if (event.button !== 0 || onButton || leaving) {
                     return;
                 }
                 drop();
@@ -200,6 +204,9 @@ export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
                     return;
                 }
                 event.preventDefault();
+                if (leaving) {
+                    return;
+                }
                 const now = Date.now();
                 if (now < lockedUntil) {
                     // Leftover momentum from the swipe that just removed an item.

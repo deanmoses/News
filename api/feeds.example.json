@@ -7,5 +7,12 @@
         "url": "https://www.youtube.com/feeds/videos.xml?channel_id=EXAMPLE",
         "kind": "watch",
         "cadence": "daily"
+    },
+    {
+        "name": "Example Digest",
+        "url": "https://example.com/digest/feed.xml",
+        "kind": "read",
+        "cadence": "weekly",
+        "inactive": "Tried it: shorter versions of what Example Magazine already carries."
     }
 ]

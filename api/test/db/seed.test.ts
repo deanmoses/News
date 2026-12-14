@@ -197,6 +197,38 @@ describe('seeding', () => {
         expect(() => seedStatements(FEEDS, preferences)).toThrow('Nobody');
     });
 
+    it('loads a feed with a reason inactive, and collects it again once the reason is gone', async () => {
+        const turnedDown = {
+            name: 'Example Digest',
+            url: 'https://digest.example/feed',
+            kind: 'read',
+            cadence: 'daily',
+        } as const;
+        await run(
+            seedStatements([...FEEDS, { ...turnedDown, inactive: 'Shorter versions of the magazine.' }], PREFERENCES),
+        );
+
+        const digest = "SELECT active, inactive_reason FROM source WHERE name = 'Example Digest'";
+        await expect(rows(digest)).resolves.toStrictEqual([
+            { active: 0, inactive_reason: 'Shorter versions of the magazine.' },
+        ]);
+
+        await run(seedStatements([...FEEDS, turnedDown], PREFERENCES));
+
+        await expect(rows(digest)).resolves.toStrictEqual([{ active: 1, inactive_reason: null }]);
+    });
+
+    it('turns an active feed off, with the reason, when the file gives it one', async () => {
+        await run(seedStatements(FEEDS, PREFERENCES));
+        const quiet = FEEDS.map((feed, index) => (index === 0 ? { ...feed, inactive: 'Went quiet.' } : feed));
+
+        await run(seedStatements(quiet, PREFERENCES));
+
+        await expect(rows('SELECT active, inactive_reason FROM source WHERE id = 1')).resolves.toStrictEqual([
+            { active: 0, inactive_reason: 'Went quiet.' },
+        ]);
+    });
+
     it('refuses a feed listed twice', () => {
         const feeds: FeedsFile = [
             ...FEEDS,
