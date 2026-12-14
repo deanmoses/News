@@ -26,7 +26,7 @@ async function item(
     id: string,
     sourceId: number,
     score: number,
-    fields: { summary?: string; category?: string } = {},
+    fields: { summary?: string; category?: string; link?: string } = {},
 ): Promise<void> {
     const host = ['paper', 'channel', 'show'][sourceId - 1] ?? 'paper';
     const database = orm(env.DB);
@@ -34,7 +34,7 @@ async function item(
         id,
         sourceId,
         title: `Title of ${id}`,
-        link: `https://${host}.example/${id}`,
+        link: fields.link ?? `https://${host}.example/${id}`,
         summary: fields.summary ?? `Summary of ${id}`,
         publishedOn: '2026-12-07',
     });
@@ -97,6 +97,16 @@ describe('GET /api/page', () => {
             icon: '/api/icon/paper.example',
             also: [],
         });
+    });
+
+    it('leaves out a YouTube Short collected before Shorts were left out of feeds', async () => {
+        await item('aaaaaaaaa1', 2, 90, { link: 'https://www.youtube.com/shorts/abc123' });
+        await item('aaaaaaaaa2', 2, 20, { link: 'https://www.youtube.com/shorts/def456' });
+        await item('aaaaaaaaa3', 2, 80, { link: 'https://www.youtube.com/watch?v=abc123' });
+        const { items, leftOut } = await page();
+
+        expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa3']);
+        expect(leftOut).toStrictEqual([]);
     });
 
     it('names no icon for a site that has none', async () => {

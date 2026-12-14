@@ -4,8 +4,8 @@ A personal news reader for one person, Moses. Once a day it collects items from 
 sources, has a model score each against his stated preferences, and serves a page ranked by how much he would
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
-Built: the page, login, deploy and the daily pipeline, which runs at 13:00 UTC and adds to the items imported
-from the Python prototype it replaced. Not built: grouping stories, and what is under Later.
+Built: the page, login, deploy, the daily pipeline, which runs at 13:00 UTC and adds to the items imported
+from the Python prototype it replaced, and a status page of its runs. Not built: grouping stories, and what is under Later.
 `docs/pipeline.md` covers the pipeline and scoring; `README.md` covers setting up a checkout.
 
 ## Standing rules
@@ -127,6 +127,9 @@ The reader likes how it behaves; change it only when he asks.
 - `PUT` and `DELETE /api/item-state` mark and unmark. An item carries the ids of every version of its story.
 - Swipe right or ✓ means read, swipe left or ✕ means won't read; `web/src/lib/page/swipe.ts`.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
+- The date at the top is the day of the pipeline's latest run, with a warning beside it when all is not well. It
+  links to `/status`, which lists the latest runs with what went wrong in each and has a "Run now" button. Errors
+  show there, never on the reading page. `docs/pipeline.md` says what counts as well.
 
 ## Later
 
