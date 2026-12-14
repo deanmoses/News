@@ -8,6 +8,7 @@
 <script lang="ts">
     import type { ItemState, LeftOut } from '@news/shared';
     import type { Closable } from '#lib/page/closed.ts';
+    import Fold from '#lib/page/Fold.svelte';
     import Line from '#lib/page/Line.svelte';
 
     interface Props {
@@ -20,8 +21,7 @@
     let total = $derived(groups.reduce((sum, group) => sum + group.items.length, 0));
 </script>
 
-<details class="all">
-    <summary>Left out <span class="meta">({total})</span></summary>
+<Fold count={total} label="Left out">
     {#each groups as group (group.reason)}
         <details>
             <summary>{group.reason} <span class="meta">({group.items.length})</span></summary>
@@ -50,33 +50,19 @@
             </ul>
         </details>
     {/each}
-</details>
+</Fold>
 
 <style>
     details {
         padding: 4px 0 4px 16px;
     }
 
-    .all {
-        padding: 8px 0;
-        border-bottom: 1px solid var(--line);
-
-        /* An item slid aside by a swipe must not widen the page. */
-        overflow-x: clip;
-    }
-
     summary {
         cursor: pointer;
     }
 
-    .all > summary {
-        font-weight: 600;
-    }
-
     ul {
         margin: 4px 0 8px;
-        padding-left: 0;
-        list-style: none;
     }
 
     .why {

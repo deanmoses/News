@@ -173,10 +173,6 @@
     }
 
     ul {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-
         /* An item slid aside by a swipe must not widen the page. */
         overflow-x: clip;
     }
