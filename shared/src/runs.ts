@@ -1,0 +1,50 @@
+import * as valibot from 'valibot';
+import { RUN_STARTER } from './vocabulary.ts';
+
+/**
+ * What the page's header needs of the pipeline: when its latest run started, and whether all is well. All is not well
+ * when that run failed in any part, or when a scheduled run is overdue.
+ */
+export const RUN_HEALTH = valibot.object({
+    /** As `2001-06-15T12:34:56.789Z`. */
+    at: valibot.string(),
+    healthy: valibot.boolean(),
+});
+export type RunHealth = valibot.InferOutput<typeof RUN_HEALTH>;
+
+/** One run of the pipeline, as the status page lists it. */
+export const RUN = valibot.object({
+    id: valibot.number(),
+    startedAt: valibot.string(),
+    finishedAt: valibot.nullable(valibot.string()),
+    startedBy: RUN_STARTER,
+    /** `good` only when every part worked: no step threw, no feed failed and nothing was left unscored. */
+    state: valibot.picklist(['running', 'good', 'failed']),
+    /** Why the run as a whole stopped, when it did. */
+    error: valibot.nullable(valibot.string()),
+    /** What the run did, each null when it did not get that far. */
+    feeds: valibot.nullable(valibot.number()),
+    newItems: valibot.nullable(valibot.number()),
+    scored: valibot.nullable(valibot.number()),
+    /** Items the run meant to score and did not. */
+    unscored: valibot.nullable(valibot.number()),
+    /** Each feed that gave nothing, why, and the day it last answered: null if it never has. */
+    failedFeeds: valibot.array(
+        valibot.object({
+            source: valibot.string(),
+            error: valibot.string(),
+            lastCollected: valibot.nullable(valibot.string()),
+        }),
+    ),
+    /** Why each request to the scoring model that scored nothing did so. */
+    stopped: valibot.array(valibot.string()),
+});
+export type Run = valibot.InferOutput<typeof RUN>;
+
+/** What `GET /api/runs` answers: the latest runs, newest first. */
+export const RUNS = valibot.object({
+    runs: valibot.array(RUN),
+    /** When a scheduled run was due and none started, as a time; null when none is overdue. */
+    missed: valibot.nullable(valibot.string()),
+});
+export type Runs = valibot.InferOutput<typeof RUNS>;

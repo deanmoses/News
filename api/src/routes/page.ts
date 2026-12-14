@@ -1,13 +1,16 @@
-import { MARK_BODY, UNMARK_BODY } from '@news/shared';
+import { MARK_BODY, type Page, UNMARK_BODY } from '@news/shared';
 import { orm } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { mark, readIcon, readPage, unmark } from '../page/read';
+import { readHealth } from '../pipeline/runs';
 
 type PageEnv = Pick<Env, 'DB'>;
 
 export async function page(env: PageEnv): Promise<Response> {
-    return json(await readPage(orm(env.DB)));
+    const database = orm(env.DB);
+    const [read, run] = await Promise.all([readPage(database), readHealth(database, new Date())]);
+    return json({ ...read, run } satisfies Page);
 }
 
 export async function markItems(request: Request, env: PageEnv): Promise<Response> {
