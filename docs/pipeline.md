@@ -2,7 +2,7 @@
 
 Partly built. This is the brief; `prototype/` is the working reference.
 
-A daily cron trigger starts a Workflow. Each stage is a retryable step, so one slow feed does not sink a run.
+A daily cron trigger will start a Workflow, each stage a retryable step, so one slow feed does not sink a run.
 
 1. **Fetch** every active source. Keep items from the last 60 days, at most 12 per source per run.
 2. **Store** new items only. Items already seen keep their score and state.
@@ -13,18 +13,24 @@ A daily cron trigger starts a Workflow. Each stage is a retryable step, so one s
 5. **Group** items that cover the same event, matching new items against existing stories. Leave it until
    daily runs show it matters: the prototype found 2 groups among 360 kept items.
 
-Built, in `api/src/pipeline/`: feed fetching and parsing (`feed.ts`), the scoring prompt (`prompt.ts`) and
-the scorer (`score.ts`). Next: store, score and images against D1; then the cron trigger and Workflow.
+Stages 1 to 4 are built, in `api/src/pipeline/`; `run.ts` is one run, and the Worker's `scheduled` handler
+calls it. Nothing triggers it yet. Next: the cron trigger, and the Workflow around the same stages.
 
-Both built pieces were checked against the prototype and matched it. To check again after a change:
+Each stage works from what the database holds, so a run picks up what an earlier one left undone and a run
+with nothing new changes nothing. To run one against the local database, with `npm run dev --workspace api`
+running: `npm run pipeline:local --workspace api`. The dev server's terminal prints what the run did.
+
+Feed parsing and the prompt were checked against the prototype and matched it. To check again after a change:
 `npm run feeds:compare --workspace api` and `npm run score:compare --workspace api`.
 
 ## What the platform needs
 
 - **Workers Paid**, which the account is on. The free plan's 10 ms of compute per Workflow step does not fit
   parsing a feed.
-- **`ANTHROPIC_API_KEY` as a Worker secret**, set by a step in `scripts/cloudflare-setup.sh`.
-- **An honest User-Agent** on article-page requests, as feed requests have.
+- **`ANTHROPIC_API_KEY` as a Worker secret**, which `scripts/cloudflare-setup.sh` copies from `.env` to the
+  Worker and to `api/.dev.vars`. A deploy fails without it.
+- **An honest User-Agent** on every request. The prototype asked article pages and favicons as a browser, so
+  it found more pictures than the pipeline will.
 
 ## What feeds do
 

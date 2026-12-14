@@ -51,4 +51,27 @@ else
     echo "  written"
 fi
 
+# Pays for scoring. The key is made in the Anthropic console and kept in .env at the repo's root; this copies it to the
+# Worker and to local development, and never prints it.
+anthropic_key() {
+    [ -f "$DIR/.env" ] && sed -n 's/^ANTHROPIC_API_KEY=//p' "$DIR/.env" | tr -d "\"'" | head -n 1
+}
+echo "Worker secret ANTHROPIC_API_KEY"
+if wrangler secret list | grep -q '"ANTHROPIC_API_KEY"'; then
+    echo "  already set"
+elif [ -n "$(anthropic_key)" ]; then
+    anthropic_key | wrangler secret put ANTHROPIC_API_KEY >/dev/null
+    echo "  set from .env"
+else
+    echo "  no ANTHROPIC_API_KEY in .env; add it and run this again" >&2
+    exit 1
+fi
+echo "ANTHROPIC_API_KEY in api/.dev.vars"
+if grep -q '^ANTHROPIC_API_KEY=' .dev.vars; then
+    echo "  already there"
+else
+    printf 'ANTHROPIC_API_KEY=%s\n' "$(anthropic_key)" >>.dev.vars
+    echo "  added from .env"
+fi
+
 echo "Done"
