@@ -23,6 +23,10 @@
     ],
     // The one address the reader is served at. A deploy makes its DNS record and certificate. A passkey is bound to
     // it, so changing it means registering again on every device.
+    // A copy of the sources and preferences in the seed's two formats, written by the daily run when they change: the
+    // latest at latest/, and each change kept for good under history/. scripts/cloudflare-setup.sh creates the bucket,
+    // which has to exist before a deploy. `wrangler dev` and the tests use a local one.
+    "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "news-backup" }],
     "routes": [{ "pattern": "news.deanmoses.com", "custom_domain": true }],
     // No second address: the workers.dev one would be another origin, which a passkey and the session cookie are not
     // bound to, and preview URLs only exist there.
