@@ -2,13 +2,14 @@ import * as valibot from 'valibot';
 import { RUN_STARTER } from './vocabulary.ts';
 
 /**
- * What the page's header needs of the pipeline: when its latest run started, and whether all is well. All is not well
- * when that run failed in any part, or when a scheduled run is overdue.
+ * What the page's header needs of the pipeline: when its latest run started, and how well all is. It is a `warning`
+ * when that run finished with some part missing, as a feed that did not answer, and `failed` when the run did not
+ * finish or a scheduled run is overdue: the two the status page tells apart in the same way.
  */
 export const RUN_HEALTH = valibot.object({
     /** As `2001-06-15T12:34:56.789Z`. */
     at: valibot.string(),
-    healthy: valibot.boolean(),
+    health: valibot.picklist(['good', 'warning', 'failed']),
 });
 export type RunHealth = valibot.InferOutput<typeof RUN_HEALTH>;
 
