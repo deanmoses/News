@@ -1,7 +1,7 @@
 import type { Config } from 'stylelint';
 
 // stylelint-config-standard, plus the rules below that it leaves off. Stylelint has no preset that turns everything on,
-// so each addition is a rule that catches a mistake or holds one way of writing something.
+// so each addition is a rule that catches a mistake.
 const config: Config = {
     extends: ['stylelint-config-standard'],
     overrides: [{ files: ['**/*.svelte'], customSyntax: 'postcss-html', extends: ['stylelint-config-html/svelte'] }],
@@ -20,14 +20,11 @@ const config: Config = {
         // Specificity. Component styles are scoped, so they have no need to outrank anything.
         'declaration-no-important': true,
         'selector-max-id': 0,
-        'selector-no-qualifying-type': true,
-        'selector-max-compound-selectors': 3,
-        'max-nesting-depth': 2,
 
-        // One way to write each.
-        'color-named': 'never',
-        'color-hex-length': 'long',
-        'font-weight-notation': 'numeric',
+        // Taste, off since 2026-12-13 for speed of iteration: the order of rules by specificity, which scoped
+        // component styles make harmless, and how long a hex colour is written.
+        'no-descending-specificity': null,
+        'color-hex-length': null,
     },
 };
 

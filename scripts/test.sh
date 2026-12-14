@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The tests of every workspace: shared/'s and web/'s in Node and api/'s inside workerd, each from its own directory with
-# its own Vitest config. `npm test` and CI run all of them; .husky/pre-commit runs this with --staged, which runs only
-# the tests whose imports reach a staged file.
+# its own Vitest config. `npm test` and CI run all of them; --staged runs only the tests whose imports reach a
+# staged file, for a quick check before a commit. The pre-commit hook does not run tests.
 #
 # Usage: scripts/test.sh [--staged | <suite>...]   suites: shared api web; all of them when none is named
 
