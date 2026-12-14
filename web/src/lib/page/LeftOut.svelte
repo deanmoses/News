@@ -1,8 +1,9 @@
 <!--
   @component
 
-  What was scored too low to show, collapsed, grouped by the reason it was left out. An item swipes away as one on the
-  page does: right for read, left for won't read.
+  What was scored too low to show, collapsed, grouped by the reason it was left out. Under each item, why, or for a
+  duplicate, the item that covers its story better. An item swipes away as one on the page does: right for read, left
+  for won't read.
 -->
 <script lang="ts">
     import type { ItemState, LeftOut } from '@news/shared';
@@ -35,7 +36,18 @@
                         publishedOn={item.publishedOn}
                         source={item.source}
                         title={item.title}
-                    />
+                    >
+                        {#if item.duplicateOf !== null}
+                            <div class="why">
+                                Same story as <a href={item.duplicateOf.link} target="_blank">
+                                    {item.duplicateOf.title}
+                                </a>
+                                <span class="meta">{item.duplicateOf.source}</span>
+                            </div>
+                        {:else if item.why !== ''}
+                            <div class="why">{item.why}</div>
+                        {/if}
+                    </Line>
                 {/each}
             </ul>
         </details>
@@ -67,6 +79,17 @@
         margin: 4px 0 8px;
         padding-left: 0;
         list-style: none;
+    }
+
+    .why {
+        margin-top: 2px;
+        color: var(--mut);
+        font-size: 13px;
+    }
+
+    .why a:hover {
+        text-decoration: underline;
+        text-decoration-color: var(--acc);
     }
 
     .meta {

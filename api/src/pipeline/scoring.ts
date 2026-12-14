@@ -114,6 +114,7 @@ export async function scoreItems(
                     category: UNSCORABLE,
                     topic: 'Other',
                     reason: `The scoring model stopped at it: ${result.stopped}.`,
+                    duplicateOf: null,
                 },
             ];
         });
@@ -140,6 +141,7 @@ export async function scoreItems(
                             category: sql`excluded.category`,
                             topic: sql`excluded.topic`,
                             reason: sql`excluded.reason`,
+                            duplicateOf: sql`excluded.duplicate_of`,
                             model: sql`excluded.model`,
                             preferencesVersionId: sql`excluded.preferences_version_id`,
                             updatedAt: schema.NOW,
