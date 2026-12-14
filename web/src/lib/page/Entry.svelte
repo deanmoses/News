@@ -215,6 +215,8 @@
     /* A headline's lines break at near the same length, so that no word is left on a line of its own. */
     h2,
     h3 {
+        /* Figures that stand on the line, which some serifs draw dipping below it. */
+        font-variant-numeric: lining-nums;
         text-wrap: balance;
     }
 
