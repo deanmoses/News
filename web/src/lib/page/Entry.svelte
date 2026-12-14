@@ -25,6 +25,8 @@
     /** Whether the image failed to load, as it does from a site that refuses requests from other pages. */
     let broken = $state(false);
     let hasImage = $derived(item.image !== null && !broken);
+    /* Whether the source's icon failed to load, which would leave a gap before its name. */
+    let iconBroken = $state(false);
     let date = $derived(displayDate(item.publishedOn));
 
     function onImageError(): void {
@@ -42,7 +44,16 @@
 
 {#snippet meta()}
     <div class="meta">
-        {#if item.icon !== null}<img class="icon" alt="" src={item.icon} />{/if}{item.source} · {date}
+        {#if item.icon !== null && !iconBroken}
+            <img
+                class="icon"
+                alt=""
+                onerror={() => {
+                    iconBroken = true;
+                }}
+                src={item.icon}
+            />
+        {/if}{item.source} · {date}
     </div>
 {/snippet}
 
