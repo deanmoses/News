@@ -19,12 +19,6 @@
     const TODAY = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
     let { tab = $bindable() }: Props = $props();
-
-    function chooser(choice: SourceKind): () => void {
-        return () => {
-            tab = choice;
-        };
-    }
 </script>
 
 <header>
@@ -34,7 +28,9 @@
             <button
                 aria-label={choice.label}
                 aria-selected={tab === choice.tab}
-                onclick={chooser(choice.tab)}
+                onclick={() => {
+                    tab = choice.tab;
+                }}
                 role="tab"
                 title={choice.label}
                 type="button"
@@ -65,10 +61,7 @@
         margin-bottom: 28px;
         padding: 7px 2px;
         color: var(--mut);
-        font:
-            12px / 1 ui-serif,
-            Georgia,
-            serif;
+        font: 12px / 1 var(--serif);
         letter-spacing: 0.14em;
         text-transform: uppercase;
     }
