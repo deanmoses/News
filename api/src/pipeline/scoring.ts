@@ -18,7 +18,10 @@ export interface ScoringOutcome {
     unscored: number;
     /** Why each batch that scored nothing did so. */
     stopped: string[];
+    /** What the requests used, as BatchResult counts it. */
     inputTokens: number;
+    cacheWriteTokens: number;
+    cacheReadTokens: number;
     outputTokens: number;
 }
 
@@ -57,6 +60,8 @@ export async function scoreItems(
         unscored: unscored.length,
         stopped: [],
         inputTokens: 0,
+        cacheWriteTokens: 0,
+        cacheReadTokens: 0,
         outputTokens: 0,
     };
     if (unscored.length === 0) {
@@ -68,10 +73,12 @@ export async function scoreItems(
     }
     const system = scoringPrompt(current.preferences, today);
 
-    await pooled(chunks(unscored, BATCH_SIZE), CONCURRENCY, async (batch) => {
+    const scoreAndStore = async (batch: ScorableItem[]): Promise<void> => {
         try {
             const result = await scoreBatch(client, system, batch);
             outcome.inputTokens += result.inputTokens;
+            outcome.cacheWriteTokens += result.cacheWriteTokens;
+            outcome.cacheReadTokens += result.cacheReadTokens;
             outcome.outputTokens += result.outputTokens;
             if (result.stopped !== null) {
                 outcome.stopped.push(result.stopped);
@@ -105,6 +112,12 @@ export async function scoreItems(
         } catch (error) {
             outcome.stopped.push(error instanceof Error ? error.message : String(error));
         }
-    });
+    };
+    // The first request goes alone, so that it has stored the prompt before the rest ask for it.
+    const [first, ...rest] = chunks(unscored, BATCH_SIZE);
+    if (first !== undefined) {
+        await scoreAndStore(first);
+    }
+    await pooled(rest, CONCURRENCY, scoreAndStore);
     return { ...outcome, unscored: unscored.length - outcome.scored };
 }

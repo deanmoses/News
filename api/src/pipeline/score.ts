@@ -106,7 +106,12 @@ export interface BatchResult {
     scores: ItemScore[];
     /** Why the batch has no scores, when the model stopped for any reason but finishing. */
     stopped: string | null;
+    /** Input paid for in full: the items, and the prompt when it was neither stored nor read from store. */
     inputTokens: number;
+    /** The prompt when this request stored it for the ones after, at 1.25 times the price of input. */
+    cacheWriteTokens: number;
+    /** The prompt when it was read from store, at a tenth of the price. */
+    cacheReadTokens: number;
     outputTokens: number;
 }
 
@@ -138,7 +143,9 @@ export async function scoreBatch(
     const response = await client.messages.create({
         model,
         max_tokens: 16_000,
-        system,
+        // The prompt is the same for every request of a run, so the API stores it on the first and reads it back
+        // for the rest, for five minutes from its last use.
+        system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
         messages: [
             {
                 role: 'user',
@@ -147,7 +154,12 @@ export async function scoreBatch(
         ],
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
     });
-    const usage = { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens };
+    const usage = {
+        inputTokens: response.usage.input_tokens,
+        cacheWriteTokens: response.usage.cache_creation_input_tokens ?? 0,
+        cacheReadTokens: response.usage.cache_read_input_tokens ?? 0,
+        outputTokens: response.usage.output_tokens,
+    };
     if (response.stop_reason !== 'end_turn') {
         return { scores: [], stopped: response.stop_reason ?? 'no stop reason', ...usage };
     }

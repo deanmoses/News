@@ -183,13 +183,15 @@ describe(runPipeline, () => {
             unscored: 0,
             stopped: [],
             inputTokens: 100,
+            cacheWriteTokens: 0,
+            cacheReadTokens: 0,
             outputTokens: 20,
             pagesAsked: 1,
             imagesFound: 1,
             sitesAsked: 1,
             iconsFound: 1,
         });
-        expect(create.mock.calls[0]?.[0].system).toContain("Today's date is 2001-07-01.");
+        expect(JSON.stringify(create.mock.calls[0]?.[0].system)).toContain("Today's date is 2001-07-01.");
         expect(asked.map((request) => request.url)).toStrictEqual([
             'https://paper.example/feed',
             'https://paper.example/science/feed',
