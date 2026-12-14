@@ -152,7 +152,7 @@
         background: var(--card);
         color: var(--fg);
         font: inherit;
-        font-size: var(--fs-head);
+        font-size: var(--fs-body);
     }
 
     input:focus {
@@ -168,7 +168,7 @@
         background: none;
         color: var(--acc);
         font: inherit;
-        font-size: var(--fs-head);
+        font-size: var(--fs-body);
         cursor: pointer;
     }
 

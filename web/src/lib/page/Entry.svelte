@@ -203,10 +203,6 @@
             width: 72px;
             height: 72px;
         }
-
-        h3 {
-            font-size: var(--fs-body);
-        }
     }
 
     .pad {
@@ -223,12 +219,12 @@
 
     h3 {
         margin: 2px 0 4px;
-        font: 600 var(--fs-head) / 1.3 var(--serif);
+        font: 600 var(--fs-body) / 1.3 var(--serif);
     }
 
     p {
         margin: 0 0 8px;
-        font-size: var(--fs-small);
+        font-size: var(--fs-text);
     }
 
     /* A long summary stops at four lines, so that the cards of a row end nearer the same height. */

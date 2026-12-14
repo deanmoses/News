@@ -55,7 +55,7 @@
         margin: 0 0 4px;
         padding: 6px 8px;
         border-radius: var(--radius-m);
-        font-size: var(--fs-small);
+        font-size: var(--fs-text);
         break-inside: avoid;
     }
 
