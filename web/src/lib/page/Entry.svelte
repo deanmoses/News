@@ -24,6 +24,7 @@
     let { item, shape, onclear }: Props = $props();
     /** Whether the image failed to load, as it does from a site that refuses requests from other pages. */
     let broken = $state(false);
+    let hasImage = $derived(item.image !== null && !broken);
     let date = $derived(displayDate(item.publishedOn));
 
     function onImageError(): void {
@@ -33,7 +34,7 @@
 
 {#snippet picture()}
     <a class="picture" href={item.link} tabindex="-1" target="_blank">
-        {#if item.image !== null && !broken}
+        {#if hasImage}
             <img alt="" loading="lazy" onerror={onImageError} src={item.image} />
         {/if}
     </a>
@@ -81,8 +82,9 @@
         <Swipe does="clear" link={item.link} onswipe={onclear} {shape} />
     </div>
 {:else if shape === 'row'}
-    <div class="row" class:square={item.tab === 'listen'}>
-        {@render picture()}
+    <!-- A row with no image gives its words the whole width; a card keeps its plain tile, to stay the others' shape. -->
+    <div class="row" class:bare={!hasImage} class:square={item.tab === 'listen'}>
+        {#if hasImage}{@render picture()}{/if}
         <div>
             {@render meta()}
             <h3>{@render title()}</h3>
@@ -131,7 +133,11 @@
         grid-template-columns: 80px 1fr;
     }
 
-    /* The image, or a plain tile where there is none or it would not load. */
+    .row.bare {
+        grid-template-columns: 1fr;
+    }
+
+    /* The image, or on a card a plain tile where there is none or it would not load. */
     .picture {
         display: block;
         overflow: hidden;
@@ -162,11 +168,13 @@
 
     /* On a phone a wide thumbnail leaves the headline too narrow a column. */
     @media (width < 500px) {
-        .row,
-        .row.square {
-            grid-template-columns: 72px 1fr;
+        .row {
             gap: 12px;
             padding: 12px 4px;
+        }
+
+        .row:not(.bare) {
+            grid-template-columns: 72px 1fr;
         }
 
         .row .picture,
