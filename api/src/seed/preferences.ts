@@ -30,7 +30,10 @@ export const FEEDS_FILE = valibot.array(
         cadence: SOURCE_CADENCE,
         /** Why it is not collected. A feed with a reason is loaded inactive; take the key away to collect it. */
         inactive: valibot.optional(TEXT),
-        /** A podcast's id in Apple Podcasts, the number after `id` in its address there, so its episodes open in the app. */
+        /**
+         * A podcast's id in Apple Podcasts, the number after `id` in its address there. Only to say it by hand: a run
+         * finds the id of a podcast that has none, and the seed keeps an id the file does not give.
+         */
         apple: valibot.optional(valibot.pipe(valibot.number(), valibot.integer(), valibot.minValue(1))),
     }),
 );
@@ -136,7 +139,7 @@ function sourceStatements(feeds: FeedsFile, preferences: PreferencesFile): strin
                     inactive_reason: feed.inactive ?? null,
                     apple_podcasts_id: feed.apple ?? null,
                 },
-                `ON CONFLICT (feed_url) DO UPDATE SET name = excluded.name, kind = excluded.kind, cadence = excluded.cadence, active = excluded.active, inactive_reason = excluded.inactive_reason, apple_podcasts_id = excluded.apple_podcasts_id, updated_at = ${NOW_SQL.raw}`,
+                `ON CONFLICT (feed_url) DO UPDATE SET name = excluded.name, kind = excluded.kind, cadence = excluded.cadence, active = excluded.active, inactive_reason = excluded.inactive_reason, apple_podcasts_id = CASE WHEN excluded.kind = 'listen' THEN coalesce(excluded.apple_podcasts_id, source.apple_podcasts_id) END, updated_at = ${NOW_SQL.raw}`,
             ),
         ),
         `UPDATE source SET active = 0, updated_at = ${NOW_SQL.raw} WHERE active = 1 AND feed_url NOT IN (${listed || 'NULL'})`,

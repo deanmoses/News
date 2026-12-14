@@ -56,6 +56,7 @@ describe('the daily run', () => {
             groupingStopped: null,
             groupingInputTokens: 0,
             groupingOutputTokens: 0,
+            appleIdsFound: 0,
             podcastsAsked: 0,
             appleLinksFound: 0,
             appleFailed: [],

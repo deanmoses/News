@@ -144,8 +144,9 @@ export const source = sqliteTable(
          */
         feedCollectedAt: text('feed_collected_at'),
         /**
-         * A podcast's id in Apple Podcasts, the number after `id` in its address there, from the feeds file. A run asks
-         * Apple for its latest episodes, so an episode on the page opens in the Podcasts app. Null for anything else.
+         * A podcast's id in Apple Podcasts, the number after `id` in its address there. A run asks Apple for its latest
+         * episodes, so an episode on the page opens in the Podcasts app. A run finds the id of an active podcast that
+         * has none (api/src/pipeline/apple.ts) and never replaces one that is set. Null for anything else.
          */
         applePodcastsId: integer('apple_podcasts_id'),
         ...timestamps,

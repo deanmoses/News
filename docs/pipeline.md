@@ -17,10 +17,18 @@ these stages:
 5. **Apple Podcasts**: give each podcast episode young enough to reach the page its page in Apple Podcasts, the
    only place the page links one, so that an iPad or iPhone opens it in the Podcasts app. An episode without one is
    not shown anywhere until it has one (`api/src/page/link.ts`). Feeds do not carry it: Apple's directory reads the
-   feeds, and they never learn its ids. A podcast whose entry in `private/feeds.json` has an `apple` key, its id there (the number after `id` in its address), is
-   asked of Apple's public lookup once per run, one show at a time, for its latest 200 episodes. An episode matches
+   feeds, and they never learn its ids. A podcast with an id there (the number after `id` in its address, in
+   `source.apple_podcasts_id`) is asked of Apple's public lookup once per run, one show at a time, for its latest 200 episodes. An episode matches
    by its audio file, else by its title with punctuation and case aside, else by the one title that holds the other.
    One Apple does not list yet is asked about again next run; Apple not answering does not fail the run.
+   The step first finds the id of each active podcast that has none, so a podcast needs only its feed to be added.
+   Apple's public search is asked for the podcast's name, and the id is that of the show, among the first three
+   found, that lists the most of the podcast's latest ten episodes, and at least two: Apple lists only a few
+   episodes of a show whose archive is paid for. The feed's address is not compared, since Apple lists some shows
+   under another address and some addresses under several shows. An id that is set is never replaced, so one set by
+   hand stands, as the `apple` key of `private/feeds.json` does. A podcast that is not found is named on the status
+   page and looked for again each run, at a cost of four requests; one that is not in Apple Podcasts at all can
+   never be shown, so make it inactive with that as the reason.
 6. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
    `twitter:image` on the article page, reading up to 1.5 MB. Resolve once. Fetch each site's favicon once.
 7. **Back up** the sources and preferences. See Backups.

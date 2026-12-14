@@ -44,7 +44,7 @@ export const RUN = valibot.object({
     stopped: valibot.array(valibot.string()),
     /** Why the model's answer about which items repeat one another was not used, when it was not. */
     groupingStopped: valibot.nullable(valibot.string()),
-    /** Each podcast Apple Podcasts gave no episodes for, and why. */
+    /** Each podcast that was not found in Apple Podcasts or that it gave no episodes for, and why. */
     appleFailed: valibot.array(valibot.object({ source: valibot.string(), error: valibot.string() })),
 });
 export type Run = valibot.InferOutput<typeof RUN>;
