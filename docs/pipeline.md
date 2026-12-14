@@ -15,9 +15,13 @@ A daily cron trigger starts a Workflow. Each stage is a retryable step, so one s
    daily runs show it matters: the prototype found 2 groups among 360 kept items, and it regrouped the whole
    list each run, so matching against existing stories is untried.
 
-Built so far: the scoring prompt (`api/src/pipeline/prompt.ts`) and the scorer (`api/src/pipeline/score.ts`).
-Build order from here: feed fetching and parsing; store, score and images against D1; then the cron trigger
-and Workflow.
+Built so far: the scoring prompt (`api/src/pipeline/prompt.ts`), the scorer (`api/src/pipeline/score.ts`) and
+feed fetching and parsing (`api/src/pipeline/feed.ts`). Build order from here: store, score and images
+against D1; then the cron trigger and Workflow.
+
+`npm run feeds:compare --workspace api` fetches every feed and compares each item with the prototype's. Run
+right after the prototype's fetch, 805 of 820 items were identical and the rest were differences in this
+code's favour or items published between the two runs. All 79 feeds answered the honest User-Agent.
 
 ## What the platform needs
 
@@ -25,8 +29,7 @@ and Workflow.
   parsing feeds and looking up images does not fit. Paid gives 30 seconds and 10,000. Upgrading the account
   is a dashboard step, needed before the schedule is wired up.
 - **`ANTHROPIC_API_KEY` as a Worker secret**, set by a step in `scripts/cloudflare-setup.sh`.
-- **An XML parser.** Workers have none built in.
-- **An honest User-Agent** on feed and page requests. The prototype's looked like a browser's.
+- **An honest User-Agent** on page requests too, as feed requests have. The prototype's looked like a browser's.
 
 ## What the prototype learned
 
@@ -38,6 +41,10 @@ and Workflow.
 - Some feeds have whitespace before the XML declaration. Trim before parsing.
 - Some sites return 403 to automated requests. Show a plain tile; do not work around it.
 - Several feeds can share a source name, as a magazine's sections do.
+- WordPress feeds end a summary with "The post … appeared first on …" (or "first appeared on"). Cut it before
+  shortening the summary, or half of it survives. The page also cuts it when read, for items stored before.
+- WordPress writes `&#038;` into links, and the XML parser leaves it; the feed code decodes entities itself.
+- A feed may bind `media:` to a namespace of its own. Match tags by their usual prefix.
 
 ## Scoring
 
@@ -55,7 +62,6 @@ and leaves out an interest whose end date has passed; change it only with eviden
   0.77. So the rows lose nothing, and two runs of one prompt disagree about one item in five, nearly all
   within a few points of 50. A stored score is never recomputed, so the page does not flicker; a rescore
   will move borderline items.
-- The summary's "The post … appeared first on …" line is cut when the page is read, not when stored.
 - After a preference change, rescore only items that could plausibly be affected.
 - Check current Anthropic documentation for request details before porting.
 - `private/scores.py` is an answer key for 217 items, and `prototype/compare.py` reports agreement with it.

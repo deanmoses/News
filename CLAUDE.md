@@ -4,8 +4,8 @@ A personal news reader for one person, Moses. Once a day it will collect items f
 sources, have a model score each against his stated preferences, and serve a page ranked by how much he would
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
-The page, login and deploy are built. The daily pipeline is under way: the scoring prompt and scorer exist,
-but nothing runs yet, so the page shows items imported from the Python prototype in `prototype/`.
+The page, login and deploy are built. The daily pipeline is under way: feed parsing, the scoring prompt and the
+scorer exist, but nothing runs yet, so the page shows items imported from the Python prototype in `prototype/`.
 `docs/pipeline.md` is the brief for the pipeline and scoring, and says what is built.
 
 ## Standing rules
@@ -64,6 +64,7 @@ npm run db:seed:local --workspace api              # load sources and preference
 npm run db:import-prototype:local --workspace api  # load the prototype's items and scores, after the seed
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
 npm run score:compare --workspace api              # score a sample with the prompt, against the prototype's; 4 cents
+npm run feeds:compare --workspace api              # fetch every feed and compare items with the prototype's
 ```
 
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without

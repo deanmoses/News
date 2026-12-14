@@ -19,6 +19,7 @@
         "db:import-prototype": "node scripts/import-prototype.ts --remote",
         "invite": "node scripts/invite.ts",
         "score:compare": "node scripts/compare-scores.ts",
+        "feeds:compare": "node scripts/compare-feeds.ts",
         "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test"
     },
     "dependencies": {
@@ -26,6 +27,8 @@
         "@news/shared": "*",
         "@simplewebauthn/server": "^14.2.0",
         "drizzle-orm": "^0.45.4",
+        "entities": "^9.0.0",
+        "fast-xml-parser": "^5.12.1",
         "hono": "^4.13.16",
         "valibot": "^1.5.0"
     },
