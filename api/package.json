@@ -19,6 +19,7 @@
         "db:import-prototype": "node scripts/import-prototype.ts --remote",
         "pipeline:local": "curl --fail-with-body --silent --show-error http://localhost:8787/cdn-cgi/local/scheduled",
         "invite": "node scripts/invite.ts",
+        "session:local": "node scripts/session.ts",
         "score:compare": "node scripts/compare-scores.ts",
         "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test"
     },
