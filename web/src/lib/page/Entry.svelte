@@ -8,6 +8,7 @@
 <script lang="ts">
     import type { ItemState, PageItem } from '@news/shared';
     import { displayDate } from '#lib/dates.ts';
+    import { isBlank } from './icon.ts';
     import Line from './Line.svelte';
     import Swipe from './Swipe.svelte';
 
@@ -25,12 +26,18 @@
     /** Whether the image failed to load, as it does from a site that refuses requests from other pages. */
     let broken = $state(false);
     let hasImage = $derived(item.image !== null && !broken);
-    /** Whether the source's icon failed to load, which would leave a gap before its name. */
+    /** Whether the source's icon failed to load or draws nothing, either of which would leave a gap before its name. */
     let iconBroken = $state(false);
     let date = $derived(displayDate(item.publishedOn));
 
     function onImageError(): void {
         broken = true;
+    }
+
+    function onIconLoad(event: Event): void {
+        if (event.currentTarget instanceof HTMLImageElement) {
+            iconBroken = isBlank(event.currentTarget);
+        }
     }
 </script>
 
@@ -51,6 +58,7 @@
                 onerror={() => {
                     iconBroken = true;
                 }}
+                onload={onIconLoad}
                 src={item.icon}
             />
         {/if}{item.source} · {date}
