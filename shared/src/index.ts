@@ -25,8 +25,6 @@ export {
     type Page,
     PAGE_ITEM,
     type PageItem,
-    STANDING,
-    type Standing,
     UNMARK_BODY,
     type UnmarkBody,
 } from './page.ts';

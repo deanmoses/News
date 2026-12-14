@@ -1,6 +1,12 @@
 import type { ClosedItem, ItemState, PageItem } from '@news/shared';
 import { localDay } from '#lib/dates.ts';
 
+/** The two lists of what the reader closed, in the page's order, with what each is called. */
+export const CLOSED = [
+    { state: 'read', label: "I've read" },
+    { state: 'skipped', label: "I won't read" },
+] as const satisfies readonly { state: ItemState; label: string }[];
+
 /** The closed items of one day where the reader is. */
 export interface ClosedDay {
     /** A calendar day, as `2026-12-07`. */
@@ -18,8 +24,8 @@ export function justClosed(item: Closable, state: ItemState): ClosedItem {
 }
 
 /**
- * The closed list: what was closed since the page loaded, then what the server answered, without the stories the first
- * already holds, under the day each was closed. Both arrive latest first and stay so.
+ * A list of closed items: what was closed since the page loaded, then what the server answered, without the stories the
+ * first already holds, under the day each was closed. Both arrive latest first and stay so.
  */
 export function closedDays(recent: readonly ClosedItem[], loaded: readonly ClosedItem[]): ClosedDay[] {
     const held = new Set(recent.flatMap((item) => item.ids));

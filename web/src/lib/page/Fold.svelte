@@ -1,22 +1,26 @@
 <!--
   @component
 
-  A section under the page's items that stays folded until the reader opens it: what was left out, and what was closed.
+  A section under the page's items that the reader folds and unfolds: what was left out, what they read and what they
+  would not. On the page it starts folded; the search, which shows the same sections, starts it open.
 -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
 
     interface Props {
         label: string;
+        /** Whether it starts unfolded. */
+        open?: boolean | undefined;
         /** Called each time it is opened. */
         onopen?: (() => void) | undefined;
         children: Snippet;
     }
 
-    let { label, onopen, children }: Props = $props();
+    let { label, open = false, onopen, children }: Props = $props();
 </script>
 
 <details
+    {open}
     ontoggle={(event) => {
         if (event.currentTarget.open) {
             onopen?.();

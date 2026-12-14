@@ -1,38 +1,45 @@
 <!--
   @component
 
-  What the reader has closed, read or not, collapsed: one list to scan, the latest first, with a quiet heading for each
-  day. It is fetched when first opened, a hundred at a time. Swiping an item either way puts it back on the page, as
-  does the button a mouse's hover shows.
+  One of the two lists of what the reader closed, what they read or what they would not, collapsed: the latest first,
+  with a quiet heading for each day. It is fetched when first opened, a hundred at a time. Swiping an item either way
+  restores it, as does the button a mouse's hover shows.
 -->
 <script lang="ts">
-    import type { ClosedItem } from '@news/shared';
+    import type { ClosedItem, ItemState } from '@news/shared';
     import { goto } from '$app/navigation';
     import { untrack } from 'svelte';
     import { errorText } from '#lib/http.ts';
-    import { displayDate } from '#lib/dates.ts';
     import { loadClosed } from '#lib/page/api.ts';
     import { closedDays } from '#lib/page/closed.ts';
     import Fold from '#lib/page/Fold.svelte';
-    import Line from '#lib/page/Line.svelte';
+    import ClosedDays from '#lib/page/ClosedDays.svelte';
 
     interface Props {
-        /** What was closed since the page loaded, the latest first. */
+        /** Which list this is. */
+        which: ItemState;
+        label: string;
+        /** What was closed since the page loaded, either way, the latest first. */
         recent: ClosedItem[];
         /** How many times the page has been fetched again: when it is, so is this list, if it has been opened. */
         fetches: number;
-        /** Puts an item back on the page, answering whether it did. */
-        onputback: (item: ClosedItem) => Promise<boolean>;
+        /** Restores an item, answering whether it did. */
+        onrestore: (item: ClosedItem) => Promise<boolean>;
     }
 
-    let { recent, fetches, onputback }: Props = $props();
+    let { which, label, recent, fetches, onrestore }: Props = $props();
     /** What the server answered; null until the list is first opened. */
     let loaded = $state<ClosedItem[] | null>(null);
     /** What to ask for to get the items closed before those loaded; null when there are none. */
     let next = $state<string | null>(null);
     let loading = $state(false);
     let problem = $state<string | null>(null);
-    let days = $derived(closedDays(recent, loaded ?? []));
+    let days = $derived(
+        closedDays(
+            recent.filter((item) => item.state === which),
+            loaded ?? [],
+        ),
+    );
 
     // Runs again whenever the page is fetched again, which is what reading `fetches` is for.
     $effect(() => {
@@ -46,7 +53,7 @@
         loading = true;
         problem = null;
         try {
-            const answer = await loadClosed(before);
+            const answer = await loadClosed(which, before);
             if (answer === null) {
                 await goto('/login');
                 return;
@@ -60,45 +67,30 @@
         }
     }
 
-    async function putBack(item: ClosedItem): Promise<boolean> {
-        const isBack = await onputback(item);
-        if (isBack) {
+    async function restore(item: ClosedItem): Promise<boolean> {
+        const isRestored = await onrestore(item);
+        if (isRestored) {
             loaded = (loaded ?? []).filter((other) => other.id !== item.id);
         }
-        return isBack;
+        return isRestored;
     }
 </script>
 
 <Fold
-    label="Closed"
+    {label}
     onopen={() => {
         if (loaded === null && !loading) {
             void load(null);
         }
     }}
 >
-    {#each days as { day, items } (day)}
-        <h3>{displayDate(day)}</h3>
-        <ul>
-            {#each items as item (item.id)}
-                <Line
-                    does="back"
-                    link={item.link}
-                    mark={item.state}
-                    onswipe={async () => putBack(item)}
-                    publishedOn={item.publishedOn}
-                    source={item.source}
-                    title={item.title}
-                />
-            {/each}
-        </ul>
-    {/each}
+    <ClosedDays {days} onrestore={restore} />
     {#if problem !== null}
         <p>Couldn't load these: {problem}</p>
     {:else if loading && loaded === null}
         <p>Loading…</p>
     {:else if loaded !== null && days.length === 0}
-        <p>Nothing closed yet.</p>
+        <p>Nothing here yet.</p>
     {/if}
     {#if next !== null}
         {@const before = next}
@@ -107,14 +99,6 @@
 </Fold>
 
 <style>
-    /* A day's heading is quiet, so that the eye runs down the headlines. */
-    h3 {
-        margin: 14px 8px 2px;
-        color: var(--mut);
-        font-weight: 400;
-        font-size: var(--fs-meta);
-    }
-
     p {
         margin: 8px 16px;
         color: var(--mut);

@@ -28,11 +28,11 @@ export interface ReadingOptions {
 }
 
 /**
- * What the reader has on the page and does to it: closing an item, undoing that, and putting a closed one back. Each
+ * What the reader has on the page and does to it: closing an item, undoing that, and restoring a closed one. Each
  * shows at once and is then saved; one that could not be saved is taken back, with a note saying why.
  */
 export class Reading {
-    /** How many times an item has been closed or put back, so that the search knows to look again. */
+    /** How many times an item has been closed or restored, so that the search knows to look again. */
     writes = $state(0);
     /** How many times the page has been fetched again, so that the closed list knows to be. */
     fetches = $state(0);
@@ -54,7 +54,7 @@ export class Reading {
     readonly live: PageItem[] = $derived(this.page.items.filter((item) => item.ids.every((id) => !this.#gone.has(id))));
     /** What each tab shows of them. */
     readonly shown: Record<PageItem['tab'], Section> = $derived(sections(this.live));
-    /** What was left out and is not closed, without the reasons that have nothing left under them. */
+    /** What was left out or aged out and is not closed, without the reasons that have nothing left under them. */
     readonly leftOut: LeftOut[] = $derived(
         this.page.leftOut
             .map((group) => ({ ...group, items: group.items.filter((item) => !this.#gone.has(item.id)) }))
@@ -105,23 +105,23 @@ export class Reading {
         this.#show('Removed', () => void this.#undo(ids));
         const isSaved = await this.#save(async () => this.#server.markItems(ids, state), "Couldn't save that");
         if (!isSaved) {
-            this.#restore(ids);
+            this.#unhide(ids);
         }
         return isSaved;
     };
 
     /**
-     * Puts an item from the closed list back, with every version of its story, answering whether it did. One closed
-     * before the page loaded is not among the page's items, so the page is fetched again, and it shows if it is still
-     * young enough to.
+     * Restores a closed item, with every version of its story, answering whether it did. One closed before the page
+     * loaded is not among the page's items, so the page is fetched again, and it shows where it now belongs: on the
+     * page if it is still young enough, or else among what was left out or has aged out.
      */
-    readonly putBack = async (item: ClosedItem): Promise<boolean> => {
-        if (!(await this.#save(async () => this.#server.unmarkItems(item.ids), "Couldn't put that back"))) {
+    readonly restore = async (item: ClosedItem): Promise<boolean> => {
+        if (!(await this.#save(async () => this.#server.unmarkItems(item.ids), "Couldn't restore that"))) {
             return false;
         }
         const isKnown = this.page.items.some((other) => other.ids.some((id) => item.ids.includes(id)));
-        this.#restore(item.ids);
-        this.#show('Put back', () => void this.#closeAgain(item));
+        this.#unhide(item.ids);
+        this.#show('Restored', () => void this.#closeAgain(item));
         if (!isKnown) {
             await this.refresh();
         }
@@ -130,18 +130,18 @@ export class Reading {
 
     /** Undoes a close. */
     async #undo(ids: readonly string[]): Promise<void> {
-        this.#restore(ids);
+        this.#unhide(ids);
         this.#dismiss();
         await this.#save(async () => this.#server.unmarkItems(ids), "Couldn't undo that");
     }
 
-    /** Undoes a put back: the item is closed again as it was, now. */
+    /** Undoes a restore: the item is closed again as it was, now. */
     async #closeAgain(item: ClosedItem): Promise<void> {
         this.#hide(item.ids);
         this.closed = [justClosed(item, item.state), ...this.closed];
         this.#dismiss();
         if (!(await this.#save(async () => this.#server.markItems(item.ids, item.state), "Couldn't undo that"))) {
-            this.#restore(item.ids);
+            this.#unhide(item.ids);
         }
     }
 
@@ -164,7 +164,7 @@ export class Reading {
         }
     }
 
-    #restore(ids: readonly string[]): void {
+    #unhide(ids: readonly string[]): void {
         for (const id of ids) {
             this.#gone.delete(id);
         }
