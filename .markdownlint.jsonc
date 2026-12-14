@@ -1,0 +1,9 @@
+{
+    // Every rule is on by default; these are the exceptions.
+
+    // Nested list indent, matching the 4-space indent used everywhere else
+    "MD007": { "indent": 4 },
+
+    // Line length is the writer's: some files wrap prose and some do not, and tables are wide
+    "MD013": false,
+}

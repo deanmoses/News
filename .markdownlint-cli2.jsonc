@@ -1,0 +1,6 @@
+{
+    // Rules live in .markdownlint.jsonc so the editor extension reads them too.
+    "globs": ["**/*.md"],
+    // Skips what any .gitignore names, such as node_modules and private/.
+    "gitignore": true,
+}

@@ -1,0 +1,28 @@
+{
+    "name": "@news/web",
+    "version": "0.0.1",
+    "private": true,
+    "description": "SvelteKit front end for the news reader",
+    "type": "module",
+    "scripts": {
+        "dev": "vite dev",
+        "build": "vite build",
+        "preview": "vite preview",
+        "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+        "test": "vitest run",
+        "prepare": "svelte-kit sync"
+    },
+    "devDependencies": {
+        "@sveltejs/adapter-static": "^4.0.1",
+        "@sveltejs/kit": "^3.5.2",
+        "@sveltejs/vite-plugin-svelte": "^7.3.2",
+        "svelte": "^5.59.2",
+        "svelte-check": "^4.7.9",
+        "typescript": "~6.0.3",
+        "vite": "^8.4.0",
+        "vitest": "^5.1.2"
+    },
+    "engines": {
+        "node": ">=26.13.0 <27"
+    }
+}

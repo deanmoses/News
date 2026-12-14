@@ -1,0 +1,22 @@
+{
+    "$schema": "../node_modules/wrangler/config-schema.json",
+    // One Worker, production only. `wrangler dev` and the tests run this same configuration locally.
+    "name": "news",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-09-01",
+    "compatibility_flags": ["nodejs_compat"],
+    "observability": { "enabled": true },
+    // Stack traces in logs and `wrangler tail` point at the TypeScript source instead of the bundle.
+    "upload_source_maps": true,
+    "assets": {
+        // The SvelteKit app's build. The dev script in package.json rebuilds it first; a bare `wrangler deploy` ships
+        // whatever is there.
+        "directory": "../web/build",
+        "binding": "ASSETS",
+        // Paths the app routes in the browser have no file, so they get the app's index.html.
+        "not_found_handling": "single-page-application",
+        // Every path the Worker serves, and only those; the rest are the app's files. A request this list does not
+        // match never reaches the Worker, so a new route has to be added here and to the proxy in web/vite.config.ts.
+        "run_worker_first": ["/api/*"],
+    },
+}

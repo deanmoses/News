@@ -1,0 +1,6 @@
+{
+    // The repo's strict settings, then what `svelte-kit sync` generates for this app: path aliases and the DOM lib.
+    // Later entries win.
+    "extends": ["../tsconfig.base.json", "$app/tsconfig"],
+    "include": ["src", "vite.config.ts"]
+}

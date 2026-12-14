@@ -1,0 +1,28 @@
+{
+    "name": "@news/api",
+    "version": "0.0.1",
+    "private": true,
+    "description": "The Cloudflare Worker behind the news reader",
+    "type": "module",
+    "scripts": {
+        "dev": "env -u npm_config_workspace npm run --silent --prefix ../web build && wrangler dev",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "types": "wrangler types --strict-vars=false",
+        "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test"
+    },
+    "dependencies": {
+        "@news/shared": "*",
+        "hono": "^4.13.16"
+    },
+    "devDependencies": {
+        "@cloudflare/vitest-plugin": "^1.10.2",
+        "@types/node": "^26.6.11",
+        "typescript": "~6.0.3",
+        "vitest": "^5.1.2",
+        "wrangler": "^4.170.0"
+    },
+    "engines": {
+        "node": ">=26.13.0 <27"
+    }
+}

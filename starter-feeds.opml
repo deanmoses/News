@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>Slow News starter feeds</title>
+  </head>
+  <body>
+    <outline text="Science" title="Science">
+      <outline type="rss" text="Quanta Magazine" title="Quanta Magazine" xmlUrl="https://www.quantamagazine.org/feed/" htmlUrl="https://www.quantamagazine.org/"/>
+      <outline type="rss" text="Knowable Magazine" title="Knowable Magazine" xmlUrl="https://knowablemagazine.org/rss" htmlUrl="https://knowablemagazine.org/"/>
+      <outline type="rss" text="Wired Science" title="Wired Science" xmlUrl="https://www.wired.com/feed/category/science/latest/rss" htmlUrl="https://www.wired.com/category/science/"/>
+    </outline>
+    <outline text="Progress" title="Progress">
+      <outline type="rss" text="Fix The News" title="Fix The News" xmlUrl="https://substack.fixthenews.com/feed" htmlUrl="https://fixthenews.com/"/>
+      <outline type="rss" text="Works in Progress" title="Works in Progress" xmlUrl="https://worksinprogress.co/rss.xml" htmlUrl="https://worksinprogress.co/"/>
+      <outline type="rss" text="Asterisk" title="Asterisk" xmlUrl="https://asteriskmag.com/feed" htmlUrl="https://asteriskmag.com/"/>
+    </outline>
+    <outline text="AI" title="AI">
+      <outline type="rss" text="Latent Space" title="Latent Space" xmlUrl="https://latent.space/feeds/all.xml" htmlUrl="https://www.latent.space/"/>
+      <outline type="rss" text="LessWrong (curated)" title="LessWrong (curated)" xmlUrl="https://www.lesswrong.com/feed.xml?view=curated-rss" htmlUrl="https://www.lesswrong.com/"/>
+      <outline type="rss" text="Simon Willison's Weblog" title="Simon Willison's Weblog" xmlUrl="https://simonwillison.net/atom/everything/" htmlUrl="https://simonwillison.net/"/>
+    </outline>
+  </body>
+</opml>

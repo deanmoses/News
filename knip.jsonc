@@ -1,0 +1,21 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+
+    "workspaces": {
+        ".": {
+            // Run by scripts/lint.sh, which knip does not read.
+            "entry": ["scripts/check-dependency-versions.ts"],
+        },
+        "api": {},
+        "web": {},
+        "shared": {},
+    },
+
+    "ignoreDependencies": [
+        // Run by scripts/lint.sh, and knip does not read shell scripts.
+        "markdownlint-cli2",
+    ],
+
+    // A system tool, deliberately not an npm dependency: npm run format runs it.
+    "ignoreBinaries": ["shfmt"],
+}
