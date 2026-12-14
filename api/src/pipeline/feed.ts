@@ -5,6 +5,12 @@ import { XMLParser } from 'fast-xml-parser';
 // real feed showed the prototype; docs/pipeline.md lists them. Tag names are matched with the prefixes feeds
 // conventionally give them (`media:`, `itunes:`, `content:`), not by namespace.
 
+/**
+ * Raise it when a change here should reach feeds that have not changed since they were last read: the next run then
+ * asks for every feed whole. Otherwise a site that says its feed is unchanged is taken at its word.
+ */
+export const PARSER_VERSION = 1;
+
 /** How many of a feed's newest items one run keeps. */
 const MAX_PER_FEED = 12;
 /** An item published longer ago than this is not collected. */

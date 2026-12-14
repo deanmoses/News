@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import type { FeedItem } from './feed';
+import { type FeedItem, PARSER_VERSION } from './feed';
 import type { Validators } from './fetch';
 import { chunks } from './pool';
 
@@ -36,17 +36,22 @@ export async function storeItems(database: Orm, sourceId: number, items: readonl
 export type Collected = { changed: true; items: readonly FeedItem[]; validators: Validators } | { changed: false };
 
 /**
- * Stores what a run got from one source's feed and answers how many items were new. The copy's validators are kept
- * only once its items are stored, so a feed that could not be stored is read again next run.
+ * Stores what a run got from one source's feed and answers how many items were new. Records that the feed answered.
+ * The copy's validators are kept only once its items are stored, so a feed that could not be stored is read again
+ * next run.
  */
-export async function storeFeed(database: Orm, sourceId: number, feed: Collected): Promise<number> {
-    if (!feed.changed) {
-        return 0;
-    }
-    const stored = await storeItems(database, sourceId, feed.items);
+export async function storeFeed(database: Orm, sourceId: number, feed: Collected, now: Date): Promise<number> {
+    const stored = feed.changed ? await storeItems(database, sourceId, feed.items) : 0;
     await database
         .update(schema.source)
-        .set({ feedEtag: feed.validators.etag, feedLastModified: feed.validators.lastModified })
+        .set({
+            feedCollectedAt: now.toISOString(),
+            ...(feed.changed && {
+                feedEtag: feed.validators.etag,
+                feedLastModified: feed.validators.lastModified,
+                feedParser: PARSER_VERSION,
+            }),
+        })
         .where(eq(schema.source.id, sourceId));
     return stored;
 }

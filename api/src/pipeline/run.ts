@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { asc, eq } from 'drizzle-orm';
 import { orm, schema } from '../db';
-import { parseFeed } from './feed';
+import { PARSER_VERSION, parseFeed } from './feed';
 import { type Validators, fetchFeed } from './fetch';
 import { userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
@@ -17,8 +17,11 @@ export interface CollectOutcome {
     feeds: number;
     /** Feeds whose site said nothing had changed since the copy last collected, so they were not sent or read. */
     unchangedFeeds: number;
-    /** Each feed that gave nothing this run, and why. Its source is asked again next run. */
-    failedFeeds: { source: string; error: string }[];
+    /**
+     * Each feed that gave nothing this run, why, and the day it last answered, null if it never has. Its source is
+     * asked again next run.
+     */
+    failedFeeds: { source: string; error: string; lastCollected: string | null }[];
     newItems: number;
 }
 
@@ -43,21 +46,21 @@ function asError(error: unknown): Error {
 // be tried again on its own, which is how api/src/pipeline/workflow.ts runs them.
 
 /** Asks for one feed and reads it, unless the site says the copy `known` names is still the feed. */
-async function pull(feedUrl: string, agent: string, known: Validators, now: Date): Promise<Collected> {
+async function pull(feedUrl: string, agent: string, known: Validators | undefined, now: Date): Promise<Collected> {
     const fetched = await fetchFeed(feedUrl, agent, known);
     return fetched.changed ? { ...fetched, items: parseFeed(fetched.xml, now) } : fetched;
 }
 
 /**
  * Fetches every active source and stores the items not seen before. A feed is asked for only if it has changed since
- * the copy whose items were last stored.
+ * the copy whose items were last stored, unless the parser has.
  */
 export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
     const database = orm(env.DB);
     const agent = userAgent(env.SITE_ORIGIN);
-    const { id, name, feedUrl, feedEtag, feedLastModified } = schema.source;
+    const { id, name, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt } = schema.source;
     const sources = await database
-        .select({ id, name, feedUrl, etag: feedEtag, lastModified: feedLastModified })
+        .select({ id, name, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt })
         .from(schema.source)
         .where(eq(schema.source.active, true))
         .orderBy(asc(id))
@@ -66,7 +69,11 @@ export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
     // A feed that fails is kept as its error, so that one does not stop the rest.
     const pulled = await pooled(sources, CONCURRENCY, async (source) => {
         try {
-            const known = { etag: source.etag, lastModified: source.lastModified };
+            // What another version of the parser read is asked for whole, to be read by this one.
+            const known =
+                source.feedParser === PARSER_VERSION
+                    ? { etag: source.feedEtag, lastModified: source.feedLastModified }
+                    : undefined;
             return { source, feed: await pull(source.feedUrl, agent, known, now) };
         } catch (error) {
             return { source, feed: asError(error) };
@@ -80,10 +87,14 @@ export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
             if (feed instanceof Error) {
                 throw feed;
             }
-            outcome.newItems += await storeFeed(database, source.id, feed);
+            outcome.newItems += await storeFeed(database, source.id, feed, now);
             outcome.unchangedFeeds += feed.changed ? 0 : 1;
         } catch (error) {
-            outcome.failedFeeds.push({ source: source.name, error: asError(error).message });
+            outcome.failedFeeds.push({
+                source: source.name,
+                error: asError(error).message,
+                lastCollected: source.feedCollectedAt?.slice(0, 10) ?? null,
+            });
         }
     }
     return outcome;

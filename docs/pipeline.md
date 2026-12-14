@@ -66,8 +66,10 @@ after a change: `npm run score:compare --workspace api`, which scores a sample o
   whose root is not `rss`, `rdf:RDF` or `feed` is a failed feed, and so is one with items of which none has a
   title, a link and a date. A feed whose items are all older than 60 days is only quiet.
 - Most sites give a feed an `ETag` or `Last-Modified`, kept on the source once its items are stored. After a
-  change to the parsing that old copies should be read with, set `feed_etag` and `feed_last_modified` to
-  null.
+  change to the parsing that feeds already read should get, raise `PARSER_VERSION` in `feed.ts`: the next run
+  asks for every feed whole.
+- A feed that fails is logged with the day it last answered, so a feed that has gone shows as one failing
+  since a date further back each day.
 - Podcast feeds carry every episode ever made: the largest source is 5 MB. A feed over 20 MB is not read.
 
 ## Scoring

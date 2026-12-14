@@ -177,7 +177,7 @@ describe(runPipeline, () => {
         expect(summary).toStrictEqual({
             feeds: 2,
             unchangedFeeds: 0,
-            failedFeeds: [{ source: 'Paper', error: 'HTTP 404' }],
+            failedFeeds: [{ source: 'Paper', error: 'HTTP 404', lastCollected: null }],
             newItems: 3,
             scored: 3,
             unscored: 0,
@@ -271,6 +271,47 @@ describe(runPipeline, () => {
         await expect(
             orm(env.DB).select({ etag: schema.source.feedEtag }).from(schema.source).orderBy(schema.source.id).all(),
         ).resolves.toStrictEqual([{ etag: '"two"' }, { etag: null }, { etag: null }]);
+    });
+
+    it('asks for a feed whole when another version of the parser read it', async () => {
+        const feed = PAGES['https://paper.example/feed'];
+        const sent: (string | null)[] = [];
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+            const request = new Request(input, init);
+            if (request.url !== 'https://paper.example/feed') {
+                return new Response('', { status: 404 });
+            }
+            sent.push(request.headers.get('If-None-Match'));
+            return new Response(feed.body, { headers: { 'Content-Type': feed.type, etag: '"one"' } });
+        });
+        const { client } = model({});
+        const database = orm(env.DB);
+
+        await runPipeline(env, { now: NOW, client });
+        await database.update(schema.source).set({ feedParser: 0 }).where(eq(schema.source.id, 1));
+        await runPipeline(env, { now: NOW, client });
+        await runPipeline(env, { now: NOW, client });
+
+        expect(sent).toStrictEqual([null, null, '"one"']);
+    });
+
+    it('says of a feed that fails when it last answered, changed or not', async () => {
+        let answer: () => Response = () => new Response(null, { status: 304 });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) =>
+            new Request(input, init).url === 'https://paper.example/feed'
+                ? answer()
+                : new Response('', { status: 404 }),
+        );
+        const { client } = model({});
+
+        await runPipeline(env, { now: NOW, client });
+        answer = () => new Response('', { status: 500 });
+        const later = await runPipeline(env, { now: new Date('2001-07-09T12:00:00Z'), client });
+
+        expect(later.failedFeeds).toStrictEqual([
+            { source: 'Paper', error: 'HTTP 500', lastCollected: '2001-07-01' },
+            { source: 'Paper', error: 'HTTP 404', lastCollected: null },
+        ]);
     });
 
     it('asks a page and a site once, whatever they answer', async () => {

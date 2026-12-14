@@ -92,10 +92,21 @@ export const source = sqliteTable(
         /**
          * The `ETag` and `Last-Modified` the site gave the copy of the feed last collected. A run sends them back, so a
          * feed that has not changed since is not sent again. Null until a run has stored the feed's items, and when
-         * the site gives none. Setting both to null makes the next run read the feed whatever the site says.
+         * the site gives none.
          */
         feedEtag: text('feed_etag'),
         feedLastModified: text('feed_last_modified'),
+        /**
+         * The PARSER_VERSION of api/src/pipeline/feed.ts that read that copy. A run whose parser is another version
+         * asks for the feed whole, so a change to the parser reaches a feed that has not changed.
+         */
+        feedParser: integer('feed_parser'),
+        /**
+         * When the feed last answered, with a new copy or word that it had not changed, as `2001-06-15T12:34:56.789Z`.
+         * Null until it has. A run says it of each feed that fails, which tells a bad day from a feed that is gone.
+         * Added by ALTER TABLE, which cannot add a table's check, so its format is not checked.
+         */
+        feedCollectedAt: text('feed_collected_at'),
         ...timestamps,
     },
     (table) => [
