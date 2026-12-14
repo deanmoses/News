@@ -8,6 +8,7 @@
     import type { ClosedItem } from '@news/shared';
     import { displayDate } from '#lib/dates.ts';
     import type { ClosedDay } from '#lib/page/closed.ts';
+    import { closeUp } from '#lib/page/closeUp.ts';
     import Line from '#lib/page/Line.svelte';
 
     interface Props {
@@ -21,7 +22,7 @@
 
 {#each days as { day, items } (day)}
     <h3>{displayDate(day)}</h3>
-    <ul>
+    <ul {@attach closeUp}>
         {#each items as item (item.id)}
             <Line
                 does="restore"

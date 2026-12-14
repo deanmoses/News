@@ -7,6 +7,7 @@
     import { type ItemState, type PageItem, SOURCE_KIND, type SourceKind } from '@news/shared';
     import { goto } from '$app/navigation';
     import Closed from '#lib/page/Closed.svelte';
+    import { closeUp } from '#lib/page/closeUp.ts';
     import { CLOSED } from '#lib/page/closed.ts';
     import Entry from '#lib/page/Entry.svelte';
     import LeftOut from '#lib/page/LeftOut.svelte';
@@ -42,7 +43,7 @@
     {/each}
 {/snippet}
 
-<main>
+<main {@attach closeUp}>
     <Header run={reading.page.run} bind:searching bind:tab />
 
     {#if searching}
@@ -56,7 +57,13 @@
 
     {#each SOURCE_KIND.options as kind (kind)}
         {@const { cards, rows, list } = reading.shown[kind]}
-        <div id="panel-{kind}" aria-labelledby="tab-{kind}" hidden={searching || tab !== kind} role="tabpanel">
+        <div
+            id="panel-{kind}"
+            aria-labelledby="tab-{kind}"
+            hidden={searching || tab !== kind}
+            role="tabpanel"
+            {@attach closeUp}
+        >
             {#if cards.length > 0}
                 <div class="cards">{@render entries(cards, 'card')}</div>
                 {#if rows.length > 0}<hr />{/if}

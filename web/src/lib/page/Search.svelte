@@ -10,6 +10,7 @@
     import type { ItemState } from '@news/shared';
     import { onDestroy } from 'svelte';
     import { CLOSED, closedDays } from '#lib/page/closed.ts';
+    import { closeUp } from '#lib/page/closeUp.ts';
     import ClosedDays from '#lib/page/ClosedDays.svelte';
     import Fold from '#lib/page/Fold.svelte';
     import LeftOut from '#lib/page/LeftOut.svelte';
@@ -67,7 +68,7 @@
          words again, and leaves what the reader folded as it is. -->
     {#key found.words}
         {#if found.items.length > 0}
-            <ul>
+            <ul {@attach closeUp}>
                 {#each found.items as item (item.id)}
                     <Line
                         does="clear"

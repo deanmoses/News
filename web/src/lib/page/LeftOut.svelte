@@ -8,6 +8,7 @@
 <script lang="ts">
     import type { ItemState, LeftOut } from '@news/shared';
     import type { Closable } from '#lib/page/closed.ts';
+    import { closeUp } from '#lib/page/closeUp.ts';
     import Fold from '#lib/page/Fold.svelte';
     import Line from '#lib/page/Line.svelte';
 
@@ -26,7 +27,7 @@
     {#each groups as group (group.reason)}
         <details {open}>
             <summary>{group.reason} <span class="meta">({group.items.length})</span></summary>
-            <ul>
+            <ul {@attach closeUp}>
                 {#each group.items as item (item.id)}
                     <Line
                         does="clear"
