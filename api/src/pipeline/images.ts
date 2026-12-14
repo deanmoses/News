@@ -4,7 +4,7 @@ import { type Orm, schema } from '../db';
 import { KEEP } from '../page/layout';
 import { pooled } from './pool';
 
-// Pictures for the items the page can show, as prototype/build.py found them: an article's own image from its page
+// Pictures for the items the page can show, as the Python prototype found them: an article's own image from its page
 // when its feed gave none, and each site's icon. Every page and site is asked once, whatever it answers, and always
 // under the pipeline's own name: a site that refuses automated requests gets a plain tile.
 

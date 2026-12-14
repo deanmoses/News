@@ -12,7 +12,7 @@ import { readJson } from './d1.ts';
 // items is scored twice: with the prompt written from the preference rows (private/preferences.json, which the seed
 // loads), and with the prototype's own document (private/preferences.md). The second is the yardstick: it is the
 // prototype's prompt run again, so how far it lands from the prototype's scores is how far one run lands from another.
-// Writes nothing. Needs ANTHROPIC_API_KEY, from the environment or .env at the repo's root.
+// The prototype's items and scores are private/prototype/items.json and auto_scores.json. Writes nothing. Needs ANTHROPIC_API_KEY, from the environment or .env at the repo's root.
 //
 // Usage, from api/: node scripts/compare-scores.ts [--items=<count>] [--list]
 //   --items  how many items to score; 210 unless given. Each 30 costs about a cent across both runs.
@@ -61,10 +61,10 @@ try {
     // No .env: the key comes from the environment.
 }
 
-const prototype = valibot.parse(SCORES, readJson('prototype/auto_scores.json'));
+const prototype = valibot.parse(SCORES, readJson('private/prototype/auto_scores.json'));
 // Ids are hashes of links, so the first of them in order are a fair sample, and the same one every run.
 const items: ScorableItem[] = valibot
-    .parse(ITEMS, readJson('prototype/items.json'))
+    .parse(ITEMS, readJson('private/prototype/items.json'))
     .filter((item) => Object.hasOwn(prototype, item.id))
     .toSorted((a, b) => a.id.localeCompare(b.id))
     .slice(0, count)

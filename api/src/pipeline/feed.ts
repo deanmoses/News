@@ -1,7 +1,7 @@
 import { decodeHTML, decodeXML } from 'entities';
 import { XMLParser } from 'fast-xml-parser';
 
-// Reads an RSS or Atom feed into the items worth keeping, as prototype/fetch.py does. Each oddity handled here is one a
+// Reads an RSS or Atom feed into the items worth keeping, as the Python prototype did. Each oddity handled here is one a
 // real feed showed the prototype; docs/pipeline.md lists them. Tag names are matched with the prefixes feeds
 // conventionally give them (`media:`, `itunes:`, `content:`), not by namespace.
 

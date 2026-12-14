@@ -5,7 +5,7 @@ sources, has a model score each against his stated preferences, and serves a pag
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
 Built: the page, login, deploy and the daily pipeline, which runs at 13:00 UTC and adds to the items imported
-from the Python prototype in `prototype/`. Not built: grouping stories, and what is under Later.
+from the Python prototype it replaced. Not built: grouping stories, and what is under Later.
 `docs/pipeline.md` covers the pipeline and scoring; `README.md` covers setting up a checkout.
 
 ## Standing rules
@@ -13,7 +13,6 @@ from the Python prototype in `prototype/`. Not built: grouping stories, and what
 - **The repo is public, so no personal details in git:** not in code, seed data, fixtures, docs, tests,
   commit messages, pull requests or CI logs. The reader's preferences, interests and source list live in
   `private/` (git-ignored) and in D1.
-- **Do not delete `prototype/`** without Moses's explicit confirmation.
 - **Commit, open pull requests and merge them without asking.** `main` is protected: every change lands
   through a pull request whose `merge-ok` check passed. GitHub deletes a branch when its pull request
   merges, so only the local copy is left to delete. The repository's settings are `scripts/github-setup.sh`.
@@ -63,11 +62,10 @@ npm run dev --workspace web          # the app with hot reload on localhost:5173
 npm run types --workspace api        # after editing api/wrangler.jsonc
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
 npm run db:seed:local --workspace api              # load sources and preferences from private/
-npm run db:import-prototype:local --workspace api  # load the prototype's items and scores, after the seed
+npm run db:import-prototype:local --workspace api  # load the prototype's items and scores from private/prototype/, after the seed
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
 npm run score:compare --workspace api              # score a sample with the prompt, against the prototype's; 4 cents
-npm run feeds:compare --workspace api              # fetch every feed and compare items with the prototype's
 ```
 
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
@@ -81,7 +79,7 @@ npm run feeds:compare --workspace api              # fetch every feed and compar
 
 A push deploys to production: `.github/workflows/deploy.yml` builds the app, applies new migrations and
 deploys the Worker, when a pull request's branch is pushed and again when it merges. It runs beside CI, not
-after it. A push that changes only markdown or `prototype/` does not deploy. Never deploy by hand.
+after it. A push that changes only markdown does not deploy. Never deploy by hand.
 
 - A branch's migration reaches the real database when the branch is pushed, before it merges.
 - The workflow uses the repository secret `CLOUDFLARE_API_TOKEN`: an account token from the "Edit Cloudflare
@@ -99,7 +97,7 @@ edit a migration; lint fails when migrations and schema disagree. Migrations onl
 on a `-- non-additive: <reason>` line.
 
 No personal row is in a migration. `api/scripts/seed.ts` loads `private/feeds.json` and
-`private/preferences.json`; run it again after editing either. `prototype/feeds.example.json` and
+`private/preferences.json`; run it again after editing either. `api/feeds.example.json` and
 `api/preferences.example.json` show the formats. Preferences are rows (interest, exclusion, style rule, example), each change recorded as a
 preferences version, so scores know what produced them.
 
@@ -132,5 +130,4 @@ The reader likes how it behaves; change it only when he asks.
 
 Let use decide the order: search-fed interests; editing interests from the page; a "one dry line" channel
 for practical rule changes; chat access through an MCP endpoint; learning from read and skip actions (see
-`docs/ideas.md`); newsletters as sources; expiry of unread items. Once Moses has used the real version for a week
-or two, ask whether `prototype/` can go.
+`docs/ideas.md`); newsletters as sources; expiry of unread items.

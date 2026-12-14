@@ -16,7 +16,7 @@ import { NOW_SQL, insert, literal } from './sql.ts';
 const TEXT = valibot.pipe(valibot.string(), valibot.trim(), valibot.nonEmpty());
 const DAY = valibot.pipe(valibot.string(), valibot.isoDate());
 
-/** `private/feeds.json`: the source list, in the prototype's format. `group` is the prototype's and is not kept. */
+/** `private/feeds.json`: the source list, as `api/feeds.example.json` shows. Any other key, such as the prototype's `group`, is not kept. */
 export const FEEDS_FILE = valibot.array(
     valibot.object({
         name: TEXT,
