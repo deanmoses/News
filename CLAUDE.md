@@ -184,7 +184,7 @@ The reader likes how it behaves; change it only when he asks.
   start open, and the search does not remember what was folded. A found item swipes as it would where it lives.
 - The page's compact list, Left out, the two closed lists and the search all draw their rows with `web/src/lib/page/Line.svelte`, so each
   swipes, shows its buttons on hover and opens on a click the same way. Keep it so.
-- Swipe right or ✓ means "I've read it", swipe left or ✕ means "I won't read it": say it that way wherever the
+- Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it": say it that way wherever the
   reader sees it, and "Restore" for undoing either. `web/src/lib/page/Swipe.svelte` makes the element
   it is put in swipeable and draws the overlay and buttons; `swipe.ts` is the gesture alone.
 - Closing an item, undoing that and restoring one are `web/src/lib/page/reading.svelte.ts`, which has tests. The
