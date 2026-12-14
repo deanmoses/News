@@ -1,4 +1,5 @@
 import type { ItemState } from '@news/shared';
+import { openLink } from './opening.ts';
 
 // How an item answers the pointer: a swipe one way means "I've read it", the other way "I won't read it", and a click
 // anywhere on it opens the article. Ported from the prototype. This is the gesture alone: it moves the item and says
@@ -248,7 +249,7 @@ export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
                 const target = event.target instanceof Element ? event.target : null;
                 const to = link();
                 if (to !== null && target?.closest('a, button') === null) {
-                    open(to, '_blank', 'noopener');
+                    openLink(to);
                 }
             },
             { capture: true, signal },

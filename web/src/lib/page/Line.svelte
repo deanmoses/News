@@ -6,6 +6,7 @@
   and a click anywhere opens the article.
 -->
 <script lang="ts">
+    import { opening } from './opening.ts';
     import type { ItemState } from '@news/shared';
     import type { Snippet } from 'svelte';
     import { displayDate } from '#lib/dates.ts';
@@ -34,7 +35,7 @@
 
 <li>
     <div>
-        <a href={link} target="_blank">{title}</a>
+        <a {...opening(link)}>{title}</a>
         <span class="meta">{source} · {date}</span>
         {@render children?.()}
     </div>
