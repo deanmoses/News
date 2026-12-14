@@ -9,7 +9,9 @@ export const SITE_HEADERS = {
     // includeSubDomains either: the rest of the domain is not this project's to speak for.
     'strict-transport-security': 'max-age=31536000',
     'x-content-type-options': 'nosniff',
-    'referrer-policy': 'strict-origin-when-cross-origin',
+    // A site the reader goes to, or whose image the page shows, is not told where from; some refuse an image asked
+    // for by another site's page. The app's own requests still say, which the check on a write's Origin needs.
+    'referrer-policy': 'same-origin',
     // DENY: the app has no iframes, and nothing else has a reason to frame it.
     'x-frame-options': 'DENY',
 } as const;

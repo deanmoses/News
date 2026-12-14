@@ -13,10 +13,6 @@
     let { children }: Props = $props();
 </script>
 
-<svelte:head>
-    <title>Mo News</title>
-</svelte:head>
-
 <main>
     {@render children()}
 </main>
@@ -29,26 +25,29 @@
         justify-items: center;
         min-height: 100dvh;
         padding: 24px;
-        font-family: Georgia, 'Times New Roman', serif;
+        font-family: var(--serif);
         text-align: center;
-    }
 
-    main :global(p) {
-        margin: 0;
-    }
+        /* The page's own elements arrive from the route, outside this component's scope. */
+        :global {
+            p {
+                margin: 0;
+            }
 
-    main :global(button) {
-        padding: 12px 24px;
-        border: 1px solid currentcolor;
-        border-radius: 999px;
-        background: none;
-        color: inherit;
-        font: inherit;
-        cursor: pointer;
-    }
+            button {
+                padding: 12px 24px;
+                border: 1px solid currentcolor;
+                border-radius: 999px;
+                background: none;
+                color: inherit;
+                font: inherit;
+                cursor: pointer;
 
-    main :global(button:disabled) {
-        opacity: 0.5;
-        cursor: default;
+                &:disabled {
+                    opacity: 0.5;
+                    cursor: default;
+                }
+            }
+        }
     }
 </style>

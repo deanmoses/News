@@ -4,7 +4,7 @@
   The page: three tabs of what is most worth the reader's time, best first, each showing only the top of its list
 -->
 <script lang="ts">
-    import type { ItemState, PageItem, SourceKind } from '@news/shared';
+    import { type ItemState, type PageItem, SOURCE_KIND, type SourceKind } from '@news/shared';
     import { SvelteSet } from 'svelte/reactivity';
     import { errorText } from '#lib/auth/api.ts';
     import Entry from '#lib/page/Entry.svelte';
@@ -17,6 +17,8 @@
 
     /** How long the toast shows. */
     const TOAST_MS = 6000;
+    /** What a tab says once nothing is left in it. */
+    const EMPTY = { read: "That's everything.", watch: 'Nothing to watch.', listen: 'Nothing to listen to.' } as const;
 
     let { data }: PageProps = $props();
     let tab = $state<SourceKind>('read');
@@ -80,70 +82,41 @@
     }
 </script>
 
-<svelte:head>
-    <title>Mo News</title>
-</svelte:head>
+{#snippet entries(items: PageItem[], shape: 'card' | 'row' | 'line')}
+    {#each items as item (item.id)}
+        <Entry {item} onclear={clearer(item)} {shape} />
+    {/each}
+{/snippet}
 
 <main>
     <Tabs bind:tab />
 
-    <section hidden={tab !== 'read'}>
-        {#if shown.read.cards.length === 0}
-            <div class="empty">That's everything.</div>
-        {:else}
-            <div class="cards">
-                {#each shown.read.cards as item (item.id)}
-                    <Entry {item} onclear={clearer(item)} shape="card" />
-                {/each}
-            </div>
-            {#if shown.read.rows.length > 0}
-                <hr />
-                {#each shown.read.rows as item (item.id)}
-                    <Entry {item} onclear={clearer(item)} shape="row" />
-                {/each}
+    {#each SOURCE_KIND.options as kind (kind)}
+        {@const { cards, rows, list } = shown[kind]}
+        <section hidden={tab !== kind}>
+            {#if cards.length > 0}
+                <div class="cards">{@render entries(cards, 'card')}</div>
+                {#if rows.length > 0}<hr />{/if}
             {/if}
-            {#if shown.read.list.length > 0}
+            {@render entries(rows, 'row')}
+            {#if list.length > 0}
                 <hr />
-                <ul>
-                    {#each shown.read.list as item (item.id)}
-                        <Entry {item} onclear={clearer(item)} shape="line" />
-                    {/each}
-                </ul>
+                <ul>{@render entries(list, 'line')}</ul>
             {/if}
-        {/if}
-        <hr />
-        <LeftOut groups={data.leftOut} />
-    </section>
-
-    <section hidden={tab !== 'watch'}>
-        {#if shown.watch.cards.length === 0}
-            <div class="empty">Nothing to watch.</div>
-        {:else}
-            <div class="cards">
-                {#each shown.watch.cards as item (item.id)}
-                    <Entry {item} onclear={clearer(item)} shape="card" />
-                {/each}
-            </div>
-            {#if shown.watch.rows.length > 0}
+            {#if cards.length === 0 && rows.length === 0}
+                <div class="empty">{EMPTY[kind]}</div>
+            {/if}
+            {#if kind === 'read'}
                 <hr />
-                {#each shown.watch.rows as item (item.id)}
-                    <Entry {item} onclear={clearer(item)} shape="row" />
-                {/each}
+                <LeftOut groups={data.leftOut} />
             {/if}
-        {/if}
-    </section>
-
-    <section hidden={tab !== 'listen'}>
-        {#each shown.listen.rows as item (item.id)}
-            <Entry {item} onclear={clearer(item)} shape="row" />
-        {:else}
-            <div class="empty">Nothing to listen to.</div>
-        {/each}
-    </section>
+        </section>
+    {/each}
 </main>
 
 {#if toast !== null}
-    <Toast message={toast.message} onundo={toast.ids === null ? undefined : undoer(toast.ids)} />
+    {@const { message, ids } = toast}
+    <Toast {message} onundo={ids === null ? undefined : undoer(ids)} />
 {/if}
 
 <style>
@@ -176,10 +149,7 @@
     .empty {
         padding: 60px 0;
         color: var(--mut);
-        font:
-            italic 18px ui-serif,
-            Georgia,
-            serif;
+        font: italic 18px var(--serif);
         text-align: center;
     }
 </style>
