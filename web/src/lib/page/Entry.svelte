@@ -2,11 +2,12 @@
   @component
 
   One item on the page, in one of three shapes: a card with a large image, a row with a thumbnail, or a line in the
-  compact list. Swiping it, or its ✓ and ✕ buttons, clears it; a click anywhere on it opens the article.
+  compact list, which Line.svelte draws. Swiping it, or its ✓ and ✕ buttons, clears it; a click anywhere on it opens the article.
 -->
 <script lang="ts">
     import type { ItemState, PageItem } from '@news/shared';
     import { displayDate } from '#lib/dates.ts';
+    import Line from './Line.svelte';
     import { swipe } from './swipe.ts';
 
     interface Props {
@@ -69,7 +70,7 @@
 {#snippet actions()}
     <div class="actions">
         <button aria-label="I've read it" data-clear="read" title="I've read it" type="button">✓</button>
-        <button aria-label="I won't read it" data-clear="skipped" title="I won't read it" type="button">✕</button>
+        <button aria-label="Won't read" data-clear="skipped" title="Won't read" type="button">✕</button>
     </div>
     <div class="swipe" data-swipe="read"></div>
 {/snippet}
@@ -98,15 +99,19 @@
         {@render actions()}
     </div>
 {:else}
-    <li class="item line" {@attach swipe(item.link, onclear)}>
-        <div>
-            {@render title()}
-            <span class="meta">{item.source} · {date}</span>
+    <Line
+        does="clear"
+        link={item.link}
+        onswipe={onclear}
+        publishedOn={item.publishedOn}
+        source={item.source}
+        title={item.title}
+    >
+        <div class="under">
             {@render also()}
             {@render why()}
         </div>
-        {@render actions()}
-    </li>
+    </Line>
 {/if}
 
 <style>
@@ -140,14 +145,6 @@
 
     .row.square {
         grid-template-columns: 80px 1fr;
-    }
-
-    .line {
-        margin: 0 0 4px;
-        padding: 6px 8px;
-        border-radius: 8px;
-        font-size: 14px;
-        break-inside: avoid;
     }
 
     /* The image, or a plain tile where there is none or it would not load. */
@@ -207,8 +204,7 @@
     }
 
     h2 a:hover,
-    h3 a:hover,
-    .line a:hover {
+    h3 a:hover {
         text-decoration: underline;
         text-decoration-color: var(--acc);
     }
@@ -246,7 +242,7 @@
         margin: 0 4px;
     }
 
-    .line .also {
+    .under .also {
         margin: 2px 0;
     }
 
@@ -302,12 +298,6 @@
         line-height: 1;
         cursor: pointer;
         pointer-events: auto;
-    }
-
-    .line .actions button {
-        width: 40px;
-        height: 40px;
-        font-size: 18px;
     }
 
     .actions button:hover {

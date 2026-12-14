@@ -3,7 +3,7 @@
 
   What the reader has closed, read or not, collapsed: one list to scan, the latest first, with a quiet heading for each
   day. It is fetched when first opened, a hundred at a time. Swiping an item either way puts it back on the page, as
-  does the "put back" that shows beside it under a mouse.
+  does the button a mouse's hover shows.
 -->
 <script lang="ts">
     import type { ClosedItem } from '@news/shared';
@@ -13,7 +13,7 @@
     import { displayDate } from '#lib/dates.ts';
     import { loadClosed } from '#lib/page/api.ts';
     import { closedDays } from '#lib/page/closed.ts';
-    import { swipe } from '#lib/page/swipe.ts';
+    import Line from '#lib/page/Line.svelte';
 
     interface Props {
         /** What was closed since the page loaded, the latest first. */
@@ -25,8 +25,6 @@
     }
 
     const THIS_YEAR = new Date().getFullYear();
-    /** A swipe either way means the same here. */
-    const PUT_BACK = { read: 'Put back', skipped: 'Put back' } as const;
 
     let { recent, fetched, onputback }: Props = $props();
     /** What the server answered; null until the list is first opened. */
@@ -87,17 +85,15 @@
         <h3>{displayDate(day, THIS_YEAR)}</h3>
         <ul>
             {#each items as item (`${item.id} ${String(failures)}`)}
-                <li {@attach swipe(null, () => void putBack(item), PUT_BACK)}>
-                    {#if item.state === 'read'}
-                        <span class="mark" aria-label="Read" role="img" title="Read">✓</span>
-                    {:else}
-                        <span class="mark" aria-label="Not read" role="img" title="Not read">✕</span>
-                    {/if}
-                    <a href={item.link} target="_blank">{item.title}</a>
-                    <span class="meta">{item.source} · {displayDate(item.publishedOn, THIS_YEAR)}</span>
-                    <button class="back" data-clear="read" type="button">put back</button>
-                    <div class="swipe" data-swipe="read"></div>
-                </li>
+                <Line
+                    does="back"
+                    link={item.link}
+                    mark={item.state}
+                    onswipe={() => void putBack(item)}
+                    publishedOn={item.publishedOn}
+                    source={item.source}
+                    title={item.title}
+                />
             {/each}
         </ul>
     {/each}
@@ -145,97 +141,25 @@
         list-style: none;
     }
 
-    li {
-        position: relative;
-        padding: 6px 8px;
-        border-radius: 8px;
-        font-size: 14px;
-        user-select: none;
-
-        /* Vertical scrolling stays the browser's; a sideways drag is the swipe. */
-        touch-action: pan-y;
-    }
-
-    /* What a swipe shows over the item, as on the page: here either direction puts it back. */
-    .swipe {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: inherit;
-        background: var(--ok);
-        color: #ffffff;
-        font-weight: 600;
-        font-size: 16px;
-        line-height: 1;
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    li a:hover {
-        text-decoration: underline;
-        text-decoration-color: var(--acc);
-    }
-
-    .mark {
-        display: inline-block;
-        width: 16px;
-        color: var(--mut);
-        font-size: 12px;
-    }
-
-    .meta,
-    p {
-        color: var(--mut);
-        font-size: 12px;
-    }
-
     p {
         margin: 8px 16px;
-    }
-
-    button {
-        border: 0;
-        background: none;
         color: var(--mut);
-        font: inherit;
         font-size: 12px;
-        cursor: pointer;
-    }
-
-    button:hover:enabled {
-        color: var(--fg);
-        text-decoration: underline;
-    }
-
-    /* "put back" shows only under a mouse, or when the keyboard reaches it; touch has the swipe. */
-    .back {
-        display: none;
-        margin-left: 6px;
-        padding: 0;
-        opacity: 0;
-    }
-
-    @media (hover: hover) {
-        .back {
-            display: inline;
-        }
-
-        li:hover .back,
-        .back:focus-visible {
-            opacity: 1;
-        }
-    }
-
-    /* Once the item is being swiped the button is in the way of what the swipe shows. */
-    li:global([data-swiping]) .back {
-        opacity: 0;
     }
 
     .more {
         margin: 4px 16px 8px;
         padding: 6px 0;
+        border: 0;
+        background: none;
+        color: var(--mut);
+        font: inherit;
         font-size: 14px;
+        cursor: pointer;
+    }
+
+    .more:hover:enabled {
+        color: var(--fg);
+        text-decoration: underline;
     }
 </style>

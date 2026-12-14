@@ -7,17 +7,14 @@
 -->
 <script lang="ts">
     import type { ItemState, LeftOut } from '@news/shared';
-    import { displayDate } from '#lib/dates.ts';
     import type { Closable } from '#lib/page/closed.ts';
-    import { swipe } from '#lib/page/swipe.ts';
+    import Line from '#lib/page/Line.svelte';
 
     interface Props {
         groups: LeftOut[];
         /** Called once an item has slid away, with what the reader meant. */
         onclear: (item: Closable, state: ItemState) => void;
     }
-
-    const THIS_YEAR = new Date().getFullYear();
 
     let { groups, onclear }: Props = $props();
     let total = $derived(groups.reduce((sum, group) => sum + group.items.length, 0));
@@ -30,13 +27,16 @@
             <summary>{group.reason} <span class="meta">({group.items.length})</span></summary>
             <ul>
                 {#each group.items as item (item.link)}
-                    <li
-                        {@attach swipe(null, (state) => {
+                    <Line
+                        does="clear"
+                        link={item.link}
+                        onswipe={(state: ItemState) => {
                             onclear({ ...item, ids: [item.id] }, state);
-                        })}
+                        }}
+                        publishedOn={item.publishedOn}
+                        source={item.source}
+                        title={item.title}
                     >
-                        <a href={item.link} target="_blank">{item.title}</a>
-                        <span class="meta">{item.source} · {displayDate(item.publishedOn, THIS_YEAR)}</span>
                         {#if item.duplicateOf !== null}
                             <div class="why">
                                 Same story as <a href={item.duplicateOf.link} target="_blank">
@@ -47,8 +47,7 @@
                         {:else if item.why !== ''}
                             <div class="why">{item.why}</div>
                         {/if}
-                        <div class="swipe" data-swipe="read"></div>
-                    </li>
+                    </Line>
                 {/each}
             </ul>
         </details>
@@ -82,45 +81,13 @@
         list-style: none;
     }
 
-    li {
-        position: relative;
-        padding: 6px 8px;
-        border-radius: 8px;
-        font-size: 14px;
-        user-select: none;
-
-        /* Vertical scrolling stays the browser's; a sideways drag is the swipe. */
-        touch-action: pan-y;
-    }
-
-    /* What a swipe shows over the item, as on the page. */
-    .swipe {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: inherit;
-        background: var(--ok);
-        color: #ffffff;
-        font-weight: 600;
-        font-size: 16px;
-        line-height: 1;
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    .swipe:global([data-swipe='skipped']) {
-        background: var(--no);
-    }
-
     .why {
         margin-top: 2px;
         color: var(--mut);
         font-size: 13px;
     }
 
-    li a:hover {
+    .why a:hover {
         text-decoration: underline;
         text-decoration-color: var(--acc);
     }
