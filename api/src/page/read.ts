@@ -15,7 +15,7 @@ function withoutPostFooter(summary: string): string {
 }
 
 /**
- * The page: every item still to show, in the page's order, and what was left out. The order is worked out over
+ * The page: every item still to show, in the page's order, and what was left out and not closed since. The order is worked out over
  * everything eligible and what the reader has cleared is dropped afterwards, so clearing an item never reshuffles the
  * ones that remain. Only items young enough to reach the page are read, so the left-out list covers the same days.
  */
@@ -63,12 +63,13 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
         };
     });
     const items = layOut(scored, now).filter((placed) => placed.ids.every((id) => !gone.has(id)));
-    return { items, leftOut: leftOut(rows) };
+    return { items, leftOut: leftOut(rows.filter((row) => !gone.has(row.id))) };
 }
 
 /** What scored too low to show, grouped by the reason it was left out, the commonest reason first. */
 function leftOut(
     rows: readonly {
+        id: string;
         link: string;
         title: string;
         source: string;
@@ -83,7 +84,7 @@ function leftOut(
     return [...Map.groupBy(low, (row) => row.category)]
         .map(([reason, group]) => ({
             reason,
-            items: group.map(({ link, title, source, publishedOn }) => ({ link, title, source, publishedOn })),
+            items: group.map(({ id, link, title, source, publishedOn }) => ({ id, link, title, source, publishedOn })),
         }))
         .toSorted(
             (first, second) => second.items.length - first.items.length || first.reason.localeCompare(second.reason),

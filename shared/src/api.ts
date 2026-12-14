@@ -19,6 +19,8 @@ export const API = {
     page: '/api/page',
     /** PUT marks items read or skipped; DELETE undoes it. */
     itemState: '/api/item-state',
+    /** GET: what the reader has closed, latest first, a hundred at a time; `before` asks for the next hundred. */
+    closed: '/api/closed',
     /** GET, with a host after it: that site's icon. */
     icon: '/api/icon',
     /** GET: the pipeline's latest runs. POST: start one now. */

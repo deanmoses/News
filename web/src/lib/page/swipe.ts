@@ -2,12 +2,16 @@ import type { ItemState } from '@news/shared';
 import type { Attachment } from 'svelte/attachments';
 
 // How an item answers the pointer: a swipe right means "I've read it", a swipe left "I won't read it", and a click
-// anywhere on it opens the article. Ported from the prototype, which the reader likes as it is.
+// anywhere on it opens the article. Ported from the prototype, which the reader likes as it is. The closed list uses
+// the same swipe, with its own words, to put an item back.
 
 /** How far, in pixels, a swipe has to go to count. Short of it the item springs back. */
 const THRESHOLD = 110;
 const SETTLE_MS = 180;
-const LABELS = { read: "✓  I've read it", skipped: "✕  I won't read it" } as const;
+
+/** What the overlay says while an item is swiped: `read` for a swipe right, `skipped` for one left. */
+export type SwipeLabels = Readonly<Record<ItemState, string>>;
+const LABELS: SwipeLabels = { read: "✓  I've read it", skipped: "✕  I won't read it" };
 
 // A two-finger trackpad swipe keeps sending wheel events after the fingers lift. One gesture's momentum must not
 // remove a second item, so the items share what the trackpad is doing.
@@ -19,9 +23,9 @@ function overlay(node: HTMLElement): HTMLElement | null {
 }
 
 /** Moves the item with the pointer and shows, more strongly the further it goes, what letting go would mean. */
-function slide(node: HTMLElement, dx: number): void {
+function slide(node: HTMLElement, dx: number, labels: SwipeLabels): void {
     node.style.transform = `translateX(${String(dx)}px)`;
-    // Entry.svelte hides the ✓ and ✕ buttons while this is set.
+    // The item's component hides its buttons while this is set.
     node.toggleAttribute('data-swiping', true);
     const label = overlay(node);
     if (label === null) {
@@ -29,7 +33,7 @@ function slide(node: HTMLElement, dx: number): void {
     }
     const state: ItemState = dx > 0 ? 'read' : 'skipped';
     label.dataset['swipe'] = state;
-    label.textContent = LABELS[state];
+    label.textContent = labels[state];
     label.style.opacity = String(Math.min(1, Math.abs(dx) / THRESHOLD));
 }
 
@@ -50,10 +54,15 @@ function settle(node: HTMLElement): void {
 /**
  * Makes an item swipeable and clickable.
  *
- * @param link where a click on the item goes
+ * @param link where a click on the item goes; null for an item only its own links open
  * @param clear called once the item has slid away, with what the reader meant
+ * @param labels what the overlay says for each direction
  */
-export function swipe(link: string, clear: (state: ItemState) => void): Attachment<HTMLElement> {
+export function swipe(
+    link: string | null,
+    clear: (state: ItemState) => void,
+    labels: SwipeLabels = LABELS,
+): Attachment<HTMLElement> {
     return (node) => {
         const stop = new AbortController();
         const { signal } = stop;
@@ -101,7 +110,7 @@ export function swipe(link: string, clear: (state: ItemState) => void): Attachme
                     }
                 }
                 drag.dx = dx;
-                slide(node, dx);
+                slide(node, dx, labels);
             },
             { signal },
         );
@@ -159,7 +168,7 @@ export function swipe(link: string, clear: (state: ItemState) => void): Attachme
                     wheeling = null;
                     commit(gesture.travelled);
                 } else {
-                    slide(node, gesture.travelled);
+                    slide(node, gesture.travelled, labels);
                     gesture.timer = setTimeout(() => {
                         settle(node);
                         wheeling = null;
@@ -169,7 +178,8 @@ export function swipe(link: string, clear: (state: ItemState) => void): Attachme
             { passive: false, signal },
         );
 
-        // A click anywhere on the item opens the article; its own links and buttons do what they say.
+        // A click anywhere on the item opens the article, when it has one to open; its own links and buttons do what
+        // they say.
         node.addEventListener(
             'click',
             (event) => {
@@ -182,7 +192,7 @@ export function swipe(link: string, clear: (state: ItemState) => void): Attachme
                 const button = target?.closest<HTMLElement>('button[data-clear]');
                 if (button !== null && button !== undefined) {
                     commit(button.dataset['clear'] === 'read' ? 1 : -1);
-                } else if (target?.closest('a') === null) {
+                } else if (link !== null && target?.closest('a') === null) {
                     open(link, '_blank', 'noopener');
                 }
             },
