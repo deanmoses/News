@@ -4,8 +4,8 @@ import { readBody } from './http';
 
 /** How long a feed gets to answer. */
 const FETCH_TIMEOUT_MS = 25_000;
-/** A feed larger than this is not read: four times the largest a source has had, and well within a Worker's memory. */
-const MAX_FEED_BYTES = 20_000_000;
+/** A feed larger than this is not read: twice the largest a source has had. Six are read at once in 128 MB. */
+const MAX_FEED_BYTES = 10_000_000;
 
 /** What a site gives a copy of a feed to tell it from the next: its `ETag` and `Last-Modified` headers, as sent. */
 export interface Validators {
