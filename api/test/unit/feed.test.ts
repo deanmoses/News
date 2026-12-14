@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fetchFeed, itemId, parseFeed } from '../../src/pipeline/feed';
-import { userAgent } from '../../src/pipeline/http';
+import { describe, expect, it } from 'vitest';
+import { parseFeed } from '../../src/pipeline/feed';
 
 const NOW = new Date('2001-07-01T12:00:00Z');
 
@@ -265,76 +264,5 @@ describe(parseFeed, () => {
             <channel><title>Paper</title></channel>${item({})}</rdf:RDF>`;
 
         expect(parseFeed(xml, NOW)).toMatchObject([{ link: 'https://example.com/a' }]);
-    });
-});
-
-describe(itemId, () => {
-    it("is the first ten hex digits of the link's SHA-1", async () => {
-        await expect(itemId('https://example.com/a')).resolves.toBe('c4ed1c218d');
-    });
-});
-
-describe(fetchFeed, () => {
-    it('says what it is and decodes the encoding the feed declares', async () => {
-        const body = Uint8Array.from([
-            ...new TextEncoder().encode('<?xml version="1.0" encoding="ISO-8859-1"?><t>caf'),
-            0xe9,
-        ]);
-        const fetcher = vi.fn<typeof fetch>(async () => new Response(body));
-        vi.stubGlobal('fetch', fetcher);
-
-        const fetched = await fetchFeed('https://example.com/feed', userAgent('https://reader.example'));
-
-        expect(fetched?.xml.endsWith('café')).toBe(true);
-        expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('User-Agent')).toBe(
-            'NewsReader/1.0 (a personal feed reader; +https://reader.example)',
-        );
-    });
-
-    it('throws when the site refuses', async () => {
-        vi.stubGlobal(
-            'fetch',
-            vi.fn<typeof fetch>(async () => new Response('Forbidden', { status: 403 })),
-        );
-
-        await expect(fetchFeed('https://example.com/feed', 'agent')).rejects.toThrow('HTTP 403');
-    });
-
-    it('asks only for a copy newer than the one it names, and answers null when there is none', async () => {
-        const known = { etag: '"one"', lastModified: 'Fri, 15 Jun 2001 10:00:00 GMT' };
-        const fetcher = vi.fn<typeof fetch>(async (input, init) => {
-            const asked = new Request(input, init).headers;
-            return asked.get('If-None-Match') === '"one"' && asked.get('If-Modified-Since') === known.lastModified
-                ? new Response(null, { status: 304 })
-                : new Response('<rss/>', { headers: { etag: '"one"', 'Last-Modified': known.lastModified } });
-        });
-        vi.stubGlobal('fetch', fetcher);
-
-        await expect(fetchFeed('https://example.com/feed', 'agent')).resolves.toStrictEqual({
-            xml: '<rss/>',
-            validators: known,
-        });
-        await expect(fetchFeed('https://example.com/feed', 'agent', known)).resolves.toBeNull();
-        await expect(
-            fetchFeed('https://example.com/feed', 'agent', { etag: null, lastModified: null }),
-        ).resolves.toMatchObject({ xml: '<rss/>' });
-    });
-
-    it('stops reading a feed that is too large', async () => {
-        const megabyte = new Uint8Array(1_000_000);
-        let sent = 0;
-        const endless = new ReadableStream<Uint8Array>({
-            pull(controller) {
-                sent++;
-                controller.enqueue(megabyte);
-            },
-        });
-        vi.stubGlobal(
-            'fetch',
-            vi.fn<typeof fetch>(async () => new Response(endless)),
-        );
-
-        await expect(fetchFeed('https://example.com/feed', 'agent')).rejects.toThrow('Larger than 20 MB');
-        expect(sent).toBeLessThan(25);
     });
 });

@@ -1,9 +1,18 @@
+import { eq } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { type FeedItem, itemId } from './feed';
+import type { FeedItem } from './feed';
+import type { Validators } from './fetch';
 import { chunks } from './pool';
 
 /** Rows per insert. D1 takes at most 100 bound values in a statement. */
 const ROWS_PER_INSERT = 10;
+
+/** An item's id: the first ten hex digits of the SHA-1 of its link, as the prototype made them. */
+export async function itemId(link: string): Promise<string> {
+    const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(link));
+    const hex = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    return hex.slice(0, 10);
+}
 
 /**
  * Stores the items of one source that the database does not have, and answers how many those were. An item already
@@ -20,5 +29,24 @@ export async function storeItems(database: Orm, sourceId: number, items: readonl
             .returning({ id: schema.item.id });
         stored += inserted.length;
     }
+    return stored;
+}
+
+/** What a run got from one feed: its items and the validators of the copy they came from, or nothing new to read. */
+export type Collected = { changed: true; items: readonly FeedItem[]; validators: Validators } | { changed: false };
+
+/**
+ * Stores what a run got from one source's feed and answers how many items were new. The copy's validators are kept
+ * only once its items are stored, so a feed that could not be stored is read again next run.
+ */
+export async function storeFeed(database: Orm, sourceId: number, feed: Collected): Promise<number> {
+    if (!feed.changed) {
+        return 0;
+    }
+    const stored = await storeItems(database, sourceId, feed.items);
+    await database
+        .update(schema.source)
+        .set({ feedEtag: feed.validators.etag, feedLastModified: feed.validators.lastModified })
+        .where(eq(schema.source.id, sourceId));
     return stored;
 }

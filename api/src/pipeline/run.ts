@@ -1,12 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { asc, eq } from 'drizzle-orm';
 import { orm, schema } from '../db';
-import { type FeedItem, type Validators, fetchFeed, parseFeed } from './feed';
+import { parseFeed } from './feed';
+import { type Validators, fetchFeed } from './fetch';
 import { userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
 import { type ScoringOutcome, scoreItems } from './scoring';
-import { storeItems } from './store';
+import { type Collected, storeFeed } from './store';
 
 /** Feeds asked at once: as many connections as a Worker may have open. */
 const CONCURRENCY = 6;
@@ -33,16 +34,19 @@ export interface RunOptions {
     rescoreSources?: readonly string[];
 }
 
-function message(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+function asError(error: unknown): Error {
+    return error instanceof Error ? error : new Error(String(error));
 }
 
 // A run is three stages, each working from what the database holds rather than from what the stage before did this
 // run. So a run picks up whatever an earlier one left undone, a run with nothing new changes nothing, and a stage can
 // be tried again on its own, which is how api/src/pipeline/workflow.ts runs them.
 
-/** What asking for one feed gave: its items, word that it has not changed, or why it gave nothing. */
-type Pulled = { items: FeedItem[]; validators: Validators } | { error: string } | 'unchanged';
+/** Asks for one feed and reads it, unless the site says the copy `known` names is still the feed. */
+async function pull(feedUrl: string, agent: string, known: Validators, now: Date): Promise<Collected> {
+    const fetched = await fetchFeed(feedUrl, agent, known);
+    return fetched.changed ? { ...fetched, items: parseFeed(fetched.xml, now) } : fetched;
+}
 
 /**
  * Fetches every active source and stores the items not seen before. A feed is asked for only if it has changed since
@@ -51,56 +55,38 @@ type Pulled = { items: FeedItem[]; validators: Validators } | { error: string } 
 export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
     const database = orm(env.DB);
     const agent = userAgent(env.SITE_ORIGIN);
-    const { id, name, feedUrl, feedEtag: etag, feedLastModified: lastModified } = schema.source;
+    const { id, name, feedUrl, feedEtag, feedLastModified } = schema.source;
     const sources = await database
-        .select({ id, name, feedUrl, etag, lastModified })
+        .select({ id, name, feedUrl, etag: feedEtag, lastModified: feedLastModified })
         .from(schema.source)
         .where(eq(schema.source.active, true))
         .orderBy(asc(id))
         .all();
 
-    const pulled = await pooled(
-        sources,
-        CONCURRENCY,
-        async (source): Promise<{ source: typeof source; pull: Pulled }> => {
-            try {
-                const fetched = await fetchFeed(source.feedUrl, agent, source);
-                const pull =
-                    fetched === null
-                        ? 'unchanged'
-                        : { items: parseFeed(fetched.xml, now), validators: fetched.validators };
-                return { source, pull };
-            } catch (error) {
-                return { source, pull: { error: message(error) } };
-            }
-        },
-    );
+    // A feed that fails is kept as its error, so that one does not stop the rest.
+    const pulled = await pooled(sources, CONCURRENCY, async (source) => {
+        try {
+            const known = { etag: source.etag, lastModified: source.lastModified };
+            return { source, feed: await pull(source.feedUrl, agent, known, now) };
+        } catch (error) {
+            return { source, feed: asError(error) };
+        }
+    });
 
     // One source at a time, in a fixed order, so an item two feeds carry always lands under the same one.
-    const failedFeeds: CollectOutcome['failedFeeds'] = [];
-    let [unchangedFeeds, newItems] = [0, 0];
-    for (const { source, pull } of pulled) {
-        if (pull === 'unchanged') {
-            unchangedFeeds++;
-        } else if ('error' in pull) {
-            failedFeeds.push({ source: source.name, error: pull.error });
-        } else {
-            try {
-                newItems += await storeItems(database, source.id, pull.items);
-                // Only now, so a feed whose items were not stored is read again next run.
-                const { etag: feedEtag, lastModified: feedLastModified } = pull.validators;
-                if (feedEtag !== source.etag || feedLastModified !== source.lastModified) {
-                    await database
-                        .update(schema.source)
-                        .set({ feedEtag, feedLastModified })
-                        .where(eq(schema.source.id, source.id));
-                }
-            } catch (error) {
-                failedFeeds.push({ source: source.name, error: message(error) });
+    const outcome: CollectOutcome = { feeds: sources.length, unchangedFeeds: 0, failedFeeds: [], newItems: 0 };
+    for (const { source, feed } of pulled) {
+        try {
+            if (feed instanceof Error) {
+                throw feed;
             }
+            outcome.newItems += await storeFeed(database, source.id, feed);
+            outcome.unchangedFeeds += feed.changed ? 0 : 1;
+        } catch (error) {
+            outcome.failedFeeds.push({ source: source.name, error: asError(error).message });
         }
     }
-    return { feeds: sources.length, unchangedFeeds, failedFeeds, newItems };
+    return outcome;
 }
 
 /** Scores what has no score, and everything from the sources named in `rescoreSources`. */

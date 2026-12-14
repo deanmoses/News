@@ -3,10 +3,9 @@ import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { itemId } from '../../src/pipeline/feed';
 import { readPreferences } from '../../src/pipeline/preferences';
 import { runPipeline } from '../../src/pipeline/run';
-import { storeItems } from '../../src/pipeline/store';
+import { itemId, storeItems } from '../../src/pipeline/store';
 
 const NOW = new Date('2001-07-01T12:00:00Z');
 const AGENT = 'NewsReader/1.0 (a personal feed reader; +https://news.deanmoses.com)';
