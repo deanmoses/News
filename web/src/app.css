@@ -14,6 +14,11 @@
     --warn: light-dark(#b7791f, #d9a441);
     --serif: ui-serif, 'Georgia', serif;
 
+    /* Every rounded corner but a pill's, a circle's and the 14px icon of a source. */
+    --radius-s: 6px; /* a thumbnail, a button */
+    --radius-m: 8px; /* a row, a line, a box to type in */
+    --radius-l: 12px; /* a card */
+
     /* Every size of text in the app. The glyphs on the round buttons are sized as the icons they are, apart. */
     --fs-meta: 13px; /* a source and date, a note under a headline, a count */
     --fs-small: 14px; /* a summary, a line of a compact list */

@@ -132,7 +132,7 @@
         flex-direction: column;
         overflow: hidden;
         border: 1px solid var(--line);
-        border-radius: 12px;
+        border-radius: var(--radius-l);
         background: var(--card);
     }
 
@@ -143,7 +143,7 @@
         align-items: center;
         margin-bottom: 1px;
         padding: 12px;
-        border-radius: 8px;
+        border-radius: var(--radius-m);
     }
 
     /* The rule under a row, drawn apart from it so that the row's rounded corners, which shape what a swipe shows
@@ -182,7 +182,7 @@
     .row .picture {
         width: 120px;
         height: 80px;
-        border-radius: 6px;
+        border-radius: var(--radius-s);
     }
 
     .row.square .picture {
