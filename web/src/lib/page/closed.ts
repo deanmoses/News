@@ -26,7 +26,8 @@ export function justClosed(item: Closable, state: ItemState): ClosedItem {
 /**
  * A list of closed items: what was closed since the page loaded, then what the server answered, under the day each was
  * closed. Both arrive latest first and stay so. What the server answered is left out where it is out of date: a story
- * the first already holds, and one `reopened` since, which is no longer closed or is among the first again.
+ * the first already holds, and one `reopened` since, which is no longer closed or is among the first again. No item is
+ * listed twice, whatever the two hold.
  */
 export function closedDays(
     recent: readonly ClosedItem[],
@@ -34,6 +35,14 @@ export function closedDays(
     reopened: ReadonlySet<string> = new Set(),
 ): ClosedDay[] {
     const held = new Set([...recent.flatMap((item) => item.ids), ...reopened]);
-    const all = [...recent, ...loaded.filter((item) => item.ids.every((id) => !held.has(id)))];
-    return [...Map.groupBy(all, (item) => localDay(new Date(item.closedAt)))].map(([day, items]) => ({ day, items }));
+    const all = new Map<string, ClosedItem>();
+    for (const item of [...recent, ...loaded.filter((each) => each.ids.every((id) => !held.has(id)))]) {
+        if (!all.has(item.id)) {
+            all.set(item.id, item);
+        }
+    }
+    return [...Map.groupBy(all.values(), (item) => localDay(new Date(item.closedAt)))].map(([day, items]) => ({
+        day,
+        items,
+    }));
 }

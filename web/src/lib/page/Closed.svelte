@@ -6,90 +6,49 @@
   restores it, as does the button a mouse's hover shows.
 -->
 <script lang="ts">
-    import type { ClosedItem, ItemState } from '@news/shared';
-    import { goto } from '$app/navigation';
-    import { untrack } from 'svelte';
-    import { errorText } from '#lib/http.ts';
-    import { loadClosed } from '#lib/page/api.ts';
-    import { closedDays } from '#lib/page/closed.ts';
+    import type { ItemState } from '@news/shared';
     import Fold from '#lib/page/Fold.svelte';
     import ClosedDays from '#lib/page/ClosedDays.svelte';
+    import type { Reading } from '#lib/page/reading.svelte.ts';
 
     interface Props {
+        /** What holds the list, fetches it and restores an item of it. */
+        reading: Reading;
         /** Which list this is. */
         which: ItemState;
         label: string;
-        /** What was closed since the page loaded, either way, the latest first. */
-        recent: ClosedItem[];
-        /** The items restored since the page was last fetched, which what is loaded may still hold. */
-        reopened: ReadonlySet<string>;
-        /** How many times the page has been fetched again: when it is, so is this list, if it has been opened. */
-        fetches: number;
-        /** Restores an item, answering whether it did. */
-        onrestore: (item: ClosedItem) => Promise<boolean>;
     }
 
-    let { which, label, recent, reopened, fetches, onrestore }: Props = $props();
-    /** What the server answered; null until the list is first opened. */
-    let loaded = $state<ClosedItem[] | null>(null);
-    /** What to ask for to get the items closed before those loaded; null when there are none. */
-    let next = $state<string | null>(null);
-    let loading = $state(false);
-    let problem = $state<string | null>(null);
-    let days = $derived(
-        closedDays(
-            recent.filter((item) => item.state === which),
-            loaded ?? [],
-            reopened,
-        ),
-    );
-
-    // Runs again whenever the page is fetched again, which is what reading `fetches` is for.
-    $effect(() => {
-        if (fetches > 0 && untrack(() => loaded !== null)) {
-            void load(null);
-        }
-    });
-
-    /** Fetches the items closed before `before`, or the latest ones, which replace what is loaded. */
-    async function load(before: string | null): Promise<void> {
-        loading = true;
-        problem = null;
-        try {
-            const answer = await loadClosed(which, before);
-            if (answer === null) {
-                await goto('/login');
-                return;
-            }
-            loaded = before === null ? answer.items : [...(loaded ?? []), ...answer.items];
-            ({ next } = answer);
-        } catch (error) {
-            problem = errorText(error);
-        } finally {
-            loading = false;
-        }
-    }
+    let { reading, which, label }: Props = $props();
+    let list = $derived(reading.lists[which]);
+    let days = $derived(reading.days[which]);
 </script>
 
 <Fold
     {label}
     onopen={() => {
-        if (loaded === null && !loading) {
-            void load(null);
-        }
+        reading.openClosed(which);
     }}
 >
-    <ClosedDays {days} {onrestore} />
-    {#if problem !== null}
-        <p>Couldn't load these: {problem}</p>
-    {:else if loading && loaded === null}
+    <ClosedDays {days} onrestore={reading.restore} />
+    {#if list.problem !== null}
+        <p>Couldn't load these: {list.problem}</p>
+    {:else if list.loading && list.items === null}
         <p>Loading…</p>
-    {:else if loaded !== null && days.length === 0}
+    {:else if list.items !== null && days.length === 0}
         <p>Nothing here yet.</p>
     {/if}
-    {#if next !== null}
-        {@const before = next}
-        <button class="more" disabled={loading} onclick={() => void load(before)} type="button">More</button>
+    {#if list.next !== null}
+        <button
+            class="more"
+            disabled={list.loading}
+            onclick={() => {
+                reading.moreClosed(which);
+            }}
+            type="button"
+        >
+            More
+        </button>
     {/if}
 </Fold>
 
