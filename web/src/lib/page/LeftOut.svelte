@@ -12,8 +12,8 @@
 
     interface Props {
         groups: LeftOut[];
-        /** Called once an item has slid away, with what the reader meant. */
-        onclear: (item: Closable, state: ItemState) => void;
+        /** Called once an item has slid away, with what the reader meant. It answers whether the item was closed. */
+        onclear: (item: Closable, state: ItemState) => Promise<boolean>;
     }
 
     let { groups, onclear }: Props = $props();
@@ -30,9 +30,7 @@
                     <Line
                         does="clear"
                         link={item.link}
-                        onswipe={(state: ItemState) => {
-                            onclear({ ...item, ids: [item.id] }, state);
-                        }}
+                        onswipe={async (state: ItemState) => onclear({ ...item, ids: [item.id] }, state)}
                         publishedOn={item.publishedOn}
                         source={item.source}
                         title={item.title}

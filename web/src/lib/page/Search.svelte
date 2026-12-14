@@ -16,10 +16,10 @@
     interface Props {
         /** How many times the reader has closed or put back an item: what was found is fetched again when it changes. */
         writes: number;
-        /** Closes an item still open, with what the reader meant. */
-        onclear: (item: Closable, state: ItemState) => void;
-        /** Puts a closed item back. */
-        onputback: (item: ClosedItem) => void;
+        /** Closes an item still open, with what the reader meant, answering whether it did. */
+        onclear: (item: Closable, state: ItemState) => Promise<boolean>;
+        /** Puts a closed item back, answering whether it did. */
+        onputback: (item: ClosedItem) => Promise<boolean>;
         /** Called when the reader leaves the search, with Cancel or Escape. */
         onclose: () => void;
     }
@@ -34,8 +34,6 @@
     /** What the latest search found; null before there has been one, and while the box holds too little to search. */
     let found = $state<Found | null>(null);
     let problem = $state<string | null>(null);
-    /** How many searches have answered. A line that was swiped has slid away, so each answer draws its lines afresh. */
-    let answers = $state(0);
 
     $effect(() => {
         const words = query.trim();
@@ -70,15 +68,12 @@
         }
         found = answer;
         problem = null;
-        answers += 1;
     }
 
-    function act(item: FoundItem, direction: ItemState): void {
-        if (item.state === null) {
-            onclear(item, direction);
-        } else {
-            onputback({ ...item, state: item.state, closedAt: new Date().toISOString() });
-        }
+    async function act(item: FoundItem, direction: ItemState): Promise<boolean> {
+        return item.state === null
+            ? onclear(item, direction)
+            : onputback({ ...item, state: item.state, closedAt: new Date().toISOString() });
     }
 
     /** What a line says of an item that is not on the page, or would not be if it were put back. */
@@ -118,14 +113,14 @@
         <p>Nothing found.</p>
     {/if}
     <ul>
-        {#each found.items as item (`${item.id} ${String(answers)}`)}
+        <!-- A line that was swiped has slid away, and what became of the item is part of its key, so the next answer
+             draws it afresh. -->
+        {#each found.items as item (`${item.id} ${item.state ?? 'open'}`)}
             <Line
                 does={item.state === null ? 'clear' : 'back'}
                 link={item.link}
                 mark={item.state ?? undefined}
-                onswipe={(direction: ItemState) => {
-                    act(item, direction);
-                }}
+                onswipe={async (direction: ItemState) => act(item, direction)}
                 publishedOn={item.publishedOn}
                 source={item.source}
                 title={item.title}

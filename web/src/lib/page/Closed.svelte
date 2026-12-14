@@ -33,8 +33,6 @@
     let next = $state<string | null>(null);
     let loading = $state(false);
     let problem = $state<string | null>(null);
-    /** How many times putting an item back has failed. Its row has slid away by then, so the rows are drawn again. */
-    let failures = $state(0);
     let days = $derived(closedDays(recent, loaded ?? []));
 
     // Runs again whenever the page is fetched again, which is what reading `fetched` is for.
@@ -63,12 +61,12 @@
         }
     }
 
-    async function putBack(item: ClosedItem): Promise<void> {
-        if (await onputback(item)) {
+    async function putBack(item: ClosedItem): Promise<boolean> {
+        const isBack = await onputback(item);
+        if (isBack) {
             loaded = (loaded ?? []).filter((other) => other.id !== item.id);
-        } else {
-            failures += 1;
         }
+        return isBack;
     }
 </script>
 
@@ -84,12 +82,12 @@
     {#each days as { day, items } (day)}
         <h3>{displayDate(day, THIS_YEAR)}</h3>
         <ul>
-            {#each items as item (`${item.id} ${String(failures)}`)}
+            {#each items as item (item.id)}
                 <Line
                     does="back"
                     link={item.link}
                     mark={item.state}
-                    onswipe={() => void putBack(item)}
+                    onswipe={async () => putBack(item)}
                     publishedOn={item.publishedOn}
                     source={item.source}
                     title={item.title}
