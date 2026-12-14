@@ -341,6 +341,96 @@ export const example = sqliteTable(
     ],
 );
 
+/** `column` is null or a timestamp in the format the defaults write. */
+function timestampOrNullSql(column: string): string {
+    return `${column} IS NULL OR ${timestampSql(column)}`;
+}
+
+/**
+ * Who may log in. The name is what the session cookie carries. No row is in a migration: api/scripts/invite.ts adds
+ * one with the first invite it mints for the name.
+ */
+export const user = sqliteTable(
+    'user',
+    {
+        username: text('username').primaryKey(),
+        ...timestamps,
+    },
+    () => [
+        check('user_username_format', sql.raw(`username GLOB '[a-z]*' AND username NOT GLOB '*[^a-z0-9_]*'`)),
+        ...timestampChecks('user'),
+    ],
+);
+
+/** Passkeys. A user has one per password manager or device they registered. */
+export const passkey = sqliteTable(
+    'passkey',
+    {
+        credentialId: text('credential_id').primaryKey(),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        /** Checks the signature a login sends. */
+        publicKey: text('public_key').notNull(),
+        /** The authenticator's sign count, which only rises, so a lower one gives away a cloned key. */
+        counter: integer('counter').notNull().default(0),
+        /** Where the browser can reach the passkey (internal, usb, nfc, hybrid…), passed back so it looks there first. */
+        transports: text('transports', { mode: 'json' }).$type<string[]>(),
+        lastUsedAt: text('last_used_at'),
+        ...timestamps,
+    },
+    () => [
+        check('passkey_credential_id_check', sql.raw(`credential_id <> ''`)),
+        check('passkey_public_key_check', sql.raw(`public_key <> ''`)),
+        check('passkey_counter_check', sql.raw(`counter >= 0`)),
+        check('passkey_last_used_at_format', sql.raw(timestampOrNullSql('last_used_at'))),
+        ...timestampChecks('passkey'),
+    ],
+);
+
+/**
+ * One-time links that let whoever opens them register a passkey as `username`. Only the hash of each token is stored;
+ * the token itself is in the link.
+ */
+export const invite = sqliteTable(
+    'invite',
+    {
+        tokenHash: text('token_hash').primaryKey(),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        expiresAt: text('expires_at').notNull(),
+        usedAt: text('used_at'),
+        ...timestamps,
+    },
+    () => [
+        // SHA-256 as lowercase hex.
+        check('invite_token_hash_format', sql.raw(`length(token_hash) = 64 AND token_hash NOT GLOB '*[^0-9a-f]*'`)),
+        check('invite_expires_at_format', sql.raw(timestampSql('expires_at'))),
+        check('invite_used_at_format', sql.raw(timestampOrNullSql('used_at'))),
+        ...timestampChecks('invite'),
+    ],
+);
+
+/**
+ * Login challenges that have already let someone in, kept until their cookies expire so the same answer cannot be sent
+ * again. Synced passkeys report a sign count of 0 on every use, so the count cannot catch a replay.
+ */
+export const spentChallenge = sqliteTable(
+    'spent_challenge',
+    {
+        challenge: text('challenge').primaryKey(),
+        expiresAt: text('expires_at').notNull(),
+        ...timestamps,
+    },
+    (table) => [
+        // Each login clears the expired ones, reading only what it deletes.
+        index('spent_challenge_expires_at').on(table.expiresAt),
+        check('spent_challenge_expires_at_format', sql.raw(timestampSql('expires_at'))),
+        ...timestampChecks('spent_challenge'),
+    ],
+);
+
 export type NewSource = typeof source.$inferInsert;
 export type NewItem = typeof item.$inferInsert;
 export type NewItemState = typeof itemState.$inferInsert;

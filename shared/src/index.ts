@@ -1,3 +1,13 @@
+export {
+    API,
+    AUTH_PREFIX,
+    AUTH_STATUS,
+    type AuthStatus,
+    FAILURE,
+    type Failure,
+    INVITE_BODY,
+    INVITE_STATUS,
+} from './api.ts';
 export { HEALTH, type Health } from './health.ts';
 export {
     EXAMPLE_VERDICT,

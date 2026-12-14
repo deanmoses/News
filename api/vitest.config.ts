@@ -1,5 +1,6 @@
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
+import { TEST_VARS } from './test/vars.ts';
 
 export default defineConfig({
     // Tests run inside workerd against local bindings built from wrangler.jsonc, with the migrations in TEST_MIGRATIONS
@@ -10,7 +11,13 @@ export default defineConfig({
             wrangler: { configPath: './wrangler.jsonc' },
             // Never reach the Cloudflare account from a test.
             remoteBindings: false,
-            miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations('./migrations') } },
+            miniflare: {
+                bindings: {
+                    TEST_MIGRATIONS: await readD1Migrations('./migrations'),
+                    // In place of api/.dev.vars, so no test needs that file or sees what is in it.
+                    ...TEST_VARS,
+                },
+            },
         })),
     ],
     test: {

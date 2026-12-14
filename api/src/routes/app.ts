@@ -1,0 +1,127 @@
+import { API, AUTH_PREFIX, type AuthStatus, type Health } from '@news/shared';
+import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import {
+    inviteStatus,
+    loginOptions,
+    loginVerify,
+    logout,
+    readerSession,
+    registerOptions,
+    registerVerify,
+    requestSite,
+    setsSession,
+} from '../auth/passkeys';
+import { SITE_HEADERS } from '../http/headers';
+import { failure, json } from '../http/responses';
+
+/** The bindings, and the site a passkey request comes from, which the origin check below leaves for its handlers. */
+interface App {
+    Bindings: Env;
+    Variables: { site: URL };
+}
+
+/**
+ * Everything the Worker answers, which is every request to the site: api/wrangler.jsonc sends the app's files through
+ * it too, so that plain HTTP is redirected and every response carries the site's headers. A handler that throws gets a
+ * 500 with the error body and its detail in the log.
+ */
+export function createApp(): Hono<App> {
+    const app = new Hono<App>();
+
+    // The zone does not redirect plain HTTP, so this does, when deployed only: local development is HTTP, and is
+    // what has local origins.
+    app.use(async (context, next) => {
+        const url = new URL(context.req.url);
+        if (url.protocol === 'http:' && context.env.LOCAL_ORIGINS === '') {
+            url.protocol = 'https:';
+            return context.redirect(url.href, 308);
+        }
+        return next();
+    });
+    app.use(async (context, next) => {
+        await next();
+        for (const [name, value] of Object.entries(SITE_HEADERS)) {
+            context.res.headers.set(name, value);
+        }
+    });
+    // An answer under /api/ is one reader's, and a 401 changes once they log in. Renewing the session here, where
+    // every API request passes, keeps the reader logged in on each device they keep using.
+    app.use('/api/*', async (context, next) => {
+        await next();
+        if (!context.res.headers.has('cache-control')) {
+            context.res.headers.set('cache-control', 'private, no-cache');
+        }
+        const session = await readerSession(context.req.raw, context.env);
+        const renewal = session?.renewal ?? null;
+        if (renewal !== null && !setsSession(context.res)) {
+            context.res.headers.append('set-cookie', renewal);
+        }
+    });
+    app.onError((error, context) => {
+        if (error instanceof HTTPException) {
+            return failure(error.status, error.message);
+        }
+        console.error({
+            event: 'server_exception',
+            path: context.req.path,
+            error: String(error),
+            stack: error.stack,
+            cause: error.cause instanceof Error ? error.cause.stack : error.cause,
+        });
+        return failure(500, 'Server Error');
+    });
+
+    app.get(API.health, () => json({ ok: true } satisfies Health));
+
+    // Login and invites, open to anyone. The endpoints take a passkey bound to the site's own origin, so each needs
+    // the request to come from it.
+    app.get(API.authStatus, async (context) => {
+        const session = await readerSession(context.req.raw, context.env);
+        return json({ reader: session?.name ?? null } satisfies AuthStatus);
+    });
+    app.post(`${AUTH_PREFIX}/*`, async (context, next) => {
+        const site = requestSite(context.req.raw, context.env);
+        if (site === null) {
+            return failure(403, 'origin not allowed');
+        }
+        context.set('site', site);
+        return next();
+    });
+    app.post(API.checkInvite, async (context) => inviteStatus(context.req.raw, context.env));
+    app.post(API.registerOptions, async (context) =>
+        registerOptions(context.req.raw, context.env, context.get('site')),
+    );
+    app.post(API.registerVerify, async (context) => registerVerify(context.req.raw, context.env, context.get('site')));
+    app.post(API.loginOptions, async (context) => loginOptions(context.env, context.get('site')));
+    app.post(API.loginVerify, async (context) => loginVerify(context.req.raw, context.env, context.get('site')));
+    app.post(API.logout, () => logout());
+
+    // Everything else under /api/ is the reader's alone, reads included. A browser's write also has to come from the
+    // site's own pages: a browser names the page in Origin, and a page on another host of the domain sends the session
+    // cookie whatever the cookie's SameSite says. A request with no Origin is a script's, whose cookie no page could
+    // have attached. This comes after the routes above, which answer before it would run, and before every route it
+    // guards, since Hono runs what matches in the order it was registered.
+    app.use('/api/*', async (context, next) => {
+        const isWrite = !['GET', 'HEAD'].includes(context.req.method);
+        if (
+            isWrite &&
+            context.req.header('origin') !== undefined &&
+            requestSite(context.req.raw, context.env) === null
+        ) {
+            return failure(403, 'origin not allowed');
+        }
+        const session = await readerSession(context.req.raw, context.env);
+        return session === null ? failure(401, 'Unauthorized') : next();
+    });
+
+    app.all('/api/*', () => failure(404, 'Not Found'));
+    // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the reader's:
+    // the page loads everything it shows from the API. A response from a binding has headers that cannot be changed,
+    // so it is copied for the site's headers to go on.
+    app.all('*', async (context) => {
+        const response = await context.env.ASSETS.fetch(context.req.raw);
+        return new Response(response.body, response);
+    });
+    return app;
+}

@@ -5,7 +5,7 @@
     "description": "The Cloudflare Worker behind the news reader",
     "type": "module",
     "scripts": {
-        "dev": "wrangler d1 migrations apply DB --local --force && env -u npm_config_workspace npm run --silent --prefix ../web build && wrangler dev",
+        "dev": "wrangler d1 migrations apply DB --local --force && env -u npm_config_workspace npm run --silent --prefix ../web build && wrangler dev --local-upstream localhost:8787",
         "deploy": "env -u npm_config_workspace npm run --silent --prefix ../web build && wrangler d1 migrations apply DB --remote && wrangler deploy",
         "test": "vitest run",
         "test:watch": "vitest",
@@ -17,16 +17,19 @@
         "db:seed": "node scripts/seed.ts --remote",
         "db:import-prototype:local": "node scripts/import-prototype.ts --local",
         "db:import-prototype": "node scripts/import-prototype.ts --remote",
+        "invite": "node scripts/invite.ts",
         "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test"
     },
     "dependencies": {
         "@news/shared": "*",
+        "@simplewebauthn/server": "^14.2.0",
         "drizzle-orm": "^0.45.4",
         "hono": "^4.13.16",
         "valibot": "^1.5.0"
     },
     "devDependencies": {
         "@cloudflare/vitest-plugin": "^1.10.2",
+        "@levischuck/tiny-cbor": "^0.3.6",
         "@types/node": "^26.6.11",
         "drizzle-kit": "^0.31.11",
         "typescript": "~6.0.3",
