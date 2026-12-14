@@ -51,6 +51,33 @@ else
     echo "  written"
 fi
 
+# The account's name under workers.dev. Nothing is served there (api/wrangler.jsonc turns that address off), but
+# Cloudflare will not deploy a Workflow to an account without one. Wrangler has no command for it, so this asks the
+# API, with the deploy's token from .env at the repo's root.
+SUBDOMAIN=deanmoses
+ACCOUNT=$(sed -n 's/.*"account_id": *"\([0-9a-f]*\)".*/\1/p' wrangler.jsonc)
+subdomain_api() {
+    local token
+    token=$(sed -n 's/^CLOUDFLARE_API_TOKEN=//p' "$DIR/.env" | tr -d "\"'" | head -n 1)
+    curl --silent --show-error --header "Authorization: Bearer $token" --header 'Content-Type: application/json' \
+        "$@" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/subdomain"
+}
+subdomain_name() {
+    node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => console.log(JSON.parse(text).result?.subdomain ?? ""));'
+}
+echo "workers.dev subdomain"
+current=$(subdomain_api | subdomain_name)
+if [ -n "$current" ]; then
+    echo "  already $current.workers.dev"
+else
+    made=$(subdomain_api --request PUT --data "{\"subdomain\":\"$SUBDOMAIN\"}" | subdomain_name)
+    if [ "$made" != "$SUBDOMAIN" ]; then
+        echo "  could not register $SUBDOMAIN.workers.dev; the name may be taken, or the token in .env may not allow it" >&2
+        exit 1
+    fi
+    echo "  registered $made.workers.dev"
+fi
+
 # Pays for scoring. The key is made in the Anthropic console and kept in .env at the repo's root; this copies it to the
 # Worker and to local development, and never prints it.
 anthropic_key() {

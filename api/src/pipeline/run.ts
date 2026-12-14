@@ -4,37 +4,42 @@ import { orm, schema } from '../db';
 import { type FeedItem, fetchFeed, parseFeed, userAgent } from './feed';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
-import { type ScoringOutcome, scoreUnscored } from './scoring';
+import { type ScoringOutcome, scoreItems } from './scoring';
 import { storeItems } from './store';
 
 /** Feeds asked at once: as many connections as a Worker may have open. */
 const CONCURRENCY = 6;
 
-/** What one run did, which is what its log line says. */
-export interface RunSummary extends ScoringOutcome, ImageOutcome {
+/** What fetching and storing did. */
+export interface CollectOutcome {
     feeds: number;
     /** Each feed that gave nothing this run, and why. Its source is asked again next run. */
     failedFeeds: { source: string; error: string }[];
     newItems: number;
 }
 
-/** What a run can be given in place of the real thing, for a test. */
+/** What one run did, which is what its log line says. */
+export interface RunSummary extends CollectOutcome, ScoringOutcome, ImageOutcome {}
+
+/** What a run can be given. */
 export interface RunOptions {
     now?: Date;
+    /** In place of the real model, for a test. */
     client?: Pick<Anthropic, 'messages'>;
+    /** The names of sources whose items are all scored again, as after a change to the preferences. */
+    rescoreSources?: readonly string[];
 }
 
 function message(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * One run of the pipeline: fetch every active source, store the items not seen before, score what has no score, and
- * find pictures for what the page can show. Each stage works from what the database holds, not from what the stage
- * before did this run, so a run picks up whatever an earlier one left undone, and a run with nothing new changes
- * nothing.
- */
-export async function runPipeline(env: Env, { now = new Date(), client }: RunOptions = {}): Promise<RunSummary> {
+// A run is three stages, each working from what the database holds rather than from what the stage before did this
+// run. So a run picks up whatever an earlier one left undone, a run with nothing new changes nothing, and a stage can
+// be tried again on its own, which is how api/src/pipeline/workflow.ts runs them.
+
+/** Fetches every active source and stores the items not seen before. */
+export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
     const database = orm(env.DB);
     const agent = userAgent(env.SITE_ORIGIN);
     const sources = await database
@@ -53,7 +58,7 @@ export async function runPipeline(env: Env, { now = new Date(), client }: RunOpt
     });
 
     // One source at a time, in a fixed order, so an item two feeds carry always lands under the same one.
-    const failedFeeds: RunSummary['failedFeeds'] = [];
+    const failedFeeds: CollectOutcome['failedFeeds'] = [];
     let newItems = 0;
     for (const [index, source] of sources.entries()) {
         const items = pulled[index] ?? [];
@@ -67,12 +72,30 @@ export async function runPipeline(env: Env, { now = new Date(), client }: RunOpt
             failedFeeds.push({ source: source.name, error: message(error) });
         }
     }
+    return { feeds: sources.length, failedFeeds, newItems };
+}
 
-    const scoring = await scoreUnscored(
-        database,
+/** Scores what has no score, and everything from the sources named in `rescoreSources`. */
+export async function score(
+    env: Env,
+    { now = new Date(), client, rescoreSources }: RunOptions,
+): Promise<ScoringOutcome> {
+    return scoreItems(
+        orm(env.DB),
         client ?? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }),
         now.toISOString().slice(0, 10),
+        rescoreSources,
     );
-    const pictures = await lookUpPictures(database, agent);
-    return { feeds: sources.length, failedFeeds, newItems, ...scoring, ...pictures };
+}
+
+/** Finds an image and a site icon for what the page can show and has none. */
+export async function picture(env: Env): Promise<ImageOutcome> {
+    return lookUpPictures(orm(env.DB), userAgent(env.SITE_ORIGIN));
+}
+
+/** One run, start to finish in one call. */
+export async function runPipeline(env: Env, options: RunOptions = {}): Promise<RunSummary> {
+    const collected = await collect(env, options.now ?? new Date());
+    const scoring = await score(env, options);
+    return { ...collected, ...scoring, ...(await picture(env)) };
 }

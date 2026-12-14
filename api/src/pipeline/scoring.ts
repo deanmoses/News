@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { asc, eq, isNull } from 'drizzle-orm';
+import { asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { chunks, pooled } from './pool';
 import { readPreferences } from './preferences';
@@ -14,7 +14,7 @@ const ROWS_PER_INSERT = 10;
 /** What a run's scoring did. */
 export interface ScoringOutcome {
     scored: number;
-    /** Items still without a score, which the next run tries again. */
+    /** Items the run meant to score and did not, which the next run tries again if they have no score. */
     unscored: number;
     /** Why each batch that scored nothing did so. */
     stopped: string[];
@@ -24,15 +24,17 @@ export interface ScoringOutcome {
 
 /**
  * Scores every item that has no score against the preferences as they are now, and stores the scores. An item with a
- * score is never scored again here, so what the page shows holds still. A batch that fails leaves its items for the
- * next run.
+ * score is scored again only when its source is named, as after a change to the preferences that bears on it; otherwise
+ * what the page shows holds still. A batch that fails leaves its items as they were for the next run.
  *
  * @param today - The day of the run, as `2001-06-15`.
+ * @param rescoreSources - The names of the sources whose items are all scored again.
  */
-export async function scoreUnscored(
+export async function scoreItems(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
     today: string,
+    rescoreSources: readonly string[] = [],
 ): Promise<ScoringOutcome> {
     const { item, score, source } = schema;
     const unscored: ScorableItem[] = await database
@@ -47,7 +49,7 @@ export async function scoreUnscored(
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(score, eq(score.itemId, item.id))
-        .where(isNull(score.itemId))
+        .where(or(isNull(score.itemId), inArray(source.name, [...rescoreSources])))
         .orderBy(asc(item.id))
         .all();
     const outcome: ScoringOutcome = {
@@ -85,7 +87,18 @@ export async function scoreUnscored(
                             preferencesVersionId: current.versionId,
                         })),
                     )
-                    .onConflictDoNothing()
+                    .onConflictDoUpdate({
+                        target: score.itemId,
+                        set: {
+                            score: sql`excluded.score`,
+                            category: sql`excluded.category`,
+                            topic: sql`excluded.topic`,
+                            reason: sql`excluded.reason`,
+                            model: sql`excluded.model`,
+                            preferencesVersionId: sql`excluded.preferences_version_id`,
+                            updatedAt: schema.NOW,
+                        },
+                    })
                     .returning({ itemId: score.itemId });
                 outcome.scored += inserted.length;
             }

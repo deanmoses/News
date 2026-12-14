@@ -1,5 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { itemId } from '../../src/pipeline/feed';
@@ -251,6 +252,40 @@ describe(runPipeline, () => {
 
         await expect(orm(env.DB).select().from(schema.siteIcon).all()).resolves.toMatchObject([
             { host: 'paper.example', dataUrl: null },
+        ]);
+    });
+
+    it('scores a named source again and leaves every other score alone', async () => {
+        site({
+            'https://paper.example/feed': PAGES['https://paper.example/feed'],
+            'https://gone.example/old': { type: 'text/html', body: '' },
+        });
+        const database = orm(env.DB);
+        await database.insert(schema.item).values({
+            id: '00000000aa',
+            sourceId: 3,
+            title: 'An old piece',
+            link: 'https://gone.example/old',
+            publishedOn: '2001-06-01',
+        });
+        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55, 'An old piece': 70 }).client });
+        const { create, client } = model({ 'A bridge': 90, 'An old piece': 5 });
+
+        const summary = await runPipeline(env, { now: NOW, client, rescoreSources: ['Paper'] });
+
+        expect(summary).toMatchObject({ newItems: 0, scored: 3, unscored: 0 });
+        expect(create.mock.calls).toHaveLength(1);
+        const scores = await database
+            .select({ title: schema.item.title, score: schema.score.score })
+            .from(schema.score)
+            .innerJoin(schema.item, eq(schema.item.id, schema.score.itemId))
+            .orderBy(schema.item.title)
+            .all();
+        expect(scores).toStrictEqual([
+            { title: 'A bridge', score: 90 },
+            { title: 'A canal', score: 0 },
+            { title: 'A match', score: 0 },
+            { title: 'An old piece', score: 70 },
         ]);
     });
 

@@ -1,8 +1,9 @@
 # The pipeline
 
-Partly built. This is the brief; `prototype/` is the working reference.
+Built, except grouping. This is the brief; `prototype/` is the working reference.
 
-A daily cron trigger will start a Workflow, each stage a retryable step, so one slow feed does not sink a run.
+A cron trigger starts a Workflow each day at 13:00 UTC: 6am in California in summer, 5am in winter. Its steps
+are the stages, each tried again on its own when it fails.
 
 1. **Fetch** every active source. Keep items from the last 60 days, at most 12 per source per run.
 2. **Store** new items only. Items already seen keep their score and state.
@@ -13,12 +14,21 @@ A daily cron trigger will start a Workflow, each stage a retryable step, so one 
 5. **Group** items that cover the same event, matching new items against existing stories. Leave it until
    daily runs show it matters: the prototype found 2 groups among 360 kept items.
 
-Stages 1 to 4 are built, in `api/src/pipeline/`; `run.ts` is one run, and the Worker's `scheduled` handler
-calls it. Nothing triggers it yet. Next: the cron trigger, and the Workflow around the same stages.
+Stages 1 to 4 are in `api/src/pipeline/`: `run.ts` holds the stages and `workflow.ts` the Workflow,
+`news-pipeline`. Each stage works from what the database holds, so a run picks up what an earlier one left
+undone and a run with nothing new changes nothing.
 
-Each stage works from what the database holds, so a run picks up what an earlier one left undone and a run
-with nothing new changes nothing. To run one against the local database, with `npm run dev --workspace api`
-running: `npm run pipeline:local --workspace api`. The dev server's terminal prints what the run did.
+Running one by hand, from `api/`:
+
+```bash
+npm run pipeline:local                                  # local; needs `npm run dev` running
+npx wrangler workflows trigger news-pipeline            # production
+npx wrangler workflows instances describe news-pipeline # what the latest run did, step by step; or --local
+```
+
+A stored score is never recomputed by a daily run. After a preference change, name the sources it bears on
+and the run scores their items again: `npx wrangler workflows trigger news-pipeline
+'{"rescoreSources":["A Source"]}'`, with `--local` for the local database.
 
 Feed parsing and the prompt were checked against the prototype and matched it. To check again after a change:
 `npm run feeds:compare --workspace api` and `npm run score:compare --workspace api`.

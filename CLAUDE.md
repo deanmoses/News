@@ -4,8 +4,8 @@ A personal news reader for one person, Moses. Once a day it will collect items f
 sources, have a model score each against his stated preferences, and serve a page ranked by how much he would
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
-The page, login and deploy are built. The daily pipeline runs by hand against the local database, but nothing
-triggers it yet, so the deployed page shows items imported from the Python prototype in `prototype/`.
+The page, login, deploy and the daily pipeline are built. The pipeline runs each day at 13:00 UTC and adds to
+the items imported from the Python prototype in `prototype/`.
 `docs/pipeline.md` is the brief for the pipeline and scoring, and says what is built.
 
 ## Standing rules
