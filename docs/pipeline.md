@@ -25,9 +25,8 @@ code's favour or items published between the two runs. All 79 feeds answered the
 
 ## What the platform needs
 
-- **Workers Paid.** On the free plan a Workflow step gets 10 ms of compute and 50 outside requests, which
-  parsing feeds and looking up images does not fit. Paid gives 30 seconds and 10,000. Upgrading the account
-  is a dashboard step, needed before the schedule is wired up.
+- **Workers Paid**, which the account is on. On the free plan a Workflow step gets 10 ms of compute and 50
+  outside requests, which parsing feeds and looking up images does not fit. Paid gives 30 seconds and 10,000.
 - **`ANTHROPIC_API_KEY` as a Worker secret**, set by a step in `scripts/cloudflare-setup.sh`.
 - **An honest User-Agent** on page requests too, as feed requests have. The prototype's looked like a browser's.
 
