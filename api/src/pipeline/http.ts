@@ -10,18 +10,17 @@ export async function readBody(response: Response, limit: number): Promise<{ byt
     if (response.body === null) {
         return { bytes: new Uint8Array(), complete: true };
     }
-    const reader = response.body.getReader();
+    const body: ReadableStream<unknown> = response.body;
     const parts: Uint8Array[] = [];
     let size = 0;
-    for (;;) {
-        const read: { done: boolean; value?: unknown } = await reader.read();
-        if (read.done || !(read.value instanceof Uint8Array)) {
+    // Leaving the loop early cancels the rest of the body.
+    for await (const part of body) {
+        if (!(part instanceof Uint8Array)) {
             break;
         }
-        parts.push(read.value);
-        size += read.value.length;
+        parts.push(part);
+        size += part.length;
         if (size > limit) {
-            await reader.cancel();
             break;
         }
     }

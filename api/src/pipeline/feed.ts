@@ -1,6 +1,5 @@
 import { decodeHTML, decodeXML } from 'entities';
 import { XMLParser } from 'fast-xml-parser';
-import { readBody } from './http';
 
 // Reads an RSS or Atom feed into the items worth keeping, as the Python prototype did. Each oddity handled here is one a
 // real feed showed the prototype; docs/pipeline.md lists them. Tag names are matched with the prefixes feeds
@@ -10,10 +9,6 @@ import { readBody } from './http';
 const MAX_PER_FEED = 12;
 /** An item published longer ago than this is not collected. */
 const MAX_AGE_DAYS = 60;
-/** How long a feed gets to answer. */
-const FETCH_TIMEOUT_MS = 25_000;
-/** A feed larger than this is not read: four times the largest a source has had, and well within a Worker's memory. */
-const MAX_FEED_BYTES = 20_000_000;
 
 const TITLE_LENGTH = 200;
 const SUMMARY_LENGTH = 320;
@@ -308,67 +303,4 @@ export function parseFeed(xml: string, now: Date): FeedItem[] {
             publishedOn: draft.published.day,
             imageUrl: isWebAddress(draft.image) ? draft.image : null,
         }));
-}
-
-/** An item's id: the first ten hex digits of the SHA-1 of its link, as the prototype made them. */
-export async function itemId(link: string): Promise<string> {
-    const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(link));
-    const hex = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
-    return hex.slice(0, 10);
-}
-
-/** What a site gives a copy of a feed to tell it from the next: its `ETag` and `Last-Modified` headers, as sent. */
-export interface Validators {
-    etag: string | null;
-    lastModified: string | null;
-}
-
-/**
- * Fetches a feed as text, in the encoding it declares. Throws when the site does not answer with the feed; a site that
- * refuses automated requests is left alone. Throws too for a feed larger than MAX_FEED_BYTES, so that one cannot take the
- * whole run's memory.
- *
- * @param known - The validators of the copy already collected. The site is asked only for a newer one.
- * @returns The feed and its validators, or null when the site says the copy already collected is still the feed.
- */
-export async function fetchFeed(
-    url: string,
-    agent: string,
-    known?: Validators,
-): Promise<{ xml: string; validators: Validators } | null> {
-    const headers = new Headers({
-        'User-Agent': agent,
-        accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8',
-    });
-    if (typeof known?.etag === 'string') {
-        headers.set('If-None-Match', known.etag);
-    }
-    if (typeof known?.lastModified === 'string') {
-        headers.set('If-Modified-Since', known.lastModified);
-    }
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-    if (response.status === 304) {
-        await response.body?.cancel();
-        return null;
-    }
-    if (!response.ok) {
-        await response.body?.cancel();
-        throw new Error(`HTTP ${String(response.status)}`);
-    }
-    const { bytes, complete } = await readBody(response, MAX_FEED_BYTES);
-    if (!complete) {
-        throw new Error(`Larger than ${String(MAX_FEED_BYTES / 1_000_000)} MB`);
-    }
-    const declared =
-        /^\s*<\?xml[^>]*\sencoding=["'](?<name>[\w\-]+)["']/v.exec(
-            new TextDecoder('latin1').decode(bytes.subarray(0, 200)),
-        )?.groups?.['name'] ??
-        /charset=["']?(?<name>[\w\-]+)/iv.exec(response.headers.get('Content-Type') ?? '')?.groups?.['name'];
-    const validators = { etag: response.headers.get('ETag'), lastModified: response.headers.get('Last-Modified') };
-    try {
-        return { xml: new TextDecoder(declared ?? 'utf8').decode(bytes), validators };
-    } catch {
-        // A name TextDecoder does not know.
-        return { xml: new TextDecoder().decode(bytes), validators };
-    }
 }
