@@ -61,6 +61,11 @@
     {/if}
 {/snippet}
 
+<!-- The scorer's line on what the piece offers, which it leaves empty when the feed told it too little to say. -->
+{#snippet why()}
+    {#if item.why !== ''}<p class="why">{item.why}</p>{/if}
+{/snippet}
+
 {#snippet actions()}
     <div class="actions">
         <button class="read" aria-label="I've read it" data-clear="read" title="I've read it" type="button">✓</button>
@@ -79,7 +84,7 @@
             <h2>{@render title()}</h2>
             {@render also()}
             <p>{item.summary}</p>
-            <p class="why">{item.why}</p>
+            {@render why()}
             {@render actions()}
         </div>
     </div>
@@ -90,7 +95,7 @@
             {@render meta()}
             <h3>{@render title()}</h3>
             {@render also()}
-            <p class="why">{item.why}</p>
+            {@render why()}
         </div>
         {@render actions()}
     </div>
@@ -100,7 +105,7 @@
             {@render title()}
             <span class="meta">{item.source} · {date}</span>
             {@render also()}
-            <span class="why">{item.why}</span>
+            {@render why()}
         </div>
         {@render actions()}
     </li>
@@ -239,10 +244,6 @@
         font-size: 13px;
     }
 
-    .line .why {
-        display: block;
-    }
-
     .also {
         margin: 2px 0 6px;
         color: var(--mut);
@@ -343,5 +344,10 @@
         .item:hover .actions {
             display: flex;
         }
+    }
+
+    /* Once the item is being swiped the buttons are in the way of what the swipe shows. */
+    .item:global([data-swiping]) .actions {
+        display: none;
     }
 </style>
