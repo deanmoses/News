@@ -80,6 +80,7 @@
                         {label}
                         onrestore={reading.restore}
                         recent={reading.closed}
+                        reopened={reading.reopened}
                         which={state}
                     />
                 {/each}

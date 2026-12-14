@@ -38,6 +38,11 @@ export class Reading {
     fetches = $state(0);
     /** The items closed since the page loaded, as the closed list shows them, the latest first. */
     closed = $state<ClosedItem[]>([]);
+    /**
+     * The items restored, or closed and then undone, since the page was last fetched: a closed list the server answered
+     * before then may still hold them, and must not show them.
+     */
+    readonly reopened = new SvelteSet<string>();
     /** The note showing now. */
     note = $state<Note | null>(null);
 
@@ -90,6 +95,8 @@ export class Reading {
         const idsOf = (page: Page): string => page.items.map((item) => item.id).join(' ');
         const isChanged = idsOf(next) !== idsOf(this.page);
         this.#fresh = next;
+        // The closed lists are fetched again with the page, so what they then hold is as the server has it.
+        this.reopened.clear();
         this.fetches += 1;
         return isChanged;
     };
@@ -167,6 +174,7 @@ export class Reading {
     #unhide(ids: readonly string[]): void {
         for (const id of ids) {
             this.#gone.delete(id);
+            this.reopened.add(id);
         }
         this.closed = this.closed.filter((item) => !ids.includes(item.id));
     }
