@@ -20,7 +20,7 @@
         /** What a swipe does: `clear` marks the item read or not, by its direction; `restore` restores it either way. */
         does: 'clear' | 'restore';
         /**
-         * Called once the item has slid away, with the direction's meaning: `read` for right, `skipped` for left. It
+         * Called once the item has slid away, with the direction's meaning, `read` or `skipped`, which swipe.ts decides. It
          * answers whether it did what was asked; a line it did not springs back.
          */
         onswipe: (state: ItemState) => Promise<boolean>;

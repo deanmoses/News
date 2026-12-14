@@ -3,8 +3,7 @@
 
   What is not on the page and was not closed, grouped by reason: what scored too low to show, and what aged out. Under
   each item left out, why, or for a duplicate, the item that covers its story better. On the page it and its groups
-  start folded; the search, which shows what it found the same way, starts them open. An item swipes away as one on the page does: right for read, left
-  for won't read.
+  start folded; the search, which shows what it found the same way, starts them open. An item swipes away as one on the page does.
 -->
 <script lang="ts">
     import type { ItemState, LeftOut } from '@news/shared';

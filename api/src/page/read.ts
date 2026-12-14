@@ -1,9 +1,10 @@
-import { API, type ItemState, type LeftOut, type Page, type SourceCadence } from '@news/shared';
+import { API, type ItemState, type LeftOut, type Page } from '@news/shared';
 import { eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
-import { KEEP, type Scored, faded, layOut, seenSince } from './layout';
+import { type Scored, layOut, seenSince } from './layout';
 import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
+import { type Standing, standings } from './standing';
 
 /** What some feeds end a summary with: "The post … appeared first on …", at most this long. */
 const POST_FOOTER = 'The post ';
@@ -24,7 +25,7 @@ function withoutPostFooter(summary: string): string {
 export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
     const { item, itemState, score, siteIcon, source, storyItem } = schema;
     const now = new Date();
-    const [found, icons, cleared] = await Promise.all([
+    const [found, icons] = await Promise.all([
         database
             .select({
                 id: item.id,
@@ -43,20 +44,23 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
                 cadence: source.cadence,
                 seenAt: item.createdAt,
                 storyId: storyItem.storyId,
+                state: itemState.state,
+                closedAt: itemState.updatedAt,
             })
             .from(item)
             .innerJoin(score, eq(score.itemId, item.id))
             .innerJoin(source, eq(source.id, item.sourceId))
             .leftJoin(storyItem, eq(storyItem.itemId, item.id))
+            .leftJoin(itemState, eq(itemState.itemId, item.id))
             .where(gte(item.createdAt, seenSince(now)))
             .all(),
         database.select({ host: siteIcon.host }).from(siteIcon).where(isNotNull(siteIcon.dataUrl)).all(),
-        database.select({ id: itemState.itemId }).from(itemState).all(),
     ]);
     // Shorts collected before the pipeline began leaving them out.
     const rows = found.filter((row) => !isShort(row.link));
     const withIcon = new Set(icons.map((icon) => icon.host));
-    const gone = new Set(cleared.map((state) => state.id));
+    const stands = standings(rows, now);
+    const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
     const scored = rows.map((row): Scored => {
         const { host } = new URL(row.link);
         return {
@@ -65,8 +69,8 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
             icon: withIcon.has(host) ? `${API.icon}/${host}` : null,
         };
     });
-    const items = layOut(scored, now).filter((placed) => placed.ids.every((id) => !gone.has(id)));
-    return { items, leftOut: leftOut(rows, gone, now) };
+    const items = layOut(scored, now).filter((placed) => isAt(placed.id, 'page'));
+    return { items, leftOut: leftOut(rows, isAt) };
 }
 
 /** A scored item as the lists of what is not on the page need it. */
@@ -80,8 +84,6 @@ interface Candidate {
     category: string;
     why: string;
     duplicateOf: string | null;
-    cadence: SourceCadence;
-    seenAt: string;
     storyId: number | null;
 }
 
@@ -95,10 +97,10 @@ function byScore(first: Candidate, second: Candidate): number {
  * to show, under the reason the scorer gave, and what aged out. A duplicate links to the item that covers its story
  * better, when that item is still among those read, closed or not.
  */
-function leftOut(rows: readonly Candidate[], gone: ReadonlySet<string>, now: Date): LeftOut[] {
+function leftOut(rows: readonly Candidate[], isAt: (id: string, where: Standing) => boolean): LeftOut[] {
     const byId = new Map(rows.map((row) => [row.id, row]));
     const low = rows
-        .filter((row) => row.score < KEEP && !gone.has(row.id))
+        .filter((row) => isAt(row.id, 'leftOut'))
         .toSorted(byScore)
         .map(({ id, link, title, source, publishedOn, category, why, duplicateOf }): LeftOutItem => {
             const other = duplicateOf === null ? undefined : byId.get(duplicateOf);
@@ -115,47 +117,37 @@ function leftOut(rows: readonly Candidate[], gone: ReadonlySet<string>, now: Dat
                     other === undefined ? null : { link: other.link, title: other.title, source: other.source },
             };
         });
-    return byReason([...low, ...agedOut(rows, gone, now)]);
+    return byReason([...low, ...agedOut(rows, isAt)]);
 }
 
 /**
- * What was good enough for the page, has faded off it and was never closed, best scored first by the score it was
- * given. A story is one row, its best scored version, and is here only once every version that could show has aged
- * out: one with a version still on the page, or closed, is not.
+ * What aged out, best scored first by the score it was given. A story is one row, its best scored version, and is
+ * here only once none of its versions is on the page.
  */
-function agedOut(rows: readonly Candidate[], gone: ReadonlySet<string>, now: Date): LeftOutItem[] {
-    const isAged = (row: Candidate): boolean => row.score >= KEEP && faded(row, now) < KEEP && !gone.has(row.id);
-    const stories = Map.groupBy(
-        rows.filter((row) => row.storyId !== null && row.score >= KEEP),
-        (row) => row.storyId,
-    );
-    const led = new Set<number>();
-    return rows
-        .filter(isAged)
-        .toSorted(byScore)
-        .flatMap((row): LeftOutItem[] => {
-            const versions = (row.storyId === null ? undefined : stories.get(row.storyId)) ?? [row];
-            if (!versions.every(isAged) || (row.storyId !== null && led.has(row.storyId))) {
-                return [];
-            }
-            if (row.storyId !== null) {
-                led.add(row.storyId);
-            }
-            const { id, link, title, source, publishedOn } = row;
-            return [
-                {
-                    reason: AGED_OUT,
-                    id,
-                    ids: versions.map((version) => version.id).toSorted(),
-                    link,
-                    title,
-                    source,
-                    publishedOn,
-                    why: '',
-                    duplicateOf: null,
-                },
-            ];
-        });
+function agedOut(rows: readonly Candidate[], isAt: (id: string, where: Standing) => boolean): LeftOutItem[] {
+    const aged = rows.filter((row) => isAt(row.id, 'agedOut')).toSorted(byScore);
+    const live = new Set(rows.filter((row) => isAt(row.id, 'page')).map((row) => row.storyId));
+    const stories = Map.groupBy(aged, (row) => row.storyId);
+    return aged.flatMap((row): LeftOutItem[] => {
+        const versions = (row.storyId === null ? undefined : stories.get(row.storyId)) ?? [row];
+        if (versions[0] !== row || (row.storyId !== null && live.has(row.storyId))) {
+            return [];
+        }
+        const { id, link, title, source, publishedOn } = row;
+        return [
+            {
+                reason: AGED_OUT,
+                id,
+                ids: versions.map((version) => version.id).toSorted(),
+                link,
+                title,
+                source,
+                publishedOn,
+                why: '',
+                duplicateOf: null,
+            },
+        ];
+    });
 }
 
 /** Records that the reader has read these items, or won't, replacing what was recorded before. Unknown ids are ignored. */
