@@ -35,6 +35,9 @@ Settled with the reader.
 5. **Nothing counts, streaks or rewards.** No unread counts or progress indicators. No "save for later".
 6. **Preferences are plain English** that the reader can read and change.
 7. **Finding sources is part of the value.**
+   A source turned down stays in `private/feeds.json` with an `inactive` key saying why, and the seed loads it as
+   an inactive row with that reason. Read those before suggesting sources, and add one whenever a source is
+   rejected or dropped, saying who decided.
 
 ## Stack
 

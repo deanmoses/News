@@ -56,6 +56,16 @@ describe('a source row', () => {
         },
         { name: 'a blank stance note', row: { stanceNote: '' }, constraint: 'source_stance_note_check' },
         {
+            name: 'a blank reason for being inactive',
+            row: { active: false, inactiveReason: ' ' },
+            constraint: 'source_inactive_reason_check',
+        },
+        {
+            name: 'a reason for being inactive on an active source',
+            row: { inactiveReason: 'Too frequent.' },
+            constraint: 'source_inactive_reason_needs_inactive',
+        },
+        {
             name: 'a note on a stance of normal',
             row: { stanceNote: 'Trusted.' },
             constraint: 'source_stance_note_needs_stance',

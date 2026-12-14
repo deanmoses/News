@@ -121,6 +121,12 @@ export const source = sqliteTable(
         /** An inactive source is no longer fetched; its items stay. */
         active: integer('active', { mode: 'boolean' }).notNull().default(true),
         /**
+         * Why an inactive source is not collected, in the feeds file's words: what was wrong with it when it was tried
+         * or considered, so that it is not suggested again. Null for an active source, and for one retired only by
+         * leaving the feeds file.
+         */
+        inactiveReason: text('inactive_reason'),
+        /**
          * The `ETag` and `Last-Modified` the site gave the copy of the feed last collected. A run sends them back, so a
          * feed that has not changed since is not sent again. Null until a run has stored the feed's items, and when
          * the site gives none.
@@ -149,6 +155,8 @@ export const source = sqliteTable(
         check('source_stance_note_check', sql.raw(filledOrNullSql('stance_note'))),
         check('source_stance_note_needs_stance', sql.raw(`stance_note IS NULL OR stance <> 'normal'`)),
         check('source_active_check', sql.raw('active IN (0, 1)')),
+        check('source_inactive_reason_check', sql.raw(filledOrNullSql('inactive_reason'))),
+        check('source_inactive_reason_needs_inactive', sql.raw('inactive_reason IS NULL OR active = 0')),
         check('source_feed_etag_check', sql.raw(filledOrNullSql('feed_etag'))),
         check('source_feed_last_modified_check', sql.raw(filledOrNullSql('feed_last_modified'))),
         check('source_feed_parser_check', sql.raw(`feed_parser IS NULL OR (${wholeSql('feed_parser', 0)})`)),
