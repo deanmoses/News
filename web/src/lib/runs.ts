@@ -30,6 +30,9 @@ export function went(run: Run): string {
             ? null
             : `${String(failed)}${run.feeds === null ? '' : ` of ${String(run.feeds)}`} ${failed === 1 ? 'feed' : 'feeds'} failed`,
         run.unscored !== null && run.unscored > 0 ? `${count(run.unscored, 'item', 'items')} not scored` : null,
+        run.appleFailed.length === 0
+            ? null
+            : `Apple Podcasts gave nothing for ${count(run.appleFailed.length, 'podcast', 'podcasts')}`,
     ].filter((part) => part !== null);
     if (parts.length > 0) {
         return parts.join(', ');

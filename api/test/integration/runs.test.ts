@@ -216,6 +216,15 @@ describe('the health of the pipeline', () => {
         vi.useRealTimers();
     });
 
+    it('is not well when Apple Podcasts gave nothing for a podcast, and names it', async () => {
+        const appleFailed = [{ source: 'Show', error: 'HTTP 503' }];
+        const summary = JSON.stringify({ ...JSON.parse(GOOD), appleFailed });
+        await row(5, { finishedAt: new Date().toISOString(), summary });
+
+        await expect(health()).resolves.toMatchObject({ health: 'warning' });
+        await expect(listed()).resolves.toMatchObject({ runs: [{ state: 'failed', appleFailed }] });
+    });
+
     it('goes by the latest run, whatever came before', async () => {
         await row(60, { finishedAt: new Date(Date.now() - 59 * 60_000).toISOString(), error: 'It broke' });
         await row(5, { finishedAt: new Date().toISOString(), summary: GOOD });

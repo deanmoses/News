@@ -3,7 +3,7 @@ import { eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
 import { type Scored, layOut, seenSince } from './layout';
-import { isOpenable, opensAt } from './link';
+import { canOpen, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
 import { type Standing, standings } from './standing';
 
@@ -33,7 +33,7 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
                 tab: source.kind,
                 link: item.link,
                 opens: opensAt,
-                appleLink: item.appleLink,
+                canOpen: canOpen.mapWith(Boolean),
                 title: item.title,
                 summary: item.summary,
                 why: score.reason,
@@ -67,7 +67,7 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
     // Every version counts towards where its story stands, but only one the reader can open is shown.
-    const shown = rows.filter(isOpenable);
+    const shown = rows.filter((row) => row.canOpen);
     const scored = shown.map((row): Scored => ({
         ...row,
         summary: withoutPostFooter(row.summary),

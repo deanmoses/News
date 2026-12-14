@@ -35,6 +35,8 @@ const SUMMARY = valibot.object({
     stopped: valibot.optional(valibot.array(valibot.string())),
     /** Missing from a run before there was grouping, and null when grouping had no trouble. */
     groupingStopped: valibot.optional(valibot.nullable(valibot.string())),
+    /** Missing from a run before Apple Podcasts links were looked up. */
+    appleFailed: valibot.optional(valibot.array(valibot.object({ source: valibot.string(), error: valibot.string() }))),
     /** The last stage's, which says the run got through them all. */
     pagesAsked: valibot.optional(valibot.number()),
 });
@@ -46,7 +48,7 @@ function summaryOf(row: Row): valibot.InferOutput<typeof SUMMARY> {
 
 /** Whether every part of a run worked: it ended without an error, got through every stage, and left nothing undone. */
 function isGood(row: Row): boolean {
-    const { failedFeeds, unscored, stopped, groupingStopped = null, pagesAsked } = summaryOf(row);
+    const { failedFeeds, unscored, stopped, groupingStopped = null, appleFailed = [], pagesAsked } = summaryOf(row);
     return (
         row.finishedAt !== null &&
         row.error === null &&
@@ -54,6 +56,7 @@ function isGood(row: Row): boolean {
         failedFeeds?.length === 0 &&
         stopped?.length === 0 &&
         groupingStopped === null &&
+        appleFailed.length === 0 &&
         unscored === 0
     );
 }
@@ -168,6 +171,7 @@ function report(row: Row, now: Date, error: string | null): Run {
         failedFeeds: summary.failedFeeds ?? [],
         stopped: summary.stopped ?? [],
         groupingStopped: summary.groupingStopped ?? null,
+        appleFailed: summary.appleFailed ?? [],
     };
 }
 

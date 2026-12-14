@@ -1,7 +1,7 @@
 import type { ClosedItem, Found, ItemState } from '@news/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { canOpen, opensAt } from './link';
+import { shownItems } from './link';
 import { isShort } from '../pipeline/feed';
 import { KEEP } from './layout';
 import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
@@ -46,32 +46,7 @@ export async function search(database: Orm, words: readonly string[], now: Date)
             return sql`(${item.title} LIKE ${pattern} ESCAPE '\\' OR ${item.summary} LIKE ${pattern} ESCAPE '\\' OR ${source.name} LIKE ${pattern} ESCAPE '\\')`;
         }),
     );
-    const rows = await database
-        .select({
-            id: item.id,
-            link: opensAt,
-            title: item.title,
-            source: source.name,
-            publishedOn: item.publishedOn,
-            state: itemState.state,
-            closedAt: itemState.updatedAt,
-            score: score.score,
-            category: score.category,
-            why: score.reason,
-            duplicateOf: score.duplicateOf,
-            cadence: source.cadence,
-            seenAt: item.createdAt,
-            storyId: storyItem.storyId,
-        })
-        .from(item)
-        .innerJoin(score, eq(score.itemId, item.id))
-        .innerJoin(source, eq(source.id, item.sourceId))
-        .leftJoin(itemState, eq(itemState.itemId, item.id))
-        .leftJoin(storyItem, eq(storyItem.itemId, item.id))
-        .where(and(holds, canOpen))
-        .orderBy(desc(score.score), item.id)
-        .limit(READ_MAX)
-        .all();
+    const rows = await shownItems(database, holds).orderBy(desc(score.score), item.id).limit(READ_MAX).all();
     // Shorts collected before the pipeline began leaving them out.
     const matches = rows.filter((row) => !isShort(row.link));
     // Every version of the stories found, matched or not: a story closes as one, and each is named in `ids`.
@@ -116,17 +91,11 @@ export async function search(database: Orm, words: readonly string[], now: Date)
     const skipped = all.skipped.slice(0, SECTION_MAX);
 
     const better = [...new Set(out.map((row) => row.duplicateOf).filter((id) => id !== null))];
-    const others =
-        better.length === 0
-            ? []
-            : await database
-                  .select({ id: item.id, link: opensAt, title: item.title, source: source.name })
-                  .from(item)
-                  .innerJoin(source, eq(source.id, item.sourceId))
-                  .where(inArray(item.id, better))
-                  .all();
+    const others = better.length === 0 ? [] : await shownItems(database, inArray(item.id, better)).all();
     const byStory = Map.groupBy(versions, (version) => version.storyId);
-    const byId = new Map(others.map(({ id, ...other }) => [id, other]));
+    const byId = new Map(
+        others.map((other) => [other.id, { link: other.link, title: other.title, source: other.source }]),
+    );
     const idsOf = (row: { id: string; storyId: number | null }): string[] =>
         row.storyId === null ? [row.id] : (byStory.get(row.storyId) ?? []).map((version) => version.id).toSorted();
     const closed = (found: readonly Shut[]): ClosedItem[] =>

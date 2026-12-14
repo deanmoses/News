@@ -1,7 +1,7 @@
 import type { Closed, ItemState } from '@news/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { canOpen, opensAt } from './link';
+import { shownItems } from './link';
 
 /** How many closed items one request answers. */
 const CLOSED_PAGE = 100;
@@ -27,31 +27,15 @@ export function parsedCursor(before: string): Cursor | undefined {
  * reach the page to be closed, so only those are read.
  */
 export async function readClosed(database: Orm, state: ItemState, before: Cursor | null): Promise<Closed> {
-    const { item, itemState, score, source, storyItem } = schema;
-    const found = await database
-        .select({
-            id: item.id,
-            link: opensAt,
-            title: item.title,
-            source: source.name,
-            publishedOn: item.publishedOn,
-            state: itemState.state,
-            closedAt: itemState.updatedAt,
-            storyId: storyItem.storyId,
-        })
-        .from(itemState)
-        .innerJoin(item, eq(item.id, itemState.itemId))
-        .innerJoin(source, eq(source.id, item.sourceId))
-        .innerJoin(score, eq(score.itemId, item.id))
-        .leftJoin(storyItem, eq(storyItem.itemId, item.id))
-        .where(
-            and(
-                eq(itemState.state, state),
-                canOpen,
-                before === null
-                    ? undefined
-                    : sql`(${itemState.updatedAt}, ${itemState.itemId}) < (${before.closedAt}, ${before.id})`,
-                sql`NOT EXISTS (
+    const { itemState, score, storyItem } = schema;
+    const found = await shownItems(
+        database,
+        and(
+            eq(itemState.state, state),
+            before === null
+                ? undefined
+                : sql`(${itemState.updatedAt}, ${itemState.itemId}) < (${before.closedAt}, ${before.id})`,
+            sql`NOT EXISTS (
                     SELECT 1 FROM item_state other
                     JOIN story_item other_story ON other_story.item_id = other.item_id
                     JOIN score other_score ON other_score.item_id = other.item_id
@@ -59,12 +43,13 @@ export async function readClosed(database: Orm, state: ItemState, before: Cursor
                     AND (other.updated_at, other_score.score, other.item_id)
                         > (${itemState.updatedAt}, ${score.score}, ${itemState.itemId})
                 )`,
-            ),
-        )
+        ),
+    )
         .orderBy(desc(itemState.updatedAt), desc(itemState.itemId))
         .limit(CLOSED_PAGE + 1)
         .all();
-    const rows = found.slice(0, CLOSED_PAGE);
+    // Each row was closed `state`, as the query asked.
+    const rows = found.slice(0, CLOSED_PAGE).map((row) => ({ ...row, state, closedAt: row.closedAt ?? row.seenAt }));
     const last = rows.at(-1);
 
     const stories = rows.map((row) => row.storyId).filter((storyId) => storyId !== null);
@@ -80,9 +65,18 @@ export async function readClosed(database: Orm, state: ItemState, before: Cursor
     const byStory = Map.groupBy(versions, (version) => version.storyId);
 
     return {
-        items: rows.map(({ storyId, ...row }) => ({
-            ...row,
-            ids: storyId === null ? [row.id] : (byStory.get(storyId) ?? []).map((version) => version.id).toSorted(),
+        items: rows.map((row) => ({
+            id: row.id,
+            ids:
+                row.storyId === null
+                    ? [row.id]
+                    : (byStory.get(row.storyId) ?? []).map((version) => version.id).toSorted(),
+            link: row.link,
+            title: row.title,
+            source: row.source,
+            publishedOn: row.publishedOn,
+            state: row.state,
+            closedAt: row.closedAt,
         })),
         next: found.length > CLOSED_PAGE && last !== undefined ? `${last.closedAt}_${last.id}` : null,
     };

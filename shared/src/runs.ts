@@ -19,7 +19,10 @@ export const RUN = valibot.object({
     startedAt: valibot.string(),
     finishedAt: valibot.nullable(valibot.string()),
     startedBy: RUN_STARTER,
-    /** `good` only when every part worked: no step threw, no feed failed, nothing was left unscored and grouping had no trouble. */
+    /**
+     * `good` only when every part worked: no step threw, no feed failed, nothing was left unscored, grouping had no
+     * trouble and Apple answered for every podcast asked about.
+     */
     state: valibot.picklist(['running', 'good', 'failed']),
     /** Why the run as a whole stopped, when it did. */
     error: valibot.nullable(valibot.string()),
@@ -41,6 +44,8 @@ export const RUN = valibot.object({
     stopped: valibot.array(valibot.string()),
     /** Why the model's answer about which items repeat one another was not used, when it was not. */
     groupingStopped: valibot.nullable(valibot.string()),
+    /** Each podcast Apple Podcasts gave no episodes for, and why. */
+    appleFailed: valibot.array(valibot.object({ source: valibot.string(), error: valibot.string() })),
 });
 export type Run = valibot.InferOutput<typeof RUN>;
 
