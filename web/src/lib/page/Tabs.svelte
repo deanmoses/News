@@ -1,14 +1,18 @@
 <!--
   @component
 
-  The page's header: today's date at left, and at right the three tabs, each an icon with a tooltip
+  The page's header: at left the day of the pipeline's latest run, which links to the status page and carries a warning
+  when all is not well, and at right the three tabs, each an icon with a tooltip
 -->
 <script lang="ts">
-    import type { SourceKind } from '@news/shared';
+    import type { RunHealth, SourceKind } from '@news/shared';
+    import { longDay } from '#lib/dates.ts';
 
     interface Props {
         /** The tab showing. */
         tab: SourceKind;
+        /** The pipeline's latest run, or null before there has been one. */
+        run: RunHealth | null;
     }
 
     const TABS = [
@@ -16,13 +20,23 @@
         { tab: 'watch', label: 'Videos' },
         { tab: 'listen', label: 'Podcasts' },
     ] as const;
-    const TODAY = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-
-    let { tab = $bindable() }: Props = $props();
+    let { tab = $bindable(), run }: Props = $props();
+    let isUnwell = $derived(run !== null && !run.healthy);
 </script>
 
 <header>
-    <div>{TODAY}</div>
+    <a
+        aria-label={isUnwell ? 'Something went wrong with the latest run. See the runs.' : 'See the runs'}
+        href="/status"
+    >
+        {longDay(run === null ? new Date() : new Date(run.at))}
+        {#if isUnwell}
+            <svg class="warning" viewBox="0 0 24 24">
+                <path d="M12 3.5 2.5 20h19z" />
+                <path d="M12 10v4.5M12 17.4v.1" />
+            </svg>
+        {/if}
+    </a>
     <div class="tabs" role="tablist">
         {#each TABS as choice (choice.tab)}
             <button
@@ -64,6 +78,18 @@
         font: 12px / 1 var(--serif);
         letter-spacing: 0.14em;
         text-transform: uppercase;
+    }
+
+    a {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .warning {
+        width: 16px;
+        height: 16px;
+        color: var(--no);
     }
 
     .tabs {

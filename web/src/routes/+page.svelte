@@ -77,7 +77,7 @@
 {/snippet}
 
 <main>
-    <Tabs bind:tab />
+    <Tabs run={data.run} bind:tab />
 
     {#each SOURCE_KIND.options as kind (kind)}
         {@const { cards, rows, list } = shown[kind]}
