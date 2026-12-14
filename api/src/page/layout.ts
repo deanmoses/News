@@ -1,10 +1,17 @@
-import type { PageItem, SourceKind } from '@news/shared';
+import type { PageItem, SourceCadence, SourceKind } from '@news/shared';
 
 // Ordering is separate from scoring: this decides which scored items can reach the page and in what order, and never
 // changes a score.
 
 /** The lowest score that can ever reach the page. */
 export const KEEP = 50;
+/**
+ * How many days an item keeps its full score, by how often its source publishes. After that it loses FADE_PER_DAY
+ * points a day, and leaves the page once below KEEP: the best items stay longest.
+ */
+const FULL_DAYS: Record<SourceCadence, number> = { daily: 10, weekly: 21, monthly: 90 };
+const FADE_PER_DAY = 2;
+const DAY_MS = 24 * 60 * 60 * 1000;
 // To keep a mix, an item loses points for each of the items just placed in its tab on its topic or from its source.
 const TOPIC_PENALTY = 5;
 const TOPIC_WINDOW = 6;
@@ -25,18 +32,24 @@ export interface Scored {
     icon: string | null;
     score: number;
     topic: string;
+    /** How often its source publishes. */
+    cadence: SourceCadence;
+    /** When the pipeline first saw it, as an ISO timestamp: an item's age counts from here, not from its date. */
+    seenAt: string;
     /** The story it is a version of, when it shares one with other items. */
     storyId: number | null;
 }
 
 /**
- * The items that can reach the page, in the order the page shows them, all three tabs together.
+ * The items that can reach the page at `now`, in the order the page shows them, all three tabs together. Each is
+ * ranked by its score as faded by age.
  *
  * A story with several versions shows as one item per tab, led by the best-scored version there; the others are in its
  * "Also:" line, and removing it removes them all.
  */
-export function layOut(scored: readonly Scored[]): PageItem[] {
+export function layOut(scored: readonly Scored[], now: Date): PageItem[] {
     const kept = scored
+        .map((item) => ({ ...item, score: faded(item, now) }))
         .filter((item) => item.score >= KEEP)
         .toSorted((first, second) => second.score - first.score || first.id.localeCompare(second.id));
     const stories = Map.groupBy(
@@ -81,6 +94,12 @@ export function layOut(scored: readonly Scored[]): PageItem[] {
                 .map((member) => ({ source: member.source, link: member.link, tab: member.tab })),
         };
     });
+}
+
+/** `item`'s score at `now`: its own until its days at full score are over, then less by FADE_PER_DAY each day. */
+function faded(item: Scored, now: Date): number {
+    const days = Math.floor((now.getTime() - Date.parse(item.seenAt)) / DAY_MS);
+    return item.score - FADE_PER_DAY * Math.max(0, days - FULL_DAYS[item.cadence]);
 }
 
 /**

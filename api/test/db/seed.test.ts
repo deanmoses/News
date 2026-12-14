@@ -1,13 +1,19 @@
 import * as valibot from 'valibot';
 import { describe, expect, it } from 'vitest';
 import example from '../../preferences.example.json';
-import { type FeedsFile, PREFERENCES_FILE, type PreferencesFile, seedStatements } from '../../src/seed/preferences';
+import {
+    FEEDS_FILE,
+    type FeedsFile,
+    PREFERENCES_FILE,
+    type PreferencesFile,
+    seedStatements,
+} from '../../src/seed/preferences';
 import { rows, run } from './run';
 
 const FEEDS: FeedsFile = [
-    { name: 'Example Magazine', url: 'https://example.com/feed', kind: 'read' },
-    { name: 'Example Comic', url: 'https://comic.example/rss', kind: 'read' },
-    { name: 'Example Podcast', url: 'https://example.com/podcast.xml', kind: 'listen' },
+    { name: 'Example Magazine', url: 'https://example.com/feed', kind: 'read', cadence: 'monthly' },
+    { name: 'Example Comic', url: 'https://comic.example/rss', kind: 'read', cadence: 'weekly' },
+    { name: 'Example Podcast', url: 'https://example.com/podcast.xml', kind: 'listen', cadence: 'weekly' },
 ];
 
 const PREFERENCES: PreferencesFile = valibot.parse(PREFERENCES_FILE, {
@@ -36,12 +42,13 @@ describe('seeding', () => {
         await run(seedStatements(FEEDS, PREFERENCES));
 
         await expect(
-            rows('SELECT name, feed_url, kind, stance, stance_note, active FROM source ORDER BY id'),
+            rows('SELECT name, feed_url, kind, cadence, stance, stance_note, active FROM source ORDER BY id'),
         ).resolves.toStrictEqual([
             {
                 name: 'Example Magazine',
                 feed_url: 'https://example.com/feed',
                 kind: 'read',
+                cadence: 'monthly',
                 stance: 'normal',
                 stance_note: null,
                 active: 1,
@@ -50,6 +57,7 @@ describe('seeding', () => {
                 name: 'Example Comic',
                 feed_url: 'https://comic.example/rss',
                 kind: 'read',
+                cadence: 'weekly',
                 stance: 'exempt',
                 stance_note: "Always show; it's never fluff.",
                 active: 1,
@@ -58,6 +66,7 @@ describe('seeding', () => {
                 name: 'Example Podcast',
                 feed_url: 'https://example.com/podcast.xml',
                 kind: 'listen',
+                cadence: 'weekly',
                 stance: 'normal',
                 stance_note: null,
                 active: 1,
@@ -133,8 +142,13 @@ describe('seeding', () => {
         await run(
             seedStatements(
                 [
-                    { name: 'Example Monthly', url: 'https://example.com/feed', kind: 'read' },
-                    { name: 'Example Podcast', url: 'https://example.com/podcast.xml', kind: 'listen' },
+                    { name: 'Example Monthly', url: 'https://example.com/feed', kind: 'read', cadence: 'monthly' },
+                    {
+                        name: 'Example Podcast',
+                        url: 'https://example.com/podcast.xml',
+                        kind: 'listen',
+                        cadence: 'daily',
+                    },
                 ],
                 {
                     ...PREFERENCES,
@@ -145,10 +159,10 @@ describe('seeding', () => {
             ),
         );
 
-        await expect(rows('SELECT id, name, stance, active FROM source ORDER BY id')).resolves.toStrictEqual([
-            { id: 1, name: 'Example Monthly', stance: 'normal', active: 1 },
-            { id: 2, name: 'Example Comic', stance: 'normal', active: 0 },
-            { id: 3, name: 'Example Podcast', stance: 'normal', active: 1 },
+        await expect(rows('SELECT id, name, cadence, stance, active FROM source ORDER BY id')).resolves.toStrictEqual([
+            { id: 1, name: 'Example Monthly', cadence: 'monthly', stance: 'normal', active: 1 },
+            { id: 2, name: 'Example Comic', cadence: 'weekly', stance: 'normal', active: 0 },
+            { id: 3, name: 'Example Podcast', cadence: 'daily', stance: 'normal', active: 1 },
         ]);
         await expect(rows('SELECT name FROM interest')).resolves.toStrictEqual([{ name: 'Progress' }]);
         await expect(rows('SELECT id, note FROM preferences_version ORDER BY id')).resolves.toStrictEqual([
@@ -157,10 +171,16 @@ describe('seeding', () => {
         ]);
     });
 
+    it('takes a feed without a cadence to be weekly', () => {
+        const [feed] = valibot.parse(FEEDS_FILE, [{ name: 'Example', url: 'https://example.com/feed', kind: 'read' }]);
+
+        expect(feed?.cadence).toBe('weekly');
+    });
+
     it('gives a stance to every feed of the name', async () => {
         const feeds: FeedsFile = [
             ...FEEDS,
-            { name: 'Example Comic', url: 'https://comic.example/extras', kind: 'read' },
+            { name: 'Example Comic', url: 'https://comic.example/extras', kind: 'read', cadence: 'weekly' },
         ];
 
         await run(seedStatements(feeds, PREFERENCES));
@@ -178,7 +198,10 @@ describe('seeding', () => {
     });
 
     it('refuses a feed listed twice', () => {
-        const feeds: FeedsFile = [...FEEDS, { name: 'Another Name', url: 'https://example.com/feed', kind: 'read' }];
+        const feeds: FeedsFile = [
+            ...FEEDS,
+            { name: 'Another Name', url: 'https://example.com/feed', kind: 'read', cadence: 'weekly' },
+        ];
 
         expect(() => seedStatements(feeds, PREFERENCES)).toThrow('twice');
     });

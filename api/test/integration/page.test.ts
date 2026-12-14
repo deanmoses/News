@@ -26,7 +26,7 @@ async function item(
     id: string,
     sourceId: number,
     score: number,
-    fields: { summary?: string; category?: string; link?: string } = {},
+    fields: { summary?: string; category?: string; link?: string; seenAt?: string } = {},
 ): Promise<void> {
     const host = ['paper', 'channel', 'show'][sourceId - 1] ?? 'paper';
     const database = orm(env.DB);
@@ -37,6 +37,7 @@ async function item(
         link: fields.link ?? `https://${host}.example/${id}`,
         summary: fields.summary ?? `Summary of ${id}`,
         publishedOn: '2026-12-07',
+        ...(fields.seenAt === undefined ? {} : { createdAt: fields.seenAt, updatedAt: fields.seenAt }),
     });
     await database.insert(schema.score).values({
         itemId: id,
@@ -97,6 +98,15 @@ describe('GET /api/page', () => {
             icon: '/api/icon/paper.example',
             also: [],
         });
+    });
+
+    it('lets an item fade off once it has waited long past its source cadence', async () => {
+        const daysAgo = (days: number): string => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+        await item('aaaaaaaaa1', 1, 90, { seenAt: daysAgo(60) });
+        await item('aaaaaaaaa2', 1, 90, { seenAt: daysAgo(20) });
+        const { items } = await page();
+
+        expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2']);
     });
 
     it('leaves out a YouTube Short collected before Shorts were left out of feeds', async () => {
