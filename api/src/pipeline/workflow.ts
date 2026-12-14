@@ -1,6 +1,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { orm } from '../db';
+import { backUpSettings } from './backup';
 import { type RunSummary, collect, group, picture, score } from './run';
 import { recordEnd, recordStart } from './runs';
 
@@ -41,8 +42,10 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
             Object.assign(done, grouping);
             const pictures = await step.do('pictures', async () => picture(this.env));
             const summary = { ...collected, ...scoring, ...grouping, ...pictures };
+            // Last, so that trouble with the bucket costs nothing else, and fails the run so the status page says so.
+            const backup = await step.do('back up the settings', async () => backUpSettings(this.env, new Date()));
             await step.do('record the end', async () => recordEnd(orm(this.env.DB), event.instanceId, summary, null));
-            console.log({ event: 'pipeline_run', ...summary });
+            console.log({ event: 'pipeline_run', ...summary, ...backup });
             return summary;
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error);

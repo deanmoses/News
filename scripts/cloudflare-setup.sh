@@ -32,6 +32,16 @@ if [ -z "$id" ]; then
 fi
 echo "  database_id for api/wrangler.jsonc: $id"
 
+# Where the daily run keeps its copy of the sources and preferences; see api/wrangler.jsonc.
+BUCKET=news-backup
+echo "R2 bucket \"$BUCKET\""
+if wrangler r2 bucket info "$BUCKET" >/dev/null 2>&1; then
+    echo "  already there"
+else
+    wrangler r2 bucket create "$BUCKET" >/dev/null
+    echo "  created"
+fi
+
 # Signs the session cookie. Made here and sent straight to Cloudflare, so no copy is kept: to log the reader out
 # everywhere, replace it with `openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET` from api/.
 echo "Worker secret SESSION_SECRET"
