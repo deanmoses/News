@@ -7,76 +7,33 @@
   A section with nothing found is not shown, and the others start open, whatever was folded in the search before.
 -->
 <script lang="ts">
-    import type { ClosedItem, Found, ItemState } from '@news/shared';
-    import { goto } from '$app/navigation';
-    import { errorText } from '#lib/http.ts';
-    import { findItems } from '#lib/page/api.ts';
-    import { CLOSED, type Closable, closedDays } from '#lib/page/closed.ts';
+    import type { ItemState } from '@news/shared';
+    import { onDestroy } from 'svelte';
+    import { CLOSED, closedDays } from '#lib/page/closed.ts';
     import ClosedDays from '#lib/page/ClosedDays.svelte';
     import Fold from '#lib/page/Fold.svelte';
     import LeftOut from '#lib/page/LeftOut.svelte';
     import Line from '#lib/page/Line.svelte';
+    import type { Reading } from '#lib/page/reading.svelte.ts';
 
     interface Props {
-        /** How many times the reader has closed or restored an item: what was found is fetched again when it changes. */
-        writes: number;
-        /** Closes an item still open, with what the reader meant, answering whether it did. */
-        onclear: (item: Closable, state: ItemState) => Promise<boolean>;
-        /** Restores a closed item, answering whether it did. */
-        onrestore: (item: ClosedItem) => Promise<boolean>;
+        /** What searches, holds what was found, and closes or restores an item of it. */
+        reading: Reading;
         /** Called when the reader leaves the search, with Cancel or Escape. */
         onclose: () => void;
     }
 
-    /** How long the reader has to stop typing before the search runs. */
-    const PAUSE_MS = 250;
-    /** The fewest characters the server will search for. */
-    const QUERY_MIN = 2;
-
-    let { writes, onclear, onrestore, onclose }: Props = $props();
-    let query = $state('');
-    /** What the latest search found, with the words it was for; null before there has been one, and while the box holds too little to search. */
-    let found = $state<(Found & { words: string }) | null>(null);
-    let problem = $state<string | null>(null);
-    /** Whether anything was found in the sections under what is on the page. */
+    let { reading, onclose }: Props = $props();
+    let found = $derived(reading.found);
+    /** Whether anything shows in the sections under what is on the page. */
     let hasSections = $derived(
         found !== null && (found.leftOut.length > 0 || found.read.length > 0 || found.skipped.length > 0),
     );
 
-    $effect(() => {
-        const words = query.trim();
-        if (words.length < QUERY_MIN) {
-            found = null;
-            problem = null;
-            return undefined;
-        }
-        // Read here so that a close or a restore searches again.
-        const stamp = writes;
-        const timer = setTimeout(() => void run(words, stamp), PAUSE_MS);
-        return () => {
-            clearTimeout(timer);
-        };
+    // The next search starts with an empty box.
+    onDestroy(() => {
+        reading.seek('');
     });
-
-    /** Searches for `words`, and shows the answer unless the reader has typed or acted since. */
-    async function run(words: string, stamp: number): Promise<void> {
-        let answer: Found | null;
-        try {
-            answer = await findItems(words);
-        } catch (error) {
-            problem = errorText(error);
-            return;
-        }
-        if (answer === null) {
-            await goto('/login');
-            return;
-        }
-        if (words !== query.trim() || stamp !== writes) {
-            return;
-        }
-        found = { ...answer, words };
-        problem = null;
-    }
 </script>
 
 <div class="box">
@@ -92,7 +49,7 @@
         }}
         placeholder="Search everything"
         type="search"
-        bind:value={query}
+        bind:value={() => reading.query, reading.seek}
         {@attach (node: HTMLInputElement) => {
             node.focus();
         }}
@@ -100,10 +57,10 @@
     <button onclick={onclose} type="button">Cancel</button>
 </div>
 
-{#if problem !== null}
-    <p>Couldn't search: {problem}</p>
+{#if reading.searchProblem !== null}
+    <p>Couldn't search: {reading.searchProblem}</p>
 {:else if found !== null}
-    {#if found.items.length === 0 && !hasSections}
+    {#if found.isEmpty}
         <p>Nothing found.</p>
     {/if}
     <!-- Drawn afresh for each search, so that every section starts open; a close or a restore searches for the same
@@ -115,7 +72,7 @@
                     <Line
                         does="clear"
                         link={item.link}
-                        onswipe={async (state: ItemState) => onclear(item, state)}
+                        onswipe={async (state: ItemState) => reading.clear(item, state)}
                         publishedOn={item.publishedOn}
                         source={item.source}
                         title={item.title}
@@ -127,12 +84,12 @@
             <hr />
         {/if}
         {#if found.leftOut.length > 0}
-            <LeftOut groups={found.leftOut} {onclear} open />
+            <LeftOut groups={found.leftOut} onclear={reading.clear} open />
         {/if}
         {#each CLOSED as { state, label } (state)}
             {#if found[state].length > 0}
                 <Fold {label} open>
-                    <ClosedDays days={closedDays([], found[state])} {onrestore} />
+                    <ClosedDays days={closedDays([], found[state])} onrestore={reading.restore} />
                 </Fold>
             {/if}
         {/each}

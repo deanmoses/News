@@ -27,7 +27,7 @@
         <details {open}>
             <summary>{group.reason} <span class="meta">({group.items.length})</span></summary>
             <ul>
-                {#each group.items as item (item.link)}
+                {#each group.items as item (item.id)}
                     <Line
                         does="clear"
                         link={item.link}
