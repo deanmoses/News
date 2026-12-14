@@ -32,6 +32,9 @@ npm run pipeline:local --workspace api            # fetch and score; a first run
 npm run invite --workspace api -- <name> --local  # prints a link that creates a passkey
 ```
 
+A git worktree has none of that. `scripts/worktree-setup.sh`, run in one, installs and copies `api/.dev.vars` and
+the local database from the main checkout.
+
 ## Deploying your own
 
 `api/wrangler.jsonc` names one Cloudflare account, database and hostname; change all three. The account must
