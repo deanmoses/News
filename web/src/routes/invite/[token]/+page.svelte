@@ -26,10 +26,6 @@
             working = false;
         }
     }
-
-    function onCreate(): void {
-        void create();
-    }
 </script>
 
 <AuthPage>
@@ -38,7 +34,7 @@
     {:then check}
         {#if check.live}
             <p>Create a passkey on this device to log in as <b>{check.username}</b>.</p>
-            <p><button disabled={working} onclick={onCreate} type="button">Create passkey</button></p>
+            <p><button disabled={working} onclick={() => void create()} type="button">Create passkey</button></p>
             {#if message !== ''}
                 <p role="alert">{message}</p>
             {/if}

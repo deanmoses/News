@@ -455,9 +455,6 @@ export default defineConfig(
                 'error',
                 { functions: false, classes: true, variables: false, enums: true, typedefs: false },
             ],
-            // `void promise;` marks a promise deliberately left running, which is how no-floating-promises is
-            // satisfied; every other use of void stays an error.
-            'no-void': ['error', { allowAsStatement: true }],
             // A number prints the same way everywhere, so it needs no String(). The strict preset's other refusals
             // stand: null, undefined, booleans and objects in a template string are usually a bug.
             '@typescript-eslint/restrict-template-expressions': [
@@ -538,6 +535,9 @@ export default defineConfig(
             // Prefers the element's tag over its class in a selector. A class says what the element is for; the tag
             // says what it happens to be.
             'svelte/consistent-selector-style': 'off',
+            // Every browser the app supports opens target="_blank" without an opener, and the Worker's referrer policy
+            // already keeps the site's name from where a link goes.
+            'svelte/no-target-blank': 'off',
         },
     },
     {

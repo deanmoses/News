@@ -68,23 +68,11 @@
             show(`Couldn't undo that: ${errorText(error)}`, null);
         }
     }
-
-    function undoer(ids: readonly string[]): () => void {
-        return () => {
-            void undo(ids);
-        };
-    }
-
-    function clearer(item: PageItem): (state: ItemState) => void {
-        return (state) => {
-            void clear(item, state);
-        };
-    }
 </script>
 
 {#snippet entries(items: PageItem[], shape: 'card' | 'row' | 'line')}
     {#each items as item (item.id)}
-        <Entry {item} onclear={clearer(item)} {shape} />
+        <Entry {item} onclear={(state: ItemState) => void clear(item, state)} {shape} />
     {/each}
 {/snippet}
 
@@ -116,7 +104,7 @@
 
 {#if toast !== null}
     {@const { message, ids } = toast}
-    <Toast {message} onundo={ids === null ? undefined : undoer(ids)} />
+    <Toast {message} onundo={ids === null ? undefined : () => void undo(ids)} />
 {/if}
 
 <style>
