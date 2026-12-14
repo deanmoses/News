@@ -67,6 +67,7 @@ npm run db:generate --workspace api  # write a migration after changing api/src/
 npm run db:seed:local --workspace api              # load sources and preferences from private/
 npm run db:import-prototype:local --workspace api  # load the prototype's items and scores from private/prototype/, after the seed
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
+npm run session:local --workspace api -- <name>    # print a cookie that logs a browser in to the local Worker for a day
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
 npm run score:compare --workspace api              # score a sample with the prompt, against the prototype's; 4 cents
 ```
@@ -93,6 +94,9 @@ after it. A push that changes only markdown does not deploy. Never deploy by han
   main without your branch when another session's change lands: merge main and push to bring yours back.
 - The workflow uses the repository secret `CLOUDFLARE_API_TOKEN`: an account token from the "Edit Cloudflare
   Workers" template plus D1 Edit. Making it is the one dashboard step.
+- Dependabot's weekly pull requests merge themselves when `merge-ok` passes, majors included
+  (`.github/workflows/dependabot-auto-merge.yml`). They are not deployed from their branch or by their merge: an
+  update goes out with the next deploy. One whose check fails waits for a session to fix it.
 - Loading data and making invites run from Moses's Mac, under his `wrangler login`: `db:seed` and
   `db:import-prototype` without `:local`, and `invite` with `--remote`.
 - `scripts/cloudflare-setup.sh` makes what a deploy does not (the database, the session secret,
@@ -107,6 +111,10 @@ checkout stays on `main` with no changes of its own.
 - **Work in a worktree.** The desktop app makes one for its sessions. A session that starts in the main
   checkout makes its own before changing anything, and works only there:
   `git fetch origin && git worktree add .claude/worktrees/<name> -b <branch> origin/main`.
+- **To run a worktree's app locally,** run `scripts/worktree-setup.sh` in it first: it installs, and copies the main
+  checkout's `api/.dev.vars` and local database. Start `npm run dev --workspace api` from a terminal there, since
+  `.claude/launch.json` starts the main checkout's server whichever worktree asks. Only one checkout serves at a
+  time. `npm run session:local --workspace api -- <name>` prints a cookie that logs a browser without a passkey in.
 - Never switch branches, stash or commit in another checkout.
 - Keep pull requests small and merge them as soon as `merge-ok` passes: an open branch blocks other
   branches' deploys while it is live, and its migration numbers collide with theirs.
@@ -164,6 +172,9 @@ The reader likes how it behaves; change it only when he asks.
 - Ordering is `api/src/page/layout.ts`: items scoring 50 or more, with a penalty for repeating a topic or
   source, one item per story per tab. It is worked out before cleared items are dropped, so clearing never
   reshuffles the rest.
+- Where an item stands (on the page, left out, aged out, read or not) is `api/src/page/standing.ts`, which the
+  page and the search both ask. A story closes as one: closing a version good enough for the page closes every
+  such version, including one that joins later. Add no second answer elsewhere.
 - Nothing expires outright: a score fades with age instead. An item keeps its full score for 10, 21 or 90
   days from when it was first seen, by its source's cadence (daily, weekly, monthly in `private/feeds.json`),
   then loses 2 points a day until it drops below 50. When in doubt about a cadence, and for evergreen
@@ -187,8 +198,10 @@ The reader likes how it behaves; change it only when he asks.
 - Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it": say it that way wherever the
   reader sees it, and "Restore" for undoing either. `web/src/lib/page/Swipe.svelte` makes the element
   it is put in swipeable and draws the overlay and buttons; `swipe.ts` is the gesture alone.
-- Closing an item, undoing that and restoring one are `web/src/lib/page/reading.svelte.ts`, which has tests. The
-  route only lays the page out.
+- `web/src/lib/page/reading.svelte.ts`, which has tests, alone holds what the server answered: the page, the two
+  closed lists and what a search found. It closes an item, undoes that and restores one, and every list is the
+  server's answer with what the reader has done since laid over it, so a move shows at once in every section. The
+  route and the components only draw it: give none a copy of its own to keep in step.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
 - The M at the top left has a warning beside it when all is not well, and no date: its tooltip names the day of
   the pipeline's latest run. It links to `/status`, which lists the latest runs with what went wrong in each and has a "Run now" button. Errors

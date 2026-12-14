@@ -1,5 +1,6 @@
-import type { ClosedItem, Page, PageItem } from '@news/shared';
+import type { Closed, ClosedItem, Found, Page, PageItem } from '@news/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { LoggedOut } from './api.ts';
 import { Reading, type Server } from './reading.svelte.ts';
 
 function item(id: string, ids: string[] = [id]): PageItem {
@@ -28,11 +29,36 @@ function closedItem(id: string): ClosedItem {
     return { id, ids, link, title, source, publishedOn, state: 'read', closedAt: '2026-12-07T12:00:00.000Z' };
 }
 
+function closedList(...ids: string[]): Closed {
+    return { items: ids.map((id) => closedItem(id)), next: null };
+}
+
+/** What a search answers when it finds `ids` on the page and `read` among what was read. */
+function found(ids: string[], read: string[] = []): Found {
+    return {
+        items: ids.map((id) => {
+            const { link, title, source, publishedOn } = item(id);
+            return { id, ids: [id], link, title, source, publishedOn };
+        }),
+        leftOut: [],
+        read: read.map((id) => closedItem(id)),
+        skipped: [],
+        more: false,
+    };
+}
+
+/** The ids a closed list shows, the latest first. */
+function listed(reading: Reading, state: 'read' | 'skipped' = 'read'): string[] {
+    return reading.days[state].flatMap((day) => idsOf(day.items));
+}
+
 /** A reading of `loaded` whose server does as `server` says, and otherwise saves everything and answers `loaded`. */
 function start(loaded: Page, server: Partial<Server> = {}): { reading: Reading; onloggedout: () => void } {
     const onloggedout = vi.fn<() => void>();
     const all: Server = {
         loadPage: async () => loaded,
+        loadClosed: async () => closedList(),
+        findItems: async () => found([]),
         markItems: vi.fn<Server['markItems']>().mockResolvedValue(),
         unmarkItems: vi.fn<Server['unmarkItems']>().mockResolvedValue(),
         ...server,
@@ -120,15 +146,6 @@ describe(Reading, () => {
         vi.useRealTimers();
     });
 
-    it('counts every close and restore, saved or not, so the search looks again', async () => {
-        const { reading } = start(page('a', 'b'), { unmarkItems: OFFLINE });
-
-        await reading.clear(item('a'), 'read');
-        await reading.restore(closedItem('a'));
-
-        expect(reading.writes).toBe(2);
-    });
-
     it('puts back an item closed since the page loaded without fetching the page again', async () => {
         const loadPage = vi.fn<Server['loadPage']>();
         const { reading } = start(page('a', 'b'), { loadPage });
@@ -144,12 +161,115 @@ describe(Reading, () => {
     });
 
     it('fetches the page again to show an item closed before it loaded', async () => {
-        const { reading } = start(page('b'), { loadPage: async () => page('old', 'b') });
+        const loadPage = vi.fn<Server['loadPage']>().mockResolvedValue(page('old', 'b'));
+        const { reading } = start(page('b'), { loadPage });
 
         await reading.restore(closedItem('old'));
 
         expect(idsOf(reading.live)).toStrictEqual(['old', 'b']);
-        expect(reading.fetches).toBe(1);
+        expect(loadPage).toHaveBeenCalledExactlyOnceWith();
+    });
+
+    it('shows a restore at once, before it is saved', async () => {
+        const saved = Promise.withResolvers<undefined>();
+        const { reading } = start(page('a', 'b'), { unmarkItems: async () => saved.promise });
+        await reading.clear(item('a'), 'read');
+
+        const restoring = reading.restore(closedItem('a'));
+        const shown = { live: idsOf(reading.live), closed: listed(reading) };
+        saved.resolve(undefined);
+        await restoring;
+
+        expect(shown).toStrictEqual({ live: ['a', 'b'], closed: [] });
+    });
+
+    it('closes a restored item again as it was, in its place, when the restore could not be saved', async () => {
+        const { reading } = start(page('a', 'b', 'c'), { unmarkItems: OFFLINE });
+        await reading.clear(item('a'), 'read');
+        await reading.clear(item('b'), 'read');
+        const [, first] = reading.closed;
+
+        await reading.restore(first ?? closedItem('a'));
+
+        expect(listed(reading)).toStrictEqual(['b', 'a']);
+    });
+
+    it('never shows a restored item in a closed list again, while the page is fetched or after', async () => {
+        const fetched = Promise.withResolvers<Page>();
+        const { reading } = start(page('b'), {
+            loadPage: async () => fetched.promise,
+            loadClosed: async () => closedList('old', 'older'),
+        });
+        reading.openClosed('read');
+        await vi.waitFor(() => {
+            expect(listed(reading)).toStrictEqual(['old', 'older']);
+        });
+
+        const restoring = reading.restore(closedItem('old'));
+        const during = listed(reading);
+        fetched.resolve(page('old', 'b'));
+        await restoring;
+
+        expect([during, listed(reading)]).toStrictEqual([['older'], ['older']]);
+    });
+
+    it('takes an item whose close is undone out of a closed list the server answered it in', async () => {
+        const { reading } = start(page('a', 'b'), { loadClosed: async () => closedList('a') });
+        await reading.clear(item('a'), 'read');
+        reading.openClosed('read');
+        await vi.waitFor(() => {
+            expect(reading.lists.read.items).not.toBeNull();
+        });
+
+        reading.note?.undo?.();
+
+        expect(listed(reading)).toStrictEqual([]);
+        expect(idsOf(reading.live)).toStrictEqual(['a', 'b']);
+    });
+
+    it('closes an item once when it is closed twice', async () => {
+        const markItems = vi.fn<Server['markItems']>().mockResolvedValue();
+        const { reading } = start(page('a', 'b'), { markItems });
+
+        await Promise.all([reading.clear(item('a'), 'read'), reading.clear(item('a'), 'read')]);
+
+        expect(markItems).toHaveBeenCalledExactlyOnceWith(['a'], 'read');
+        expect(listed(reading)).toStrictEqual(['a']);
+    });
+
+    it('saves in the order the reader acted, so an undo never reaches the server before its close', async () => {
+        const saved = Promise.withResolvers<undefined>();
+        const calls: string[] = [];
+        const { reading } = start(page('a'), {
+            markItems: async () => {
+                await saved.promise;
+                calls.push('mark');
+            },
+            unmarkItems: async () => {
+                calls.push('unmark');
+            },
+        });
+
+        const clearing = reading.clear(item('a'), 'read');
+        reading.note?.undo?.();
+        saved.resolve(undefined);
+        await clearing;
+        await vi.waitFor(() => {
+            expect(calls).toStrictEqual(['mark', 'unmark']);
+        });
+    });
+
+    it('sends the reader to log in when a save finds nobody logged in', async () => {
+        const { reading, onloggedout } = start(page('a'), {
+            markItems: async () => {
+                throw new LoggedOut('Nobody is logged in');
+            },
+        });
+
+        await reading.clear(item('a'), 'read');
+
+        expect(onloggedout).toHaveBeenCalledExactlyOnceWith();
+        expect(reading.note).toBeNull();
     });
 
     it('leaves an item closed when putting it back could not be saved', async () => {
@@ -179,8 +299,8 @@ describe(Reading, () => {
         expect(markItems).toHaveBeenLastCalledWith(['a'], 'skipped');
     });
 
-    it('answers whether the list changed when the page is fetched again, and keeps what was just closed', async () => {
-        const answers = [page('a', 'b'), page('a', 'b', 'c')];
+    it('answers whether the list changed when the page is fetched again, which closing an item here is not', async () => {
+        const answers = [page('b'), page('b', 'c')];
         const { reading } = start(page('a', 'b'), { loadPage: async () => answers.shift() ?? null });
         await reading.clear(item('a'), 'read');
 
@@ -188,6 +308,79 @@ describe(Reading, () => {
 
         expect(changes).toStrictEqual([false, true]);
         expect(idsOf(reading.live)).toStrictEqual(['b', 'c']);
+    });
+
+    it('fetches the page only once every save has finished, so the answer holds what was just closed', async () => {
+        const saved = Promise.withResolvers<undefined>();
+        const loadPage = vi.fn<Server['loadPage']>().mockResolvedValue(page('b'));
+        const { reading } = start(page('a', 'b'), { loadPage, markItems: async () => saved.promise });
+        const clearing = reading.clear(item('a'), 'read');
+
+        const refreshing = reading.refresh();
+        await Promise.resolve();
+        const before = loadPage.mock.calls.length;
+        saved.resolve(undefined);
+        await Promise.all([clearing, refreshing]);
+
+        expect(before).toBe(0);
+        expect(idsOf(reading.live)).toStrictEqual(['b']);
+    });
+
+    it('fetches the page once more when the reader closed something while it was being fetched', async () => {
+        const first = Promise.withResolvers<Page>();
+        const loadPage = vi.fn<Server['loadPage']>().mockReturnValueOnce(first.promise).mockResolvedValue(page('b'));
+        const { reading } = start(page('a', 'b'), { loadPage });
+
+        const refreshing = reading.refresh();
+        await vi.waitFor(() => {
+            expect(loadPage).toHaveBeenCalledExactlyOnceWith();
+        });
+        await reading.clear(item('a'), 'read');
+        first.resolve(page('a', 'b'));
+        await refreshing;
+
+        expect(loadPage).toHaveBeenCalledTimes(2);
+        expect(idsOf(reading.live)).toStrictEqual(['b']);
+    });
+
+    it('fetches the opened closed lists with the page, and drops an older answer that comes after', async () => {
+        const more = Promise.withResolvers<Closed>();
+        const loadClosed = vi
+            .fn<Server['loadClosed']>()
+            .mockResolvedValueOnce({ ...closedList('x'), next: 'cursor' })
+            .mockReturnValueOnce(more.promise)
+            .mockResolvedValue(closedList('y', 'x'));
+        const { reading } = start(page('a'), { loadClosed });
+        reading.openClosed('read');
+        await vi.waitFor(() => {
+            expect(listed(reading)).toStrictEqual(['x']);
+        });
+        reading.moreClosed('read');
+
+        await reading.refresh();
+        more.resolve(closedList('w'));
+        await Promise.resolve();
+
+        expect(listed(reading)).toStrictEqual(['y', 'x']);
+        expect(reading.lists.read.loading).toBe(false);
+        expect(loadClosed).toHaveBeenCalledTimes(3);
+    });
+
+    it('says why a closed list could not be fetched, and fetches it when opened again', async () => {
+        const loadClosed = vi.fn<Server['loadClosed']>().mockRejectedValueOnce(new Error('offline'));
+        loadClosed.mockResolvedValue(closedList('x'));
+        const { reading } = start(page('a'), { loadClosed });
+
+        reading.openClosed('read');
+        await vi.waitFor(() => {
+            expect(reading.lists.read.problem).toBe('offline');
+        });
+        reading.openClosed('read');
+        await vi.waitFor(() => {
+            expect(listed(reading)).toStrictEqual(['x']);
+        });
+
+        expect(reading.lists.read.problem).toBeNull();
     });
 
     it('keeps what is showing when the page cannot be fetched again', async () => {
@@ -206,5 +399,122 @@ describe(Reading, () => {
         await reading.refresh();
 
         expect(onloggedout).toHaveBeenCalledExactlyOnceWith();
+    });
+});
+
+describe('the search', () => {
+    /** A reading whose box holds `words` and has been answered. */
+    async function searching(words: string, server: Partial<Server>): Promise<Reading> {
+        vi.useFakeTimers();
+        const { reading } = start(page('a', 'b'), server);
+        reading.seek(words);
+        await vi.advanceTimersByTimeAsync(250);
+        vi.useRealTimers();
+        return reading;
+    }
+
+    it('searches once the reader stops typing, and not for a single letter', async () => {
+        vi.useFakeTimers();
+        const findItems = vi.fn<Server['findItems']>().mockResolvedValue(found(['a']));
+        const { reading } = start(page('a'), { findItems });
+
+        reading.seek('t');
+        reading.seek('te');
+        reading.seek('tea');
+        await vi.advanceTimersByTimeAsync(250);
+        vi.useRealTimers();
+
+        expect(findItems).toHaveBeenCalledExactlyOnceWith('tea');
+        expect(reading.found?.words).toBe('tea');
+        expect(idsOf(reading.found?.items ?? [])).toStrictEqual(['a']);
+    });
+
+    it('takes a found item out of what was found as soon as it is closed, then searches again', async () => {
+        const saved = Promise.withResolvers<undefined>();
+        const findItems = vi.fn<Server['findItems']>().mockResolvedValueOnce(found(['a', 'b']));
+        findItems.mockResolvedValue(found(['b'], ['a']));
+        const reading = await searching('tea', { findItems, markItems: async () => saved.promise });
+
+        const clearing = reading.clear(item('a'), 'read');
+        const during = idsOf(reading.found?.items ?? []);
+        saved.resolve(undefined);
+        await clearing;
+        await vi.waitFor(() => {
+            expect(idsOf(reading.found?.read ?? [])).toStrictEqual(['a']);
+        });
+
+        expect(during).toStrictEqual(['b']);
+        expect(idsOf(reading.found?.items ?? [])).toStrictEqual(['b']);
+        expect(findItems).toHaveBeenCalledTimes(2);
+    });
+
+    it('puts a found item back where it was when closing it could not be saved', async () => {
+        const reading = await searching('tea', { findItems: async () => found(['a', 'b']), markItems: OFFLINE });
+
+        await reading.clear(item('a'), 'read');
+
+        expect(idsOf(reading.found?.items ?? [])).toStrictEqual(['a', 'b']);
+    });
+
+    it('takes a restored item out of what was found closed at once', async () => {
+        const saved = Promise.withResolvers<undefined>();
+        const reading = await searching('tea', {
+            findItems: async () => found([], ['a']),
+            unmarkItems: async () => saved.promise,
+        });
+
+        const restoring = reading.restore(closedItem('a'));
+        const during = idsOf(reading.found?.read ?? []);
+        saved.resolve(undefined);
+        await restoring;
+
+        expect(during).toStrictEqual([]);
+    });
+
+    it('drops an answer the reader has closed something since it was asked for', async () => {
+        const first = Promise.withResolvers<Found>();
+        const findItems = vi.fn<Server['findItems']>().mockReturnValueOnce(first.promise);
+        findItems.mockResolvedValue(found(['b']));
+        vi.useFakeTimers();
+        const { reading } = start(page('a', 'b'), { findItems });
+        reading.seek('tea');
+        await vi.advanceTimersByTimeAsync(250);
+        vi.useRealTimers();
+
+        await reading.clear(item('a'), 'read');
+        first.resolve(found(['a', 'b']));
+        await vi.waitFor(() => {
+            expect(reading.found).not.toBeNull();
+        });
+
+        expect(idsOf(reading.found?.items ?? [])).toStrictEqual(['b']);
+    });
+
+    it('says nothing was found only when the server found nothing', async () => {
+        const reading = await searching('tea', {
+            findItems: async () => found(['a']),
+            markItems: async () => undefined,
+        });
+        const before = reading.found?.isEmpty;
+        // Never answered again, so what was found stays as it was with its one item moved.
+        const { promise } = Promise.withResolvers<Found>();
+        const stalled = await searching('tea', {
+            findItems: vi
+                .fn<Server['findItems']>()
+                .mockResolvedValueOnce(found(['a']))
+                .mockReturnValue(promise),
+        });
+        await stalled.clear(item('a'), 'read');
+
+        expect(before).toBe(false);
+        expect([stalled.found?.items, stalled.found?.isEmpty]).toStrictEqual([[], false]);
+    });
+
+    it('shows nothing found once the box is emptied', async () => {
+        const reading = await searching('tea', { findItems: async () => found(['a']) });
+
+        reading.seek('');
+
+        expect(reading.found).toBeNull();
     });
 });

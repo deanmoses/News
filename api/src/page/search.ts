@@ -2,8 +2,9 @@ import type { ClosedItem, Found, ItemState } from '@news/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
-import { KEEP, faded } from './layout';
+import { KEEP } from './layout';
 import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
+import { type Stand, type Standing, standings } from './standing';
 
 /** How many items a search answers in each of the page's sections. */
 const SECTION_MAX = 100;
@@ -38,6 +39,12 @@ function anywhere(word: string): string {
  */
 export async function search(database: Orm, words: readonly string[], now: Date): Promise<Found> {
     const { item, itemState, score, source, storyItem } = schema;
+    const holds = and(
+        ...words.map((word) => {
+            const pattern = anywhere(word);
+            return sql`(${item.title} LIKE ${pattern} ESCAPE '\\' OR ${item.summary} LIKE ${pattern} ESCAPE '\\' OR ${source.name} LIKE ${pattern} ESCAPE '\\')`;
+        }),
+    );
     const rows = await database
         .select({
             id: item.id,
@@ -60,53 +67,63 @@ export async function search(database: Orm, words: readonly string[], now: Date)
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(itemState, eq(itemState.itemId, item.id))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
-        .where(
-            and(
-                ...words.map((word) => {
-                    const pattern = anywhere(word);
-                    return sql`(${item.title} LIKE ${pattern} ESCAPE '\\' OR ${item.summary} LIKE ${pattern} ESCAPE '\\' OR ${source.name} LIKE ${pattern} ESCAPE '\\')`;
-                }),
-            ),
-        )
+        .where(holds)
         .orderBy(desc(score.score), item.id)
         .limit(READ_MAX)
         .all();
     // Shorts collected before the pipeline began leaving them out.
     const matches = rows.filter((row) => !isShort(row.link));
-    const open = matches.filter((row) => row.state === null);
-    const isShown = (row: (typeof matches)[number]): boolean => faded(row, now) >= KEEP;
+    // Every version of the stories found, matched or not: a story closes as one, and each is named in `ids`.
+    const versions = matches.some((row) => row.storyId !== null)
+        ? await database
+              .select({
+                  id: item.id,
+                  score: score.score,
+                  cadence: source.cadence,
+                  seenAt: item.createdAt,
+                  storyId: storyItem.storyId,
+                  state: itemState.state,
+                  closedAt: itemState.updatedAt,
+              })
+              .from(storyItem)
+              .innerJoin(item, eq(item.id, storyItem.itemId))
+              .innerJoin(score, eq(score.itemId, item.id))
+              .innerJoin(source, eq(source.id, item.sourceId))
+              .leftJoin(itemState, eq(itemState.itemId, item.id))
+              .where(
+                  sql`${storyItem.storyId} IN (
+                      SELECT found_story.story_id FROM story_item found_story
+                      JOIN item ON item.id = found_story.item_id
+                      JOIN source ON source.id = item.source_id
+                      JOIN score ON score.item_id = item.id
+                      WHERE ${holds}
+                  )`,
+              )
+              .all()
+        : [];
+    const stands = standings([...matches.filter((row) => row.storyId === null), ...versions], now);
+    const at = (where: Standing): typeof matches => matches.filter((row) => stands.get(row.id)?.is === where);
     const all = {
-        page: open.filter(isShown),
-        out: open.filter((row) => !isShown(row)),
-        read: latestFirst(matches, 'read'),
-        skipped: latestFirst(matches, 'skipped'),
+        page: at('page'),
+        out: [...at('leftOut'), ...at('agedOut')].toSorted((first, second) => second.score - first.score),
+        read: latestFirst(at('read'), stands),
+        skipped: latestFirst(at('skipped'), stands),
     };
     const page = all.page.slice(0, SECTION_MAX);
     const out = all.out.slice(0, SECTION_MAX);
     const read = all.read.slice(0, SECTION_MAX);
     const skipped = all.skipped.slice(0, SECTION_MAX);
 
-    const stories = [
-        ...new Set([...page, ...out, ...read, ...skipped].map((row) => row.storyId).filter((id) => id !== null)),
-    ];
     const better = [...new Set(out.map((row) => row.duplicateOf).filter((id) => id !== null))];
-    const [versions, others] = await Promise.all([
-        stories.length === 0
-            ? []
-            : database
-                  .select({ id: storyItem.itemId, storyId: storyItem.storyId })
-                  .from(storyItem)
-                  .where(inArray(storyItem.storyId, stories))
-                  .all(),
+    const others =
         better.length === 0
             ? []
-            : database
+            : await database
                   .select({ id: item.id, link: item.link, title: item.title, source: source.name })
                   .from(item)
                   .innerJoin(source, eq(source.id, item.sourceId))
                   .where(inArray(item.id, better))
-                  .all(),
-    ]);
+                  .all();
     const byStory = Map.groupBy(versions, (version) => version.storyId);
     const byId = new Map(others.map(({ id, ...other }) => [id, other]));
     const idsOf = (row: { id: string; storyId: number | null }): string[] =>
@@ -167,23 +184,26 @@ interface Shut {
 }
 
 /**
- * Those of `matches` the reader closed as `state` says, the latest closed first. A story is one row, as it is in the
- * page's list: the best scored of its versions that matched, which `matches` has first.
+ * `found`, which the reader closed, the latest closed first, each as `stands` has it. A story is one row, as it is in
+ * the page's list: the best scored of its versions that matched, which `found` has first.
  */
-function latestFirst(
-    matches: readonly (Omit<Shut, 'state' | 'closedAt'> & { state: ItemState | null; closedAt: string | null })[],
-    state: ItemState,
-): Shut[] {
+function latestFirst(found: readonly Omit<Shut, 'state' | 'closedAt'>[], stands: ReadonlyMap<string, Stand>): Shut[] {
     const stories = new Set<number>();
-    return matches
+    return found
         .flatMap((row): Shut[] => {
-            if (row.state !== state || row.closedAt === null || (row.storyId !== null && stories.has(row.storyId))) {
+            const stand = stands.get(row.id);
+            if (
+                stand === undefined ||
+                (stand.is !== 'read' && stand.is !== 'skipped') ||
+                stand.closedAt === null ||
+                (row.storyId !== null && stories.has(row.storyId))
+            ) {
                 return [];
             }
             if (row.storyId !== null) {
                 stories.add(row.storyId);
             }
-            return [{ ...row, state, closedAt: row.closedAt }];
+            return [{ ...row, state: stand.is, closedAt: stand.closedAt }];
         })
         .toSorted(
             (first, second) => second.closedAt.localeCompare(first.closedAt) || second.id.localeCompare(first.id),

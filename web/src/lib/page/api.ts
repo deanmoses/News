@@ -12,6 +12,17 @@ import {
 } from '@news/shared';
 import { getJson, ok, post, send } from '#lib/http.ts';
 
+/** What a request that changes what is closed throws when nobody is logged in. */
+export class LoggedOut extends Error {}
+
+/** Throws for a change the server did not make: `LoggedOut` when nobody is logged in, else the server's message. */
+async function made(response: Response): Promise<void> {
+    if (response.status === 401) {
+        throw new LoggedOut('Nobody is logged in');
+    }
+    await ok(response);
+}
+
 /** The page's items and what was left out, or null when nobody is logged in. */
 export async function loadPage(): Promise<Page | null> {
     return getJson(API.page, PAGE);
@@ -33,12 +44,12 @@ export async function findItems(query: string): Promise<Found | null> {
 
 /** Records that the reader has read these items, or won't, so they are gone on every device. */
 export async function markItems(ids: readonly string[], state: ItemState): Promise<void> {
-    await ok(await send('PUT', API.itemState, { ids, state }));
+    await made(await send('PUT', API.itemState, { ids, state }));
 }
 
 /** Undoes a mark, so the items show again. */
 export async function unmarkItems(ids: readonly string[]): Promise<void> {
-    await ok(await send('DELETE', API.itemState, { ids }));
+    await made(await send('DELETE', API.itemState, { ids }));
 }
 
 /** The pipeline's latest runs, or null when nobody is logged in. */

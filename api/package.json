@@ -19,6 +19,7 @@
         "db:import-prototype": "node scripts/import-prototype.ts --remote",
         "pipeline:local": "curl --fail-with-body --silent --show-error http://localhost:8787/cdn-cgi/local/scheduled",
         "invite": "node scripts/invite.ts",
+        "session:local": "node scripts/session.ts",
         "score:compare": "node scripts/compare-scores.ts",
         "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test"
     },
@@ -34,7 +35,7 @@
     },
     "devDependencies": {
         "@cloudflare/vitest-plugin": "^1.10.2",
-        "@levischuck/tiny-cbor": "^0.3.6",
+        "@levischuck/tiny-cbor": "^0.4.2",
         "@types/node": "^26.6.11",
         "drizzle-kit": "^0.31.11",
         "typescript": "~6.0.3",

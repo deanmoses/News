@@ -32,6 +32,18 @@ describe(closedDays, () => {
         expect(days.flatMap(({ items }) => items.map(({ id }) => id))).toStrictEqual(['a', 'b']);
     });
 
+    it('leaves out what the server answered of a story reopened since, in whichever list it was', () => {
+        const days = closedDays([], [closed('a', 10, 9, ['a', 'z']), closed('b', 10, 8)], new Set(['z']));
+
+        expect(days.flatMap(({ items }) => items.map(({ id }) => id))).toStrictEqual(['b']);
+    });
+
+    it('lists no item twice', () => {
+        const days = closedDays([closed('a', 10, 9), closed('a', 10, 9)], [closed('b', 10, 8), closed('b', 10, 8)]);
+
+        expect(days.flatMap(({ items }) => items.map(({ id }) => id))).toStrictEqual(['a', 'b']);
+    });
+
     it('is empty when nothing has been closed', () => {
         expect(closedDays([], [])).toStrictEqual([]);
     });

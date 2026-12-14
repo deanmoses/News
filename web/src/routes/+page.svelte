@@ -47,12 +47,10 @@
 
     {#if searching}
         <Search
-            onclear={reading.clear}
             onclose={() => {
                 searching = false;
             }}
-            onrestore={reading.restore}
-            writes={reading.writes}
+            {reading}
         />
     {/if}
 
@@ -75,13 +73,7 @@
                 <hr />
                 <LeftOut groups={reading.leftOut} onclear={reading.clear} />
                 {#each CLOSED as { state, label } (state)}
-                    <Closed
-                        fetches={reading.fetches}
-                        {label}
-                        onrestore={reading.restore}
-                        recent={reading.closed}
-                        which={state}
-                    />
+                    <Closed {label} {reading} which={state} />
                 {/each}
             {/if}
         </div>
