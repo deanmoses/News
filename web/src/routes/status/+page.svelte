@@ -7,7 +7,7 @@
 <script lang="ts">
     import type { Run } from '@news/shared';
     import { refreshAll } from '$app/navigation';
-    import { errorText } from '#lib/auth/api.ts';
+    import { errorText } from '#lib/http.ts';
     import { dayAndTime, displayDate } from '#lib/dates.ts';
     import { startRun } from '#lib/page/api.ts';
     import type { PageProps } from './$types';

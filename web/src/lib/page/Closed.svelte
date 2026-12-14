@@ -9,7 +9,7 @@
     import type { ClosedItem } from '@news/shared';
     import { goto } from '$app/navigation';
     import { untrack } from 'svelte';
-    import { errorText } from '#lib/auth/api.ts';
+    import { errorText } from '#lib/http.ts';
     import { displayDate } from '#lib/dates.ts';
     import { loadClosed } from '#lib/page/api.ts';
     import { closedDays } from '#lib/page/closed.ts';

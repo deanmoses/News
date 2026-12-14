@@ -6,7 +6,7 @@
 <script lang="ts">
     import { page } from '$app/state';
     import AuthPage from '#lib/auth/AuthPage.svelte';
-    import { errorText } from '#lib/auth/api.ts';
+    import { errorText } from '#lib/http.ts';
     import { checkInvite, createPasskey } from '#lib/auth/passkeys.ts';
 
     let token = $derived(page.params.token ?? '');
