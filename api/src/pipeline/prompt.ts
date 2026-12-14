@@ -38,17 +38,22 @@ For each item return:
     70-84   clearly worth his time
     50-69   readable but unremarkable
     0-49    left out
-- category: "keep" if the score is 50 or more; otherwise the single best reason it is left out.
+- category: "keep" if the score is 50 or more; otherwise the single best reason it is left out. Use \
+"Duplicate" for an item that covers the same story as a better item in the batch. Use "Lower ranked" when the \
+only reason is that it is not good enough. Use "Other" when there is a particular reason that no category \
+names.
 - topic: the one subject area the piece mainly belongs to. Use "Progress" for stories whose point is that \
 something in the world got better. Use "AI" for any piece mainly about artificial intelligence, including \
 AI applied to another field.
 - reason: for kept items, one plain line (at most 14 words) saying what the piece offers him, written \
 as a description of the piece, not as praise. If the headline and summary say too little to describe the \
-piece, leave the reason empty; never remark on what is missing. For left-out items, repeat the category.
+piece, leave the reason empty; never remark on what is missing. For left-out items, one plain line (at most \
+14 words) saying why he would pass it over, without repeating the category. For a duplicate, leave it empty.
+- duplicate_of: for a duplicate, the id of the better item covering the same story; otherwise empty.
 
 Use the whole range. Most feeds are mostly unremarkable; a score of 85 or more should be rare. \
 Judge each item on its own, but if two items in a batch cover the same story, score the weaker one \
-45 with category "Other".
+45 with category "Duplicate".
 
 Today's date is ${today}.
 

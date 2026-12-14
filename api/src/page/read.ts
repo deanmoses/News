@@ -36,6 +36,7 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
                 image: item.imageUrl,
                 score: score.score,
                 category: score.category,
+                duplicateOf: score.duplicateOf,
                 topic: score.topic,
                 cadence: source.cadence,
                 seenAt: item.createdAt,
@@ -66,24 +67,43 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
     return { items, leftOut: leftOut(rows) };
 }
 
-/** What scored too low to show, grouped by the reason it was left out, the commonest reason first. */
+/**
+ * What scored too low to show, grouped by the reason it was left out, the commonest reason first. A duplicate links to
+ * the item that covers its story better, when that item is still among those read.
+ */
 function leftOut(
     rows: readonly {
+        id: string;
         link: string;
         title: string;
         source: string;
         publishedOn: string;
         score: number;
         category: string;
+        why: string;
+        duplicateOf: string | null;
     }[],
 ): LeftOut[] {
+    const byId = new Map(rows.map((row) => [row.id, row]));
     const low = rows
         .filter((row) => row.score < KEEP)
         .toSorted((first, second) => second.score - first.score || first.link.localeCompare(second.link));
     return [...Map.groupBy(low, (row) => row.category)]
         .map(([reason, group]) => ({
             reason,
-            items: group.map(({ link, title, source, publishedOn }) => ({ link, title, source, publishedOn })),
+            items: group.map(({ link, title, source, publishedOn, why, duplicateOf }) => {
+                const other = duplicateOf === null ? undefined : byId.get(duplicateOf);
+                return {
+                    link,
+                    title,
+                    source,
+                    publishedOn,
+                    // The prompt once asked for the category again here, which says nothing more.
+                    why: why === reason ? '' : why,
+                    duplicateOf:
+                        other === undefined ? null : { link: other.link, title: other.title, source: other.source },
+                };
+            }),
         }))
         .toSorted(
             (first, second) => second.items.length - first.items.length || first.reason.localeCompare(second.reason),

@@ -26,7 +26,14 @@ async function item(
     id: string,
     sourceId: number,
     score: number,
-    fields: { summary?: string; category?: string; link?: string; seenAt?: string } = {},
+    fields: {
+        summary?: string;
+        category?: string;
+        reason?: string;
+        duplicateOf?: string;
+        link?: string;
+        seenAt?: string;
+    } = {},
 ): Promise<void> {
     const host = ['paper', 'channel', 'show'][sourceId - 1] ?? 'paper';
     const database = orm(env.DB);
@@ -44,7 +51,8 @@ async function item(
         score,
         category: fields.category ?? (score >= 50 ? 'keep' : 'Other'),
         topic: `Topic of ${id}`,
-        reason: `Reason for ${id}`,
+        reason: fields.reason ?? `Reason for ${id}`,
+        duplicateOf: fields.duplicateOf ?? null,
         model: 'test-model',
         preferencesVersionId: 1,
     });
@@ -148,6 +156,31 @@ describe('GET /api/page', () => {
         expect(leftOut.map((group) => [group.reason, group.items.map((left) => left.title)])).toStrictEqual([
             ['Markets and finance', ['Title of aaaaaaaaa3', 'Title of aaaaaaaaa2']],
             ['Opinion or column', ['Title of aaaaaaaaa1']],
+        ]);
+    });
+
+    it('says why each item was left out, and links a duplicate to the item that covers its story', async () => {
+        await item('aaaaaaaaa1', 1, 80);
+        await item('aaaaaaaaa2', 1, 45, { category: 'Duplicate', reason: '', duplicateOf: 'aaaaaaaaa1' });
+        await item('aaaaaaaaa3', 1, 40, { category: 'Other', reason: 'A short video clip.' });
+        await item('aaaaaaaaa4', 1, 30, { category: 'Other', reason: 'Other' });
+        await item('aaaaaaaaa5', 1, 20, { category: 'Duplicate', reason: '', duplicateOf: 'gone000000' });
+        const { leftOut } = await page();
+
+        expect(
+            leftOut.flatMap((group) => group.items).map(({ why, duplicateOf }) => ({ why, duplicateOf })),
+        ).toStrictEqual([
+            {
+                why: '',
+                duplicateOf: {
+                    link: 'https://paper.example/aaaaaaaaa1',
+                    title: 'Title of aaaaaaaaa1',
+                    source: 'Paper',
+                },
+            },
+            { why: '', duplicateOf: null },
+            { why: 'A short video clip.', duplicateOf: null },
+            { why: '', duplicateOf: null },
         ]);
     });
 });
