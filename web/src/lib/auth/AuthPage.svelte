@@ -13,6 +13,9 @@
     let { children }: Props = $props();
 </script>
 
+<!-- Every page names itself: a title stays in the browser after its page is left, until another is set. -->
+<svelte:head><title>Mo News</title></svelte:head>
+
 <main>
     {@render children()}
 </main>

@@ -126,6 +126,9 @@
     }
 </script>
 
+<!-- Every page names itself: a title stays in the browser after its page is left, until another is set. -->
+<svelte:head><title>Mo News</title></svelte:head>
+
 {#snippet entries(items: PageItem[], shape: 'card' | 'row' | 'line')}
     {#each items as item (item.id)}
         <Entry {item} onclear={async (state: ItemState) => reading.clear(item, state)} {shape} />
