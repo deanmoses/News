@@ -101,22 +101,25 @@
 
     /**
      * Takes the item, and every version of its story in every tab, off the page, here at once and then everywhere. A
-     * left-out item is closed the same way.
+     * left-out item is closed the same way. Answers whether it was saved; if not, the item is back.
      */
-    async function clear(item: Closable, state: ItemState): Promise<void> {
+    async function clear(item: Closable, state: ItemState): Promise<boolean> {
         const { ids } = item;
         for (const id of ids) {
             gone.add(id);
         }
         closed = [justClosed(item, state, new Date()), ...closed];
         show('Removed', () => void undo(ids));
+        let isSaved = true;
         try {
             await markItems(ids, state);
         } catch (error) {
             restore(ids);
             show(`Couldn't save that: ${errorText(error)}`, null);
+            isSaved = false;
         }
         writes += 1;
+        return isSaved;
     }
 
     async function undo(ids: readonly string[]): Promise<void> {
@@ -171,7 +174,7 @@
 
 {#snippet entries(items: PageItem[], shape: 'card' | 'row' | 'line')}
     {#each items as item (item.id)}
-        <Entry {item} onclear={(state: ItemState) => void clear(item, state)} {shape} />
+        <Entry {item} onclear={async (state: ItemState) => clear(item, state)} {shape} />
     {/each}
 {/snippet}
 
@@ -180,11 +183,11 @@
 
     {#if searching}
         <Search
-            onclear={(item: Closable, state: ItemState) => void clear(item, state)}
+            onclear={clear}
             onclose={() => {
                 searching = false;
             }}
-            onputback={(item: ClosedItem) => void putBack(item)}
+            onputback={putBack}
             {writes}
         />
     {/if}
@@ -206,7 +209,7 @@
             {/if}
             {#if kind === 'read'}
                 <hr />
-                <LeftOut groups={leftOut} onclear={(item: Closable, state: ItemState) => void clear(item, state)} />
+                <LeftOut groups={leftOut} onclear={clear} />
                 <Closed fetched={page} onputback={putBack} recent={closed} />
             {/if}
         </section>
