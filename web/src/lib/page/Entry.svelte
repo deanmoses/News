@@ -30,9 +30,9 @@
 </script>
 
 {#snippet picture()}
-    <a class="picture" href={item.link} rel="noopener noreferrer" tabindex="-1" target="_blank">
+    <a class="picture" href={item.link} tabindex="-1" rel="noopener noreferrer" target="_blank">
         {#if item.image !== null && !broken}
-            <img alt="" loading="lazy" onerror={onImageError} referrerpolicy="no-referrer" src={item.image} />
+            <img alt="" loading="lazy" onerror={onImageError} src={item.image} />
         {/if}
     </a>
 {/snippet}
@@ -68,10 +68,8 @@
 
 {#snippet actions()}
     <div class="actions">
-        <button class="read" aria-label="I've read it" data-clear="read" title="I've read it" type="button">✓</button>
-        <button class="skip" aria-label="I won't read it" data-clear="skipped" title="I won't read it" type="button">
-            ✕
-        </button>
+        <button aria-label="I've read it" data-clear="read" title="I've read it" type="button">✓</button>
+        <button aria-label="I won't read it" data-clear="skipped" title="I won't read it" type="button">✕</button>
     </div>
     <div class="swipe" data-swipe="read"></div>
 {/snippet}
@@ -190,18 +188,12 @@
 
     h2 {
         margin: 6px 0 8px;
-        font:
-            600 20px / 1.25 ui-serif,
-            Georgia,
-            serif;
+        font: 600 20px / 1.25 var(--serif);
     }
 
     h3 {
         margin: 2px 0 4px;
-        font:
-            600 17px / 1.3 ui-serif,
-            Georgia,
-            serif;
+        font: 600 17px / 1.3 var(--serif);
     }
 
     p {
@@ -268,10 +260,9 @@
         border-radius: inherit;
         background: var(--ok);
         color: #ffffff;
-        font:
-            600 22px / 1 -apple-system,
-            system-ui,
-            sans-serif;
+        font-weight: 600;
+        font-size: 22px;
+        line-height: 1;
         opacity: 0;
         pointer-events: none;
     }
@@ -284,9 +275,7 @@
        a link beneath it still works. */
     .actions {
         position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
+        inset: 0 0 0 auto;
         display: none;
         gap: 10px;
         align-items: center;
@@ -305,9 +294,10 @@
     .actions button {
         width: 52px;
         height: 52px;
-        border: 1.5px solid var(--line);
+        border: 1.5px solid var(--tint);
         border-radius: 50%;
         background: var(--card);
+        color: var(--tint);
         font-size: 24px;
         line-height: 1;
         cursor: pointer;
@@ -320,24 +310,17 @@
         font-size: 18px;
     }
 
-    .actions .read {
-        border-color: var(--ok);
-        color: var(--ok);
-    }
-
-    .actions .skip {
-        border-color: var(--no);
-        color: var(--no);
-    }
-
-    .actions .read:hover {
-        background: var(--ok);
+    .actions button:hover {
+        background: var(--tint);
         color: #ffffff;
     }
 
-    .actions .skip:hover {
-        background: var(--no);
-        color: #ffffff;
+    [data-clear='read'] {
+        --tint: var(--ok);
+    }
+
+    [data-clear='skipped'] {
+        --tint: var(--no);
     }
 
     @media (hover: hover) {

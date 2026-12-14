@@ -2,29 +2,16 @@
 :root {
     color-scheme: light dark;
 
-    --bg: #faf9f6;
-    --fg: #1c1c1e;
-    --mut: #6e6e73;
-    --line: #e3e1dc;
-    --card: #ffffff;
-    --acc: #a0522d;
-    --tile: #ece9e2;
-    --ok: #4d7c4a;
-    --no: #c0392b;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #1c1c1e;
-        --fg: #f2f2f7;
-        --mut: #98989d;
-        --line: #38383a;
-        --card: #2c2c2e;
-        --acc: #e0a070;
-        --tile: #343436;
-        --ok: #6b9460;
-        --no: #e05a4a;
-    }
+    --bg: light-dark(#faf9f6, #1c1c1e);
+    --fg: light-dark(#1c1c1e, #f2f2f7);
+    --mut: light-dark(#6e6e73, #98989d);
+    --line: light-dark(#e3e1dc, #38383a);
+    --card: light-dark(#ffffff, #2c2c2e);
+    --acc: light-dark(#a0522d, #e0a070);
+    --tile: light-dark(#ece9e2, #343436);
+    --ok: light-dark(#4d7c4a, #6b9460);
+    --no: light-dark(#c0392b, #e05a4a);
+    --serif: ui-serif, 'Georgia', serif;
 }
 
 *,
