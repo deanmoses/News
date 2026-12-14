@@ -6,9 +6,10 @@ import type { ItemState } from '@news/shared';
 
 /**
  * Which way a swipe that means "I've read it" goes: 1 for right, -1 for left. The other way means "I won't read it".
- * Every other part of the app takes the direction from here.
+ * Left, because it is the easier sweep for a right thumb and read is the more common answer. Every other part of the app
+ * takes the direction from here.
  */
-const READ_WAY = 1;
+const READ_WAY = -1;
 
 /** How far, in pixels, a swipe has to go to count. Short of it the item springs back. */
 const THRESHOLD = 110;

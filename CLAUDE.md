@@ -175,7 +175,7 @@ The reader likes how it behaves; change it only when he asks.
   then not read, then what was left out or has faded, each by score. A found item swipes as it would where it lives.
 - The page's compact list, Left out, Closed and the search all draw their rows with `web/src/lib/page/Line.svelte`, so each
   swipes, shows its buttons on hover and opens on a click the same way. Keep it so.
-- Swipe right or ✓ means read, swipe left or ✕ means won't read. `web/src/lib/page/Swipe.svelte` makes the element
+- Swipe left or ✓ means read, swipe right or ✕ means won't read. `web/src/lib/page/Swipe.svelte` makes the element
   it is put in swipeable and draws the overlay and buttons; `swipe.ts` is the gesture alone.
 - Closing an item, undoing that and putting one back are `web/src/lib/page/reading.svelte.ts`, which has tests. The
   route only lays the page out.
