@@ -128,7 +128,7 @@
         background: none;
         color: var(--mut);
         font: inherit;
-        font-size: var(--fs-small);
+        font-size: var(--fs-text);
         cursor: pointer;
     }
 

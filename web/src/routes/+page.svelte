@@ -111,7 +111,7 @@
     .empty {
         padding: 60px 0;
         color: var(--mut);
-        font: italic var(--fs-head) var(--serif);
+        font: italic var(--fs-body) var(--serif);
         text-align: center;
     }
 </style>

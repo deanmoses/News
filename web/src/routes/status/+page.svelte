@@ -135,7 +135,7 @@
         background: var(--card);
         color: var(--fg);
         font: inherit;
-        font-size: var(--fs-small);
+        font-size: var(--fs-text);
         cursor: pointer;
     }
 
@@ -174,7 +174,7 @@
     }
 
     summary {
-        font-size: var(--fs-small);
+        font-size: var(--fs-text);
         cursor: pointer;
     }
 
@@ -184,12 +184,12 @@
 
     ul li {
         margin: 4px 0;
-        font-size: var(--fs-small);
+        font-size: var(--fs-text);
         overflow-wrap: anywhere;
     }
 
     .bad {
-        font-size: var(--fs-small);
+        font-size: var(--fs-text);
         overflow-wrap: anywhere;
     }
 
