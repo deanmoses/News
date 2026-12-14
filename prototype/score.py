@@ -20,7 +20,7 @@ ROOT = HERE.parent
 # The real preferences are personal and stay out of git; the example shows the format.
 PREFS = ROOT / "private" / "preferences.md"
 if not PREFS.exists():
-    PREFS = ROOT / "preferences.example.md"
+    PREFS = HERE / "preferences.example.md"
 MODEL = "claude-haiku-5-5"
 for _a in sys.argv[1:]:  # --model=claude-opus-5-5 for an occasional check against the stronger model
     if _a.startswith("--model="):

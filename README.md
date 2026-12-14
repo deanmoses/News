@@ -1,0 +1,41 @@
+# News
+
+A news reader for one person. Once a day it collects items from slow, analytical feeds, has a model score
+each against the reader's preferences, written in plain English, and serves a page ranked by interest rather
+than date.
+
+One Cloudflare Worker (Hono, D1, a Workflow on a cron trigger) that also serves a SvelteKit single-page app.
+`CLAUDE.md` describes the product, the stack and the rules for changing it; `docs/pipeline.md` the daily run
+and scoring; `docs/ideas.md` what is deferred. `prototype/` is the Python prototype it grew from.
+
+## Setting up a checkout
+
+Needs Node 26. The source list and preferences are personal and not in the repo: write your own as
+`private/feeds.json` and `private/preferences.json`, in the formats of `prototype/feeds.example.json` and
+`api/preferences.example.json`.
+
+`api/.dev.vars` holds what the local Worker reads:
+
+```text
+SESSION_SECRET=<openssl rand -hex 32>
+LOCAL_ORIGINS=http://localhost:8787,http://localhost:5173
+ANTHROPIC_API_KEY=<a key, which pays for scoring>
+```
+
+Then:
+
+```bash
+npm install
+npm run dev --workspace api                       # migrates the local database; serves localhost:8787
+npm run db:seed:local --workspace api             # in a second terminal
+npm run pipeline:local --workspace api            # fetch and score; a first run of 80 feeds costs about 10 cents
+npm run invite --workspace api -- <name> --local  # prints a link that creates a passkey
+```
+
+## Deploying your own
+
+`api/wrangler.jsonc` names one Cloudflare account, database and hostname; change all three. The account must
+be on Workers Paid. `.env` at the root holds `CLOUDFLARE_API_TOKEN` and `ANTHROPIC_API_KEY`.
+`scripts/cloudflare-setup.sh` makes what a deploy does not, and its header gives the order for a new account;
+`scripts/github-setup.sh` applies the repository's settings. With the token as the repository secret
+`CLOUDFLARE_API_TOKEN`, every push deploys.

@@ -1,12 +1,12 @@
 # News
 
-A personal news reader for one person, Moses. Once a day it will collect items from about 80 slow, analytical
-sources, have a model score each against his stated preferences, and serve a page ranked by how much he would
+A personal news reader for one person, Moses. Once a day it collects items from about 80 slow, analytical
+sources, has a model score each against his stated preferences, and serves a page ranked by how much he would
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
-The page, login, deploy and the daily pipeline are built. The pipeline runs each day at 13:00 UTC and adds to
-the items imported from the Python prototype in `prototype/`.
-`docs/pipeline.md` is the brief for the pipeline and scoring, and says what is built.
+Built: the page, login, deploy and the daily pipeline, which runs at 13:00 UTC and adds to the items imported
+from the Python prototype in `prototype/`. Not built: grouping stories, and what is under Later.
+`docs/pipeline.md` covers the pipeline and scoring; `README.md` covers setting up a checkout.
 
 ## Standing rules
 
@@ -17,7 +17,7 @@ the items imported from the Python prototype in `prototype/`.
 - **Commit, open pull requests and merge them without asking.** `main` is protected: every change lands
   through a pull request whose `merge-ok` check passed. GitHub deletes a branch when its pull request
   merges, so only the local copy is left to delete. The repository's settings are `scripts/github-setup.sh`.
-- **Speed of iteration comes first.** Every push deploys; see Deploying.
+- **Speed of iteration comes first.** A push deploys; see Deploying.
 - **Secrets** live in `.env` and `api/.dev.vars` locally, in Wrangler secrets when deployed. Never print or
   commit them.
 - **Keep model spend low.** Score only what is new. Say what a run will cost before a large one.
@@ -39,8 +39,9 @@ Settled with the reader.
 
 ## Stack
 
-One Cloudflare Worker at `news.deanmoses.com`, production only, in a Cloudflare account of its own ("deanmoses.com").
-`api/wrangler.jsonc` names the account. The pipeline needs the account on Workers Paid; see `docs/pipeline.md`. Never touch the Tacocat account, which holds Moses's gallery.
+One Cloudflare Worker at `news.deanmoses.com`, production only, in a Cloudflare account of its own
+("deanmoses.com"), which `api/wrangler.jsonc` names. Never touch the Tacocat account, which holds Moses's
+gallery.
 
 - `api/`: the Worker. Hono, D1 with Drizzle. It serves the app's files too.
 - `web/`: SvelteKit 5 static single-page app. Not server-rendered: the Cloudflare adapter takes over the
@@ -48,7 +49,8 @@ One Cloudflare Worker at `news.deanmoses.com`, production only, in a Cloudflare 
 - `shared/`: what both import, mostly valibot schemas of the API.
 - Node 26. Browsers: the latest Safari, Firefox and Chrome only.
 - Models: `claude-haiku-5-5` for scoring and grouping; `claude-opus-5-5` only as an occasional check.
-- Unit tests only. No staging, no OpenTofu.
+- Tests are Vitest: the Worker's run inside workerd against a local D1. No browser tests, no staging, no
+  OpenTofu.
 
 `~/dev/tacocat-gallery-cloudflare` is the reference for approach; read it, never change it.
 
@@ -77,14 +79,15 @@ npm run feeds:compare --workspace api              # fetch every feed and compar
 
 ## Deploying
 
-Every push deploys to production: `.github/workflows/deploy.yml` builds the app, applies new migrations and
+A push deploys to production: `.github/workflows/deploy.yml` builds the app, applies new migrations and
 deploys the Worker, when a pull request's branch is pushed and again when it merges. It runs beside CI, not
-after it. Never deploy by hand.
+after it. A push that changes only markdown or `prototype/` does not deploy. Never deploy by hand.
 
 - A branch's migration reaches the real database when the branch is pushed, before it merges.
 - The workflow uses the repository secret `CLOUDFLARE_API_TOKEN`: an account token from the "Edit Cloudflare
   Workers" template plus D1 Edit. Making it is the one dashboard step.
-- Loading data and making invites run from Moses's Mac with `--remote`, under his `wrangler login`.
+- Loading data and making invites run from Moses's Mac, under his `wrangler login`: `db:seed` and
+  `db:import-prototype` without `:local`, and `invite` with `--remote`.
 - `scripts/cloudflare-setup.sh` makes what a deploy does not (the database, the session secret,
   `api/.dev.vars`). It is idempotent; add steps there.
 - The zone does not redirect plain HTTP, so the Worker does. That is why every request goes through it.
@@ -96,8 +99,8 @@ edit a migration; lint fails when migrations and schema disagree. Migrations onl
 on a `-- non-additive: <reason>` line.
 
 No personal row is in a migration. `api/scripts/seed.ts` loads `private/feeds.json` and
-`private/preferences.json`; run it again after editing either. `api/preferences.example.json` shows the
-format. Preferences are rows (interest, exclusion, style rule, example), each change recorded as a
+`private/preferences.json`; run it again after editing either. `prototype/feeds.example.json` and
+`api/preferences.example.json` show the formats. Preferences are rows (interest, exclusion, style rule, example), each change recorded as a
 preferences version, so scores know what produced them.
 
 ## Login
@@ -129,5 +132,5 @@ The reader likes how it behaves; change it only when he asks.
 
 Let use decide the order: search-fed interests; editing interests from the page; a "one dry line" channel
 for practical rule changes; chat access through an MCP endpoint; learning from read and skip actions (see
-`ideas.md`); newsletters as sources; expiry of unread items. Once Moses has used the real version for a week
+`docs/ideas.md`); newsletters as sources; expiry of unread items. Once Moses has used the real version for a week
 or two, ask whether `prototype/` can go.
