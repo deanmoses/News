@@ -117,6 +117,11 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
   further off (a mean gap of 9 points against 6) and it showed one politics item the batches hid. It cost twice
   as much, 4 cents against 2. Close enough to be the fallback for a stopped batch, not better enough to replace
   batches. `npm run score:compare --workspace api -- --singly` measures it again.
+- Effort stays at medium. On the same 210 items in December 2026, low effort cut output tokens by 60% but
+  saved only 2 cents. Two runs of the prototype's prompt agreed on the show-or-hide decision for 73% at low,
+  against 85% at medium (rank correlation 0.68 against 0.84), and low hid twice as many items the prototype
+  showed (39 against 18), good ones among them. Try it again after a change of scoring model, not before:
+  `npm run score:compare --workspace api -- --effort=low`.
 
 ## Grouping
 
