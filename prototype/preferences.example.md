@@ -1,7 +1,7 @@
 # Reading preferences (example)
 
-The scorer reads a file in this format. The real one is personal and lives in `private/preferences.md`,
-which git ignores. This example only shows the shape.
+`prototype/score.py` reads a file in this format: `private/preferences.md`, which git ignores, or this one
+when that is missing. The Worker reads rows instead; see `api/preferences.example.json`.
 
 ## What matters most, in order
 
