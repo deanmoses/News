@@ -76,7 +76,14 @@ async function row(minutesAgo: number, fields: Partial<typeof schema.run.$inferI
     const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
     await orm(env.DB)
         .insert(schema.run)
-        .values({ instanceId: crypto.randomUUID(), startedBy: 'schedule', createdAt: at, updatedAt: at, ...fields });
+        .values({
+            instanceId: crypto.randomUUID(),
+            startedBy: 'schedule',
+            cron: CRON,
+            createdAt: at,
+            updatedAt: at,
+            ...fields,
+        });
 }
 
 const GOOD = JSON.stringify({

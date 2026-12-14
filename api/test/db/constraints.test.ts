@@ -56,6 +56,28 @@ describe('a source row', () => {
         },
         { name: 'a blank stance note', row: { stanceNote: '' }, constraint: 'source_stance_note_check' },
         {
+            name: 'a note on a stance of normal',
+            row: { stanceNote: 'Trusted.' },
+            constraint: 'source_stance_note_needs_stance',
+        },
+        { name: 'an unknown cadence', row: { cadence: 'hourly' }, constraint: 'source_cadence_check' },
+        { name: 'a blank ETag', row: { feedEtag: '' }, constraint: 'source_feed_etag_check' },
+        {
+            name: 'a parser version that is not a whole number',
+            row: { feedParser: 'two', feedCollectedAt: '2026-12-07T08:00:00.000Z' },
+            constraint: 'source_feed_parser_check',
+        },
+        {
+            name: 'a parser version for a feed that never answered',
+            row: { feedParser: 2 },
+            constraint: 'source_feed_parser_needs_collected',
+        },
+        {
+            name: 'a time the feed answered in another format',
+            row: { feedCollectedAt: '2026-12-07 08:00' },
+            constraint: 'source_feed_collected_at_format',
+        },
+        {
             name: 'a timestamp in another format',
             row: { createdAt: '2026-12-07' },
             constraint: 'source_created_at_format',
@@ -168,9 +190,76 @@ describe('a preference row', () => {
         await expect(insert).rejects.toMatchObject(refusedBy(constraint));
     });
 
+    it.each([-1, 1.5, 'first'])('refuses a position of %s', async (position) => {
+        const insert = database()
+            .insert(schema.styleRule)
+            .values({ body: 'Plain words.', position } as typeof schema.styleRule.$inferInsert);
+
+        await expect(insert).rejects.toMatchObject(refusedBy('style_rule_position_check'));
+    });
+
     it('refuses a version whose snapshot is not a JSON object', async () => {
         const insert = database().insert(schema.preferencesVersion).values({ note: 'First', snapshot: '[]' });
 
         await expect(insert).rejects.toMatchObject(refusedBy('preferences_version_snapshot_check'));
+    });
+});
+
+describe('a run row', () => {
+    const RUN = { instanceId: 'a-run', startedBy: 'hand' } as const;
+    const FINISHED = '2026-12-07T08:00:00.000Z';
+
+    it.each<{ name: string; row: Partial<typeof schema.run.$inferInsert>; constraint: string }>([
+        {
+            name: 'a cron expression on a run the schedule did not start',
+            row: { cron: '0 13 * * *' },
+            constraint: 'run_cron_is_the_schedules',
+        },
+        {
+            name: 'a scheduled run with no cron expression',
+            row: { startedBy: 'schedule' },
+            constraint: 'run_cron_is_the_schedules',
+        },
+        { name: 'a summary before it has ended', row: { summary: '{}' }, constraint: 'run_ending_needs_finished' },
+        { name: 'an error before it has ended', row: { error: 'It broke.' }, constraint: 'run_ending_needs_finished' },
+        {
+            name: 'a summary that is not a JSON object',
+            row: { finishedAt: FINISHED, summary: '[]' },
+            constraint: 'run_summary_check',
+        },
+    ])('refuses $name', async ({ row, constraint }) => {
+        const insert = database()
+            .insert(schema.run)
+            .values({ ...RUN, ...row });
+
+        await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+});
+
+describe('a login row', () => {
+    const PASSKEY = { credentialId: 'credential', username: 'ada', publicKey: 'key' } as const;
+
+    it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
+        { name: 'a sign count that is not a number', row: { counter: 'many' }, constraint: 'passkey_counter_check' },
+        {
+            name: 'transports that are not a list',
+            row: { transports: { internal: true } },
+            constraint: 'passkey_transports_check',
+        },
+    ])('refuses a passkey with $name', async ({ row, constraint }) => {
+        const db = database();
+        await db.insert(schema.user).values({ username: 'ada' });
+
+        const insert = db.insert(schema.passkey).values({ ...PASSKEY, ...row } as typeof schema.passkey.$inferInsert);
+
+        await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+
+    it('refuses a blank spent challenge', async () => {
+        const insert = database()
+            .insert(schema.spentChallenge)
+            .values({ challenge: ' ', expiresAt: '2026-12-07T08:00:00.000Z' });
+
+        await expect(insert).rejects.toMatchObject(refusedBy('spent_challenge_challenge_check'));
     });
 });
