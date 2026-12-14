@@ -17,7 +17,7 @@ these stages:
 5. **Group** items that cover the same event, matching new items against existing stories. Leave it until
    daily runs show it matters: the prototype found 2 groups among 360 kept items. See Grouping.
 
-Stages 1 to 4 are in `api/src/pipeline/`: `run.ts` holds the stages and `workflow.ts` the Workflow,
+Stages 1 to 4 are in `api/src/pipeline/`: `run.ts` holds the stages, `runs.ts` the record of each run and `workflow.ts` the Workflow,
 `news-pipeline`. Its steps are "fetch and store", "score" and "pictures". A failed step is tried again on its
 own; scoring only once, since every try can spend money. Each stage works from what the database holds, so a
 run picks up what an earlier one left undone and a run with nothing new changes nothing. A feed that fails is
@@ -30,6 +30,23 @@ npm run pipeline:local                                  # local; needs `npm run 
 npx wrangler workflows trigger news-pipeline            # production
 npx wrangler workflows instances describe news-pipeline # what the latest run did, step by step; or --local
 ```
+
+## What a run leaves behind
+
+Every run has a row in `run`: who started it, when it ended, what its stages did and why it stopped if it did.
+Whoever starts a run writes the row first (`startRun` in `api/src/pipeline/runs.ts`), so a run that dies before any
+of its code runs is still on record; one started by the command above writes its own. A row that never gets an
+ending is settled by the next run, which asks Cloudflare what became of it while Cloudflare still remembers (7
+days). Rows are kept 90 days.
+
+Health is worked out when it is read, never stored. A run is good only when no step threw, no feed failed and
+nothing it meant to score was left unscored: the Workflow says Completed even when the model refused every request.
+All is not well when the latest run was not good, when a run has been silent for 10 minutes, or when a scheduled
+run is 10 minutes overdue and none has started. The schedule is written only in `api/wrangler.jsonc`: each firing
+hands the Worker its cron expression, which is kept on the run's row and read from there.
+
+`GET /api/page` carries the latest run's time and health for the page's header. `GET /api/runs` lists the last 30
+runs for the status page, and `POST /api/runs` starts a plain run, refused while one is going.
 
 A daily run never recomputes a stored score. After a preference change, name the sources it bears on, and
 only those, and the run scores their items again: `npx wrangler workflows trigger news-pipeline

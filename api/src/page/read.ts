@@ -19,7 +19,7 @@ function withoutPostFooter(summary: string): string {
  * everything eligible and what the reader has cleared is dropped afterwards, so clearing an item never reshuffles the
  * ones that remain.
  */
-export async function readPage(database: Orm): Promise<Page> {
+export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
     const { item, itemState, score, siteIcon, source, storyItem } = schema;
     const [found, icons, cleared] = await Promise.all([
         database
