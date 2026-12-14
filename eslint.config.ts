@@ -540,6 +540,41 @@ export default defineConfig(
             'svelte/consistent-selector-style': 'off',
         },
     },
+    {
+        // Rules that hold one way of writing something and catch no mistake. Moses turned them off on 2026-12-13 to
+        // make iteration faster: each cost a round of fixes per feature and changed nothing a reader would notice.
+        // What catches bugs stays on: the typed rules, unused code, import boundaries, the test-correctness rules.
+        name: 'taste, off for speed',
+        files: CODE,
+        rules: {
+            'unicorn/prefer-ternary': 'off',
+            'unicorn/no-useless-undefined': 'off',
+            'unicorn/prefer-global-this': 'off',
+            'unicorn/no-array-reduce': 'off',
+            'unicorn/no-negated-condition': 'off',
+            'unicorn/prefer-response-static-json': 'off',
+            'regexp/sort-character-class-elements': 'off',
+            'regexp/sort-alternatives': 'off',
+            'regexp/sort-flags': 'off',
+            'regexp/letter-case': 'off',
+            'regexp/prefer-named-capture-group': 'off',
+            'svelte/sort-attributes': 'off',
+            'svelte/require-optimized-style-attribute': 'off',
+            'sort-imports': 'off',
+            'one-var': 'off',
+            'func-style': 'off',
+            'id-length': 'off',
+            // Inference gives every function a return type, and the type check holds it.
+            '@typescript-eslint/explicit-function-return-type': 'off',
+            'vitest/padding-around-all': 'off',
+            'vitest/prefer-hooks-on-top': 'off',
+            'vitest/prefer-hooks-in-order': 'off',
+            'vitest/prefer-each': 'off',
+            'vitest/prefer-describe-function-title': 'off',
+            'vitest/require-top-level-describe': 'off',
+            'vitest/require-hook': 'off',
+        },
+    },
 
     // Last, so formatting is Prettier's alone.
     { files: CODE, extends: [prettier] },

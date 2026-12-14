@@ -107,6 +107,9 @@ on or off.
 
 - **Browsers:** the latest release of Safari, Firefox and Chrome, nothing older. Use whatever of the web
   platform all three have; `web/` builds with no lowering for older browsers.
+- **Speed of iteration comes first,** Moses decided on 2026-12-13. Rules that only hold a style are off (the
+  "taste, off for speed" block in `eslint.config.ts`); turn off another of that kind without asking, and say
+  so. The pre-commit hook formats and lints staged files only; the type check and tests run in CI.
 - **No `eslint-disable` comments.** Fix the code, or ask Moses whether the rule can go off in
   `eslint.config.ts` with the reason.
 - **New checks go in `scripts/lint.sh` or `scripts/test.sh`,** never only in the pre-commit hook or the
