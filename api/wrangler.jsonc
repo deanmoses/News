@@ -35,8 +35,9 @@
         // page on localhost cannot log in to or write to the deployed Worker; api/.dev.vars and the tests set them.
         "LOCAL_ORIGINS": "",
     },
-    // Signs the session cookie. scripts/cloudflare-setup.sh sets it; rotating it logs the reader out everywhere.
-    "secrets": { "required": ["SESSION_SECRET"] },
+    // SESSION_SECRET signs the session cookie; rotating it logs the reader out everywhere. ANTHROPIC_API_KEY pays for
+    // scoring. scripts/cloudflare-setup.sh sets both, and a deploy fails while either is missing.
+    "secrets": { "required": ["SESSION_SECRET", "ANTHROPIC_API_KEY"] },
     "assets": {
         // The SvelteKit app's build. The dev script in package.json rebuilds it first; a bare `wrangler deploy` ships
         // whatever is there.

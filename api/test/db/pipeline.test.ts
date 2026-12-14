@@ -1,0 +1,278 @@
+import type Anthropic from '@anthropic-ai/sdk';
+import { env } from 'cloudflare:workers';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { orm, schema } from '../../src/db';
+import { itemId } from '../../src/pipeline/feed';
+import { readPreferences } from '../../src/pipeline/preferences';
+import { runPipeline } from '../../src/pipeline/run';
+import { storeItems } from '../../src/pipeline/store';
+
+const NOW = new Date('2001-07-01T12:00:00Z');
+const AGENT = 'NewsReader/1.0 (a personal feed reader; +https://news.deanmoses.com)';
+const PNG = new Uint8Array([137, 80, 78, 71]);
+
+function rss(items: readonly { path: string; title: string; image?: string }[]): string {
+    const entries = items.map(
+        ({ path, title, image }) =>
+            `<item><title>${title}</title><link>https://paper.example/${path}</link>` +
+            `<pubDate>Fri, 15 Jun 2001 10:00:00 GMT</pubDate><description>About ${title}.</description>` +
+            `${image === undefined ? '' : `<enclosure url="${image}" type="image/jpeg"/>`}</item>`,
+    );
+    return `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title>${entries.join('')}</channel></rss>`;
+}
+
+/** Answers each request from `pages` by address, a 404 for any other, and records what was asked. */
+function site(pages: Record<string, { body: string | Uint8Array; type: string }>) {
+    const asked: Request[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        asked.push(request);
+        const page = pages[request.url];
+        return page === undefined
+            ? new Response('', { status: 404 })
+            : new Response(page.body, { headers: { 'Content-Type': page.type } });
+    });
+    return asked;
+}
+
+/** A model that gives each item the score `scores` has for its headline, and records each request. */
+function model(scores: Record<string, number>) {
+    const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async (body) => {
+        const said = body.messages[0]?.content;
+        const content = typeof said === 'string' ? said : '';
+        const listings = [...content.matchAll(/^id: (?<id>.+)\n(?:.+\n)*?headline: (?<title>.+)$/gmv)];
+        const items = listings.map(({ groups }) => {
+            const score = scores[groups?.['title'] ?? ''] ?? 0;
+            return {
+                id: groups?.['id'],
+                score,
+                category: score >= 50 ? 'keep' : 'Other',
+                topic: 'Science',
+                reason: 'A reason.',
+            };
+        });
+        return {
+            stop_reason: 'end_turn',
+            content: [{ type: 'text', text: JSON.stringify({ items }) }],
+            usage: { input_tokens: 100, output_tokens: 20 },
+        };
+    });
+    return { create, client: { messages: { create } } as unknown as Pick<Anthropic, 'messages'> };
+}
+
+const FEED = { name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' } as const;
+
+async function seed(): Promise<void> {
+    const database = orm(env.DB);
+    await database.insert(schema.source).values([
+        { id: 1, ...FEED, stance: 'favourite', stanceNote: 'Trusted.' },
+        { id: 2, name: 'Paper', feedUrl: 'https://paper.example/science/feed', kind: 'read', stance: 'favourite' },
+        { id: 3, name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read', active: false },
+    ]);
+    await database.insert(schema.interest).values([
+        { name: 'Canals', description: 'Any canal.', strength: 'boost', position: 1, endsOn: '2001-08-01', pageCap: 2 },
+        { name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0 },
+    ]);
+    await database.insert(schema.exclusion).values({ name: 'Sport', description: 'All of it.', position: 0 });
+    await database.insert(schema.styleRule).values({ body: 'Calm.', position: 0 });
+    await database.insert(schema.example).values({ title: 'A fine piece', verdict: 'liked', position: 0 });
+    await database.insert(schema.preferencesVersion).values([
+        { id: 1, note: 'first', snapshot: '{}' },
+        { id: 2, note: 'second', snapshot: '{}' },
+    ]);
+}
+
+describe(readPreferences, () => {
+    it('answers null before any preferences are loaded', async () => {
+        await expect(readPreferences(orm(env.DB))).resolves.toBeNull();
+    });
+
+    it('reads the rows in their order, each stance once, under the newest version', async () => {
+        await seed();
+
+        await expect(readPreferences(orm(env.DB))).resolves.toStrictEqual({
+            versionId: 2,
+            preferences: {
+                sourceStances: [{ source: 'Paper', stance: 'favourite', note: undefined }],
+                interests: [
+                    {
+                        name: 'Bridges',
+                        description: 'How they stand.',
+                        strength: 'priority',
+                        endsOn: undefined,
+                        pageCap: undefined,
+                    },
+                    {
+                        name: 'Canals',
+                        description: 'Any canal.',
+                        strength: 'boost',
+                        endsOn: '2001-08-01',
+                        pageCap: 2,
+                    },
+                ],
+                exclusions: [{ name: 'Sport', description: 'All of it.' }],
+                styleRules: ['Calm.'],
+                examples: [{ title: 'A fine piece', verdict: 'liked', note: undefined }],
+            },
+        });
+    });
+});
+
+describe(storeItems, () => {
+    beforeEach(seed);
+
+    it('stores only what is new, and leaves an item it has as it was', async () => {
+        const database = orm(env.DB);
+        const items = Array.from({ length: 12 }, (_unused, index) => ({
+            title: `Piece ${String(index)}`,
+            link: `https://paper.example/${String(index)}`,
+            summary: '',
+            publishedOn: '2001-06-15',
+            imageUrl: null,
+        }));
+
+        await expect(storeItems(database, 1, items.slice(0, 11))).resolves.toBe(11);
+        await expect(
+            storeItems(
+                database,
+                2,
+                items.map((item) => ({ ...item, title: 'Changed' })),
+            ),
+        ).resolves.toBe(1);
+
+        const stored = await database.select().from(schema.item).all();
+        expect(stored.filter((row) => row.sourceId === 1 && row.title !== 'Changed')).toHaveLength(11);
+        expect(stored.filter((row) => row.sourceId === 2)).toMatchObject([
+            { id: await itemId('https://paper.example/11'), title: 'Changed', imageLookedUp: false },
+        ]);
+    });
+});
+
+describe(runPipeline, () => {
+    beforeEach(seed);
+
+    const PAGES = {
+        'https://paper.example/feed': {
+            type: 'application/rss+xml',
+            body: rss([
+                { path: 'bridge', title: 'A bridge' },
+                { path: 'canal', title: 'A canal', image: 'https://cdn.example/canal.jpg' },
+                { path: 'match', title: 'A match' },
+            ]),
+        },
+        'https://paper.example/bridge': {
+            type: 'text/html; charset=utf-8',
+            body: '<meta property="og:image" content="/bridge.jpg">',
+        },
+        'https://paper.example/': { type: 'text/html', body: '<link rel="icon" href="/icon.png">' },
+        'https://paper.example/icon.png': { type: 'image/png', body: PNG },
+    };
+
+    it('stores, scores and pictures what is new, under its own name', async () => {
+        const asked = site(PAGES);
+        const { create, client } = model({ 'A bridge': 80, 'A canal': 60, 'A match': 10 });
+
+        const summary = await runPipeline(env, { now: NOW, client });
+
+        expect(summary).toStrictEqual({
+            feeds: 2,
+            failedFeeds: [{ source: 'Paper', error: 'HTTP 404' }],
+            newItems: 3,
+            scored: 3,
+            unscored: 0,
+            stopped: [],
+            inputTokens: 100,
+            outputTokens: 20,
+            pagesAsked: 1,
+            imagesFound: 1,
+            sitesAsked: 1,
+            iconsFound: 1,
+        });
+        expect(create.mock.calls[0]?.[0].system).toContain("Today's date is 2001-07-01.");
+        expect(asked.map((request) => request.url)).toStrictEqual([
+            'https://paper.example/feed',
+            'https://paper.example/science/feed',
+            'https://paper.example/bridge',
+            'https://paper.example/',
+            'https://paper.example/icon.png',
+        ]);
+        expect(asked.every((request) => request.headers.get('User-Agent') === AGENT)).toBe(true);
+
+        const database = orm(env.DB);
+        const items = await database.select().from(schema.item).orderBy(schema.item.title).all();
+        expect(items).toMatchObject([
+            { title: 'A bridge', sourceId: 1, imageUrl: 'https://paper.example/bridge.jpg', imageLookedUp: true },
+            { title: 'A canal', imageUrl: 'https://cdn.example/canal.jpg', imageLookedUp: false },
+            { title: 'A match', imageUrl: null, imageLookedUp: false },
+        ]);
+        await expect(database.select().from(schema.score).all()).resolves.toMatchObject(
+            Array.from({ length: 3 }, () => ({ model: 'claude-haiku-5-5', preferencesVersionId: 2 })),
+        );
+        await expect(database.select().from(schema.siteIcon).all()).resolves.toMatchObject([
+            { host: 'paper.example', dataUrl: `data:image/png;base64,${PNG.toBase64()}` },
+        ]);
+    });
+
+    it('changes nothing on a second run, and asks no page, site or model again', async () => {
+        site(PAGES);
+        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 80 }).client });
+        const database = orm(env.DB);
+        const read = async () => ({
+            items: await database.select().from(schema.item).all(),
+            scores: await database.select().from(schema.score).all(),
+            icons: await database.select().from(schema.siteIcon).all(),
+        });
+        const before = await read();
+        const asked = site(PAGES);
+        const { create, client } = model({});
+
+        const summary = await runPipeline(env, { now: NOW, client });
+
+        expect(summary).toMatchObject({ newItems: 0, scored: 0, unscored: 0, pagesAsked: 0, sitesAsked: 0 });
+        expect(create).not.toHaveBeenCalled();
+        expect(asked.map((request) => request.url)).toStrictEqual([
+            'https://paper.example/feed',
+            'https://paper.example/science/feed',
+        ]);
+        await expect(read()).resolves.toStrictEqual(before);
+    });
+
+    it('asks a page and a site once, whatever they answer', async () => {
+        site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
+        const { client } = model({ 'A bridge': 80 });
+
+        await expect(runPipeline(env, { now: NOW, client })).resolves.toMatchObject({
+            pagesAsked: 1,
+            imagesFound: 0,
+            sitesAsked: 1,
+            iconsFound: 0,
+        });
+        await expect(runPipeline(env, { now: NOW, client })).resolves.toMatchObject({ pagesAsked: 0, sitesAsked: 0 });
+
+        await expect(orm(env.DB).select().from(schema.siteIcon).all()).resolves.toMatchObject([
+            { host: 'paper.example', dataUrl: null },
+        ]);
+    });
+
+    it('leaves a batch the model did not finish for the next run', async () => {
+        site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
+        const create = vi.fn<() => Promise<unknown>>(async () => ({
+            stop_reason: 'max_tokens',
+            content: [],
+            usage: { input_tokens: 100, output_tokens: 0 },
+        }));
+        const cut = { messages: { create } } as unknown as Pick<Anthropic, 'messages'>;
+
+        await expect(runPipeline(env, { now: NOW, client: cut })).resolves.toMatchObject({
+            scored: 0,
+            unscored: 3,
+            stopped: ['max_tokens'],
+            pagesAsked: 0,
+        });
+        await expect(runPipeline(env, { now: NOW, client: model({ 'A match': 10 }).client })).resolves.toMatchObject({
+            newItems: 0,
+            scored: 3,
+            unscored: 0,
+        });
+    });
+});
