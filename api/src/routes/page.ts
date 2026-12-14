@@ -1,8 +1,9 @@
-import { type Closed, MARK_BODY, type Page, UNMARK_BODY } from '@news/shared';
+import { type Closed, type Found, MARK_BODY, type Page, UNMARK_BODY } from '@news/shared';
 import { orm } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { parsedCursor, readClosed } from '../page/closed';
+import { parsedQuery, search } from '../page/search';
 import { mark, readIcon, readPage, unmark } from '../page/read';
 import { readHealth } from '../pipeline/runs';
 
@@ -21,6 +22,15 @@ export async function closed(env: PageEnv, before: string | undefined): Promise<
         return failure(400, 'before is not a place in the list');
     }
     return json((await readClosed(orm(env.DB), cursor)) satisfies Closed);
+}
+
+/** Every scored item that holds each word of `query`, the best hundred. */
+export async function searchItems(env: PageEnv, query = ''): Promise<Response> {
+    const words = parsedQuery(query);
+    if (words === undefined) {
+        return failure(400, 'q needs two to a hundred characters');
+    }
+    return json((await search(orm(env.DB), words, new Date())) satisfies Found);
 }
 
 export async function markItems(request: Request, env: PageEnv): Promise<Response> {

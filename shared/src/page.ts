@@ -91,3 +91,33 @@ export type ClosedItem = valibot.InferOutput<typeof CLOSED_ITEM>;
  */
 export const CLOSED = valibot.object({ items: valibot.array(CLOSED_ITEM), next: valibot.nullable(valibot.string()) });
 export type Closed = valibot.InferOutput<typeof CLOSED>;
+
+/** Where an item would be if the reader had not closed it: on the page, left out for scoring too low, or faded off. */
+export const STANDING = valibot.picklist(['page', 'leftOut', 'faded']);
+export type Standing = valibot.InferOutput<typeof STANDING>;
+
+/** One item a search found. */
+export const FOUND_ITEM = valibot.object({
+    id: valibot.string(),
+    /** Every item of its story, itself included: what closing it closes and putting it back puts back. */
+    ids: valibot.array(valibot.string()),
+    link: valibot.string(),
+    title: valibot.string(),
+    source: valibot.string(),
+    /** A calendar day, as `2026-12-07`. */
+    publishedOn: valibot.string(),
+    /** What the reader did with it; null when it is still open. */
+    state: valibot.nullable(ITEM_STATE),
+    standing: STANDING,
+    /** For an item left out, the reason; otherwise empty. */
+    reason: valibot.string(),
+});
+export type FoundItem = valibot.InferOutput<typeof FOUND_ITEM>;
+
+/**
+ * What `GET /api/search` answers: the best hundred matches, in the page's spirit: what is on the page first, then what
+ * the reader read, then what they would not, then what never reached the page or has left it, each by score. `more`
+ * says whether there were more than it answers.
+ */
+export const FOUND = valibot.object({ items: valibot.array(FOUND_ITEM), more: valibot.boolean() });
+export type Found = valibot.InferOutput<typeof FOUND>;

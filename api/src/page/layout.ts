@@ -106,7 +106,7 @@ export function layOut(scored: readonly Scored[], now: Date): PageItem[] {
 }
 
 /** `item`'s score at `now`: its own until its days at full score are over, then less by FADE_PER_DAY each day. */
-function faded(item: Scored, now: Date): number {
+export function faded(item: Pick<Scored, 'score' | 'cadence' | 'seenAt'>, now: Date): number {
     const days = Math.floor((now.getTime() - Date.parse(item.seenAt)) / DAY_MS);
     return item.score - FADE_PER_DAY * Math.max(0, days - FULL_DAYS[item.cadence]);
 }

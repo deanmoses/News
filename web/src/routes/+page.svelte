@@ -18,6 +18,7 @@
     import Closed from '#lib/page/Closed.svelte';
     import Entry from '#lib/page/Entry.svelte';
     import LeftOut from '#lib/page/LeftOut.svelte';
+    import Search from '#lib/page/Search.svelte';
     import Tabs from '#lib/page/Tabs.svelte';
     import Toast from '#lib/page/Toast.svelte';
     import { loadPage, markItems, unmarkItems } from '#lib/page/api.ts';
@@ -33,6 +34,10 @@
 
     let { data }: PageProps = $props();
     let tab = $state<SourceKind>('read');
+    /** Whether the search shows in place of the tabs' items. */
+    let searching = $state(false);
+    /** How many times an item has been closed or put back, so that the search knows to look again. */
+    let writes = $state(0);
     /** The items cleared since the page loaded, by id. */
     const gone = new SvelteSet<string>();
     /** The same items as the closed list shows them, the latest first. */
@@ -111,6 +116,7 @@
             restore(ids);
             show(`Couldn't save that: ${errorText(error)}`, null);
         }
+        writes += 1;
     }
 
     async function undo(ids: readonly string[]): Promise<void> {
@@ -121,6 +127,7 @@
         } catch (error) {
             show(`Couldn't undo that: ${errorText(error)}`, null);
         }
+        writes += 1;
     }
 
     /**
@@ -132,11 +139,13 @@
             await unmarkItems(item.ids);
         } catch (error) {
             show(`Couldn't put that back: ${errorText(error)}`, null);
+            writes += 1;
             return false;
         }
         const known = page.items.some((other) => other.ids.some((id) => item.ids.includes(id)));
         restore(item.ids);
         show('Put back', () => void closeAgain(item));
+        writes += 1;
         if (!known) {
             await refresh(true);
         }
@@ -156,6 +165,7 @@
             restore(item.ids);
             show(`Couldn't undo that: ${errorText(error)}`, null);
         }
+        writes += 1;
     }
 </script>
 
@@ -166,11 +176,22 @@
 {/snippet}
 
 <main>
-    <Tabs run={page.run} bind:tab />
+    <Tabs run={page.run} bind:searching bind:tab />
+
+    {#if searching}
+        <Search
+            onclear={(item: Closable, state: ItemState) => void clear(item, state)}
+            onclose={() => {
+                searching = false;
+            }}
+            onputback={(item: ClosedItem) => void putBack(item)}
+            {writes}
+        />
+    {/if}
 
     {#each SOURCE_KIND.options as kind (kind)}
         {@const { cards, rows, list } = shown[kind]}
-        <section hidden={tab !== kind}>
+        <section hidden={searching || tab !== kind}>
             {#if cards.length > 0}
                 <div class="cards">{@render entries(cards, 'card')}</div>
                 {#if rows.length > 0}<hr />{/if}
