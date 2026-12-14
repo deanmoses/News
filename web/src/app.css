@@ -11,6 +11,7 @@
     --tile: light-dark(#ece9e2, #343436);
     --ok: light-dark(#4d7c4a, #6b9460);
     --no: light-dark(#c0392b, #e05a4a);
+    --warn: light-dark(#b7791f, #d9a441);
     --serif: ui-serif, 'Georgia', serif;
 }
 
