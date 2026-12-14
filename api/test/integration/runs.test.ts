@@ -1,0 +1,258 @@
+import { PAGE, RUNS, type Runs } from '@news/shared';
+import { createScheduledController, introspectWorkflow } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import * as valibot from 'valibot';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { orm, schema } from '../../src/db';
+import worker from '../../src/index';
+import { call, callAsReader } from '../helpers';
+
+const CRON = '0 13 * * *';
+
+function rss(title: string): string {
+    return `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title><item><title>${title}</title>
+<link>https://paper.example/${title}</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
+}
+
+/** The sites a run asks: one feed, answering as given, and a model that scores every item 80, or refuses the key. */
+function world({ feed = 200, key = true }: { feed?: number; key?: boolean } = {}): void {
+    const database = orm(env.DB);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        if (request.url === 'https://paper.example/feed') {
+            return new Response(rss('bridge'), { status: feed, headers: { 'Content-Type': 'application/rss+xml' } });
+        }
+        if (request.url === 'https://api.anthropic.com/v1/messages') {
+            if (!key) {
+                const error = { type: 'authentication_error', message: 'invalid x-api-key' };
+                return Response.json({ type: 'error', error }, { status: 401 });
+            }
+            const stored = await database.select({ id: schema.item.id }).from(schema.item).all();
+            const items = stored.map(({ id }) => ({
+                id,
+                score: 80,
+                category: 'keep',
+                topic: 'Science',
+                reason: 'A reason.',
+            }));
+            return Response.json({
+                type: 'message',
+                role: 'assistant',
+                stop_reason: 'end_turn',
+                content: [{ type: 'text', text: JSON.stringify({ items }) }],
+                usage: { input_tokens: 100, output_tokens: 20 },
+            });
+        }
+        return new Response('', { status: 404 });
+    });
+}
+
+/** A scheduled run, from the cron trigger to its end. */
+async function scheduledRun(ending: 'complete' | 'errored' = 'complete', failing?: string): Promise<void> {
+    await using runs = await introspectWorkflow(env.PIPELINE);
+    await runs.modifyAll(async (modifier) => {
+        await modifier.disableRetryDelays();
+        if (failing !== undefined) {
+            await modifier.mockStepError({ name: failing }, new Error('the database is away'));
+        }
+    });
+    await worker.scheduled(createScheduledController({ cron: CRON }), env);
+    const [run] = await runs.get();
+    await run?.waitForStatus(ending);
+}
+
+async function listed(): Promise<Runs> {
+    const response = await callAsReader('/api/runs');
+    return valibot.parse(RUNS, await response.json());
+}
+
+async function health(): Promise<valibot.InferOutput<typeof PAGE>['run']> {
+    const response = await callAsReader('/api/page');
+    return valibot.parse(PAGE, await response.json()).run;
+}
+
+/** A run's row as it would be after starting `minutesAgo`, finished or not. */
+async function row(minutesAgo: number, fields: Partial<typeof schema.run.$inferInsert> = {}): Promise<void> {
+    const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    await orm(env.DB)
+        .insert(schema.run)
+        .values({ instanceId: crypto.randomUUID(), startedBy: 'schedule', createdAt: at, updatedAt: at, ...fields });
+}
+
+const GOOD = JSON.stringify({
+    feeds: 1,
+    failedFeeds: [],
+    newItems: 0,
+    scored: 0,
+    unscored: 0,
+    stopped: [],
+    pagesAsked: 0,
+});
+
+beforeEach(async () => {
+    const database = orm(env.DB);
+    await database
+        .insert(schema.source)
+        .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
+    await database.insert(schema.preferencesVersion).values({ id: 1, note: 'test', snapshot: '{}' });
+});
+
+describe('the record of runs', () => {
+    it('needs the reader', async () => {
+        const responses = await Promise.all([call('/api/runs'), call('/api/runs', { method: 'POST' })]);
+
+        expect(responses.map(({ status }) => status)).toStrictEqual([401, 401]);
+    });
+
+    it('says a run in which everything worked was good', async () => {
+        world();
+
+        await scheduledRun();
+
+        const { runs, missed } = await listed();
+        expect(runs).toMatchObject([
+            { startedBy: 'schedule', state: 'good', error: null, feeds: 1, newItems: 1, scored: 1, failedFeeds: [] },
+        ]);
+        expect(runs[0]?.finishedAt).not.toBeNull();
+        expect(missed).toBeNull();
+        await expect(health()).resolves.toMatchObject({ healthy: true });
+    });
+
+    it('says a run with a feed that failed was not good, and names the feed', async () => {
+        world({ feed: 503 });
+
+        await scheduledRun();
+
+        const { runs } = await listed();
+        expect(runs).toMatchObject([
+            {
+                state: 'failed',
+                error: null,
+                failedFeeds: [{ source: 'Paper', error: 'HTTP 503', lastCollected: null }],
+            },
+        ]);
+        await expect(health()).resolves.toMatchObject({ healthy: false });
+    });
+
+    it('says a run whose key the model refused was not good, though the Workflow completed', async () => {
+        world({ key: false });
+
+        await scheduledRun();
+
+        const [run] = (await listed()).runs;
+        expect(run).toMatchObject({ state: 'failed', error: null, scored: 0, unscored: 1 });
+        expect(run?.stopped.join(' ')).toContain('invalid x-api-key');
+    });
+
+    it('records why a run stopped, and what it had done by then', async () => {
+        world();
+
+        await scheduledRun('errored', 'score');
+
+        expect((await listed()).runs).toMatchObject([
+            { state: 'failed', error: 'the database is away', feeds: 1, newItems: 1, scored: null },
+        ]);
+        await expect(health()).resolves.toMatchObject({ healthy: false });
+    });
+
+    it('records a run nobody wrote a row for as started by hand', async () => {
+        world();
+        await using runs = await introspectWorkflow(env.PIPELINE);
+
+        await env.PIPELINE.create();
+        const [run] = await runs.get();
+        await run?.waitForStatus('complete');
+
+        expect((await listed()).runs).toMatchObject([{ startedBy: 'hand', state: 'good' }]);
+    });
+});
+
+describe('the health of the pipeline', () => {
+    it('is nothing before there has been a run', async () => {
+        await expect(health()).resolves.toBeNull();
+    });
+
+    it('is well while a run that has just started is going', async () => {
+        await row(2);
+
+        await expect(health()).resolves.toMatchObject({ healthy: true });
+        expect((await listed()).runs).toMatchObject([{ state: 'running', error: null }]);
+    });
+
+    it('is not well once a run has been silent for ten minutes, and says the run did not finish', async () => {
+        await row(11);
+
+        await expect(health()).resolves.toMatchObject({ healthy: false });
+        const [run] = (await listed()).runs;
+        expect(run).toMatchObject({ state: 'failed' });
+        expect(run?.error).toMatch(/did not finish|has not finished/v);
+    });
+
+    it('is not well when a scheduled run is more than ten minutes overdue', async () => {
+        vi.setSystemTime(new Date('2001-06-16T13:11:00Z'));
+        const yesterday = '2001-06-15T13:00:00.000Z';
+        await orm(env.DB).insert(schema.run).values({
+            instanceId: 'yesterday',
+            startedBy: 'schedule',
+            cron: CRON,
+            createdAt: yesterday,
+            updatedAt: yesterday,
+            finishedAt: '2001-06-15T13:00:30.000Z',
+            summary: GOOD,
+        });
+
+        await expect(health()).resolves.toStrictEqual({ at: yesterday, healthy: false });
+        expect((await listed()).missed).toBe('2001-06-16T13:00:00.000Z');
+
+        vi.setSystemTime(new Date('2001-06-16T13:09:00Z'));
+        await expect(health()).resolves.toStrictEqual({ at: yesterday, healthy: true });
+        vi.useRealTimers();
+    });
+
+    it('goes by the latest run, whatever came before', async () => {
+        await row(60, { finishedAt: new Date(Date.now() - 59 * 60_000).toISOString(), error: 'It broke' });
+        await row(5, { finishedAt: new Date().toISOString(), summary: GOOD });
+
+        await expect(health()).resolves.toMatchObject({ healthy: true });
+    });
+});
+
+describe('Run now', () => {
+    it('starts a run as the reader, and refuses a second while it is going', async () => {
+        world();
+        await using runs = await introspectWorkflow(env.PIPELINE);
+
+        const first = await callAsReader('/api/runs', { method: 'POST' });
+        const second = await callAsReader('/api/runs', { method: 'POST' });
+        const [run] = await runs.get();
+        await run?.waitForStatus('complete');
+
+        expect([first.status, second.status]).toStrictEqual([202, 409]);
+        expect((await listed()).runs).toMatchObject([{ startedBy: 'reader', state: 'good' }]);
+    });
+
+    it('is refused from another site', async () => {
+        const response = await callAsReader('/api/runs', {
+            method: 'POST',
+            headers: { origin: 'https://evil.example' },
+        });
+
+        expect(response.status).toBe(403);
+    });
+});
+
+describe('a run that starts', () => {
+    it('settles an earlier run that never said how it ended, and drops rows past ninety days', async () => {
+        world();
+        await row(60 * 24 * 91, { finishedAt: new Date().toISOString(), summary: GOOD });
+        await row(60 * 24);
+
+        await scheduledRun();
+
+        const { runs } = await listed();
+        expect(runs).toHaveLength(2);
+        expect(runs[1]).toMatchObject({ state: 'failed' });
+        expect(runs[1]?.finishedAt).not.toBeNull();
+        expect(runs[1]?.error).toContain('did not finish');
+    });
+});

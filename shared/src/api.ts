@@ -21,6 +21,8 @@ export const API = {
     itemState: '/api/item-state',
     /** GET, with a host after it: that site's icon. */
     icon: '/api/icon',
+    /** GET: the pipeline's latest runs. POST: start one now. */
+    runs: '/api/runs',
 } as const;
 
 /** Who is logged in: the reader's name, or null for anyone else. */
