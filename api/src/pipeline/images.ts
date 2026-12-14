@@ -2,6 +2,7 @@ import { and, eq, gte, isNull } from 'drizzle-orm';
 import { decodeHTML } from 'entities';
 import { type Orm, schema } from '../db';
 import { KEEP } from '../page/layout';
+import { readBody } from './http';
 import { pooled } from './pool';
 
 // Pictures for the items the page can show, as the Python prototype found them: an article's own image from its page
@@ -77,33 +78,11 @@ async function ask(url: string, agent: string, limit: number, accept: string): P
         const type = (response.headers.get('Content-Type') ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
         // A podcast episode's link can be its audio file, which is not read at all.
         const wanted = response.ok && (!accept.startsWith('text/html') || type.includes('html'));
-        if (!wanted || response.body === null) {
+        if (!wanted) {
             await response.body?.cancel();
             return null;
         }
-        const reader = response.body.getReader();
-        const parts: Uint8Array[] = [];
-        let size = 0;
-        for (;;) {
-            const read: ReadableStreamReadResult<unknown> = await reader.read();
-            const value = read.done ? undefined : read.value;
-            if (!(value instanceof Uint8Array)) {
-                break;
-            }
-            parts.push(value);
-            size += value.length;
-            if (size > limit) {
-                await reader.cancel();
-                break;
-            }
-        }
-        const bytes = new Uint8Array(size);
-        let offset = 0;
-        for (const part of parts) {
-            bytes.set(part, offset);
-            offset += part.length;
-        }
-        return { url: response.url || url, type, bytes: bytes.subarray(0, limit), complete: size <= limit };
+        return { url: response.url || url, type, ...(await readBody(response, limit)) };
     } catch {
         return null;
     }

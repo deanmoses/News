@@ -1,5 +1,6 @@
 import { decodeHTML, decodeXML } from 'entities';
 import { XMLParser } from 'fast-xml-parser';
+import { readBody } from './http';
 
 // Reads an RSS or Atom feed into the items worth keeping, as the Python prototype did. Each oddity handled here is one a
 // real feed showed the prototype; docs/pipeline.md lists them. Tag names are matched with the prefixes feeds
@@ -11,6 +12,8 @@ const MAX_PER_FEED = 12;
 const MAX_AGE_DAYS = 60;
 /** How long a feed gets to answer. */
 const FETCH_TIMEOUT_MS = 25_000;
+/** A feed larger than this is not read: four times the largest a source has had, and well within a Worker's memory. */
+const MAX_FEED_BYTES = 20_000_000;
 
 const TITLE_LENGTH = 200;
 const SUMMARY_LENGTH = 320;
@@ -249,9 +252,27 @@ function isWebAddress(url: string | undefined): url is string {
     return url !== undefined && /^https?:\/\/./v.test(url);
 }
 
+/** A feed's items by the name of its root element, which says what kind of feed it is. */
+function drafts(rootName: string, root: unknown): Draft[] {
+    switch (rootName) {
+        case 'feed': {
+            return atomEntries(root);
+        }
+        case 'rss':
+        case 'rdf:RDF': {
+            return rssItems(root);
+        }
+        default: {
+            // A page saying the feed has moved, or asking a browser to prove itself.
+            throw new Error(`Not a feed: its root is <${rootName}>`);
+        }
+    }
+}
+
 /**
  * The feed's newest items from the last MAX_AGE_DAYS days, at most MAX_PER_FEED, newest first. An item without a title,
- * a web address or a date is left out. Throws when `xml` holds no element at all.
+ * a web address or a date is left out. Throws when `xml` is not an RSS or Atom feed, and when it has items but none
+ * with all three, so a feed this cannot read is a failure the run reports and not a source that went quiet.
  *
  * @param xml - The feed as text. Space before the XML declaration, which some feeds have, is allowed.
  * @param now - The moment of the run.
@@ -265,13 +286,19 @@ export function parseFeed(xml: string, now: Date): FeedItem[] {
         throw new Error('Not a feed: no XML element');
     }
 
+    const all = drafts(rootName, root);
+    const readable = all.flatMap((draft) =>
+        draft.published !== null && draft.title !== '' && isWebAddress(draft.link)
+            ? [{ ...draft, published: draft.published }]
+            : [],
+    );
+    if (all.length > 0 && readable.length === 0) {
+        throw new Error(`None of the feed's ${String(all.length)} items has a title, a web address and a date`);
+    }
+
     const cutoff = now.getTime() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
-    return (rootName.endsWith('feed') ? atomEntries(root) : rssItems(root))
-        .flatMap((draft) =>
-            draft.published !== null && draft.published.at >= cutoff && draft.title !== '' && isWebAddress(draft.link)
-                ? [{ ...draft, published: draft.published }]
-                : [],
-        )
+    return readable
+        .filter((draft) => draft.published.at >= cutoff)
         .toSorted((a, b) => b.published.at - a.published.at)
         .slice(0, MAX_PER_FEED)
         .map((draft) => ({
@@ -290,14 +317,10 @@ export async function itemId(link: string): Promise<string> {
     return hex.slice(0, 10);
 }
 
-/** What the pipeline calls itself to the sites it asks, with where to find out what it is. Never a browser's name. */
-export function userAgent(siteOrigin: string): string {
-    return `NewsReader/1.0 (a personal feed reader; +${siteOrigin})`;
-}
-
 /**
  * Fetches a feed as text, in the encoding it declares. Throws when the site does not answer with the feed; a site that
- * refuses automated requests is left alone.
+ * refuses automated requests is left alone. Throws too for a feed larger than MAX_FEED_BYTES, so that one cannot take the
+ * whole run's memory.
  */
 export async function fetchFeed(url: string, agent: string): Promise<string> {
     const response = await fetch(url, {
@@ -308,9 +331,13 @@ export async function fetchFeed(url: string, agent: string): Promise<string> {
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok) {
+        await response.body?.cancel();
         throw new Error(`HTTP ${String(response.status)}`);
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const { bytes, complete } = await readBody(response, MAX_FEED_BYTES);
+    if (!complete) {
+        throw new Error(`Larger than ${String(MAX_FEED_BYTES / 1_000_000)} MB`);
+    }
     const declared =
         /^\s*<\?xml[^>]*\sencoding=["'](?<name>[\w\-]+)["']/v.exec(
             new TextDecoder('latin1').decode(bytes.subarray(0, 200)),

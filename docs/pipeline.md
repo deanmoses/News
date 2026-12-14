@@ -60,6 +60,10 @@ after a change: `npm run score:compare --workspace api`, which scores a sample o
   shortening the summary. The page cuts it too, for items stored earlier.
 - WordPress writes `&#038;` into links and the XML parser leaves it, so the feed code decodes entities.
 - A feed may bind `media:` to a namespace of its own. Match tags by their usual prefix.
+- A feed's address can start answering with a web page: the feed moved, or the site wants a browser. Anything
+  whose root is not `rss`, `rdf:RDF` or `feed` is a failed feed, and so is one with items of which none has a
+  title, a link and a date. A feed whose items are all older than 60 days is only quiet.
+- Podcast feeds carry every episode ever made: the largest source is 5 MB. A feed over 20 MB is not read.
 
 ## Scoring
 

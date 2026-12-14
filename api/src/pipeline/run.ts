@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { asc, eq } from 'drizzle-orm';
 import { orm, schema } from '../db';
-import { type FeedItem, fetchFeed, parseFeed, userAgent } from './feed';
+import { type FeedItem, fetchFeed, parseFeed } from './feed';
+import { userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
 import { type ScoringOutcome, scoreItems } from './scoring';
