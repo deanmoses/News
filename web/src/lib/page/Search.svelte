@@ -1,8 +1,9 @@
 <!--
   @component
 
-  Search over every item there has been, whatever became of it: a box, and under it what was found, as lines that
-  answer as the page's do. An item still open swipes away read or not; one already closed swipes back.
+  Search over every item there has been, whatever became of it: a box with a Cancel beside it that leaves the search,
+  as on an iPhone, and under them what was found, as lines that answer as the page's do. An item still open swipes away
+  read or not; one already closed swipes back.
 -->
 <script lang="ts">
     import type { ClosedItem, Found, FoundItem, ItemState } from '@news/shared';
@@ -19,7 +20,7 @@
         onclear: (item: Closable, state: ItemState) => void;
         /** Puts a closed item back. */
         onputback: (item: ClosedItem) => void;
-        /** Called when the reader leaves the search with Escape. */
+        /** Called when the reader leaves the search, with Cancel or Escape. */
         onclose: () => void;
     }
 
@@ -89,23 +90,26 @@
     }
 </script>
 
-<input
-    aria-label="Search every item"
-    autocapitalize="off"
-    autocomplete="off"
-    enterkeyhint="search"
-    onkeydown={(event) => {
-        if (event.key === 'Escape') {
-            onclose();
-        }
-    }}
-    placeholder="Search everything"
-    type="search"
-    bind:value={query}
-    {@attach (node: HTMLInputElement) => {
-        node.focus();
-    }}
-/>
+<div class="box">
+    <input
+        aria-label="Search every item"
+        autocapitalize="off"
+        autocomplete="off"
+        enterkeyhint="search"
+        onkeydown={(event) => {
+            if (event.key === 'Escape') {
+                onclose();
+            }
+        }}
+        placeholder="Search everything"
+        type="search"
+        bind:value={query}
+        {@attach (node: HTMLInputElement) => {
+            node.focus();
+        }}
+    />
+    <button onclick={onclose} type="button">Cancel</button>
+</div>
 
 {#if problem !== null}
     <p>Couldn't search: {problem}</p>
@@ -137,9 +141,16 @@
 
 <style>
     /* 16px or more, or the iPhone zooms the page in when the box is tapped. */
-    input {
-        width: 100%;
+    .box {
+        display: flex;
+        gap: 4px;
+        align-items: center;
         margin-bottom: 20px;
+    }
+
+    input {
+        flex: 1;
+        min-width: 0;
         padding: 10px 14px;
         border: 1px solid var(--line);
         border-radius: 9px;
@@ -152,6 +163,18 @@
     input:focus {
         border-color: var(--acc);
         outline: none;
+    }
+
+    /* As tall as the box, so that it is as easy to hit. */
+    button {
+        align-self: stretch;
+        padding: 0 10px;
+        border: 0;
+        background: none;
+        color: var(--acc);
+        font: inherit;
+        font-size: 17px;
+        cursor: pointer;
     }
 
     ul {
