@@ -14,8 +14,8 @@ from the Python prototype it replaced, and a status page of its runs. Not built:
   commit messages, pull requests or CI logs. The reader's preferences, interests and source list live in
   `private/` (git-ignored) and in D1.
 - **Commit, open pull requests and merge them without asking.** `main` is protected: every change lands
-  through a pull request whose `merge-ok` check passed. GitHub deletes a branch when its pull request
-  merges, so only the local copy is left to delete. The repository's settings are `scripts/github-setup.sh`.
+  through a pull request whose `merge-ok` check passed. The repository's settings are
+  `scripts/github-setup.sh`.
 - **Speed of iteration comes first.** A push deploys; see Deploying.
 - **Secrets** live in `.env` and `api/.dev.vars` locally, in Wrangler secrets when deployed. Never print or
   commit them.
@@ -98,16 +98,21 @@ after it. A push that changes only markdown does not deploy. Never deploy by han
 
 ## Parallel sessions
 
-Several Claude sessions work at once, each in its own worktree under `.claude/worktrees/`.
+Several Claude sessions work at once, each in its own worktree under `.claude/worktrees/`. The main
+checkout stays on `main` with no changes of its own.
 
-- Work in your worktree only; never switch branches, stash or commit in another checkout.
-- Keep pull requests small and merge them as soon as `merge-ok` passes: a branch open long blocks other
+- **Work in a worktree.** The desktop app makes one for its sessions. A session that starts in the main
+  checkout makes its own before changing anything, and works only there:
+  `git fetch origin && git worktree add .claude/worktrees/<name> -b <branch> origin/main`.
+- Never switch branches, stash or commit in another checkout.
+- Keep pull requests small and merge them as soon as `merge-ok` passes: an open branch blocks other
   branches' deploys while it is live, and its migration numbers collide with theirs.
-- `scripts/clean-worktrees.sh` removes worktrees and local branches whose work has reached main, unless
-  locked, changed or in use. A hook runs it as every session starts. The desktop app archives a session, and
-  with it its worktree, when its pull request merges or closes.
-- After your pull request merges, a session the desktop app did not start leaves its worktree and runs
-  `scripts/clean-worktrees.sh` from the main checkout.
+- **After your pull request merges,** from the main checkout: `git pull --ff-only`, then
+  `git worktree remove .claude/worktrees/<name>` and `git branch -D <branch>` (`-D`, since a squash merge
+  leaves the branch looking unmerged). GitHub has already deleted the remote branch. A desktop-app session
+  that is archived first leaves this to the app and the hook below.
+- `scripts/clean-worktrees.sh` removes any worktree and local branch whose work has reached main, unless
+  locked, changed or in use. A hook runs it as every session starts.
 
 ## Database
 
