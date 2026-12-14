@@ -127,6 +127,17 @@ describe('GET /api/page', () => {
         expect(items.map((shown) => shown.icon)).toStrictEqual([null, null]);
     });
 
+    it('leaves out of both lists an item too old to reach the page however it scored', async () => {
+        const daysAgo = (days: number): string => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+        await item('aaaaaaaaa1', 1, 20, { seenAt: daysAgo(200) });
+        await item('aaaaaaaaa2', 1, 20, { seenAt: daysAgo(100) });
+        const { leftOut } = await page();
+
+        expect(leftOut.flatMap((group) => group.items.map((shown) => shown.link))).toStrictEqual([
+            'https://paper.example/aaaaaaaaa2',
+        ]);
+    });
+
     it('lists what was left out by reason, the commonest reason first', async () => {
         await item('aaaaaaaaa1', 1, 10, { category: 'Opinion or column' });
         await item('aaaaaaaaa2', 1, 30, { category: 'Markets and finance' });

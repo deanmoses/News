@@ -1,8 +1,8 @@
 import { API, type ItemState, type LeftOut, type Page } from '@news/shared';
-import { eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
-import { KEEP, type Scored, layOut } from './layout';
+import { KEEP, type Scored, layOut, seenSince } from './layout';
 
 /** What some feeds end a summary with: "The post … appeared first on …", at most this long. */
 const POST_FOOTER = 'The post ';
@@ -17,10 +17,11 @@ function withoutPostFooter(summary: string): string {
 /**
  * The page: every item still to show, in the page's order, and what was left out. The order is worked out over
  * everything eligible and what the reader has cleared is dropped afterwards, so clearing an item never reshuffles the
- * ones that remain.
+ * ones that remain. Only items young enough to reach the page are read, so the left-out list covers the same days.
  */
 export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
     const { item, itemState, score, siteIcon, source, storyItem } = schema;
+    const now = new Date();
     const [found, icons, cleared] = await Promise.all([
         database
             .select({
@@ -44,6 +45,7 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
             .innerJoin(score, eq(score.itemId, item.id))
             .innerJoin(source, eq(source.id, item.sourceId))
             .leftJoin(storyItem, eq(storyItem.itemId, item.id))
+            .where(gte(item.createdAt, seenSince(now)))
             .all(),
         database.select({ host: siteIcon.host }).from(siteIcon).where(isNotNull(siteIcon.dataUrl)).all(),
         database.select({ id: itemState.itemId }).from(itemState).all(),
@@ -60,7 +62,7 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
             icon: withIcon.has(host) ? `${API.icon}/${host}` : null,
         };
     });
-    const items = layOut(scored, new Date()).filter((placed) => placed.ids.every((id) => !gone.has(id)));
+    const items = layOut(scored, now).filter((placed) => placed.ids.every((id) => !gone.has(id)));
     return { items, leftOut: leftOut(rows) };
 }
 

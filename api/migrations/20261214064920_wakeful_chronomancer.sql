@@ -1,0 +1,1 @@
+CREATE INDEX `item_created_at` ON `item` (`created_at`);

@@ -172,6 +172,8 @@ export const item = sqliteTable(
     },
     (table) => [
         index('item_source_id').on(table.sourceId),
+        // The page reads only items young enough to reach it.
+        index('item_created_at').on(table.createdAt),
         check('item_id_format', sql.raw(`length(id) = 10 AND id NOT GLOB '*[^0-9a-f]*'`)),
         check('item_title_check', sql.raw(filledSql('title'))),
         check('item_link_check', sql.raw(`link GLOB 'http://?*' OR link GLOB 'https://?*'`)),
