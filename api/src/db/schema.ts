@@ -249,8 +249,17 @@ export const score = sqliteTable(
         category: text('category').notNull(),
         /** The subject area, which the layout uses to keep a mix. Also the prompt's list. */
         topic: text('topic').notNull(),
-        /** One line on what the piece offers, shown under the title. Empty when the scorer gave none. */
+        /**
+         * For a kept item, one line on what the piece offers, shown under the title; for one left out, why. Empty when
+         * the scorer gave none.
+         */
         reason: text('reason').notNull(),
+        /**
+         * For a duplicate, the id of the item scored in the same batch that covers its story better; otherwise null.
+         * The scorer holds it to another item of the batch. It is not a foreign key, because SQLite adds a column's
+         * key without its `ON DELETE`, which would stop an item from being deleted while a duplicate names it.
+         */
+        duplicateOf: text('duplicate_of'),
         /** The model that scored it, as the API names it. */
         model: text('model').notNull(),
         preferencesVersionId: integer('preferences_version_id')

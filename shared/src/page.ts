@@ -36,6 +36,12 @@ const LEFT_OUT = valibot.object({
             title: valibot.string(),
             source: valibot.string(),
             publishedOn: valibot.string(),
+            /** Why it was left out, in a line, or empty. */
+            why: valibot.string(),
+            /** For a duplicate, the item that covers its story better, when it is still on the page or left out. */
+            duplicateOf: valibot.nullable(
+                valibot.object({ link: valibot.string(), title: valibot.string(), source: valibot.string() }),
+            ),
         }),
     ),
 });

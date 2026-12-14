@@ -11,6 +11,11 @@ function row(id: string, score: number): object {
     return { id, score, category: score >= 50 ? 'keep' : 'Other', topic: 'Science', reason: 'A reason.' };
 }
 
+/** What scoreBatch makes of `row(id, score)`. */
+function scored(id: string, score: number): object {
+    return { ...row(id, score), duplicateOf: null };
+}
+
 /** A client whose one request is answered with `text`, and the mock that records the request. */
 function client(text: string, stopReason = 'end_turn') {
     const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async () => ({
@@ -45,7 +50,7 @@ describe(scoreBatch, () => {
         const result = await scoreBatch(api, 'The prompt.', ITEMS);
 
         expect(result).toStrictEqual({
-            scores: [row('a', 72), row('b', 31)],
+            scores: [scored('a', 72), scored('b', 31)],
             stopped: null,
             inputTokens: 120,
             cacheWriteTokens: 0,
@@ -59,10 +64,26 @@ describe(scoreBatch, () => {
 
         const { scores } = await scoreBatch(api, 'The prompt.', ITEMS);
 
-        expect(scores).toStrictEqual([row('a', 55)]);
+        expect(scores).toStrictEqual([scored('a', 55)]);
         expect(
             (await scoreBatch(client(JSON.stringify({ items: [row('b', 140)] })).client, '', ITEMS)).scores,
-        ).toStrictEqual([row('b', 100)]);
+        ).toStrictEqual([scored('b', 100)]);
+    });
+
+    it('keeps the item a duplicate repeats only when it is another item of the batch', async () => {
+        const duplicate = (of: string, category = 'Duplicate'): object => ({
+            ...row('b', 45),
+            category,
+            duplicate_of: of,
+        });
+        const answer = async (of: string, category?: string): Promise<unknown> =>
+            (await scoreBatch(client(JSON.stringify({ items: [duplicate(of, category)] })).client, '', ITEMS))
+                .scores[0];
+
+        await expect(answer('a')).resolves.toMatchObject({ category: 'Duplicate', duplicateOf: 'a' });
+        await expect(answer('b')).resolves.toMatchObject({ duplicateOf: null });
+        await expect(answer('zz')).resolves.toMatchObject({ duplicateOf: null });
+        await expect(answer('a', 'Other')).resolves.toMatchObject({ duplicateOf: null });
     });
 
     it.each([

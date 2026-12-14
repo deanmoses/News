@@ -30,8 +30,13 @@ const CATEGORIES = [
     'Fluff, promo or housekeeping',
     'Alarmist or bad-news framing',
     'Newsletter teaser',
+    'Duplicate',
+    'Lower ranked',
     'Other',
 ] as const;
+
+/** The category of an item that covers the same story as a better one in its batch. */
+const DUPLICATE = 'Duplicate';
 
 /** The subject areas, which the page's layout uses to keep a mix. */
 const TOPICS = [
@@ -60,8 +65,9 @@ const ANSWER_SCHEMA = {
                     category: { type: 'string', enum: CATEGORIES },
                     topic: { type: 'string', enum: TOPICS },
                     reason: { type: 'string' },
+                    duplicate_of: { type: 'string' },
                 },
-                required: ['id', 'score', 'category', 'topic', 'reason'],
+                required: ['id', 'score', 'category', 'topic', 'reason', 'duplicate_of'],
                 additionalProperties: false,
             },
         },
@@ -78,6 +84,7 @@ const ANSWER = valibot.object({
             category: valibot.picklist(CATEGORIES),
             topic: valibot.picklist(TOPICS),
             reason: valibot.string(),
+            duplicate_of: valibot.optional(valibot.string(), ''),
         }),
     ),
 });
@@ -101,6 +108,8 @@ export interface ItemScore {
     category: string;
     topic: string;
     reason: string;
+    /** For a duplicate, the item in the same batch that covers its story better; otherwise null. */
+    duplicateOf: string | null;
 }
 
 /** A batch's scores, and what the request used. */
@@ -177,9 +186,10 @@ export async function scoreBatch(
 
     const wanted = new Set(batch.map((item) => item.id));
     const scores = new Map<string, ItemScore>();
-    for (const row of answer.output.items) {
+    for (const { duplicate_of: other, ...row } of answer.output.items) {
         if (wanted.has(row.id)) {
-            scores.set(row.id, { ...row, score: Math.min(100, Math.max(0, row.score)) });
+            const duplicateOf = row.category === DUPLICATE && other !== row.id && wanted.has(other) ? other : null;
+            scores.set(row.id, { ...row, score: Math.min(100, Math.max(0, row.score)), duplicateOf });
         }
     }
     return { scores: [...scores.values()], stopped: null, ...usage };

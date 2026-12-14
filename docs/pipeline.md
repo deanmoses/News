@@ -11,7 +11,9 @@ these stages:
    source per run.
 2. **Store** new items only. Items already seen keep their score and state.
 3. **Score** new items in batches of 30: a score, a category (keep, or a reason for leaving out), a topic and
-   a one-line reason.
+   a one-line reason: what a kept item offers, or why one was left out. "Duplicate" marks the weaker of two
+   items in a batch that cover one story and names the other, which the left-out list links to; "Lower ranked"
+   is an item with nothing against it but its quality; "Other" is a reason no category names.
 4. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
    `twitter:image` on the article page, reading up to 1.5 MB. Resolve once. Fetch each site's favicon once.
 5. **Group** items that cover the same event, matching new items against existing stories. Leave it until
