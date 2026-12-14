@@ -30,7 +30,7 @@
 </script>
 
 {#snippet picture()}
-    <a class="picture" href={item.link} tabindex="-1" rel="noopener noreferrer" target="_blank">
+    <a class="picture" href={item.link} tabindex="-1" target="_blank">
         {#if item.image !== null && !broken}
             <img alt="" loading="lazy" onerror={onImageError} src={item.image} />
         {/if}
@@ -44,7 +44,7 @@
 {/snippet}
 
 {#snippet title()}
-    <a href={item.link} rel="noopener noreferrer" target="_blank">{item.title}</a>
+    <a href={item.link} target="_blank">{item.title}</a>
 {/snippet}
 
 {#snippet also()}
@@ -53,7 +53,7 @@
             Also:
             {#each item.also as version, index (version.link)}
                 {#if index > 0}<span class="dot">·</span>{/if}
-                <a href={version.link} rel="noopener noreferrer" target="_blank">
+                <a href={version.link} target="_blank">
                     {MARKS[version.tab]}{version.source}
                 </a>
             {/each}

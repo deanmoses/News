@@ -9,6 +9,5 @@ and letting something expire untouched is weakly negative.
 
 The ranker would not change its rules silently. Periodically it would propose a change in plain English
 (for example, "you've skipped six pieces on military hardware; leave those out?") and Moses would accept
-or reject it. Accepted changes are written into `preferences.md`, so that file stays readable and trusted.
-
-Filed 2026-12-13. Moses asked to defer this.
+or reject it. An accepted change becomes a new preferences version, so the preferences stay readable and
+trusted.

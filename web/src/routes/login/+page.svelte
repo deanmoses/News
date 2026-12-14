@@ -24,23 +24,19 @@
             working = false;
         }
     }
-
-    function onLogIn(): void {
-        void changeSession(logIn);
-    }
-
-    function onLogOut(): void {
-        void changeSession(logOut);
-    }
 </script>
 
 <AuthPage>
     {#await reader then name}
         {#if name === null}
-            <p><button disabled={working} onclick={onLogIn} type="button">Log in with passkey</button></p>
+            <p>
+                <button disabled={working} onclick={() => void changeSession(logIn)} type="button">
+                    Log in with passkey
+                </button>
+            </p>
         {:else}
             <p>You're logged in.</p>
-            <p><button disabled={working} onclick={onLogOut} type="button">Log out</button></p>
+            <p><button disabled={working} onclick={() => void changeSession(logOut)} type="button">Log out</button></p>
         {/if}
     {:catch error}
         <p role="alert">Couldn't check whether you're logged in: {errorText(error)}</p>

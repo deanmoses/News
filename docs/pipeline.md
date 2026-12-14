@@ -1,9 +1,9 @@
 # The pipeline
 
-Built, except grouping. This is the brief; `prototype/` is the working reference.
+Built, except grouping. `prototype/` is the working reference.
 
-A cron trigger starts a Workflow each day at 13:00 UTC: 6am in California in summer, 5am in winter. Its steps
-are the stages, each tried again on its own when it fails.
+A cron trigger starts a Workflow each day at 13:00 UTC: 6am in California in summer, 5am in winter. It runs
+these stages:
 
 1. **Fetch** every active source. Keep items from the last 60 days, at most 12 per source per run.
 2. **Store** new items only. Items already seen keep their score and state.
@@ -15,8 +15,10 @@ are the stages, each tried again on its own when it fails.
    daily runs show it matters: the prototype found 2 groups among 360 kept items.
 
 Stages 1 to 4 are in `api/src/pipeline/`: `run.ts` holds the stages and `workflow.ts` the Workflow,
-`news-pipeline`. Each stage works from what the database holds, so a run picks up what an earlier one left
-undone and a run with nothing new changes nothing.
+`news-pipeline`. Its steps are "fetch and store", "score" and "pictures". A failed step is tried again on its
+own; scoring only once, since every try can spend money. Each stage works from what the database holds, so a
+run picks up what an earlier one left undone and a run with nothing new changes nothing. A feed that fails is
+asked again the next day.
 
 Running one by hand, from `api/`:
 
@@ -26,8 +28,8 @@ npx wrangler workflows trigger news-pipeline            # production
 npx wrangler workflows instances describe news-pipeline # what the latest run did, step by step; or --local
 ```
 
-A stored score is never recomputed by a daily run. After a preference change, name the sources it bears on
-and the run scores their items again: `npx wrangler workflows trigger news-pipeline
+A daily run never recomputes a stored score. After a preference change, name the sources it bears on, and
+only those, and the run scores their items again: `npx wrangler workflows trigger news-pipeline
 '{"rescoreSources":["A Source"]}'`, with `--local` for the local database.
 
 Feed parsing and the prompt were checked against the prototype and matched it. To check again after a change:
@@ -40,7 +42,7 @@ Feed parsing and the prompt were checked against the prototype and matched it. T
 - **`ANTHROPIC_API_KEY` as a Worker secret**, which `scripts/cloudflare-setup.sh` copies from `.env` to the
   Worker and to `api/.dev.vars`. A deploy fails without it.
 - **An honest User-Agent** on every request. The prototype asked article pages and favicons as a browser, so
-  it found more pictures than the pipeline will.
+  it found more pictures than the pipeline does.
 
 ## What feeds do
 
@@ -69,9 +71,8 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
 
 - Haiku 5.5 agreed closely with Opus 5.5 on 819 items: the same top ten, the same show-or-hide decision on
   87%. A full rescore costs about 8 cents on Haiku and $1.60 on Opus; a daily run is a fraction of a cent.
-- Two runs of one prompt disagree on about one item in five, nearly all near 50. A stored score is never
-  recomputed, so the page does not flicker, but a rescore will move borderline items.
-- After a preference change, rescore only items that could plausibly be affected.
+- Two runs of one prompt disagree on about one item in five, nearly all near 50. Stored scores keep the page
+  from flickering, but a rescore will move borderline items.
 - `private/scores.py` is an answer key for 217 items, and `prototype/compare.py` reports agreement with it.
   Claude scored it, not Moses, and it predates several preference changes: a rough check. The real test is
   Moses's reaction to the page.
