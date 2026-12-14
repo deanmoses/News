@@ -1,8 +1,7 @@
 import type { ExampleVerdict, InterestStrength, SourceStance } from '@news/shared';
 
 // The scoring prompt: the Python prototype's, with the reader's preferences written out from the preference rows
-// instead of read from one document. Change the wording only with evidence; api/scripts/compare-scores.ts measures a
-// change against the prototype's scores.
+// instead of read from one document. Change the wording only with evidence.
 
 /** The preferences the scorer is told, in the order the prompt gives each list. The rows of the preference tables. */
 export interface ScoringPreferences {
@@ -141,10 +140,5 @@ export function preferencesDocument(preferences: ScoringPreferences, today: stri
  * @param today - The day of the run, as `2001-06-15`.
  */
 export function scoringPrompt(preferences: ScoringPreferences, today: string): string {
-    return scoringPromptFor(preferencesDocument(preferences, today), today);
-}
-
-/** The system prompt around a preferences document already written, as the prototype's was. */
-export function scoringPromptFor(document: string, today: string): string {
-    return `${instructions(today)}\n\n<preferences>\n${document}\n</preferences>`;
+    return `${instructions(today)}\n\n<preferences>\n${preferencesDocument(preferences, today)}\n</preferences>`;
 }

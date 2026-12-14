@@ -66,11 +66,9 @@ npm run types --workspace api        # after editing api/wrangler.jsonc
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
 npm run db:rebuild --workspace api -- '<reason>'  # then, if it rebuilds a table others point at
 npm run db:seed:local --workspace api              # load sources and preferences from private/
-npm run db:import-prototype:local --workspace api  # load the prototype's items and scores from private/prototype/, after the seed
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
 npm run session:local --workspace api -- <name>    # print a cookie that logs a browser in to the local Worker for a day
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
-npm run score:compare --workspace api              # score a sample with the prompt, against the prototype's; 4 cents
 ```
 
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
@@ -98,8 +96,8 @@ after it. A push that changes only markdown does not deploy. Never deploy by han
 - Dependabot's weekly pull requests merge themselves when `merge-ok` passes, majors included
   (`.github/workflows/dependabot-auto-merge.yml`). They are not deployed from their branch or by their merge: an
   update goes out with the next deploy. One whose check fails waits for a session to fix it.
-- Loading data and making invites run from Moses's Mac, under his `wrangler login`: `db:seed` and
-  `db:import-prototype` without `:local`, and `invite` with `--remote`.
+- Loading data and making invites run from Moses's Mac, under his `wrangler login`: `db:seed` without
+  `:local`, and `invite` with `--remote`.
 - `scripts/cloudflare-setup.sh` makes what a deploy does not (the database, the session secret,
   `api/.dev.vars`). It is idempotent; add steps there.
 - The zone does not redirect plain HTTP, so the Worker does. That is why every request goes through it.
