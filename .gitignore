@@ -1,8 +1,9 @@
 # The prototype is gone, but a checkout that ran it still has its outputs, which are personal
 /prototype/
 
-# Personal material: real preferences, source list, eval answer key and the original project notes
-private/
+# Personal material: real preferences, source list, eval answer key and the original project notes. No trailing slash,
+# so a worktree's symlink to the main checkout's private/ is ignored too.
+private
 
 # Secrets and local config
 .env
