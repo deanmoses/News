@@ -210,9 +210,10 @@
         vertical-align: -2px;
     }
 
+    /* Quiet, so that the accent colour stays for what the reader can act on. */
     .why {
         margin: 0;
-        color: var(--acc);
+        color: var(--mut);
         font-size: 13px;
     }
 
