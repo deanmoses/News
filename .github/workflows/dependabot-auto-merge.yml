@@ -6,10 +6,15 @@ name: Dependabot auto-merge
 #
 # The merge is made with the workflow's own token, and GitHub starts no workflow for what that token does, so the
 # update is not deployed by its own merge. It goes out with the next deploy, which carries main.
+#
+# main takes only a branch that holds it, and sessions move main many times a day, so each push to main asks Dependabot
+# to rebase whichever of its pull requests fell behind. Its push runs CI again, and the merge follows.
 on:
     pull_request:
         branches: [main]
         types: [opened, synchronize, reopened]
+    push:
+        branches: [main]
 
 permissions:
     contents: write
@@ -18,7 +23,9 @@ permissions:
 jobs:
     enable:
         # Only what Dependabot opened and last pushed: a commit someone added to its branch waits for a person.
-        if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+        if: >-
+            github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' &&
+            github.actor == 'dependabot[bot]'
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
@@ -27,3 +34,22 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
                   PR_URL: ${{ github.event.pull_request.html_url }}
               run: gh pr merge --auto --squash "$PR_URL"
+
+    rebase:
+        if: github.event_name == 'push'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Ask Dependabot to rebase what is behind main
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+              run: |
+                  gh pr list --author 'app/dependabot' --base main --json number,headRefName \
+                      --jq '.[] | "\(.number) \(.headRefName)"' |
+                      while read -r number branch; do
+                          behind=$(gh api "repos/$GH_REPO/compare/main...$branch" --jq .behind_by)
+                          if [ "$behind" -gt 0 ]; then
+                              gh pr comment "$number" --body '@dependabot rebase'
+                          fi
+                      done
