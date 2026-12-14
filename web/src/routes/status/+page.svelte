@@ -45,7 +45,7 @@
     }
 </script>
 
-<svelte:head><title>Runs</title></svelte:head>
+<svelte:head><title>Status</title></svelte:head>
 
 <main>
     <header>
