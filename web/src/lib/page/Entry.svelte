@@ -212,6 +212,12 @@
         padding: 14px 16px 12px;
     }
 
+    /* A headline's lines break at near the same length, so that no word is left on a line of its own. */
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+
     h2 {
         margin: 6px 0 8px;
         font: 600 var(--fs-title) / 1.25 var(--serif);
