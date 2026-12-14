@@ -32,9 +32,10 @@ export function execute(statements: readonly string[], where: '--local' | '--rem
     const file = path.join(scratch, 'load.sql');
     try {
         writeFileSync(file, statements.map((statement) => `${statement};\n`).join(''));
+        // npm finds this checkout's Wrangler wherever it was installed, and --no refuses to download one.
         execFileSync(
-            path.join(ROOT, 'node_modules/.bin/wrangler'),
-            ['d1', 'execute', 'DB', where, '--yes', `--file=${file}`],
+            'npm',
+            ['exec', '--no', '--', 'wrangler', 'd1', 'execute', 'DB', where, '--yes', `--file=${file}`],
             { cwd: API, stdio: ['ignore', 'ignore', 'inherit'] },
         );
     } finally {
