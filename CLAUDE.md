@@ -35,6 +35,8 @@ Settled with the reader.
 5. **Nothing counts, streaks or rewards.** No unread counts or progress indicators. No "save for later".
 6. **Preferences are plain English** that the reader can read and change.
 7. **Finding sources is part of the value.**
+   `private/rejected-sources.json` lists each source turned down, with who decided and why. Read it before
+   suggesting sources, and add to it when one is rejected or removed.
 
 ## Stack
 
