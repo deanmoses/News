@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { call } from '../helpers';
-import { daysAgo, item, page, sources, write } from '../page';
+import { APPLE_SHOW, daysAgo, item, page, sources, write } from '../page';
 
 describe('GET /api/page', () => {
     beforeEach(sources);
@@ -39,6 +39,19 @@ describe('GET /api/page', () => {
             icon: '/api/icon/paper.example',
             also: [],
         });
+    });
+
+    it('links a podcast episode only to Apple Podcasts, and holds one back until it is found there', async () => {
+        await item('aaaaaaaaa1', 3, 90);
+        await item('aaaaaaaaa2', 3, 80, { appleLink: null });
+        await item('aaaaaaaaa3', 3, 20);
+        await item('aaaaaaaaa4', 3, 20, { appleLink: null });
+        const { items, leftOut } = await page();
+
+        expect(items.map((shown) => shown.link)).toStrictEqual([`${APPLE_SHOW}?i=aaaaaaaaa1`]);
+        expect(leftOut.flatMap((group) => group.items.map((shown) => shown.link))).toStrictEqual([
+            `${APPLE_SHOW}?i=aaaaaaaaa3`,
+        ]);
     });
 
     it('lets an item fade off once it has waited long past its source cadence', async () => {

@@ -88,6 +88,16 @@ describe('a source row', () => {
             constraint: 'source_feed_collected_at_format',
         },
         {
+            name: 'an Apple Podcasts id on a source that is not a podcast',
+            row: { applePodcastsId: 394_775_318 },
+            constraint: 'source_apple_podcasts_id_check',
+        },
+        {
+            name: 'an Apple Podcasts id that is not a whole number',
+            row: { kind: 'listen', applePodcastsId: 'id394775318' },
+            constraint: 'source_apple_podcasts_id_check',
+        },
+        {
             name: 'a timestamp in another format',
             row: { createdAt: '2026-12-07' },
             constraint: 'source_created_at_format',

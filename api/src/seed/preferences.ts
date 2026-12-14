@@ -30,6 +30,8 @@ export const FEEDS_FILE = valibot.array(
         cadence: SOURCE_CADENCE,
         /** Why it is not collected. A feed with a reason is loaded inactive; take the key away to collect it. */
         inactive: valibot.optional(TEXT),
+        /** A podcast's id in Apple Podcasts, the number after `id` in its address there, so its episodes open in the app. */
+        apple: valibot.optional(valibot.pipe(valibot.number(), valibot.integer(), valibot.minValue(1))),
     }),
 );
 export type FeedsFile = valibot.InferOutput<typeof FEEDS_FILE>;
@@ -132,8 +134,9 @@ function sourceStatements(feeds: FeedsFile, preferences: PreferencesFile): strin
                     cadence: feed.cadence,
                     active: feed.inactive === undefined,
                     inactive_reason: feed.inactive ?? null,
+                    apple_podcasts_id: feed.apple ?? null,
                 },
-                `ON CONFLICT (feed_url) DO UPDATE SET name = excluded.name, kind = excluded.kind, cadence = excluded.cadence, active = excluded.active, inactive_reason = excluded.inactive_reason, updated_at = ${NOW_SQL.raw}`,
+                `ON CONFLICT (feed_url) DO UPDATE SET name = excluded.name, kind = excluded.kind, cadence = excluded.cadence, active = excluded.active, inactive_reason = excluded.inactive_reason, apple_podcasts_id = excluded.apple_podcasts_id, updated_at = ${NOW_SQL.raw}`,
             ),
         ),
         `UPDATE source SET active = 0, updated_at = ${NOW_SQL.raw} WHERE active = 1 AND feed_url NOT IN (${listed || 'NULL'})`,

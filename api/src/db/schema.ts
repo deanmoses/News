@@ -143,6 +143,11 @@ export const source = sqliteTable(
          * Null until it has. A run says it of each feed that fails, which tells a bad day from a feed that is gone.
          */
         feedCollectedAt: text('feed_collected_at'),
+        /**
+         * A podcast's id in Apple Podcasts, the number after `id` in its address there, from the feeds file. A run asks
+         * Apple for its latest episodes, so an episode on the page opens in the Podcasts app. Null for anything else.
+         */
+        applePodcastsId: integer('apple_podcasts_id'),
         ...timestamps,
     },
     (table) => [
@@ -163,6 +168,10 @@ export const source = sqliteTable(
         check('source_feed_collected_at_format', sql.raw(timestampOrNullSql('feed_collected_at'))),
         // The copy's validators and parser are stored in the same write that says the feed answered.
         check('source_feed_parser_needs_collected', sql.raw('feed_parser IS NULL OR feed_collected_at IS NOT NULL')),
+        check(
+            'source_apple_podcasts_id_check',
+            sql.raw(`apple_podcasts_id IS NULL OR (${wholeSql('apple_podcasts_id', 1)} AND kind = 'listen')`),
+        ),
         ...timestampChecks('source'),
     ],
 );
@@ -205,6 +214,12 @@ export const item = sqliteTable(
         imageUrl: text('image_url'),
         /** Whether the article page has been asked for an image, which happens at most once. */
         imageLookedUp: integer('image_looked_up', { mode: 'boolean' }).notNull().default(false),
+        /**
+         * The episode in Apple Podcasts, which the page links in place of `link` so that it opens in the Podcasts app.
+         * Null until Apple's directory lists it, and for anything not a podcast. Its rule, an `https://podcasts.apple.com/`
+         * address, is kept by api/src/pipeline/apple.ts, which alone writes it: `item` cannot be rebuilt to check it.
+         */
+        appleLink: text('apple_link'),
         ...timestamps,
     },
     (table) => [

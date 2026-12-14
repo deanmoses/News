@@ -8,6 +8,14 @@ import { ORIGIN, callAsReader } from './helpers';
 
 const ICON = 'data:image/png;base64,iVBORw0KGgo=';
 
+/** Where the podcast's episodes are in Apple Podcasts. */
+export const APPLE_SHOW = 'https://podcasts.apple.com/us/podcast/show/id1000000001';
+
+/** An item's page in Apple Podcasts, if it is the podcast's. */
+function podcastLink(sourceId: number, id: string): string | null {
+    return sourceId === 3 ? `${APPLE_SHOW}?i=${id}` : null;
+}
+
 /** Three sources, one per tab, and one version of the preferences for items to be scored against. */
 export async function sources(): Promise<void> {
     const database = orm(env.DB);
@@ -35,6 +43,8 @@ export async function item(
         reason?: string;
         duplicateOf?: string;
         link?: string;
+        /** A podcast's is its id's page in Apple Podcasts unless given; null for one Apple does not list. */
+        appleLink?: string | null;
         seenAt?: string;
     } = {},
 ): Promise<void> {
@@ -47,6 +57,7 @@ export async function item(
         link: fields.link ?? `https://${host}.example/${id}`,
         summary: fields.summary ?? `Summary of ${id}`,
         publishedOn: '2026-12-07',
+        appleLink: fields.appleLink === undefined ? podcastLink(sourceId, id) : fields.appleLink,
         ...(fields.seenAt === undefined ? {} : { createdAt: fields.seenAt, updatedAt: fields.seenAt }),
     });
     await database.insert(schema.score).values({
