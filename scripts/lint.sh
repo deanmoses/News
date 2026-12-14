@@ -202,6 +202,31 @@ else
     report 1 "${removals}Split the removal into a later release, or add a \`-- non-additive: <reason>\` line."
 fi
 
+# D1 always enforces foreign keys, and a migration is one transaction. Dropping a table that others point at deletes
+# their rows when they point `ON DELETE cascade`, and blanks the pointer on `set null`: silently, and for good. When they
+# only point, renaming a new table into the dropped one's place leaves them counted as pointing at nothing, and the
+# migration fails. drizzle-kit writes exactly that drop and rename to change a table's checks, so it is caught here.
+echo -n "Migrations: new ones rebuild no table that others point at... "
+printf -v tick '\x60'
+name="${tick}[a-z_]+${tick}"
+pointed_at=$(grep -ohE "REFERENCES $name" api/migrations/*.sql | cut -d"$tick" -f2 | sort -u)
+emptied=$(grep -ohiE "REFERENCES $name\([^)]*\) ON UPDATE [a-z ]+ ON DELETE (cascade|set null)" api/migrations/*.sql | cut -d"$tick" -f2 | sort -u)
+unsafe=""
+for migration in $(changed_migrations A); do
+    while read -r table; do
+        if grep -qx "$table" <<<"$emptied"; then
+            unsafe+="$migration drops $table, which deletes or blanks every row that points at it."$'\n'
+        elif grep -qx "$table" <<<"$pointed_at" && grep -qiE "RENAME TO $tick$table$tick" "$migration"; then
+            unsafe+="$migration renames a new table to $table, which D1 refuses while rows point at it."$'\n'
+        fi
+    done < <(grep -oiE "^DROP TABLE $name" "$migration" | cut -d"$tick" -f2)
+done
+if [ -z "$unsafe" ]; then
+    report 0
+else
+    report 1 "${unsafe}See \"Database\" in CLAUDE.md."
+fi
+
 # The migrations are what a database gets and schema.ts is what the code's types promise, so a schema change without
 # `npm run db:generate` compiles and passes tests against a database that lacks it. Generating into a copy of the
 # migrations shows whether anything is missing without writing to the working tree. drizzle-kit exits 0 even when it
