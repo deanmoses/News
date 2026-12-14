@@ -367,7 +367,35 @@ describe(runPipeline, () => {
         ]);
     });
 
-    it('leaves a batch the model did not finish for the next run', async () => {
+    it('asks each item alone when the model stops a batch, and leaves out only the one it stops at', async () => {
+        site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
+        const { create: scoring } = model({ 'A bridge': 90 });
+        const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async (body) => {
+            const said = body.messages[0]?.content;
+            return typeof said === 'string' && said.includes('headline: A canal')
+                ? { stop_reason: 'refusal', content: [], usage: { input_tokens: 100, output_tokens: 0 } }
+                : scoring(body);
+        });
+        const wary = { messages: { create } } as unknown as Pick<Anthropic, 'messages'>;
+
+        const outcome = await runPipeline(env, { now: NOW, client: wary });
+
+        expect(outcome).toMatchObject({ scored: 3, unscored: 0, stopped: ['refusal: left out "A canal"'] });
+        expect(create.mock.calls).toHaveLength(4);
+        const scores = await orm(env.DB)
+            .select({ title: schema.item.title, score: schema.score.score, category: schema.score.category })
+            .from(schema.score)
+            .innerJoin(schema.item, eq(schema.item.id, schema.score.itemId))
+            .orderBy(schema.item.title)
+            .all();
+        expect(scores).toStrictEqual([
+            { title: 'A bridge', score: 90, category: 'keep' },
+            { title: 'A canal', score: 0, category: 'Could not be scored' },
+            { title: 'A match', score: 0, category: 'Other' },
+        ]);
+    });
+
+    it('leaves everything for the next run when the model stops at every item', async () => {
         site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
         const create = vi.fn<() => Promise<unknown>>(async () => ({
             stop_reason: 'max_tokens',

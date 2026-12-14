@@ -4,12 +4,15 @@ import { type Orm, schema } from '../db';
 import { chunks, pooled } from './pool';
 import { readPreferences } from './preferences';
 import { scoringPrompt } from './prompt';
-import { BATCH_SIZE, SCORING_MODEL, type ScorableItem, scoreBatch } from './score';
+import { BATCH_SIZE, type BatchResult, type ItemScore, SCORING_MODEL, type ScorableItem, scoreBatch } from './score';
 
 /** Requests to the model in flight at once. */
 const CONCURRENCY = 4;
 /** Rows per insert. D1 takes at most 100 bound values in a statement. */
 const ROWS_PER_INSERT = 10;
+
+/** The reason an item is left out when the model would not score it even alone. */
+const UNSCORABLE = 'Could not be scored';
 
 /** What a run's scoring did. */
 export interface ScoringOutcome {
@@ -28,7 +31,7 @@ export interface ScoringOutcome {
 /**
  * Scores every item that has no score against the preferences as they are now, and stores the scores. An item with a
  * score is scored again only when its source is named, as after a change to the preferences that bears on it; otherwise
- * what the page shows holds still. A batch that fails leaves its items as they were for the next run.
+ * what the page shows holds still. A request that fails leaves its items as they were for the next run.
  *
  * @param today - The day of the run, as `2001-06-15`.
  * @param rescoreSources - The names of the sources whose items are all scored again.
@@ -73,17 +76,53 @@ export async function scoreItems(
     }
     const system = scoringPrompt(current.preferences, today);
 
+    const ask = async (batch: readonly ScorableItem[]): Promise<BatchResult> => {
+        const result = await scoreBatch(client, system, batch);
+        outcome.inputTokens += result.inputTokens;
+        outcome.cacheWriteTokens += result.cacheWriteTokens;
+        outcome.cacheReadTokens += result.cacheReadTokens;
+        outcome.outputTokens += result.outputTokens;
+        return result;
+    };
+
+    /**
+     * A batch's scores. When the model stops a whole request, which one item in it can bring about, each item is asked
+     * alone, so the rest are not held back with it. An item the model stops at even alone is left out for good, as an
+     * item in doubt is. If every item stops alone as well, the trouble is not an item's: nothing is scored, and the
+     * next run tries again.
+     */
+    const judge = async (batch: readonly ScorableItem[]): Promise<ItemScore[]> => {
+        const together = await ask(batch);
+        if (together.stopped === null) {
+            return together.scores;
+        }
+        const alone = batch.length > 1 ? await pooled(batch, CONCURRENCY, async (one) => ask([one])) : [];
+        if (alone.every((result) => result.stopped !== null)) {
+            outcome.stopped.push(together.stopped);
+            return [];
+        }
+        return alone.flatMap((result, index) => {
+            const stoppedAt = batch[index];
+            if (result.stopped === null || stoppedAt === undefined) {
+                return result.scores;
+            }
+            outcome.stopped.push(`${result.stopped}: left out "${stoppedAt.title}"`);
+            return [
+                {
+                    id: stoppedAt.id,
+                    score: 0,
+                    category: UNSCORABLE,
+                    topic: 'Other',
+                    reason: `The scoring model stopped at it: ${result.stopped}.`,
+                },
+            ];
+        });
+    };
+
     const scoreAndStore = async (batch: ScorableItem[]): Promise<void> => {
         try {
-            const result = await scoreBatch(client, system, batch);
-            outcome.inputTokens += result.inputTokens;
-            outcome.cacheWriteTokens += result.cacheWriteTokens;
-            outcome.cacheReadTokens += result.cacheReadTokens;
-            outcome.outputTokens += result.outputTokens;
-            if (result.stopped !== null) {
-                outcome.stopped.push(result.stopped);
-            }
-            for (const rows of chunks(result.scores, ROWS_PER_INSERT)) {
+            const scores = await judge(batch);
+            for (const rows of chunks(scores, ROWS_PER_INSERT)) {
                 const inserted = await database
                     .insert(score)
                     .values(
