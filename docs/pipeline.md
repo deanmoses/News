@@ -105,8 +105,18 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
   (`private/scores.py`), scored by Claude, not Moses, and older than several preference changes. Nothing
   reads it now.
 - The prototype's runs on Opus asked the API to retry a declined batch on a fallback model (the beta
-  `server-side-fallback-2026-07-01`), which Haiku does not offer. The pipeline leaves a declined batch
-  unscored for the next run.
+  `server-side-fallback-2026-07-01`), which Haiku does not offer. When the model stops a whole batch (it
+  declines, runs out of room, or answers in the wrong shape), the pipeline asks each of its items alone in the
+  same run. An item the model stops at even alone is stored as left out, under "Could not be scored". If every
+  item stops alone too, the trouble is not an item's and nothing is stored: the next run tries again. A request
+  that throws (the key, the credit, the API being down) is never split.
+- The prompt, about 4,000 tokens, is marked for the API to store: the first request of a run stores it and goes
+  alone, and the rest read it back at a tenth of the price. It stays stored five minutes from its last use.
+- Batches of 30 stay. On 210 items in December 2026, one item per request agreed with a batch run on the
+  show-or-hide decision for 84%, where two batch runs agreed with each other on 88%; its scores sat a little
+  further off (a mean gap of 9 points against 6) and it showed one politics item the batches hid. It cost twice
+  as much, 4 cents against 2. Close enough to be the fallback for a stopped batch, not better enough to replace
+  batches. `npm run score:compare --workspace api -- --singly` measures it again.
 
 ## Grouping
 

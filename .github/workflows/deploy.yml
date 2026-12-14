@@ -4,14 +4,16 @@ name: Deploy
 # main again when the pull request merges. Not gated on CI, which runs beside it: the one reader would rather see a
 # change at once and have a broken one fixed than wait. A run can also be started by hand, to deploy a branch again.
 #
-# A branch that does not hold everything on main is not deployed: it would put production back to before whatever main
-# has gained since, cron trigger and Workflow included, until the next deploy. Merge main into it and push.
+# Several sessions push branches at once, so what a run deploys is decided by scripts/deploy-gate.sh: a branch goes out
+# only if it holds main and whatever production runs, so no deploy undoes another's; otherwise production gets main if
+# it lacks it. A pull request closed without merging takes its deploy with it.
 on:
     push:
         branches: [main]
         paths-ignore: ['**/*.md']
     pull_request:
         branches: [main]
+        types: [opened, synchronize, reopened, closed]
         paths-ignore: ['**/*.md']
     workflow_dispatch:
 
@@ -24,17 +26,20 @@ env:
 jobs:
     production:
         # The repository is public. A pull request from a fork gets no secrets, so its deploy could only fail; it is
-        # skipped instead, as is Dependabot's, whose runs read only Dependabot's own secrets.
+        # skipped instead, as is Dependabot's, whose runs read only Dependabot's own secrets. A merged pull request is
+        # deployed by its push to main, so its closing does nothing.
         if: >-
             github.event_name != 'pull_request' ||
-            (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+            (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' &&
+            !github.event.pull_request.merged)
         runs-on: ubuntu-latest
         timeout-minutes: 15
         environment:
             name: production
             url: https://news.deanmoses.com
-        # One deploy at a time, in the order the pushes landed: each applies its migrations before its Worker goes out,
-        # so two interleaved could leave an older Worker over a newer schema.
+        # One deploy at a time: each applies its migrations before its Worker goes out, so two interleaved could leave
+        # an older Worker over a newer schema. A newer run that waits replaces an older one waiting; the gate makes that
+        # harmless, since it decides from main and production as they are when the run starts.
         concurrency:
             group: deploy-production
             cancel-in-progress: false
@@ -45,27 +50,35 @@ jobs:
                   # A pull request run would otherwise check out GitHub's merge of the branch into main, a commit no one
                   # can look up.
                   ref: ${{ github.event.pull_request.head.sha || github.sha }}
-                  # The whole history, which the next step needs to tell whether main is part of this commit.
+                  # The whole history, which the gate needs to compare commits.
                   fetch-depth: 0
-            # Asked here rather than when the run was queued, since main may have moved while it waited its turn. An
-            # older commit of main itself is skipped the same way: the newer one's run deploys.
-            - name: Check that the commit holds everything on main
-              id: current
-              run: |
-                  git fetch --quiet --no-tags origin main
-                  if git merge-base --is-ancestor FETCH_HEAD HEAD; then
-                      echo "deploy=true" >>"$GITHUB_OUTPUT"
-                  else
-                      echo "deploy=false" >>"$GITHUB_OUTPUT"
-                      echo "::warning::Not deployed: this commit is behind main. Merge main into the branch and push."
-                  fi
+            # The gate asks Wrangler what production runs.
             - uses: ./.github/actions/setup
-              if: steps.current.outputs.deploy == 'true'
-            # Builds the web app, applies new migrations to the deployed database, then deploys the Worker. The account
-            # is named in api/wrangler.jsonc, so the token is all Wrangler needs.
-            - name: Deploy
-              if: steps.current.outputs.deploy == 'true'
+            # Decided here rather than when the run was queued, since main and production may have moved while it
+            # waited its turn.
+            - name: Decide what to deploy
+              id: gate
               env:
                   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
                   WRANGLER_HIDE_BANNER: 'true'
-              run: npm run deploy --workspace api
+                  EVENT: ${{ github.event.action == 'closed' && 'closed' || 'push' }}
+                  SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+              run: scripts/deploy-gate.sh "$EVENT" "$SHA"
+            - name: Check out what the gate chose
+              id: switch
+              if: steps.gate.outputs.deploy == 'true' && steps.gate.outputs.sha != (github.event.pull_request.head.sha || github.sha)
+              env:
+                  TARGET: ${{ steps.gate.outputs.sha }}
+              run: git checkout --quiet "$TARGET"
+            - uses: ./.github/actions/setup
+              if: steps.switch.outcome == 'success'
+            # Builds the web app, applies new migrations to the deployed database, then deploys the Worker, tagged with
+            # its commit for the next run's gate. The account is named in api/wrangler.jsonc, so the token is all
+            # Wrangler needs.
+            - name: Deploy
+              if: steps.gate.outputs.deploy == 'true'
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  WRANGLER_HIDE_BANNER: 'true'
+                  TARGET: ${{ steps.gate.outputs.sha }}
+              run: npm run deploy --workspace api -- --tag "$TARGET" --message "$TARGET"

@@ -110,7 +110,10 @@ export const source = sqliteTable(
         name: text('name').notNull(),
         feedUrl: text('feed_url').notNull().unique(),
         kind: text('kind', { enum: SOURCE_KIND.options }).notNull(),
-        /** How often it publishes, which sets how long its items keep their full score on the page. */
+        /**
+         * How often it publishes, which sets how long its items keep their full score on the page. The default only
+         * filled the rows that existed when the column was added; the seed sets every source's.
+         */
         cadence: text('cadence', { enum: SOURCE_CADENCE.options }).notNull().default('weekly'),
         stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
         /** Why the stance, in the reader's words; part of the scoring prompt. Only a stance that is not `normal` has one. */
@@ -198,6 +201,8 @@ export const item = sqliteTable(
     },
     (table) => [
         index('item_source_id').on(table.sourceId),
+        // The page reads only items young enough to reach it.
+        index('item_created_at').on(table.createdAt),
         check('item_id_format', sql.raw(`length(id) = 10 AND id NOT GLOB '*[^0-9a-f]*'`)),
         check('item_title_check', sql.raw(filledSql('title'))),
         check('item_link_check', sql.raw(`link GLOB 'http://?*' OR link GLOB 'https://?*'`)),

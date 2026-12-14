@@ -14,17 +14,20 @@ import { readJson } from './d1.ts';
 // prototype's prompt run again, so how far it lands from the prototype's scores is how far one run lands from another.
 // The prototype's items and scores are private/prototype/items.json and auto_scores.json. Writes nothing. Needs ANTHROPIC_API_KEY, from the environment or .env at the repo's root.
 //
-// Usage, from api/: node scripts/compare-scores.ts [--items=<count>] [--list]
-//   --items  how many items to score; 210 unless given. Each 30 costs about a cent across both runs.
-//   --list   also print each item the two runs show or hide differently from the prototype.
+// Usage, from api/: node scripts/compare-scores.ts [--items=<count>] [--list] [--singly]
+//   --items   how many items to score; 210 unless given. Each 30 costs about a cent across both runs.
+//   --list    also print each item the two runs show or hide differently from the prototype.
+//   --singly  instead, measure scoring one item per request against scoring in batches: the prompt from the rows
+//             three times, twice in batches and once singly. The two batch runs show how far one run lands from
+//             another, which is what the single run's distance is to be read against.
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 /** The lowest score that is shown. */
 const KEEP = 50;
 /** The categories whose leaks matter most. */
 const POLITICS = new Set(['US politics or government', 'Upcoming election']);
-/** Dollars per million tokens on the scoring model, in and out. */
-const PRICE = { input: 0.1, output: 0.5 };
+/** Dollars per million tokens on the scoring model: input, the prompt when stored and when read back, and output. */
+const PRICE = { input: 0.1, cacheWrite: 0.125, cacheRead: 0.01, output: 0.5 };
 /** Requests in flight at once. */
 const CONCURRENCY = 4;
 
@@ -50,9 +53,14 @@ interface Judgment {
 
 const flags = process.argv.slice(2);
 const list = flags.includes('--list');
+const singly = flags.includes('--singly');
 const count = Number(flags.find((flag) => flag.startsWith('--items='))?.slice('--items='.length) ?? 210);
-if (!Number.isInteger(count) || count < 1 || flags.some((flag) => flag !== '--list' && !flag.startsWith('--items='))) {
-    throw new Error('Usage: node scripts/compare-scores.ts [--items=<count>] [--list]');
+if (
+    !Number.isInteger(count) ||
+    count < 1 ||
+    flags.some((flag) => !['--list', '--singly'].includes(flag) && !flag.startsWith('--items='))
+) {
+    throw new Error('Usage: node scripts/compare-scores.ts [--items=<count>] [--list] [--singly]');
 }
 
 try {
@@ -73,25 +81,49 @@ const titles = new Map(items.map((item) => [item.id, `${item.source}: ${item.tit
 
 const today = new Date().toISOString().slice(0, 10);
 const client = new Anthropic();
-let tokens = { input: 0, output: 0 };
+const NOTHING = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+let tokens = { ...NOTHING };
 
-/** Scores the sample with one prompt. */
-async function run(system: string): Promise<Map<string, Judgment>> {
+/** What the requests since the last call used and cost, in a line. Starts the count again. */
+function spent(): string {
+    const cost =
+        (tokens.input * PRICE.input +
+            tokens.cacheWrite * PRICE.cacheWrite +
+            tokens.cacheRead * PRICE.cacheRead +
+            tokens.output * PRICE.output) /
+        1_000_000;
+    const line =
+        `${String(tokens.input)} input, ${String(tokens.cacheWrite)} stored, ${String(tokens.cacheRead)} read back ` +
+        `and ${String(tokens.output)} output tokens, about ${cost.toFixed(3)} dollars`;
+    tokens = { ...NOTHING };
+    return line;
+}
+
+/** Scores the sample with one prompt, `size` items to a request. */
+async function run(system: string, size = BATCH_SIZE): Promise<Map<string, Judgment>> {
     const batches: ScorableItem[][] = [];
-    for (let start = 0; start < items.length; start += BATCH_SIZE) {
-        batches.push(items.slice(start, start + BATCH_SIZE));
+    for (let start = 0; start < items.length; start += size) {
+        batches.push(items.slice(start, start + size));
     }
     const scores: ItemScore[] = [];
-    for (let start = 0; start < batches.length; start += CONCURRENCY) {
+    // The first request alone, so that it has stored the prompt before the rest ask for it.
+    for (let start = 0; start < batches.length; start += start === 0 ? 1 : CONCURRENCY) {
         const results = await Promise.all(
-            batches.slice(start, start + CONCURRENCY).map(async (batch) => scoreBatch(client, system, batch)),
+            batches
+                .slice(start, start + (start === 0 ? 1 : CONCURRENCY))
+                .map(async (batch) => scoreBatch(client, system, batch)),
         );
         for (const result of results) {
             if (result.stopped !== null) {
-                console.log(`  a batch was left unscored: ${result.stopped}`);
+                console.log(`  a request was left unscored: ${result.stopped}`);
             }
             scores.push(...result.scores);
-            tokens = { input: tokens.input + result.inputTokens, output: tokens.output + result.outputTokens };
+            tokens = {
+                input: tokens.input + result.inputTokens,
+                cacheWrite: tokens.cacheWrite + result.cacheWriteTokens,
+                cacheRead: tokens.cacheRead + result.cacheReadTokens,
+                output: tokens.output + result.outputTokens,
+            };
         }
     }
     return new Map(scores.map((score) => [score.id, score]));
@@ -163,15 +195,30 @@ function report(name: string, scores: ReadonlyMap<string, Judgment>, reference: 
     }
 }
 
-console.log(`Scoring ${String(items.length)} items twice on ${SCORING_MODEL}`);
 const preferences = valibot.parse(PREFERENCES_FILE, readJson('private/preferences.json'));
-const document = readFileSync(path.join(ROOT, 'private/preferences.md'), 'utf8');
-const fromRows = await run(scoringPrompt(preferences, today));
-const fromDocument = await run(scoringPromptFor(document, today));
 const reference = new Map(Object.entries(prototype));
+if (singly) {
+    console.log(`Scoring ${String(items.length)} items three times on ${SCORING_MODEL}`);
+    const system = scoringPrompt(preferences, today);
+    const batched = await run(system);
+    console.log(`In batches of ${String(BATCH_SIZE)}: ${spent()}`);
+    const again = await run(system);
+    console.log(`In batches again: ${spent()}`);
+    const alone = await run(system, 1);
+    console.log(`One at a time: ${spent()}`);
 
-report('Prompt from the rows, against the prototype', fromRows, reference);
-report("The prototype's document again, against the prototype", fromDocument, reference);
-report("Prompt from the rows, against the prototype's document again", fromRows, fromDocument);
-const cost = (tokens.input * PRICE.input + tokens.output * PRICE.output) / 1_000_000;
-console.log(`\n${String(tokens.input)} input and ${String(tokens.output)} output tokens, about $${cost.toFixed(3)}`);
+    report('Batches again, against batches', again, batched);
+    report('One at a time, against batches', alone, batched);
+    report('Batches, against the prototype', batched, reference);
+    report('One at a time, against the prototype', alone, reference);
+} else {
+    console.log(`Scoring ${String(items.length)} items twice on ${SCORING_MODEL}`);
+    const document = readFileSync(path.join(ROOT, 'private/preferences.md'), 'utf8');
+    const fromRows = await run(scoringPrompt(preferences, today));
+    const fromDocument = await run(scoringPromptFor(document, today));
+
+    report('Prompt from the rows, against the prototype', fromRows, reference);
+    report("The prototype's document again, against the prototype", fromDocument, reference);
+    report("Prompt from the rows, against the prototype's document again", fromRows, fromDocument);
+    console.log(`\n${spent()}`);
+}

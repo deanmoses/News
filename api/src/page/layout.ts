@@ -1,7 +1,7 @@
 import type { PageItem, SourceCadence, SourceKind } from '@news/shared';
 
-// Ordering is separate from scoring: this decides which scored items can reach the page and in what order, and never
-// changes a score.
+// Ordering is separate from scoring: this decides which scored items can reach the page and in what order. It never
+// changes a stored score; it ranks by that score as faded by age.
 
 /** The lowest score that can ever reach the page. */
 export const KEEP = 50;
@@ -12,6 +12,15 @@ export const KEEP = 50;
 const FULL_DAYS: Record<SourceCadence, number> = { daily: 10, weekly: 21, monthly: 90 };
 const FADE_PER_DAY = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The highest score there is. */
+const TOP_SCORE = 100;
+/** An item first seen this many days ago or more has faded off the page, even a top-scored one from the slowest source. */
+const LONGEST_SHOWN_DAYS = Math.max(...Object.values(FULL_DAYS)) + Math.floor((TOP_SCORE - KEEP) / FADE_PER_DAY) + 1;
+
+/** When an item must have been first seen, as an ISO timestamp, to have any chance of reaching the page at `now`. */
+export function seenSince(now: Date): string {
+    return new Date(now.getTime() - LONGEST_SHOWN_DAYS * DAY_MS).toISOString();
+}
 // To keep a mix, an item loses points for each of the items just placed in its tab on its topic or from its source.
 const TOPIC_PENALTY = 5;
 const TOPIC_WINDOW = 6;

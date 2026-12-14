@@ -82,8 +82,12 @@ deploys the Worker, when a pull request's branch is pushed and again when it mer
 after it. A push that changes only markdown does not deploy. Never deploy by hand.
 
 - A branch's migration reaches the real database when the branch is pushed, before it merges.
-- A branch behind main is not deployed, since it would undo what main has gained: its run passes with a
-  warning. Merge main in and push.
+- Sessions work in parallel, so `scripts/deploy-gate.sh` decides what each run deploys. A branch goes out only
+  if it holds main and whatever production runs; otherwise production gets main if it lacks it. A branch
+  that is not deployed passes with a warning naming why: merge main in and push, after the other branch
+  merges if production runs one. Closing a pull request unmerged puts production back on main.
+- Each deploy tags its Worker version with its commit; the gate reads that tag. Production can briefly run
+  main without your branch when another session's change lands: merge main and push to bring yours back.
 - The workflow uses the repository secret `CLOUDFLARE_API_TOKEN`: an account token from the "Edit Cloudflare
   Workers" template plus D1 Edit. Making it is the one dashboard step.
 - Loading data and making invites run from Moses's Mac, under his `wrangler login`: `db:seed` and
@@ -91,6 +95,19 @@ after it. A push that changes only markdown does not deploy. Never deploy by han
 - `scripts/cloudflare-setup.sh` makes what a deploy does not (the database, the session secret,
   `api/.dev.vars`). It is idempotent; add steps there.
 - The zone does not redirect plain HTTP, so the Worker does. That is why every request goes through it.
+
+## Parallel sessions
+
+Several Claude sessions work at once, each in its own worktree under `.claude/worktrees/`.
+
+- Work in your worktree only; never switch branches, stash or commit in another checkout.
+- Keep pull requests small and merge them as soon as `merge-ok` passes: a branch open long blocks other
+  branches' deploys while it is live, and its migration numbers collide with theirs.
+- `scripts/clean-worktrees.sh` removes worktrees and local branches whose work has reached main, unless
+  locked, changed or in use. A hook runs it as every session starts. The desktop app archives a session, and
+  with it its worktree, when its pull request merges or closes.
+- After your pull request merges, a session the desktop app did not start leaves its worktree and runs
+  `scripts/clean-worktrees.sh` from the main checkout.
 
 ## Database
 
@@ -107,7 +124,7 @@ others point at, and lint refuses it:
   membership with it. Give a new column its rule in the code that writes it, and say so in its comment.
 - **`source`, `user` and `preferences_version`** can be, with the one hand edit a migration may have: put
   `PRAGMA defer_foreign_keys = on` first, and in place of the rename, copy the rows aside, drop the table,
-  create it under its own name and insert the rows back. The migration ending `_mysterious_loki.sql` is the
+  create it under its own name and insert the rows back. The migration ending `_panoramic_zeigeist.sql` is the
   pattern. Try it on a local database with rows in every table first.
 
 No personal row is in a migration. `api/scripts/seed.ts` loads `private/feeds.json` and
@@ -131,7 +148,8 @@ Passkeys and a signed, stateless session cookie, ported from the gallery's `api/
 
 The reader likes how it behaves; change it only when he asks.
 
-- `GET /api/page` answers every eligible item in order, all three tabs, plus what was left out. The browser
+- `GET /api/page` answers every eligible item in order, all three tabs, plus what was left out, reading
+  only items young enough to reach the page. The browser
   shows the top of each tab (`web/src/lib/page/sections.ts`) and brings the next in as items are cleared.
 - Ordering is `api/src/page/layout.ts`: items scoring 50 or more, with a penalty for repeating a topic or
   source, one item per story per tab. It is worked out before cleared items are dropped, so clearing never

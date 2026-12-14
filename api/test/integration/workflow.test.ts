@@ -47,6 +47,8 @@ describe('the daily run', () => {
             unscored: 0,
             stopped: [],
             inputTokens: 100,
+            cacheWriteTokens: 0,
+            cacheReadTokens: 0,
             outputTokens: 20,
             pagesAsked: 1,
             imagesFound: 0,
