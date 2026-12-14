@@ -84,6 +84,8 @@ deploys the Worker, when a pull request's branch is pushed and again when it mer
 after it. A push that changes only markdown or `prototype/` does not deploy. Never deploy by hand.
 
 - A branch's migration reaches the real database when the branch is pushed, before it merges.
+- A branch behind main is not deployed, since it would undo what main has gained: its run passes with a
+  warning. Merge main in and push.
 - The workflow uses the repository secret `CLOUDFLARE_API_TOKEN`: an account token from the "Edit Cloudflare
   Workers" template plus D1 Edit. Making it is the one dashboard step.
 - Loading data and making invites run from Moses's Mac, under his `wrangler login`: `db:seed` and
