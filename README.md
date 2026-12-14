@@ -32,6 +32,9 @@ npm run pipeline:local --workspace api            # fetch and score; a first run
 npm run invite --workspace api -- <name> --local  # prints a link that creates a passkey
 ```
 
+Once a deployment of your own has run, `npm run db:copy-production --workspace api` makes the local database a
+copy of its database instead, without the login tables: no files, and nothing to score.
+
 A git worktree has none of that. `scripts/worktree-setup.sh`, run in one, installs and copies `api/.dev.vars` and
 the local database from the main checkout.
 
