@@ -6,7 +6,9 @@ December 2026. What the prototype knew about grouping is under Grouping.
 A cron trigger starts a Workflow each day at 13:00 UTC: 6am in California in summer, 5am in winter. It runs
 these stages:
 
-1. **Fetch** every active source. Keep items from the last 60 days, at most 12 per source per run.
+1. **Fetch** every active source, sending back the `ETag` and `Last-Modified` of the copy last collected so
+   that a feed that has not changed is not sent again. Keep items from the last 60 days, at most 12 per
+   source per run.
 2. **Store** new items only. Items already seen keep their score and state.
 3. **Score** new items in batches of 30: a score, a category (keep, or a reason for leaving out), a topic and
    a one-line reason.
@@ -63,6 +65,9 @@ after a change: `npm run score:compare --workspace api`, which scores a sample o
 - A feed's address can start answering with a web page: the feed moved, or the site wants a browser. Anything
   whose root is not `rss`, `rdf:RDF` or `feed` is a failed feed, and so is one with items of which none has a
   title, a link and a date. A feed whose items are all older than 60 days is only quiet.
+- Most sites give a feed an `ETag` or `Last-Modified`, kept on the source once its items are stored. After a
+  change to the parsing that old copies should be read with, set `feed_etag` and `feed_last_modified` to
+  null.
 - Podcast feeds carry every episode ever made: the largest source is 5 MB. A feed over 20 MB is not read.
 
 ## Scoring

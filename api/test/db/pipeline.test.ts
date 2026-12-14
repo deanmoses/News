@@ -177,6 +177,7 @@ describe(runPipeline, () => {
 
         expect(summary).toStrictEqual({
             feeds: 2,
+            unchangedFeeds: 0,
             failedFeeds: [{ source: 'Paper', error: 'HTTP 404' }],
             newItems: 3,
             scored: 3,
@@ -236,6 +237,41 @@ describe(runPipeline, () => {
             'https://paper.example/science/feed',
         ]);
         await expect(read()).resolves.toStrictEqual(before);
+    });
+
+    it('does not read again a feed whose site says it has not changed, once its items are stored', async () => {
+        const feed = PAGES['https://paper.example/feed'];
+        const versions = ['"one"', '"one"', '"two"'];
+        const sent: (string | null)[] = [];
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+            const request = new Request(input, init);
+            if (request.url !== 'https://paper.example/feed') {
+                return new Response('', { status: 404 });
+            }
+            const known = request.headers.get('If-None-Match');
+            const etag = versions[sent.length] ?? '';
+            sent.push(known);
+            return known === etag
+                ? new Response(null, { status: 304 })
+                : new Response(feed.body, { headers: { 'Content-Type': feed.type, etag } });
+        });
+        const { client } = model({});
+
+        const runs = [
+            await runPipeline(env, { now: NOW, client }),
+            await runPipeline(env, { now: NOW, client }),
+            await runPipeline(env, { now: NOW, client }),
+        ];
+
+        expect(runs.map(({ unchangedFeeds, newItems }) => ({ unchangedFeeds, newItems }))).toStrictEqual([
+            { unchangedFeeds: 0, newItems: 3 },
+            { unchangedFeeds: 1, newItems: 0 },
+            { unchangedFeeds: 0, newItems: 0 },
+        ]);
+        expect(sent).toStrictEqual([null, '"one"', '"one"']);
+        await expect(
+            orm(env.DB).select({ etag: schema.source.feedEtag }).from(schema.source).orderBy(schema.source.id).all(),
+        ).resolves.toStrictEqual([{ etag: '"two"' }, { etag: null }, { etag: null }]);
     });
 
     it('asks a page and a site once, whatever they answer', async () => {

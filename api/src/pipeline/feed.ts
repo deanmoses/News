@@ -317,19 +317,40 @@ export async function itemId(link: string): Promise<string> {
     return hex.slice(0, 10);
 }
 
+/** What a site gives a copy of a feed to tell it from the next: its `ETag` and `Last-Modified` headers, as sent. */
+export interface Validators {
+    etag: string | null;
+    lastModified: string | null;
+}
+
 /**
  * Fetches a feed as text, in the encoding it declares. Throws when the site does not answer with the feed; a site that
  * refuses automated requests is left alone. Throws too for a feed larger than MAX_FEED_BYTES, so that one cannot take the
  * whole run's memory.
+ *
+ * @param known - The validators of the copy already collected. The site is asked only for a newer one.
+ * @returns The feed and its validators, or null when the site says the copy already collected is still the feed.
  */
-export async function fetchFeed(url: string, agent: string): Promise<string> {
-    const response = await fetch(url, {
-        headers: {
-            'User-Agent': agent,
-            accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8',
-        },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+export async function fetchFeed(
+    url: string,
+    agent: string,
+    known?: Validators,
+): Promise<{ xml: string; validators: Validators } | null> {
+    const headers = new Headers({
+        'User-Agent': agent,
+        accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8',
     });
+    if (typeof known?.etag === 'string') {
+        headers.set('If-None-Match', known.etag);
+    }
+    if (typeof known?.lastModified === 'string') {
+        headers.set('If-Modified-Since', known.lastModified);
+    }
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    if (response.status === 304) {
+        await response.body?.cancel();
+        return null;
+    }
     if (!response.ok) {
         await response.body?.cancel();
         throw new Error(`HTTP ${String(response.status)}`);
@@ -343,10 +364,11 @@ export async function fetchFeed(url: string, agent: string): Promise<string> {
             new TextDecoder('latin1').decode(bytes.subarray(0, 200)),
         )?.groups?.['name'] ??
         /charset=["']?(?<name>[\w\-]+)/iv.exec(response.headers.get('Content-Type') ?? '')?.groups?.['name'];
+    const validators = { etag: response.headers.get('ETag'), lastModified: response.headers.get('Last-Modified') };
     try {
-        return new TextDecoder(declared ?? 'utf8').decode(bytes);
+        return { xml: new TextDecoder(declared ?? 'utf8').decode(bytes), validators };
     } catch {
         // A name TextDecoder does not know.
-        return new TextDecoder().decode(bytes);
+        return { xml: new TextDecoder().decode(bytes), validators };
     }
 }

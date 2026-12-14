@@ -89,6 +89,13 @@ export const source = sqliteTable(
         stanceNote: text('stance_note'),
         /** An inactive source is no longer fetched; its items stay. */
         active: integer('active', { mode: 'boolean' }).notNull().default(true),
+        /**
+         * The `ETag` and `Last-Modified` the site gave the copy of the feed last collected. A run sends them back, so a
+         * feed that has not changed since is not sent again. Null until a run has stored the feed's items, and when
+         * the site gives none. Setting both to null makes the next run read the feed whatever the site says.
+         */
+        feedEtag: text('feed_etag'),
+        feedLastModified: text('feed_last_modified'),
         ...timestamps,
     },
     (table) => [
