@@ -8,6 +8,7 @@
     import { refreshAll } from '$app/navigation';
     import { errorText } from '#lib/http.ts';
     import Icon from '#lib/Icon.svelte';
+    import Logo from '#lib/Logo.svelte';
     import { count, markOf, went } from '#lib/runs.ts';
     import { dayAndTime, displayDate } from '#lib/dates.ts';
     import { startRun } from '#lib/page/api.ts';
@@ -48,7 +49,7 @@
 
 <main>
     <header>
-        <a href="/">← Back</a>
+        <Logo href="/" label="Back to the news" title="Back to the news" />
         <button disabled={isStarting || isRunning} onclick={() => void runNow()} type="button">Run now</button>
     </header>
 
@@ -124,10 +125,7 @@
         align-items: center;
         justify-content: space-between;
         margin-bottom: 28px;
-        color: var(--mut);
-        font: var(--fs-meta) / 1 var(--serif);
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
+        padding: 3px 2px;
     }
 
     button {
@@ -137,8 +135,7 @@
         background: var(--card);
         color: var(--fg);
         font: inherit;
-        letter-spacing: inherit;
-        text-transform: inherit;
+        font-size: var(--fs-small);
         cursor: pointer;
     }
 

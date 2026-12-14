@@ -8,6 +8,7 @@
     import type { RunHealth, SourceKind } from '@news/shared';
     import { longDay } from '#lib/dates.ts';
     import Icon from '#lib/Icon.svelte';
+    import Logo from '#lib/Logo.svelte';
 
     interface Props {
         /** The tab showing. */
@@ -28,16 +29,15 @@
 </script>
 
 <header>
-    <a
-        aria-label={isUnwell ? 'Something went wrong with the latest run. See the runs.' : 'See the runs'}
+    <Logo
         href="/status"
+        label={isUnwell ? 'Something went wrong with the latest run. See the runs.' : 'See the runs'}
         title={run === null ? 'No run yet' : `Latest run: ${longDay(new Date(run.at))}`}
     >
-        <img class="logo" alt="" src="/favicon.svg" />
         {#if isUnwell}
             <span class={['warning', run?.health]}><Icon name="warning" size={16} /></span>
         {/if}
-    </a>
+    </Logo>
     <div class="right">
         <div class="tabs" role="tablist">
             {#each TABS as choice (choice.tab)}
@@ -82,21 +82,6 @@
         margin-bottom: 28px;
         padding: 3px 2px;
         color: var(--mut);
-    }
-
-    .logo {
-        display: block;
-        width: 40px;
-        height: 40px;
-    }
-
-    /* Large enough to hit with a thumb, which the M alone is not. */
-    a {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        min-width: 44px;
-        min-height: 44px;
     }
 
     /* The status page's two colours: amber for a run with some part missing, red for one that did not finish. */
