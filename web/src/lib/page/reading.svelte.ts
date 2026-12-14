@@ -1,6 +1,6 @@
 import type { ClosedItem, ItemState, LeftOut, Page, PageItem } from '@news/shared';
 import { SvelteSet } from 'svelte/reactivity';
-import { errorText } from '#lib/auth/api.ts';
+import { errorText } from '#lib/http.ts';
 import { loadPage, markItems, unmarkItems } from './api.ts';
 import { type Closable, justClosed } from './closed.ts';
 import { type Section, sections } from './sections.ts';

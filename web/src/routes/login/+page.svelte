@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
     import AuthPage from '#lib/auth/AuthPage.svelte';
-    import { errorText } from '#lib/auth/api.ts';
+    import { errorText } from '#lib/http.ts';
     import { currentReader, logIn, logOut } from '#lib/auth/passkeys.ts';
 
     const reader = currentReader();

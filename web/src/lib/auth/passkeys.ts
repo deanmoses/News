@@ -9,15 +9,14 @@ import type {
 } from '@simplewebauthn/browser';
 import { API, AUTH_STATUS, INVITE_STATUS } from '@news/shared';
 import * as valibot from 'valibot';
-import { okJson, post, serverMessage } from './api.ts';
+import { getJson, okJson, post, serverMessage } from '#lib/http.ts';
 
 /** What an invite link can do, asked before offering to create a passkey with it. */
 export type InviteCheck = { live: true; username: string } | { live: false; message: string };
 
 /** The logged-in reader's name, or null for anyone else. */
 export async function currentReader(): Promise<string | null> {
-    const response = await fetch(API.authStatus, { headers: { accept: 'application/json' } });
-    return valibot.parse(AUTH_STATUS, await okJson(response)).reader;
+    return (await getJson(API.authStatus, AUTH_STATUS))?.reader ?? null;
 }
 
 export async function checkInvite(token: string): Promise<InviteCheck> {

@@ -8,7 +8,7 @@
 <script lang="ts">
     import type { ClosedItem, Found, FoundItem, ItemState } from '@news/shared';
     import { goto } from '$app/navigation';
-    import { errorText } from '#lib/auth/api.ts';
+    import { errorText } from '#lib/http.ts';
     import Line from '#lib/page/Line.svelte';
     import { findItems } from '#lib/page/api.ts';
     import type { Closable } from '#lib/page/closed.ts';
