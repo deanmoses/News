@@ -26,12 +26,17 @@ export const PAGE_ITEM = valibot.object({
 });
 export type PageItem = valibot.InferOutput<typeof PAGE_ITEM>;
 
-/** What was scored too low to show and the reader has not closed, under one reason for leaving it out. */
+/**
+ * What is not on the page and the reader has not closed, under one reason: scored too low to show, each under the reason
+ * the scorer gave, or "Aged out" for what was on the page until its score faded.
+ */
 const LEFT_OUT = valibot.object({
     reason: valibot.string(),
     items: valibot.array(
         valibot.object({
             id: valibot.string(),
+            /** What closing it closes: itself, and for one that aged out, the versions of its story that did too. */
+            ids: valibot.array(valibot.string()),
             link: valibot.string(),
             title: valibot.string(),
             source: valibot.string(),
@@ -72,7 +77,7 @@ export type UnmarkBody = valibot.InferOutput<typeof UNMARK_BODY>;
 /** One item the reader closed, or one story of them: the version they are likeliest to have seen. */
 export const CLOSED_ITEM = valibot.object({
     id: valibot.string(),
-    /** Every closed item of its story, itself included: what putting it back puts back. */
+    /** Every closed item of its story, itself included: what restoring it restores. */
     ids: valibot.array(valibot.string()),
     link: valibot.string(),
     title: valibot.string(),
@@ -86,38 +91,35 @@ export const CLOSED_ITEM = valibot.object({
 export type ClosedItem = valibot.InferOutput<typeof CLOSED_ITEM>;
 
 /**
- * What `GET /api/closed` answers: what the reader closed, latest first. `next` is what to ask for `before` to get the
+ * What `GET /api/closed` answers: what the reader read, or what they would not, latest first. `next` is what to ask for `before` to get the
  * ones closed earlier; null when there are none.
  */
 export const CLOSED = valibot.object({ items: valibot.array(CLOSED_ITEM), next: valibot.nullable(valibot.string()) });
 export type Closed = valibot.InferOutput<typeof CLOSED>;
 
-/** Where an item would be if the reader had not closed it: on the page, left out for scoring too low, or faded off. */
-export const STANDING = valibot.picklist(['page', 'leftOut', 'faded']);
-export type Standing = valibot.InferOutput<typeof STANDING>;
-
-/** One item a search found. */
+/** One item a search found that is on the page. */
 export const FOUND_ITEM = valibot.object({
     id: valibot.string(),
-    /** Every item of its story, itself included: what closing it closes and putting it back puts back. */
+    /** Every item of its story, itself included: what closing it closes. */
     ids: valibot.array(valibot.string()),
     link: valibot.string(),
     title: valibot.string(),
     source: valibot.string(),
     /** A calendar day, as `2026-12-07`. */
     publishedOn: valibot.string(),
-    /** What the reader did with it; null when it is still open. */
-    state: valibot.nullable(ITEM_STATE),
-    standing: STANDING,
-    /** For an item left out, the reason; otherwise empty. */
-    reason: valibot.string(),
 });
 export type FoundItem = valibot.InferOutput<typeof FOUND_ITEM>;
 
 /**
- * What `GET /api/search` answers: the best hundred matches, in the page's spirit: what is on the page first, then what
- * the reader read, then what they would not, then what never reached the page or has left it, each by score. `more`
- * says whether there were more than it answers.
+ * What `GET /api/search` answers, in the page's sections and each in the page's order: what is on the page, best first;
+ * what was left out, by reason; what the reader read and what they would not, each latest first. A section holds at
+ * most a hundred, and `more` says whether any had more.
  */
-export const FOUND = valibot.object({ items: valibot.array(FOUND_ITEM), more: valibot.boolean() });
+export const FOUND = valibot.object({
+    items: valibot.array(FOUND_ITEM),
+    leftOut: valibot.array(LEFT_OUT),
+    read: valibot.array(CLOSED_ITEM),
+    skipped: valibot.array(CLOSED_ITEM),
+    more: valibot.boolean(),
+});
 export type Found = valibot.InferOutput<typeof FOUND>;

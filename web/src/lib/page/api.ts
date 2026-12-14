@@ -18,17 +18,15 @@ export async function loadPage(): Promise<Page | null> {
 }
 
 /**
- * What the reader has closed, latest first: the hundred before `before`, or the latest hundred when it is null. Null
- * when nobody is logged in.
+ * What the reader read, or would not, as `state` says, latest first: the hundred before `before`, or the latest hundred
+ * when it is null. Null when nobody is logged in.
  */
-export async function loadClosed(before: string | null): Promise<Closed | null> {
-    return getJson(
-        before === null ? API.closed : `${API.closed}?${new URLSearchParams({ before }).toString()}`,
-        CLOSED,
-    );
+export async function loadClosed(state: ItemState, before: string | null): Promise<Closed | null> {
+    const query = new URLSearchParams(before === null ? { state } : { state, before });
+    return getJson(`${API.closed}?${query.toString()}`, CLOSED);
 }
 
-/** Every item that holds each word of `query`, the best hundred, or null when nobody is logged in. */
+/** Every item that holds each word of `query`, in the page's sections, or null when nobody is logged in. */
 export async function findItems(query: string): Promise<Found | null> {
     return getJson(`${API.search}?${new URLSearchParams({ q: query }).toString()}`, FOUND);
 }

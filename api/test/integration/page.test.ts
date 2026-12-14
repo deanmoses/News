@@ -196,7 +196,52 @@ describe('GET /api/page', () => {
         ]);
     });
 
-    it('lists no left-out item the reader has closed, until it is put back', async () => {
+    it('lists what aged out under lower ranked, best scored first by the score it was given, with no reason', async () => {
+        const daysAgo = (days: number): string => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+        await item('aaaaaaaaa1', 1, 70, { seenAt: daysAgo(60) });
+        await item('aaaaaaaaa2', 1, 90, { seenAt: daysAgo(100) });
+        await item('aaaaaaaaa3', 1, 90, { seenAt: daysAgo(5) });
+        await item('aaaaaaaaa4', 1, 45, { category: 'Lower ranked' });
+        await item('aaaaaaaaa5', 1, 30, { category: 'Opinion or column' });
+        await item('aaaaaaaaa6', 1, 80, { seenAt: daysAgo(60) });
+        await write('PUT', { ids: ['aaaaaaaaa6'], state: 'skipped' });
+        const { items, leftOut } = await page();
+
+        expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa3']);
+        expect(leftOut.map((group) => group.reason)).toStrictEqual(['Lower ranked', 'Aged out', 'Opinion or column']);
+        expect(leftOut[1]?.items).toStrictEqual([
+            expect.objectContaining({ id: 'aaaaaaaaa2', ids: ['aaaaaaaaa2'], why: '', duplicateOf: null }),
+            expect.objectContaining({ id: 'aaaaaaaaa1', ids: ['aaaaaaaaa1'], why: '', duplicateOf: null }),
+        ]);
+    });
+
+    it('lists a story that aged out once, and not while a version of it is on the page or closed', async () => {
+        const daysAgo = (days: number): string => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+        await item('aaaaaaaaa1', 1, 70, { seenAt: daysAgo(60) });
+        await item('aaaaaaaaa2', 2, 90, { seenAt: daysAgo(60) });
+        await item('aaaaaaaaa3', 1, 80, { seenAt: daysAgo(60) });
+        await item('aaaaaaaaa4', 2, 80, { seenAt: daysAgo(5) });
+        await item('aaaaaaaaa5', 1, 80, { seenAt: daysAgo(60) });
+        await item('aaaaaaaaa6', 2, 80, { seenAt: daysAgo(60) });
+        const database = orm(env.DB);
+        await database.insert(schema.story).values([1, 2, 3].map((id) => ({ id, label: `Story ${String(id)}` })));
+        await database.insert(schema.storyItem).values([
+            { itemId: 'aaaaaaaaa1', storyId: 1 },
+            { itemId: 'aaaaaaaaa2', storyId: 1 },
+            { itemId: 'aaaaaaaaa3', storyId: 2 },
+            { itemId: 'aaaaaaaaa4', storyId: 2 },
+            { itemId: 'aaaaaaaaa5', storyId: 3 },
+            { itemId: 'aaaaaaaaa6', storyId: 3 },
+        ]);
+        await write('PUT', { ids: ['aaaaaaaaa6'], state: 'read' });
+        const { leftOut } = await page();
+
+        expect(
+            leftOut.map(({ reason, items: left }) => [reason, left.map(({ id, ids }) => ({ id, ids }))]),
+        ).toStrictEqual([['Aged out', [{ id: 'aaaaaaaaa2', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] }]]]);
+    });
+
+    it('lists no left-out item the reader has closed, until it is restored', async () => {
         await item('aaaaaaaaa1', 1, 10);
         await item('aaaaaaaaa2', 1, 30);
         await write('PUT', { ids: ['aaaaaaaaa1'], state: 'read' });
@@ -247,7 +292,7 @@ describe('PUT and DELETE /api/item-state', () => {
         expect(after.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2']);
     });
 
-    it('puts an item back when the mark is undone', async () => {
+    it('restores an item when the mark is undone', async () => {
         await write('PUT', { ids: ['aaaaaaaaa1', 'aaaaaaaaa2'], state: 'skipped' });
         const response = await write('DELETE', { ids: ['aaaaaaaaa1'] });
         const { items } = await page();
@@ -301,8 +346,9 @@ async function close(id: string, second: number, state: ItemState = 'read'): Pro
     await orm(env.DB).insert(schema.itemState).values({ itemId: id, state, createdAt: at, updatedAt: at });
 }
 
-async function closed(before?: string): Promise<Closed> {
-    const response = await callAsReader(before === undefined ? '/api/closed' : `/api/closed?before=${before}`);
+async function closed(state: ItemState = 'read', before?: string): Promise<Closed> {
+    const query = new URLSearchParams(before === undefined ? { state } : { state, before });
+    const response = await callAsReader(`/api/closed?${query.toString()}`);
     return valibot.parse(CLOSED, await response.json());
 }
 
@@ -315,14 +361,21 @@ describe('GET /api/closed', () => {
         expect(response.status).toBe(401);
     });
 
-    it('answers what was closed, read or not, the latest first, and nothing still open', async () => {
+    it('answers what was read apart from what was not, each the latest first, and nothing still open', async () => {
         await item('aaaaaaaaa1', 1, 90);
         await item('aaaaaaaaa2', 2, 80);
         await item('aaaaaaaaa3', 3, 70);
+        await item('aaaaaaaaa4', 1, 60);
         await close('aaaaaaaaa1', 1);
         await close('aaaaaaaaa2', 2, 'skipped');
-        const { items, next } = await closed();
+        await close('aaaaaaaaa4', 3);
+        const read = await closed('read');
+        const { items, next } = await closed('skipped');
 
+        expect(read.items.map(({ id, state }) => [id, state])).toStrictEqual([
+            ['aaaaaaaaa4', 'read'],
+            ['aaaaaaaaa1', 'read'],
+        ]);
         expect(items).toStrictEqual([
             {
                 id: 'aaaaaaaaa2',
@@ -334,7 +387,6 @@ describe('GET /api/closed', () => {
                 state: 'skipped',
                 closedAt: '2026-12-10T08:00:02.000Z',
             },
-            expect.objectContaining({ id: 'aaaaaaaaa1', state: 'read' }),
         ]);
         expect(next).toBeNull();
     });
@@ -347,7 +399,7 @@ describe('GET /api/closed', () => {
         expect(items.map(({ id }) => id)).toStrictEqual(['aaaaaaaaa1']);
     });
 
-    it('answers a story once, as its best scored version, with every version to put back', async () => {
+    it('answers a story once, as its best scored version, with every version to restore', async () => {
         await item('aaaaaaaaa1', 1, 70);
         await item('aaaaaaaaa2', 2, 90);
         await item('aaaaaaaaa3', 1, 60);
@@ -378,7 +430,7 @@ describe('GET /api/closed', () => {
             await close(id, Math.floor(index / 2));
         }
         const first = await closed();
-        const second = await closed(first.next ?? '');
+        const second = await closed('read', first.next ?? '');
 
         expect(first.items).toHaveLength(100);
         expect(first.items[0]?.id).toBe('aaaaaaa101');
@@ -387,7 +439,13 @@ describe('GET /api/closed', () => {
     });
 
     it('refuses a place in the list that is not one', async () => {
-        const response = await callAsReader('/api/closed?before=yesterday');
+        const response = await callAsReader('/api/closed?state=read&before=yesterday');
+
+        expect(response.status).toBe(400);
+    });
+
+    it.each(['', '?state=closed'])('refuses %j, which names neither list', async (query) => {
+        const response = await callAsReader(`/api/closed${query}`);
 
         expect(response.status).toBe(400);
     });
@@ -421,27 +479,43 @@ describe('GET /api/search', () => {
         expect(channel.items.map(({ id }) => id)).toStrictEqual(['aaaaaaaaa3']);
     });
 
-    it('answers what is on the page, then read, then not read, then what is not on the page, each by score', async () => {
+    it("answers in the page's sections: on the page by score, left out by reason, and what was closed latest first", async () => {
         await item('aaaaaaaaa1', 1, 60, { title: 'Canal open, lower' });
         await item('aaaaaaaaa2', 1, 95, { title: 'Canal skipped' });
         await item('aaaaaaaaa3', 1, 55, { title: 'Canal read' });
         await item('aaaaaaaaa4', 1, 70, { title: 'Canal open, higher' });
-        await item('aaaaaaaaa5', 1, 30, { title: 'Canal left out', category: 'Opinion or column' });
-        await item('aaaaaaaaa6', 1, 99, { title: 'Canal faded', seenAt: '2020-01-01T00:00:00.000Z' });
+        await item('aaaaaaaaa5', 1, 30, {
+            title: 'Canal left out',
+            category: 'Opinion or column',
+            reason: 'A column.',
+        });
+        await item('aaaaaaaaa6', 1, 99, { title: 'Canal aged out', seenAt: '2020-01-01T00:00:00.000Z' });
         await item('aaaaaaaaa7', 1, 20, { title: 'Canal left out and read' });
-        await write('PUT', { ids: ['aaaaaaaaa2'], state: 'skipped' });
-        await write('PUT', { ids: ['aaaaaaaaa3', 'aaaaaaaaa7'], state: 'read' });
-        const { items } = await find('canal');
+        await item('aaaaaaaaa8', 1, 40, { title: 'Canal again', category: 'Duplicate', duplicateOf: 'aaaaaaaaa4' });
+        await item('aaaaaaaaa9', 1, 45, { title: 'Canal lower ranked', category: 'Lower ranked', reason: '' });
+        await close('aaaaaaaaa3', 1);
+        await close('aaaaaaaaa2', 2, 'skipped');
+        await close('aaaaaaaaa7', 3);
+        const { items, leftOut, read, skipped, more } = await find('canal');
 
-        expect(items.map(({ id, state, standing, reason }) => [id, state, standing, reason])).toStrictEqual([
-            ['aaaaaaaaa4', null, 'page', ''],
-            ['aaaaaaaaa1', null, 'page', ''],
-            ['aaaaaaaaa3', 'read', 'page', ''],
-            ['aaaaaaaaa7', 'read', 'leftOut', 'Other'],
-            ['aaaaaaaaa2', 'skipped', 'page', ''],
-            ['aaaaaaaaa6', null, 'faded', ''],
-            ['aaaaaaaaa5', null, 'leftOut', 'Opinion or column'],
+        expect(items.map(({ id }) => id)).toStrictEqual(['aaaaaaaaa4', 'aaaaaaaaa1']);
+        expect(leftOut.map(({ reason, items: left }) => [reason, left.map(({ id, why }) => [id, why])])).toStrictEqual([
+            ['Lower ranked', [['aaaaaaaaa9', '']]],
+            ['Aged out', [['aaaaaaaaa6', '']]],
+            ['Duplicate', [['aaaaaaaaa8', 'Reason for aaaaaaaaa8']]],
+            ['Opinion or column', [['aaaaaaaaa5', 'A column.']]],
         ]);
+        expect(leftOut[2]?.items[0]?.duplicateOf).toStrictEqual({
+            link: 'https://paper.example/aaaaaaaaa4',
+            title: 'Canal open, higher',
+            source: 'Paper',
+        });
+        expect(read.map(({ id, closedAt }) => [id, closedAt])).toStrictEqual([
+            ['aaaaaaaaa7', '2026-12-10T08:00:03.000Z'],
+            ['aaaaaaaaa3', '2026-12-10T08:00:01.000Z'],
+        ]);
+        expect(skipped.map(({ id, state }) => [id, state])).toStrictEqual([['aaaaaaaaa2', 'skipped']]);
+        expect(more).toBe(false);
     });
 
     it("names every version of a found item's story", async () => {
@@ -457,6 +531,24 @@ describe('GET /api/search', () => {
 
         expect(items.map(({ id, ids }) => ({ id, ids }))).toStrictEqual([
             { id: 'aaaaaaaaa1', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] },
+        ]);
+    });
+
+    it('answers a closed story once, as its best scored version that matched', async () => {
+        await item('aaaaaaaaa1', 1, 70, { title: 'Lighthouse, briefly' });
+        await item('aaaaaaaaa2', 2, 90, { title: 'Lighthouse, at length' });
+        const database = orm(env.DB);
+        await database.insert(schema.story).values({ id: 1, label: 'A story' });
+        await database.insert(schema.storyItem).values([
+            { itemId: 'aaaaaaaaa1', storyId: 1 },
+            { itemId: 'aaaaaaaaa2', storyId: 1 },
+        ]);
+        await close('aaaaaaaaa1', 1);
+        await close('aaaaaaaaa2', 1);
+        const { read } = await find('lighthouse');
+
+        expect(read.map(({ id, ids }) => ({ id, ids }))).toStrictEqual([
+            { id: 'aaaaaaaaa2', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] },
         ]);
     });
 

@@ -1,8 +1,9 @@
-import { API, type ItemState, type LeftOut, type Page } from '@news/shared';
+import { API, type ItemState, type LeftOut, type Page, type SourceCadence } from '@news/shared';
 import { eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
-import { KEEP, type Scored, layOut, seenSince } from './layout';
+import { KEEP, type Scored, faded, layOut, seenSince } from './layout';
+import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
 
 /** What some feeds end a summary with: "The post … appeared first on …", at most this long. */
 const POST_FOOTER = 'The post ';
@@ -15,9 +16,10 @@ function withoutPostFooter(summary: string): string {
 }
 
 /**
- * The page: every item still to show, in the page's order, and what was left out and not closed since. The order is worked out over
- * everything eligible and what the reader has cleared is dropped afterwards, so clearing an item never reshuffles the
- * ones that remain. Only items young enough to reach the page are read, so the left-out list covers the same days.
+ * The page: every item still to show, in the page's order, and what was left out or has aged out and was not closed
+ * since. The order is worked out over everything eligible and what the reader has cleared is dropped afterwards, so
+ * clearing an item never reshuffles the ones that remain. Only items young enough to reach the page are read, so the
+ * left-out list covers the same days.
  */
 export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
     const { item, itemState, score, siteIcon, source, storyItem } = schema;
@@ -64,66 +66,96 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
         };
     });
     const items = layOut(scored, now).filter((placed) => placed.ids.every((id) => !gone.has(id)));
-    return { items, leftOut: leftOut(rows, gone) };
+    return { items, leftOut: leftOut(rows, gone, now) };
+}
+
+/** A scored item as the lists of what is not on the page need it. */
+interface Candidate {
+    id: string;
+    link: string;
+    title: string;
+    source: string;
+    publishedOn: string;
+    score: number;
+    category: string;
+    why: string;
+    duplicateOf: string | null;
+    cadence: SourceCadence;
+    seenAt: string;
+    storyId: number | null;
+}
+
+/** Best scored first, and the same way round each time between equals. */
+function byScore(first: Candidate, second: Candidate): number {
+    return second.score - first.score || first.link.localeCompare(second.link);
 }
 
 /**
- * What scored too low to show and the reader has not closed, grouped by the reason it was left out: "Lower ranked"
- * first, "Other" last, and the commonest reason first between them. A duplicate links to the item that covers its story better, when that item is still among those read,
- * closed or not.
+ * What is not on the page and the reader has not closed, grouped by reason, each best scored first: what scored too low
+ * to show, under the reason the scorer gave, and what aged out. A duplicate links to the item that covers its story
+ * better, when that item is still among those read, closed or not.
  */
-function leftOut(
-    rows: readonly {
-        id: string;
-        link: string;
-        title: string;
-        source: string;
-        publishedOn: string;
-        score: number;
-        category: string;
-        why: string;
-        duplicateOf: string | null;
-    }[],
-    gone: ReadonlySet<string>,
-): LeftOut[] {
+function leftOut(rows: readonly Candidate[], gone: ReadonlySet<string>, now: Date): LeftOut[] {
     const byId = new Map(rows.map((row) => [row.id, row]));
     const low = rows
         .filter((row) => row.score < KEEP && !gone.has(row.id))
-        .toSorted((first, second) => second.score - first.score || first.link.localeCompare(second.link));
-    return [...Map.groupBy(low, (row) => row.category)]
-        .map(([reason, group]) => ({
-            reason,
-            items: group.map(({ id, link, title, source, publishedOn, why, duplicateOf }) => {
-                const other = duplicateOf === null ? undefined : byId.get(duplicateOf);
-                return {
+        .toSorted(byScore)
+        .map(({ id, link, title, source, publishedOn, category, why, duplicateOf }): LeftOutItem => {
+            const other = duplicateOf === null ? undefined : byId.get(duplicateOf);
+            return {
+                reason: category,
+                id,
+                ids: [id],
+                link,
+                title,
+                source,
+                publishedOn,
+                why,
+                duplicateOf:
+                    other === undefined ? null : { link: other.link, title: other.title, source: other.source },
+            };
+        });
+    return byReason([...low, ...agedOut(rows, gone, now)]);
+}
+
+/**
+ * What was good enough for the page, has faded off it and was never closed, best scored first by the score it was
+ * given. A story is one row, its best scored version, and is here only once every version that could show has aged
+ * out: one with a version still on the page, or closed, is not.
+ */
+function agedOut(rows: readonly Candidate[], gone: ReadonlySet<string>, now: Date): LeftOutItem[] {
+    const isAged = (row: Candidate): boolean => row.score >= KEEP && faded(row, now) < KEEP && !gone.has(row.id);
+    const stories = Map.groupBy(
+        rows.filter((row) => row.storyId !== null && row.score >= KEEP),
+        (row) => row.storyId,
+    );
+    const led = new Set<number>();
+    return rows
+        .filter(isAged)
+        .toSorted(byScore)
+        .flatMap((row): LeftOutItem[] => {
+            const versions = (row.storyId === null ? undefined : stories.get(row.storyId)) ?? [row];
+            if (!versions.every(isAged) || (row.storyId !== null && led.has(row.storyId))) {
+                return [];
+            }
+            if (row.storyId !== null) {
+                led.add(row.storyId);
+            }
+            const { id, link, title, source, publishedOn } = row;
+            return [
+                {
+                    reason: AGED_OUT,
                     id,
+                    ids: versions.map((version) => version.id).toSorted(),
                     link,
                     title,
                     source,
                     publishedOn,
-                    // The prompt once asked for the category again here, which says nothing more.
-                    why: why === reason ? '' : why,
-                    duplicateOf:
-                        other === undefined ? null : { link: other.link, title: other.title, source: other.source },
-                };
-            }),
-        }))
-        .toSorted(
-            (first, second) =>
-                placeOf(first.reason) - placeOf(second.reason) ||
-                second.items.length - first.items.length ||
-                first.reason.localeCompare(second.reason),
-        );
-}
-
-/** Where a left-out reason goes when it does not go among the rest: "Lower ranked" first, "Other" last. */
-const PLACES = new Map([
-    ['Lower ranked', -1],
-    ['Other', 1],
-]);
-
-function placeOf(reason: string): number {
-    return PLACES.get(reason) ?? 0;
+                    why: '',
+                    duplicateOf: null,
+                },
+            ];
+        });
 }
 
 /** Records that the reader has read these items, or won't, replacing what was recorded before. Unknown ids are ignored. */

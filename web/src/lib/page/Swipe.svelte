@@ -14,8 +14,8 @@
     interface Props {
         /** Where a click on the item goes; null for an item only its own links open. */
         link: string | null;
-        /** What a swipe does: `clear` marks the item read or not, by its direction; `back` puts it back either way. */
-        does: 'clear' | 'back';
+        /** What a swipe does: `clear` marks the item read or not, by its direction; `restore` restores it either way. */
+        does: 'clear' | 'restore';
         /** The item's shape, which sizes and places the buttons. */
         shape: 'card' | 'row' | 'line';
         /**
@@ -27,8 +27,8 @@
 
     const LABELS = {
         clear: { read: "✓  I've read it", skipped: "✕  I won't read it" },
-        // A swipe either way means the same when it puts an item back.
-        back: { read: '↩  Put back', skipped: '↩  Put back' },
+        // A swipe either way means the same when it restores an item.
+        restore: { read: '↩  Restore', skipped: '↩  Restore' },
     } as const;
 
     let { link, does, shape, onswipe }: Props = $props();
@@ -56,14 +56,14 @@
 <!-- Once the item is being swiped the buttons are in the way of what the swipe shows. -->
 {#if slide === null}
     <div class={['actions', shape]}>
-        {#if does === 'back'}
+        {#if does === 'restore'}
             <button
                 class="read"
-                aria-label="Put back"
+                aria-label="Restore"
                 onclick={() => {
                     gesture.commit('read');
                 }}
-                title="Put back"
+                title="Restore"
                 type="button"
             >
                 ↩
@@ -82,11 +82,11 @@
             </button>
             <button
                 class="skipped"
-                aria-label="Won't read"
+                aria-label="I won't read it"
                 onclick={() => {
                     gesture.commit('skipped');
                 }}
-                title="Won't read"
+                title="I won't read it"
                 type="button"
             >
                 ✕
@@ -94,7 +94,7 @@
         {/if}
     </div>
 {/if}
-<!-- Putting an item back is the same either way, so it keeps the one colour. -->
+<!-- Restoring an item is the same either way, so it keeps the one colour. -->
 <div
     style:opacity={slide?.strength ?? 0}
     class="overlay"

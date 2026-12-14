@@ -2,24 +2,28 @@
   @component
 
   Search over every item there has been, whatever became of it: a box with a Cancel beside it that leaves the search,
-  as on an iPhone, and under them what was found, as lines that answer as the page's do. An item still open swipes away
-  read or not; one already closed swipes back.
+  as on an iPhone, and under them what was found, laid out as the page is: what is on the page, then the page's own
+  sections, what was left out, what the reader read and what they would not, each drawn and answering as it does there.
+  A section with nothing found is not shown, and the others start open, whatever was folded in the search before.
 -->
 <script lang="ts">
-    import type { ClosedItem, Found, FoundItem, ItemState } from '@news/shared';
+    import type { ClosedItem, Found, ItemState } from '@news/shared';
     import { goto } from '$app/navigation';
     import { errorText } from '#lib/http.ts';
-    import Line from '#lib/page/Line.svelte';
     import { findItems } from '#lib/page/api.ts';
-    import type { Closable } from '#lib/page/closed.ts';
+    import { CLOSED, type Closable, closedDays } from '#lib/page/closed.ts';
+    import ClosedDays from '#lib/page/ClosedDays.svelte';
+    import Fold from '#lib/page/Fold.svelte';
+    import LeftOut from '#lib/page/LeftOut.svelte';
+    import Line from '#lib/page/Line.svelte';
 
     interface Props {
-        /** How many times the reader has closed or put back an item: what was found is fetched again when it changes. */
+        /** How many times the reader has closed or restored an item: what was found is fetched again when it changes. */
         writes: number;
         /** Closes an item still open, with what the reader meant, answering whether it did. */
         onclear: (item: Closable, state: ItemState) => Promise<boolean>;
-        /** Puts a closed item back, answering whether it did. */
-        onputback: (item: ClosedItem) => Promise<boolean>;
+        /** Restores a closed item, answering whether it did. */
+        onrestore: (item: ClosedItem) => Promise<boolean>;
         /** Called when the reader leaves the search, with Cancel or Escape. */
         onclose: () => void;
     }
@@ -29,11 +33,15 @@
     /** The fewest characters the server will search for. */
     const QUERY_MIN = 2;
 
-    let { writes, onclear, onputback, onclose }: Props = $props();
+    let { writes, onclear, onrestore, onclose }: Props = $props();
     let query = $state('');
-    /** What the latest search found; null before there has been one, and while the box holds too little to search. */
-    let found = $state<Found | null>(null);
+    /** What the latest search found, with the words it was for; null before there has been one, and while the box holds too little to search. */
+    let found = $state<(Found & { words: string }) | null>(null);
     let problem = $state<string | null>(null);
+    /** Whether anything was found in the sections under what is on the page. */
+    let hasSections = $derived(
+        found !== null && (found.leftOut.length > 0 || found.read.length > 0 || found.skipped.length > 0),
+    );
 
     $effect(() => {
         const words = query.trim();
@@ -42,7 +50,7 @@
             problem = null;
             return undefined;
         }
-        // Read here so that a close or a put back searches again.
+        // Read here so that a close or a restore searches again.
         const stamp = writes;
         const timer = setTimeout(() => void run(words, stamp), PAUSE_MS);
         return () => {
@@ -66,22 +74,8 @@
         if (words !== query.trim() || stamp !== writes) {
             return;
         }
-        found = answer;
+        found = { ...answer, words };
         problem = null;
-    }
-
-    async function act(item: FoundItem, direction: ItemState): Promise<boolean> {
-        return item.state === null
-            ? onclear(item, direction)
-            : onputback({ ...item, state: item.state, closedAt: new Date().toISOString() });
-    }
-
-    /** What a line says of an item that is not on the page, or would not be if it were put back. */
-    function note(item: FoundItem): string {
-        if (item.standing === 'leftOut') {
-            return `Left out · ${item.reason}`;
-        }
-        return item.standing === 'faded' ? 'No longer on the page' : '';
     }
 </script>
 
@@ -109,26 +103,40 @@
 {#if problem !== null}
     <p>Couldn't search: {problem}</p>
 {:else if found !== null}
-    {#if found.items.length === 0}
+    {#if found.items.length === 0 && !hasSections}
         <p>Nothing found.</p>
     {/if}
-    <ul>
-        <!-- A line that was swiped has slid away, and what became of the item is part of its key, so the next answer
-             draws it afresh. -->
-        {#each found.items as item (`${item.id} ${item.state ?? 'open'}`)}
-            <Line
-                does={item.state === null ? 'clear' : 'back'}
-                link={item.link}
-                mark={item.state ?? undefined}
-                onswipe={async (direction: ItemState) => act(item, direction)}
-                publishedOn={item.publishedOn}
-                source={item.source}
-                title={item.title}
-            >
-                {#if note(item) !== ''}<div class="note">{note(item)}</div>{/if}
-            </Line>
+    <!-- Drawn afresh for each search, so that every section starts open; a close or a restore searches for the same
+         words again, and leaves what the reader folded as it is. -->
+    {#key found.words}
+        {#if found.items.length > 0}
+            <ul>
+                {#each found.items as item (item.id)}
+                    <Line
+                        does="clear"
+                        link={item.link}
+                        onswipe={async (state: ItemState) => onclear(item, state)}
+                        publishedOn={item.publishedOn}
+                        source={item.source}
+                        title={item.title}
+                    />
+                {/each}
+            </ul>
+        {/if}
+        {#if found.items.length > 0 && hasSections}
+            <hr />
+        {/if}
+        {#if found.leftOut.length > 0}
+            <LeftOut groups={found.leftOut} {onclear} open />
+        {/if}
+        {#each CLOSED as { state, label } (state)}
+            {#if found[state].length > 0}
+                <Fold {label} open>
+                    <ClosedDays days={closedDays([], found[state])} {onrestore} />
+                </Fold>
+            {/if}
         {/each}
-    </ul>
+    {/key}
     {#if found.more}
         <p>There are more. Add a word to narrow it.</p>
     {/if}
@@ -177,10 +185,11 @@
         overflow-x: clip;
     }
 
-    .note {
-        margin-top: 2px;
-        color: var(--mut);
-        font-size: var(--fs-meta);
+    /* The sections under what is on the page are set off from it as they are on the page. */
+    hr {
+        margin: 36px 0 20px;
+        border: 0;
+        border-top: 1px solid var(--line);
     }
 
     p {

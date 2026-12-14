@@ -1,4 +1,4 @@
-import type { Closed } from '@news/shared';
+import type { Closed, ItemState } from '@news/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
@@ -20,11 +20,12 @@ export function parsedCursor(before: string): Cursor | undefined {
 }
 
 /**
- * What the reader closed, the latest first, a hundred from `before` on. Closing an item closes every version of its
- * story, so a story is one row: the version closed last and, of those closed together, the best scored, which is the
- * one the page showed. Only a scored item can reach the page to be closed, so only those are read.
+ * What the reader read, or what they would not, the latest first, a hundred from `before` on. Closing an item closes
+ * every version of its story, so a story is one row: the version closed last and, of those closed together, the best
+ * scored, which is the one the page showed, and it is listed by what was done with that one. Only a scored item can
+ * reach the page to be closed, so only those are read.
  */
-export async function readClosed(database: Orm, before: Cursor | null): Promise<Closed> {
+export async function readClosed(database: Orm, state: ItemState, before: Cursor | null): Promise<Closed> {
     const { item, itemState, score, source, storyItem } = schema;
     const found = await database
         .select({
@@ -44,6 +45,7 @@ export async function readClosed(database: Orm, before: Cursor | null): Promise<
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
         .where(
             and(
+                eq(itemState.state, state),
                 before === null
                     ? undefined
                     : sql`(${itemState.updatedAt}, ${itemState.itemId}) < (${before.closedAt}, ${before.id})`,

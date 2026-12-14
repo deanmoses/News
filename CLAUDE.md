@@ -166,18 +166,25 @@ The reader likes how it behaves; change it only when he asks.
   then loses 2 points a day until it drops below 50. When in doubt about a cadence, and for evergreen
   writing, choose the slower.
 - `PUT` and `DELETE /api/item-state` mark and unmark. An item carries the ids of every version of its story.
-- Under "Left out" on the articles tab is "Closed": what the reader closed, read or not, latest first, one list with
-  a quiet heading per day. A swipe either way puts an item back, as does the ↩ a mouse's hover shows.
-  `GET /api/closed` answers it a hundred at a time, one row per story, when the section is first opened. It shows
-  no count. A left-out item swipes away to it as one on the page does.
-- The magnifier at the header's far right, after the tabs, opens a search over every scored item, whatever became of it: `GET /api/search`
-  matches each word in a title, summary or source name and answers the best hundred, on the page first, then read,
-  then not read, then what was left out or has faded, each by score. A found item swipes as it would where it lives.
-- The page's compact list, Left out, Closed and the search all draw their rows with `web/src/lib/page/Line.svelte`, so each
+- Under the articles tab's items are three folded sections. "Left out" holds what is not on the page and was never
+  closed, grouped by reason: "Lower ranked" first, then "Aged out", which is what made the page and faded off it,
+  best scored first with no reason line, then the scorer's other reasons. A left-out item swipes away as one on the
+  page does.
+- "I've read" and "I won't read" follow it: what the reader closed each way, latest first, with a quiet heading per
+  day. A swipe either way restores an item, as does the ↩ a mouse's hover shows, to wherever it now belongs: the
+  page, or "Left out" if it scored too low or has aged out. `GET /api/closed` answers either list a hundred at a
+  time, one row per story, when its section is first opened. Neither shows a count, and no row carries a ✓ or ✕.
+- The magnifier at the header's far right, after the tabs, opens a search over every scored item, whatever became of
+  it. `GET /api/search` matches each word in a title, summary or source name, and what it finds is laid out as the
+  page is, by the page's own components: what is on the page, then "Left out" with its reasons, "I've read" and
+  "I won't read" with their days, at most a hundred in each. A section with nothing found is not shown, the rest
+  start open, and the search does not remember what was folded. A found item swipes as it would where it lives.
+- The page's compact list, Left out, the two closed lists and the search all draw their rows with `web/src/lib/page/Line.svelte`, so each
   swipes, shows its buttons on hover and opens on a click the same way. Keep it so.
-- Swipe right or ✓ means read, swipe left or ✕ means won't read. `web/src/lib/page/Swipe.svelte` makes the element
+- Swipe right or ✓ means "I've read it", swipe left or ✕ means "I won't read it": say it that way wherever the
+  reader sees it, and "Restore" for undoing either. `web/src/lib/page/Swipe.svelte` makes the element
   it is put in swipeable and draws the overlay and buttons; `swipe.ts` is the gesture alone.
-- Closing an item, undoing that and putting one back are `web/src/lib/page/reading.svelte.ts`, which has tests. The
+- Closing an item, undoing that and restoring one are `web/src/lib/page/reading.svelte.ts`, which has tests. The
   route only lays the page out.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
 - The M at the top left has a warning beside it when all is not well, and no date: its tooltip names the day of

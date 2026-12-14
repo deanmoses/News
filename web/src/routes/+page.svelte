@@ -7,6 +7,7 @@
     import { type ItemState, type PageItem, SOURCE_KIND, type SourceKind } from '@news/shared';
     import { goto } from '$app/navigation';
     import Closed from '#lib/page/Closed.svelte';
+    import { CLOSED } from '#lib/page/closed.ts';
     import Entry from '#lib/page/Entry.svelte';
     import LeftOut from '#lib/page/LeftOut.svelte';
     import { Reading } from '#lib/page/reading.svelte.ts';
@@ -50,7 +51,7 @@
             onclose={() => {
                 searching = false;
             }}
-            onputback={reading.putBack}
+            onrestore={reading.restore}
             writes={reading.writes}
         />
     {/if}
@@ -73,7 +74,15 @@
             {#if kind === 'read'}
                 <hr />
                 <LeftOut groups={reading.leftOut} onclear={reading.clear} />
-                <Closed fetches={reading.fetches} onputback={reading.putBack} recent={reading.closed} />
+                {#each CLOSED as { state, label } (state)}
+                    <Closed
+                        fetches={reading.fetches}
+                        {label}
+                        onrestore={reading.restore}
+                        recent={reading.closed}
+                        which={state}
+                    />
+                {/each}
             {/if}
         </div>
     {/each}
