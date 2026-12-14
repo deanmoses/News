@@ -1,7 +1,7 @@
 import type { PageItem, SourceCadence, SourceKind } from '@news/shared';
 
-// Ordering is separate from scoring: this decides which scored items can reach the page and in what order, and never
-// changes a score.
+// Ordering is separate from scoring: this decides which scored items can reach the page and in what order. It never
+// changes a stored score; it ranks by that score as faded by age.
 
 /** The lowest score that can ever reach the page. */
 export const KEEP = 50;

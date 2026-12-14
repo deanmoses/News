@@ -89,7 +89,8 @@ export const source = sqliteTable(
         /**
          * How often it publishes, which sets how long its items keep their full score on the page. It has no check
          * constraint, unlike the other word lists: adding one to a table that exists means rebuilding the table. The
-         * seed checks it instead.
+         * seed checks it instead. The default only filled the rows that existed when the column was added; the seed
+         * sets every source's.
          */
         cadence: text('cadence', { enum: SOURCE_CADENCE.options }).notNull().default('weekly'),
         stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
