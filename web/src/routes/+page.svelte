@@ -33,8 +33,10 @@
     /** Whether the search shows in place of the tabs' items. */
     let searching = $derived(place.query !== null);
     const reading = new Reading({ loaded: () => data, onloggedout: () => void goto('/login') });
-    /** Whether the reader opened the search from the page, so that the browser's Back is the way out of it. */
-    let hasOpened = false;
+    /** Whether the page made this step of the browser's history on top of another of its own, which Back returns to. */
+    let isStep = $derived(page.state.isStep === true);
+    /** The tab to show once the browser has gone back out of the search. */
+    let tabAfterBack: SourceKind | null = null;
     let addressTimer: ReturnType<typeof setTimeout> | undefined;
 
     // The search box follows the address wherever the reader did not type it: on Back and Forward, on a reload, and
@@ -42,38 +44,66 @@
     afterNavigate(({ type, to }) => {
         clearTimeout(addressTimer);
         const query = to === null ? null : placeOf(to.url).query;
-        if (query === null) {
-            hasOpened = false;
-        }
         if (type !== 'goto' || query === null) {
             reading.seek(query ?? '');
         }
+        if (tabAfterBack === null) {
+            return;
+        }
+        const next = tabAfterBack;
+        tabAfterBack = null;
+        showTab(next);
     });
 
-    /** Goes to a place on the page, without moving what is on screen. */
-    function go(to: Place, replace: boolean): void {
+    /**
+     * Goes to a place on the page, without moving what is on screen: as a new step of the browser's history, which
+     * Back undoes, or in place of the current one, which stays the step or not that it was.
+     */
+    function go(to: Place, how: 'step' | 'replace'): void {
         clearTimeout(addressTimer);
-        void goto(hrefOf(to), { replace, reset: false });
+        void goto(hrefOf(to), {
+            replace: how === 'replace',
+            reset: false,
+            state: how === 'step' || isStep ? { isStep: true } : {},
+            persistState: true,
+        });
     }
 
-    /** Shows a tab, which leaves the search. Back does not go through the tabs. */
+    /**
+     * Shows a tab, which leaves the search. The articles are where the page starts, so leaving them for another tab is
+     * a step that Back undoes, and choosing them again goes back. Going between the other two is no step: Back from
+     * either is the articles.
+     */
     function showTab(next: SourceKind): void {
-        go({ tab: next, query: null }, true);
+        if (searching && isStep) {
+            // Out of the search first, to the tab it was opened from, and on from there.
+            tabAfterBack = next === tab ? null : next;
+            history.back();
+        } else if (searching) {
+            go({ tab: next, query: null }, 'replace');
+        } else if (next === tab) {
+            // Already showing.
+        } else if (tab === 'read') {
+            go({ tab: next, query: null }, 'step');
+        } else if (next === 'read' && isStep) {
+            history.back();
+        } else {
+            go({ tab: next, query: null }, 'replace');
+        }
     }
 
     /** Opens the search, as a step that Back undoes. */
     function openSearch(): void {
-        hasOpened = true;
-        go({ tab, query: '' }, false);
+        go({ tab, query: '' }, 'step');
     }
 
     /** Leaves the search for the tab it was opened from. */
     function leaveSearch(): void {
         clearTimeout(addressTimer);
-        if (hasOpened) {
+        if (isStep) {
             history.back();
         } else {
-            go({ tab, query: null }, true);
+            go({ tab, query: null }, 'replace');
         }
     }
 
@@ -82,7 +112,7 @@
         reading.seek(query);
         clearTimeout(addressTimer);
         addressTimer = setTimeout(() => {
-            go({ tab, query }, true);
+            go({ tab, query }, 'replace');
         }, ADDRESS_MS);
     }
 
