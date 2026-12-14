@@ -4,7 +4,8 @@
 # `wrangler login` as a member of the account api/wrangler.jsonc names.
 #
 # Not here, because a deploy makes them from api/wrangler.jsonc: the Worker itself, its hostname's DNS record and
-# certificate, and its schedule.
+# certificate, and its schedule. The Worker has to exist before its secret can be set, so on a new account the first
+# deploy comes between two runs of this.
 #
 # Usage: scripts/cloudflare-setup.sh
 
@@ -30,5 +31,24 @@ if [ -z "$id" ]; then
     id=$(database_id "$DATABASE")
 fi
 echo "  database_id for api/wrangler.jsonc: $id"
+
+# Signs the session cookie. Made here and sent straight to Cloudflare, so no copy is kept: to log the reader out
+# everywhere, replace it with `openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET` from api/.
+echo "Worker secret SESSION_SECRET"
+if wrangler secret list | grep -q '"SESSION_SECRET"'; then
+    echo "  already set"
+else
+    openssl rand -hex 32 | wrangler secret put SESSION_SECRET >/dev/null
+    echo "  set"
+fi
+
+# What `wrangler dev` reads in place of the Worker's secrets and deployed variables.
+echo "api/.dev.vars for local development"
+if [ -f .dev.vars ]; then
+    echo "  already there"
+else
+    printf 'SESSION_SECRET=%s\nLOCAL_ORIGINS=http://localhost:8787,http://localhost:5173\n' "$(openssl rand -hex 32)" >.dev.vars
+    echo "  written"
+fi
 
 echo "Done"

@@ -1,13 +1,4 @@
-import type { Health } from '@news/shared';
-import { Hono } from 'hono';
-
-type App = Hono<{ Bindings: Env }>;
-
-function createApp(): App {
-    const app: App = new Hono();
-    app.get('/api/health', (context) => context.json({ ok: true } satisfies Health));
-    return app;
-}
+import { createApp } from './routes/app';
 
 const app = createApp();
 

@@ -4,8 +4,7 @@ import { defineConfig } from 'vitest/config';
 import { compilerOptions } from './svelte-options.ts';
 
 // The Worker, which `npm run dev --workspace api` serves with the app's build. `vite dev` serves the app itself, with
-// hot reloading, and passes the Worker's own routes through to it: the list is `run_worker_first` in
-// api/wrangler.jsonc.
+// hot reloading, and passes the Worker's own routes through to it.
 const WORKER = 'http://localhost:8787';
 
 export default defineConfig({

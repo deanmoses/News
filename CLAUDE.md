@@ -75,7 +75,7 @@ origin, so the hostname is settled before one is registered.
 3. **Schema and seed.** Done 2026-12-13; see The database below.
 4. **Pipeline in TypeScript:** fetch, images, score, group. Unit-test it, and check it against the Python
    prototype's output on the same items before trusting it.
-5. **API and login.**
+5. **API and login.** Login done 2026-12-13; see Login below. The API for the page comes with the page.
 6. **The page,** matching the prototype's behaviour described below.
 7. **Deploy,** with the daily schedule running. The Worker has been deployed since 2026-12-13, answering
    only a health check; see Deploying below. The schedule comes with the pipeline.
@@ -98,6 +98,7 @@ npm run deploy --workspace api       # build the app, migrate the deployed datab
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
 npm run db:seed:local --workspace api              # load sources and preferences from private/
 npm run db:import-prototype:local --workspace api  # load the prototype's items and scores, after the seed
+npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
 ```
 
 The configs were derived from the gallery's on 2026-12-13 and keep its comments, which say why each rule is
@@ -163,10 +164,28 @@ to the deployed database, then deploys the Worker, which makes the hostname's DN
   add a step there, not in the dashboard.
 - `api/wrangler.jsonc` names the account, so a Wrangler command cannot reach the gallery's.
 - The Worker has no `workers.dev` address and no preview URLs, so `news.deanmoses.com` is its only origin.
-- The zone does not redirect plain HTTP, and Wrangler's login cannot change zone settings. Until that is
-  settled, the Worker must not serve anything private over HTTP.
+- The zone does not redirect plain HTTP, and Wrangler's login cannot change zone settings, so the Worker
+  redirects it. That is why every request goes through the Worker, the app's files included.
 - The deployed database has the schema but no rows yet: run the seed and the prototype import with
   `--remote` once login protects the routes that read them.
+
+## Login
+
+Passkeys and a signed session cookie, ported from the gallery's `api/src/auth/`; its `docs/Auth.md` explains
+the design. What differs here:
+
+- **Everything under `/api/` needs a session,** reads included, except the health check and the login
+  endpoints under `/api/auth/`. A new route is behind login without doing anything. The app's files are
+  served to anyone: they hold nothing of the reader's.
+- **A write must also come from the site's own origin.** Never change state on a GET.
+- **No user is in a migration.** `npm run invite --workspace api -- <name> --remote` adds the user if new and
+  prints a one-time, 7-day link that creates a passkey. It is also the way back in after losing every passkey.
+- **The session is stateless,** 30 days, renewed daily. To log everyone out, replace the secret:
+  `openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET` from `api/`.
+- **Local development** reads `api/.dev.vars`, which `scripts/cloudflare-setup.sh` writes. Local origins are
+  listed only there and in the tests, so a page on localhost cannot log in to the deployed Worker.
+- **Server-rendered SvelteKit was considered and rejected** on 2026-12-13: its Cloudflare adapter sets the
+  Worker's entry itself, so the cron trigger and Workflow would need a second Worker.
 
 ## Data model
 
@@ -192,7 +211,7 @@ As built, with what differs from the first sketch noted.
   This is where learning from actions would later plug in.
 - **preferences_version**: bumped on any change to the four tables above, so scores record what produced
   them and a change can be undone. Each holds a JSON snapshot of the preferences at that version.
-- Login tables as in the gallery: not built yet.
+- **user**, **passkey**, **invite**, **spent_challenge**: login, as in the gallery. See Login below.
 
 The scoring prompt is assembled from the interest, exclusion, style rule, example and source-stance rows.
 Keep the free-text fields: some of the best rules are nuance that will not fit columns ("local good news

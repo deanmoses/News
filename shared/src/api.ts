@@ -1,0 +1,32 @@
+import * as valibot from 'valibot';
+
+/** Where login, passkey creation and logout live. The Worker admits a POST there only from the site's own origin. */
+export const AUTH_PREFIX = '/api/auth';
+
+/** The Worker's endpoints, by path. Everything under /api/ but `health` and the login endpoints needs a session. */
+export const API = {
+    health: '/api/health',
+    /** GET: who is logged in. */
+    authStatus: `${AUTH_PREFIX}/status`,
+    /** POST: whose passkey an invite would create. */
+    checkInvite: `${AUTH_PREFIX}/invite`,
+    registerOptions: `${AUTH_PREFIX}/register/options`,
+    registerVerify: `${AUTH_PREFIX}/register/verify`,
+    loginOptions: `${AUTH_PREFIX}/login/options`,
+    loginVerify: `${AUTH_PREFIX}/login/verify`,
+    logout: `${AUTH_PREFIX}/logout`,
+} as const;
+
+/** Who is logged in: the reader's name, or null for anyone else. */
+export const AUTH_STATUS = valibot.object({ reader: valibot.nullable(valibot.string()) });
+export type AuthStatus = valibot.InferOutput<typeof AUTH_STATUS>;
+
+/** The secret an invite link carries. */
+export const INVITE_BODY = valibot.object({ token: valibot.pipe(valibot.string(), valibot.minLength(1)) });
+
+/** Who a live invite would create a passkey for. */
+export const INVITE_STATUS = valibot.object({ username: valibot.string() });
+
+/** The body of every failed request. */
+export const FAILURE = valibot.object({ errorMessage: valibot.string() });
+export type Failure = valibot.InferOutput<typeof FAILURE>;
