@@ -155,11 +155,15 @@ No personal row is ever in a migration. Two scripts load them, each taking `--lo
 
 ## Deploying
 
-Every merge to `main` deploys itself: `.github/workflows/deploy.yml` runs `npm run deploy --workspace api`,
-which builds the web app, applies new migrations to the deployed database, then deploys the Worker. Do not
-deploy a branch by hand; production is what `main` holds. The Deploy workflow can be run by hand from GitHub to
-deploy `main` again.
+Every push deploys itself to production: `.github/workflows/deploy.yml` runs `npm run deploy --workspace api`
+when a pull request's branch is pushed and again when it merges. That builds the web app, applies new
+migrations to the deployed database, then deploys the Worker. Moses decided this on 2026-12-13: he is the only
+reader, wants to see a change at once, and would rather a broken one be fixed than wait for CI. Never deploy by
+hand.
 
+- A pull request's migration reaches the real database when the branch is pushed, before it merges, so take
+  the same care with a migration on a branch as on `main`. With two pull requests open, production holds
+  whichever was pushed last until one merges.
 - The workflow's Wrangler uses the repository secret `CLOUDFLARE_API_TOKEN`, the only credential in GitHub: an
   account API token made in the Cloudflare dashboard from the "Edit Cloudflare Workers" template with D1 Edit
   added, limited to the "deanmoses.com" account, and stored with `gh secret set CLOUDFLARE_API_TOKEN`. Making

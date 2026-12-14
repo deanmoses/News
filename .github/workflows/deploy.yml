@@ -1,10 +1,13 @@
 name: Deploy
 
-# Every merge to main deploys itself, so production is always what main holds. Not gated on CI: branch protection lets
-# nothing onto main that did not pass CI on a branch up to date with it, so the tree merged is the tree tested. A run
-# can also be started by hand, to deploy main again.
+# Every push deploys itself to production, the only environment: a pull request's branch as soon as it is pushed, and
+# main again when the pull request merges. Not gated on CI, which runs beside it: the one reader would rather see a
+# change at once and have a broken one fixed than wait. A run can also be started by hand, to deploy a branch again.
 on:
     push:
+        branches: [main]
+        paths-ignore: ['**/*.md', 'prototype/**']
+    pull_request:
         branches: [main]
         paths-ignore: ['**/*.md', 'prototype/**']
     workflow_dispatch:
@@ -17,12 +20,17 @@ env:
 
 jobs:
     production:
+        # The repository is public. A pull request from a fork gets no secrets, so its deploy could only fail; it is
+        # skipped instead, as is Dependabot's, whose runs read only Dependabot's own secrets.
+        if: >-
+            github.event_name != 'pull_request' ||
+            (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
         runs-on: ubuntu-latest
         timeout-minutes: 15
         environment:
             name: production
             url: https://news.deanmoses.com
-        # One deploy at a time, in the order the merges landed: each applies its migrations before its Worker goes out,
+        # One deploy at a time, in the order the pushes landed: each applies its migrations before its Worker goes out,
         # so two interleaved could leave an older Worker over a newer schema.
         concurrency:
             group: deploy-production
@@ -31,6 +39,9 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
               with:
                   persist-credentials: false
+                  # A pull request run would otherwise check out GitHub's merge of the branch into main, a commit no one
+                  # can look up.
+                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
             - uses: ./.github/actions/setup
             # Builds the web app, applies new migrations to the deployed database, then deploys the Worker. The account
             # is named in api/wrangler.jsonc, so the token is all Wrangler needs.
