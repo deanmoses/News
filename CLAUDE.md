@@ -64,6 +64,7 @@ npm run db:generate --workspace api  # write a migration after changing api/src/
 npm run db:seed:local --workspace api              # load sources and preferences from private/
 npm run db:import-prototype:local --workspace api  # load the prototype's items and scores from private/prototype/, after the seed
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
+npm run session:local --workspace api -- <name>    # print a cookie that logs a browser in to the local Worker for a day
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
 npm run score:compare --workspace api              # score a sample with the prompt, against the prototype's; 4 cents
 ```
@@ -107,6 +108,10 @@ checkout stays on `main` with no changes of its own.
 - **Work in a worktree.** The desktop app makes one for its sessions. A session that starts in the main
   checkout makes its own before changing anything, and works only there:
   `git fetch origin && git worktree add .claude/worktrees/<name> -b <branch> origin/main`.
+- **To run a worktree's app locally,** run `scripts/worktree-setup.sh` in it first: it installs, and copies the main
+  checkout's `api/.dev.vars` and local database. Start `npm run dev --workspace api` from a terminal there, since
+  `.claude/launch.json` starts the main checkout's server whichever worktree asks. Only one checkout serves at a
+  time. `npm run session:local --workspace api -- <name>` prints a cookie that logs a browser without a passkey in.
 - Never switch branches, stash or commit in another checkout.
 - Keep pull requests small and merge them as soon as `merge-ok` passes: an open branch blocks other
   branches' deploys while it is live, and its migration numbers collide with theirs.
