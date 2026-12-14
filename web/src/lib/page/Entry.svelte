@@ -19,12 +19,12 @@
     }
 
     /** What marks a version of the story that is not an article. */
-    const MARKS = { read: '', watch: '▶ ', listen: '🎧 ' } as const;
+    const KIND_MARKS = { read: '', watch: '▶ ', listen: '🎧 ' } as const;
 
     let { item, shape, onclear }: Props = $props();
     /** Whether the image failed to load, as it does from a site that refuses requests from other pages. */
     let broken = $state(false);
-    let date = $derived(displayDate(item.publishedOn, new Date().getFullYear()));
+    let date = $derived(displayDate(item.publishedOn));
 
     function onImageError(): void {
         broken = true;
@@ -56,7 +56,7 @@
             {#each item.also as version, index (version.link)}
                 {#if index > 0}<span class="dot">·</span>{/if}
                 <a href={version.link} target="_blank">
-                    {MARKS[version.tab]}{version.source}
+                    {KIND_MARKS[version.tab]}{version.source}
                 </a>
             {/each}
         </p>

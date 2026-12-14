@@ -7,6 +7,7 @@
 <script lang="ts">
     import type { RunHealth, SourceKind } from '@news/shared';
     import { longDay } from '#lib/dates.ts';
+    import Icon from '#lib/Icon.svelte';
 
     interface Props {
         /** The tab showing. */
@@ -34,16 +35,15 @@
     >
         <img class="logo" alt="" src="/favicon.svg" />
         {#if isUnwell}
-            <svg class="warning" viewBox="0 0 24 24">
-                <path d="M12 3.5 2.5 20h19z" />
-                <path d="M12 10v4.5M12 17.4v.1" />
-            </svg>
+            <span class="warning"><Icon name="warning" size={16} /></span>
         {/if}
     </a>
     <div class="right">
         <div class="tabs" role="tablist">
             {#each TABS as choice (choice.tab)}
                 <button
+                    id="tab-{choice.tab}"
+                    aria-controls="panel-{choice.tab}"
                     aria-label={choice.label}
                     aria-selected={!searching && tab === choice.tab}
                     onclick={() => {
@@ -54,18 +54,7 @@
                     title={choice.label}
                     type="button"
                 >
-                    <svg viewBox="0 0 24 24">
-                        {#if choice.tab === 'read'}
-                            <path d="M5 6h14M5 10h14M5 14h14M5 18h9" />
-                        {:else if choice.tab === 'watch'}
-                            <rect height="13" rx="4" width="19" x="2.5" y="5.5" />
-                            <path class="fill" d="M10 9.2v5.6l5-2.8z" />
-                        {:else}
-                            <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
-                            <rect height="6.5" rx="1.8" width="4.5" x="3" y="14" />
-                            <rect height="6.5" rx="1.8" width="4.5" x="16.5" y="14" />
-                        {/if}
-                    </svg>
+                    <Icon name={choice.tab} />
                 </button>
             {/each}
         </div>
@@ -79,10 +68,7 @@
             title="Search"
             type="button"
         >
-            <svg viewBox="0 0 24 24">
-                <circle cx="10.5" cy="10.5" r="6.5" />
-                <path d="m15.5 15.5 5 5" />
-            </svg>
+            <Icon name="search" />
         </button>
     </div>
 </header>
@@ -114,8 +100,6 @@
     }
 
     .warning {
-        width: 16px;
-        height: 16px;
         color: var(--no);
     }
 
@@ -152,21 +136,5 @@
         background: var(--card);
         box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
         color: var(--fg);
-    }
-
-    svg {
-        display: block;
-        width: 20px;
-        height: 20px;
-        fill: none;
-        stroke: currentcolor;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        stroke-width: 1.7;
-    }
-
-    svg .fill {
-        fill: currentcolor;
-        stroke-width: 1;
     }
 </style>

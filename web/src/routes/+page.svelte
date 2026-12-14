@@ -12,7 +12,7 @@
     import { Reading } from '#lib/page/reading.svelte.ts';
     import { onReturn } from '#lib/page/return.ts';
     import Search from '#lib/page/Search.svelte';
-    import Tabs from '#lib/page/Tabs.svelte';
+    import Header from '#lib/page/Header.svelte';
     import Toast from '#lib/page/Toast.svelte';
     import type { PageProps } from './$types';
 
@@ -42,7 +42,7 @@
 {/snippet}
 
 <main>
-    <Tabs run={reading.page.run} bind:searching bind:tab />
+    <Header run={reading.page.run} bind:searching bind:tab />
 
     {#if searching}
         <Search
@@ -57,7 +57,7 @@
 
     {#each SOURCE_KIND.options as kind (kind)}
         {@const { cards, rows, list } = reading.shown[kind]}
-        <section hidden={searching || tab !== kind}>
+        <div id="panel-{kind}" aria-labelledby="tab-{kind}" hidden={searching || tab !== kind} role="tabpanel">
             {#if cards.length > 0}
                 <div class="cards">{@render entries(cards, 'card')}</div>
                 {#if rows.length > 0}<hr />{/if}
@@ -75,7 +75,7 @@
                 <LeftOut groups={reading.leftOut} onclear={reading.clear} />
                 <Closed fetches={reading.fetches} onputback={reading.putBack} recent={reading.closed} />
             {/if}
-        </section>
+        </div>
     {/each}
 </main>
 
@@ -104,8 +104,6 @@
 
     ul {
         margin: 8px 0 12px;
-        padding: 0;
-        list-style: none;
         columns: 2 380px;
         column-gap: 32px;
     }

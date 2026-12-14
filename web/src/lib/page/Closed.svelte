@@ -13,6 +13,7 @@
     import { displayDate } from '#lib/dates.ts';
     import { loadClosed } from '#lib/page/api.ts';
     import { closedDays } from '#lib/page/closed.ts';
+    import Fold from '#lib/page/Fold.svelte';
     import Line from '#lib/page/Line.svelte';
 
     interface Props {
@@ -23,8 +24,6 @@
         /** Puts an item back on the page, answering whether it did. */
         onputback: (item: ClosedItem) => Promise<boolean>;
     }
-
-    const THIS_YEAR = new Date().getFullYear();
 
     let { recent, fetches, onputback }: Props = $props();
     /** What the server answered; null until the list is first opened. */
@@ -70,17 +69,16 @@
     }
 </script>
 
-<details
-    class="all"
-    ontoggle={(event) => {
-        if (event.currentTarget.open && loaded === null && !loading) {
+<Fold
+    label="Closed"
+    onopen={() => {
+        if (loaded === null && !loading) {
             void load(null);
         }
     }}
 >
-    <summary>Closed</summary>
     {#each days as { day, items } (day)}
-        <h3>{displayDate(day, THIS_YEAR)}</h3>
+        <h3>{displayDate(day)}</h3>
         <ul>
             {#each items as item (item.id)}
                 <Line
@@ -106,37 +104,15 @@
         {@const before = next}
         <button class="more" disabled={loading} onclick={() => void load(before)} type="button">More</button>
     {/if}
-</details>
+</Fold>
 
 <style>
-    .all {
-        padding: 8px 0;
-        border-bottom: 1px solid var(--line);
-
-        /* An item slid aside by a swipe must not widen the page. */
-        overflow-x: clip;
-    }
-
     /* A day's heading is quiet, so that the eye runs down the headlines. */
     h3 {
         margin: 14px 8px 2px;
         color: var(--mut);
         font-weight: 400;
         font-size: 12px;
-    }
-
-    summary {
-        cursor: pointer;
-    }
-
-    .all > summary {
-        font-weight: 600;
-    }
-
-    ul {
-        margin: 0;
-        padding-left: 0;
-        list-style: none;
     }
 
     p {

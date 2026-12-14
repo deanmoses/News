@@ -30,17 +30,17 @@
         children?: Snippet | undefined;
     }
 
-    const MARKS = { read: { sign: '✓', label: 'Read' }, skipped: { sign: '✕', label: 'Not read' } } as const;
+    const STATE_MARKS = { read: { sign: '✓', label: 'Read' }, skipped: { sign: '✕', label: 'Not read' } } as const;
 
     let { link, title, source, publishedOn, mark, does, onswipe, children }: Props = $props();
-    let date = $derived(displayDate(publishedOn, new Date().getFullYear()));
+    let date = $derived(displayDate(publishedOn));
 </script>
 
 <li>
     <div>
         {#if mark !== undefined}
-            <span class="mark" aria-label={MARKS[mark].label} role="img" title={MARKS[mark].label}>
-                {MARKS[mark].sign}
+            <span class="mark" aria-label={STATE_MARKS[mark].label} role="img" title={STATE_MARKS[mark].label}>
+                {STATE_MARKS[mark].sign}
             </span>
         {/if}
         <a href={link} target="_blank">{title}</a>

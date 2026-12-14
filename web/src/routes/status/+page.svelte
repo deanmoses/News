@@ -5,21 +5,18 @@
   went, which opens to show what went wrong. A button starts a run now
 -->
 <script lang="ts">
-    import type { Run } from '@news/shared';
     import { refreshAll } from '$app/navigation';
     import { errorText } from '#lib/http.ts';
+    import Icon from '#lib/Icon.svelte';
+    import { count, markOf, went } from '#lib/runs.ts';
     import { dayAndTime, displayDate } from '#lib/dates.ts';
     import { startRun } from '#lib/page/api.ts';
     import type { PageProps } from './$types';
 
     /** How often the list is read again while a run is going. */
     const REREAD_MS = 3000;
-    const THIS_YEAR = new Date().getFullYear();
     /** Said after a run's time when the schedule did not start it. */
     const STARTED_BY = { schedule: null, reader: 'started from the web', hand: 'started by command' } as const;
-
-    /** How a row is marked: a run that did not finish is worse than one that finished with something missing. */
-    type Mark = 'good' | 'warning' | 'failed' | 'running';
 
     let { data }: PageProps = $props();
     let isStarting = $state(false);
@@ -45,36 +42,6 @@
         await refreshAll();
         isStarting = false;
     }
-
-    function markOf(run: Run): Mark {
-        if (run.state !== 'failed') {
-            return run.state;
-        }
-        return run.error === null ? 'warning' : 'failed';
-    }
-
-    function count(number: number, one: string, many: string): string {
-        return `${String(number)} ${number === 1 ? one : many}`;
-    }
-
-    /** How a run went, in a line. */
-    function went(run: Run): string {
-        if (run.state === 'running') {
-            return 'Running…';
-        }
-        if (run.state === 'good') {
-            return `All feeds retrieved, ${count(run.newItems ?? 0, 'new item', 'new items')}`;
-        }
-        const failed = run.failedFeeds.length;
-        const parts = [
-            run.error === null ? null : 'The run did not finish',
-            failed === 0
-                ? null
-                : `${String(failed)}${run.feeds === null ? '' : ` of ${String(run.feeds)}`} ${failed === 1 ? 'feed' : 'feeds'} failed`,
-            run.unscored !== null && run.unscored > 0 ? `${count(run.unscored, 'item', 'items')} not scored` : null,
-        ].filter((part) => part !== null);
-        return parts.length > 0 ? parts.join(', ') : 'Scoring had trouble';
-    }
 </script>
 
 <svelte:head><title>Runs</title></svelte:head>
@@ -99,21 +66,7 @@
         {#each data.runs as run (run.id)}
             {@const mark = markOf(run)}
             <li>
-                <svg class={mark} aria-hidden="true" viewBox="0 0 24 24">
-                    {#if mark === 'good'}
-                        <circle cx="12" cy="12" r="9.5" />
-                        <path d="m7.5 12.5 3 3 6-6.5" />
-                    {:else if mark === 'running'}
-                        <circle cx="12" cy="12" r="9.5" />
-                        <path d="M12 7v5l3 2" />
-                    {:else if mark === 'failed'}
-                        <circle cx="12" cy="12" r="9.5" />
-                        <path d="m8.5 8.5 7 7m0-7-7 7" />
-                    {:else}
-                        <path d="M12 3.5 2.5 20h19z" />
-                        <path d="M12 10v4.5M12 17.4v.1" />
-                    {/if}
-                </svg>
+                <span class={['mark', mark]}><Icon name={mark} /></span>
                 <div>
                     <div>
                         {dayAndTime(new Date(run.startedAt))}
@@ -136,7 +89,7 @@
                                         <span class="meta">
                                             {feed.lastCollected === null
                                                 ? 'has never answered'
-                                                : `last answered ${displayDate(feed.lastCollected, THIS_YEAR)}`}
+                                                : `last answered ${displayDate(feed.lastCollected)}`}
                                         </span>
                                     </li>
                                 {/each}
@@ -194,30 +147,11 @@
         cursor: default;
     }
 
-    ol,
-    ul {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-    }
-
     ol > li {
         display: flex;
         gap: 10px;
         padding: 14px 0;
         border-top: 1px solid var(--line);
-    }
-
-    svg {
-        flex: none;
-        width: 20px;
-        height: 20px;
-        margin-top: 2px;
-        fill: none;
-        stroke: currentcolor;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        stroke-width: 1.8;
     }
 
     .good {
@@ -231,6 +165,11 @@
     .failed,
     .bad {
         color: var(--no);
+    }
+
+    .mark {
+        flex: none;
+        margin-top: 2px;
     }
 
     .running {
