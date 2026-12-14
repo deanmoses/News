@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "02883a32-cf84-484b-afc1-8a65c5596347",
+  "id": "eb8c5244-fcc6-49e8-bf88-7093263b08dd",
   "prevId": "72f880d9-2119-4fe0-bd4a-4c6cd53e28b5",
   "tables": {
     "example": {
@@ -1110,10 +1110,6 @@
         "score_topic_check": {
           "name": "score_topic_check",
           "value": "trim(topic, char(32, 9, 10, 13)) <> ''"
-        },
-        "score_reason_check": {
-          "name": "score_reason_check",
-          "value": "trim(reason, char(32, 9, 10, 13)) <> ''"
         },
         "score_model_check": {
           "name": "score_model_check",

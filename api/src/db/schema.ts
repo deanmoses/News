@@ -249,7 +249,7 @@ export const score = sqliteTable(
         category: text('category').notNull(),
         /** The subject area, which the layout uses to keep a mix. Also the prompt's list. */
         topic: text('topic').notNull(),
-        /** One line on what the piece offers, shown under the title. */
+        /** One line on what the piece offers, shown under the title. Empty when the scorer gave none. */
         reason: text('reason').notNull(),
         /** The model that scored it, as the API names it. */
         model: text('model').notNull(),
@@ -262,7 +262,6 @@ export const score = sqliteTable(
         check('score_score_range', sql.raw(`typeof(score) = 'integer' AND score BETWEEN 0 AND 100`)),
         check('score_category_check', sql.raw(filledSql('category'))),
         check('score_topic_check', sql.raw(filledSql('topic'))),
-        check('score_reason_check', sql.raw(filledSql('reason'))),
         check('score_model_check', sql.raw(filledSql('model'))),
         ...timestampChecks('score'),
     ],

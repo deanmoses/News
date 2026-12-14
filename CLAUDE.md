@@ -124,7 +124,7 @@ others point at, and lint refuses it:
   membership with it. Give a new column its rule in the code that writes it, and say so in its comment.
 - **`source`, `user` and `preferences_version`** can be, with the one hand edit a migration may have: put
   `PRAGMA defer_foreign_keys = on` first, and in place of the rename, copy the rows aside, drop the table,
-  create it under its own name and insert the rows back. The migration ending `_panoramic_zeigeist.sql` is the
+  create it under its own name and insert the rows back. The migration ending `_violet_impossible_man.sql` is the
   pattern. Try it on a local database with rows in every table first.
 
 No personal row is in a migration. `api/scripts/seed.ts` loads `private/feeds.json` and

@@ -1,4 +1,4 @@
--- non-additive: rebuilds ten tables to add check constraints, which SQLite cannot add to a table that exists. Every column and row is kept.
+-- non-additive: rebuilds nine tables to add check constraints, which SQLite cannot add to a table that exists. Every column and row is kept.
 --
 -- Written by drizzle-kit but for `source`, whose rebuild is reordered by hand. Items point at `source`, and D1 runs a
 -- migration in one transaction, where the PRAGMA foreign_keys below does nothing. So dropping `source` leaves every
@@ -151,31 +151,6 @@ INSERT INTO `__new_run`("id", "instance_id", "started_by", "cron", "finished_at"
 DROP TABLE `run`;--> statement-breakpoint
 ALTER TABLE `__new_run` RENAME TO `run`;--> statement-breakpoint
 CREATE UNIQUE INDEX `run_instance_id_unique` ON `run` (`instance_id`);--> statement-breakpoint
-CREATE TABLE `__new_score` (
-	`item_id` text PRIMARY KEY NOT NULL,
-	`score` integer NOT NULL,
-	`category` text NOT NULL,
-	`topic` text NOT NULL,
-	`reason` text NOT NULL,
-	`model` text NOT NULL,
-	`preferences_version_id` integer NOT NULL,
-	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
-	`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
-	FOREIGN KEY (`item_id`) REFERENCES `item`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`preferences_version_id`) REFERENCES `preferences_version`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "score_score_range" CHECK(typeof(score) = 'integer' AND score BETWEEN 0 AND 100),
-	CONSTRAINT "score_category_check" CHECK(trim(category, char(32, 9, 10, 13)) <> ''),
-	CONSTRAINT "score_topic_check" CHECK(trim(topic, char(32, 9, 10, 13)) <> ''),
-	CONSTRAINT "score_reason_check" CHECK(trim(reason, char(32, 9, 10, 13)) <> ''),
-	CONSTRAINT "score_model_check" CHECK(trim(model, char(32, 9, 10, 13)) <> ''),
-	CONSTRAINT "score_created_at_format" CHECK(strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at),
-	CONSTRAINT "score_updated_at_format" CHECK(strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at),
-	CONSTRAINT "score_updated_after_created" CHECK(updated_at >= created_at)
-);
---> statement-breakpoint
-INSERT INTO `__new_score`("item_id", "score", "category", "topic", "reason", "model", "preferences_version_id", "created_at", "updated_at") SELECT "item_id", "score", "category", "topic", "reason", "model", "preferences_version_id", "created_at", "updated_at" FROM `score`;--> statement-breakpoint
-DROP TABLE `score`;--> statement-breakpoint
-ALTER TABLE `__new_score` RENAME TO `score`;--> statement-breakpoint
 CREATE TABLE `__old_source` AS SELECT * FROM `source`;--> statement-breakpoint
 DROP TABLE `source`;--> statement-breakpoint
 CREATE TABLE `source` (

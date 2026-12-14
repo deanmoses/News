@@ -146,14 +146,6 @@ describe('the rows about an item', () => {
         await expect(insert).rejects.toMatchObject(refusedBy('score_score_range'));
     });
 
-    it('refuse a score with no line on what the piece offers', async () => {
-        const db = await withItem();
-
-        const insert = db.insert(schema.score).values({ ...SCORE, reason: ' ' });
-
-        await expect(insert).rejects.toMatchObject(refusedBy('score_reason_check'));
-    });
-
     it('refuse a state that is neither read nor skipped', async () => {
         const db = await withItem();
 
