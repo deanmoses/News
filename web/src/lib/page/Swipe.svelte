@@ -126,7 +126,7 @@
         background: var(--ok);
         color: #ffffff;
         font-weight: 600;
-        font-size: 22px;
+        font-size: var(--fs-display);
         line-height: 1;
         pointer-events: none;
     }

@@ -112,13 +112,13 @@
         margin: 14px 8px 2px;
         color: var(--mut);
         font-weight: 400;
-        font-size: 12px;
+        font-size: var(--fs-meta);
     }
 
     p {
         margin: 8px 16px;
         color: var(--mut);
-        font-size: 12px;
+        font-size: var(--fs-meta);
     }
 
     .more {
@@ -128,7 +128,7 @@
         background: none;
         color: var(--mut);
         font: inherit;
-        font-size: 14px;
+        font-size: var(--fs-small);
         cursor: pointer;
     }
 

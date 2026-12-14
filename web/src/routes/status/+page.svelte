@@ -125,7 +125,7 @@
         justify-content: space-between;
         margin-bottom: 28px;
         color: var(--mut);
-        font: 12px / 1 var(--serif);
+        font: var(--fs-meta) / 1 var(--serif);
         letter-spacing: 0.14em;
         text-transform: uppercase;
     }
@@ -177,7 +177,7 @@
     }
 
     summary {
-        font-size: 14px;
+        font-size: var(--fs-small);
         cursor: pointer;
     }
 
@@ -187,17 +187,17 @@
 
     ul li {
         margin: 4px 0;
-        font-size: 14px;
+        font-size: var(--fs-small);
         overflow-wrap: anywhere;
     }
 
     .bad {
-        font-size: 14px;
+        font-size: var(--fs-small);
         overflow-wrap: anywhere;
     }
 
     .meta {
         color: var(--mut);
-        font-size: 13px;
+        font-size: var(--fs-meta);
     }
 </style>

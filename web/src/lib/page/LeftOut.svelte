@@ -68,7 +68,7 @@
     .why {
         margin-top: 2px;
         color: var(--mut);
-        font-size: 13px;
+        font-size: var(--fs-meta);
     }
 
     .why a:hover {
@@ -78,7 +78,7 @@
 
     .meta {
         color: var(--mut);
-        font-size: 12px;
+        font-size: var(--fs-meta);
         font-weight: 400;
     }
 </style>

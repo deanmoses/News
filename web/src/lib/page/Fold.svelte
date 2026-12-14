@@ -49,6 +49,6 @@
     span {
         color: var(--mut);
         font-weight: 400;
-        font-size: 12px;
+        font-size: var(--fs-meta);
     }
 </style>

@@ -13,6 +13,14 @@
     --no: light-dark(#c0392b, #e05a4a);
     --warn: light-dark(#b7791f, #d9a441);
     --serif: ui-serif, 'Georgia', serif;
+
+    /* Every size of text in the app. The glyphs on the round buttons are sized as the icons they are, apart. */
+    --fs-meta: 13px; /* a source and date, a note under a headline, a count */
+    --fs-small: 14px; /* a summary, a line of a compact list */
+    --fs-body: 16px;
+    --fs-head: 17px; /* a row's headline, and what the reader types */
+    --fs-title: 20px; /* a card's headline */
+    --fs-display: 22px; /* what a swipe says, and the toast's button */
 }
 
 *,
@@ -31,7 +39,7 @@ body {
     background: var(--bg);
     color: var(--fg);
     font:
-        16px / 1.5 -apple-system,
+        var(--fs-body) / 1.5 -apple-system,
         system-ui,
         sans-serif;
 }
