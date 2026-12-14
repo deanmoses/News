@@ -12,7 +12,9 @@
     --ok: light-dark(#4d7c4a, #6b9460);
     --no: light-dark(#c0392b, #e05a4a);
     --warn: light-dark(#b7791f, #d9a441);
-    --serif: ui-serif, 'Georgia', serif;
+
+    /* Safari draws ui-serif as New York. A browser that does not know it gets the nearest of the Mac's own serifs. */
+    --serif: ui-serif, 'Iowan Old Style', 'Charter', 'Georgia', serif;
 
     /* Every rounded corner but a pill's, a circle's and the 14px icon of a source. */
     --radius-s: 6px; /* a thumbnail, a button */
