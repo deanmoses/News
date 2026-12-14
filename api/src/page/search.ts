@@ -1,6 +1,7 @@
 import type { ClosedItem, Found, ItemState } from '@news/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
+import { canOpen, opensAt } from './link';
 import { isShort } from '../pipeline/feed';
 import { KEEP } from './layout';
 import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
@@ -48,7 +49,7 @@ export async function search(database: Orm, words: readonly string[], now: Date)
     const rows = await database
         .select({
             id: item.id,
-            link: item.link,
+            link: opensAt,
             title: item.title,
             source: source.name,
             publishedOn: item.publishedOn,
@@ -67,7 +68,7 @@ export async function search(database: Orm, words: readonly string[], now: Date)
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(itemState, eq(itemState.itemId, item.id))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
-        .where(holds)
+        .where(and(holds, canOpen))
         .orderBy(desc(score.score), item.id)
         .limit(READ_MAX)
         .all();
@@ -119,7 +120,7 @@ export async function search(database: Orm, words: readonly string[], now: Date)
         better.length === 0
             ? []
             : await database
-                  .select({ id: item.id, link: item.link, title: item.title, source: source.name })
+                  .select({ id: item.id, link: opensAt, title: item.title, source: source.name })
                   .from(item)
                   .innerJoin(source, eq(source.id, item.sourceId))
                   .where(inArray(item.id, better))

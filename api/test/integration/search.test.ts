@@ -4,7 +4,7 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { call, callAsReader } from '../helpers';
-import { close, item, sources } from '../page';
+import { APPLE_SHOW, close, item, sources } from '../page';
 
 async function find(query: string): Promise<Found> {
     const response = await callAsReader(`/api/search?${new URLSearchParams({ q: query }).toString()}`);
@@ -71,6 +71,14 @@ describe('GET /api/search', () => {
         ]);
         expect(skipped.map(({ id, state }) => [id, state])).toStrictEqual([['aaaaaaaaa2', 'skipped']]);
         expect(more).toBe(false);
+    });
+
+    it('links a podcast episode only to Apple Podcasts, and finds none it is not found there', async () => {
+        await item('aaaaaaaaa1', 3, 90, { title: 'Canals' });
+        await item('aaaaaaaaa2', 3, 90, { title: 'Canals again', appleLink: null });
+        const found = await find('canals');
+
+        expect(found.items.map((shown) => shown.link)).toStrictEqual([`${APPLE_SHOW}?i=aaaaaaaaa1`]);
     });
 
     it("names every version of a found item's story", async () => {

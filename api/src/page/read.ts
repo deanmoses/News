@@ -3,6 +3,7 @@ import { eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
 import { type Scored, layOut, seenSince } from './layout';
+import { isOpenable, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
 import { type Standing, standings } from './standing';
 
@@ -31,6 +32,8 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
                 id: item.id,
                 tab: source.kind,
                 link: item.link,
+                opens: opensAt,
+                appleLink: item.appleLink,
                 title: item.title,
                 summary: item.summary,
                 why: score.reason,
@@ -56,21 +59,22 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
             .all(),
         database.select({ host: siteIcon.host }).from(siteIcon).where(isNotNull(siteIcon.dataUrl)).all(),
     ]);
-    // Shorts collected before the pipeline began leaving them out.
-    const rows = found.filter((row) => !isShort(row.link));
+    // Shorts collected before the pipeline began leaving them out. The icon is the item's own site's, wherever it opens.
+    const rows = found
+        .filter((row) => !isShort(row.link))
+        .map(({ link, opens, ...row }) => ({ ...row, link: opens, host: new URL(link).host }));
     const withIcon = new Set(icons.map((icon) => icon.host));
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
-    const scored = rows.map((row): Scored => {
-        const { host } = new URL(row.link);
-        return {
-            ...row,
-            summary: withoutPostFooter(row.summary),
-            icon: withIcon.has(host) ? `${API.icon}/${host}` : null,
-        };
-    });
+    // Every version counts towards where its story stands, but only one the reader can open is shown.
+    const shown = rows.filter(isOpenable);
+    const scored = shown.map((row): Scored => ({
+        ...row,
+        summary: withoutPostFooter(row.summary),
+        icon: withIcon.has(row.host) ? `${API.icon}/${row.host}` : null,
+    }));
     const items = layOut(scored, now).filter((placed) => isAt(placed.id, 'page'));
-    return { items, leftOut: leftOut(rows, isAt) };
+    return { items, leftOut: leftOut(shown, isAt) };
 }
 
 /** A scored item as the lists of what is not on the page need it. */

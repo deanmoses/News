@@ -2,7 +2,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import * as valibot from 'valibot';
 import { orm } from '../db';
 import { backUpSettings } from './backup';
-import { type RunSummary, collect, group, picture, score } from './run';
+import { type RunSummary, collect, group, linkToApple, picture, score } from './run';
 import { recordEnd, recordStart } from './runs';
 
 /** What a run started by hand can be given: `npx wrangler workflows trigger news-pipeline '{"rescoreSources":["…"]}'`, or `'{"group":true}'`. */
@@ -40,8 +40,11 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
                 group(this.env, scoring, { group: isGroupAsked }),
             );
             Object.assign(done, grouping);
+            // Apple not answering leaves its episodes for the next run rather than failing this one.
+            const apple = await step.do('apple podcasts', async () => linkToApple(this.env));
+            Object.assign(done, apple);
             const pictures = await step.do('pictures', async () => picture(this.env));
-            const summary = { ...collected, ...scoring, ...grouping, ...pictures };
+            const summary = { ...collected, ...scoring, ...grouping, ...apple, ...pictures };
             // Last, so that trouble with the bucket costs nothing else, and fails the run so the status page says so.
             const backup = await step.do('back up the settings', async () => backUpSettings(this.env, new Date()));
             await step.do('record the end', async () => recordEnd(orm(this.env.DB), event.instanceId, summary, null));

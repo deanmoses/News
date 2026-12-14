@@ -210,6 +210,8 @@ describe(runPipeline, () => {
             groupingStopped: null,
             groupingInputTokens: 300,
             groupingOutputTokens: 10,
+            podcastsAsked: 0,
+            appleLinksFound: 0,
             pagesAsked: 1,
             imagesFound: 1,
             sitesAsked: 1,

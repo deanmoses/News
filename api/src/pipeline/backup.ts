@@ -62,6 +62,7 @@ export async function exportSettings(database: Orm): Promise<Settings | null> {
                 kind: row.kind,
                 cadence: row.cadence,
                 ...(row.inactiveReason === null ? {} : { inactive: row.inactiveReason }),
+                ...(row.applePodcastsId === null ? {} : { apple: row.applePodcastsId }),
             })),
         ),
         preferences: valibot.parse(PREFERENCES_FILE, {

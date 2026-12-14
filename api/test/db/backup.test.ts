@@ -11,6 +11,13 @@ const FEEDS: FeedsFile = [
     { name: 'Example Comic', url: 'https://comic.example/rss', kind: 'read', cadence: 'weekly' },
     { name: 'Example Comic', url: 'https://comic.example/extras', kind: 'read', cadence: 'weekly' },
     {
+        name: 'Example Podcast',
+        url: 'https://example.com/podcast.xml',
+        kind: 'listen',
+        cadence: 'weekly',
+        apple: 1_000_000_001,
+    },
+    {
         name: 'Example Digest',
         url: 'https://digest.example/feed',
         kind: 'read',

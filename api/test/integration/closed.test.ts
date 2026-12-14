@@ -4,7 +4,7 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { call, callAsReader } from '../helpers';
-import { close, item, sources } from '../page';
+import { APPLE_SHOW, close, item, sources } from '../page';
 
 async function closed(state: ItemState = 'read', before?: string): Promise<Closed> {
     const query = new URLSearchParams(before === undefined ? { state } : { state, before });
@@ -19,6 +19,16 @@ describe('GET /api/closed', () => {
         const response = await call('/api/closed');
 
         expect(response.status).toBe(401);
+    });
+
+    it('links a podcast episode only to Apple Podcasts, and lists none it is not found there', async () => {
+        await item('aaaaaaaaa1', 3, 90);
+        await item('aaaaaaaaa2', 3, 90, { appleLink: null });
+        await close('aaaaaaaaa1', 1);
+        await close('aaaaaaaaa2', 2);
+        const { items } = await closed('read');
+
+        expect(items.map(({ link }) => link)).toStrictEqual([`${APPLE_SHOW}?i=aaaaaaaaa1`]);
     });
 
     it('answers what was read apart from what was not, each the latest first, and nothing still open', async () => {

@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { asc, eq } from 'drizzle-orm';
 import { orm, schema } from '../db';
+import { type AppleOutcome, lookUpAppleLinks } from './apple';
 import { PARSER_VERSION, parseFeed } from './feed';
 import { type Validators, fetchFeed } from './fetch';
 import { type GroupingOutcome, NOT_GROUPED, groupItems } from './grouping';
@@ -27,7 +28,7 @@ export interface CollectOutcome {
 }
 
 /** What one run did, which is what its log line says. */
-export interface RunSummary extends CollectOutcome, ScoringOutcome, GroupingOutcome, ImageOutcome {}
+export interface RunSummary extends CollectOutcome, ScoringOutcome, GroupingOutcome, AppleOutcome, ImageOutcome {}
 
 /** What a run can be given. */
 export interface RunOptions {
@@ -44,7 +45,7 @@ function asError(error: unknown): Error {
     return error instanceof Error ? error : new Error(String(error));
 }
 
-// A run is four stages, each working from what the database holds rather than from what the stage before did this
+// A run is five stages, each working from what the database holds rather than from what the stage before did this
 // run. So a run picks up whatever an earlier one left undone, a run with nothing new changes nothing, and a stage can
 // be tried again on its own, which is how api/src/pipeline/workflow.ts runs them.
 
@@ -129,6 +130,11 @@ export async function group(
     return scoring.scored > 0 || isAsked ? groupItems(orm(env.DB), client ?? model(env), now) : NOT_GROUPED;
 }
 
+/** Links each podcast episode that could reach the page to its page in Apple Podcasts, when Apple lists it. */
+export async function linkToApple(env: Env, now = new Date()): Promise<AppleOutcome> {
+    return lookUpAppleLinks(orm(env.DB), userAgent(env.SITE_ORIGIN), now);
+}
+
 /** Finds an image and a site icon for what the page can show and has none. */
 export async function picture(env: Env): Promise<ImageOutcome> {
     return lookUpPictures(orm(env.DB), userAgent(env.SITE_ORIGIN));
@@ -139,5 +145,6 @@ export async function runPipeline(env: Env, options: RunOptions = {}): Promise<R
     const collected = await collect(env, options.now ?? new Date());
     const scoring = await score(env, options);
     const grouping = await group(env, scoring, options);
-    return { ...collected, ...scoring, ...grouping, ...(await picture(env)) };
+    const apple = await linkToApple(env, options.now);
+    return { ...collected, ...scoring, ...grouping, ...apple, ...(await picture(env)) };
 }

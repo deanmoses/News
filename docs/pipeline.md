@@ -14,12 +14,19 @@ these stages:
    items in a batch that cover one story and names the other, which the left-out list links to; "Lower ranked"
    is an item with nothing against it but its quality; "Other" is a reason no category names.
 4. **Group** items that repeat one another into stories, which the page shows as one. See Grouping.
-5. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
+5. **Apple Podcasts**: give each podcast episode young enough to reach the page its page in Apple Podcasts, the
+   only place the page links one, so that an iPad or iPhone opens it in the Podcasts app. An episode without one is
+   not shown anywhere until it has one (`api/src/page/link.ts`). Feeds do not carry it: Apple's directory reads the
+   feeds, and they never learn its ids. A podcast whose entry in `private/feeds.json` has an `apple` key, its id there (the number after `id` in its address), is
+   asked of Apple's public lookup once per run, one show at a time, for its latest 200 episodes. An episode matches
+   by its audio file, else by its title with punctuation and case aside, else by the one title that holds the other.
+   One Apple does not list yet is asked about again next run; Apple not answering does not fail the run.
+6. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
    `twitter:image` on the article page, reading up to 1.5 MB. Resolve once. Fetch each site's favicon once.
-6. **Back up** the sources and preferences. See Backups.
+7. **Back up** the sources and preferences. See Backups.
 
 The stages are in `api/src/pipeline/`: `run.ts` holds the stages, `runs.ts` the record of each run and `workflow.ts` the Workflow,
-`news-pipeline`. Its steps are "fetch and store", "score", "group", "pictures" and "back up the settings". A failed step is tried again on its
+`news-pipeline`. Its steps are "fetch and store", "score", "group", "apple podcasts", "pictures" and "back up the settings". A failed step is tried again on its
 own; scoring and grouping only once, since every try can spend money. Each stage works from what the database holds, so a
 run picks up what an earlier one left undone and a run with nothing new changes nothing. A feed that fails is
 asked again the next day.

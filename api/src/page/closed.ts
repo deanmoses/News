@@ -1,6 +1,7 @@
 import type { Closed, ItemState } from '@news/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
+import { canOpen, opensAt } from './link';
 
 /** How many closed items one request answers. */
 const CLOSED_PAGE = 100;
@@ -30,7 +31,7 @@ export async function readClosed(database: Orm, state: ItemState, before: Cursor
     const found = await database
         .select({
             id: item.id,
-            link: item.link,
+            link: opensAt,
             title: item.title,
             source: source.name,
             publishedOn: item.publishedOn,
@@ -46,6 +47,7 @@ export async function readClosed(database: Orm, state: ItemState, before: Cursor
         .where(
             and(
                 eq(itemState.state, state),
+                canOpen,
                 before === null
                     ? undefined
                     : sql`(${itemState.updatedAt}, ${itemState.itemId}) < (${before.closedAt}, ${before.id})`,
