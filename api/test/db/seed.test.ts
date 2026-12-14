@@ -171,10 +171,10 @@ describe('seeding', () => {
         ]);
     });
 
-    it('takes a feed without a cadence to be weekly', () => {
-        const [feed] = valibot.parse(FEEDS_FILE, [{ name: 'Example', url: 'https://example.com/feed', kind: 'read' }]);
-
-        expect(feed?.cadence).toBe('weekly');
+    it('refuses a feed without a cadence', () => {
+        expect(() =>
+            valibot.parse(FEEDS_FILE, [{ name: 'Example', url: 'https://example.com/feed', kind: 'read' }]),
+        ).toThrow('cadence');
     });
 
     it('gives a stance to every feed of the name', async () => {

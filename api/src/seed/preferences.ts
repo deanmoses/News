@@ -23,8 +23,8 @@ export const FEEDS_FILE = valibot.array(
         name: TEXT,
         url: valibot.pipe(valibot.string(), valibot.url()),
         kind: SOURCE_KIND,
-        /** How often it publishes; when in doubt, the slower. */
-        cadence: valibot.optional(SOURCE_CADENCE, 'weekly'),
+        /** How often it publishes; when in doubt, the slower. No default, so a new source gets a deliberate choice. */
+        cadence: SOURCE_CADENCE,
     }),
 );
 export type FeedsFile = valibot.InferOutput<typeof FEEDS_FILE>;
