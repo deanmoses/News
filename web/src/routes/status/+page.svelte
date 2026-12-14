@@ -175,7 +175,6 @@
 
     summary {
         font-size: var(--fs-text);
-        cursor: pointer;
     }
 
     ul {

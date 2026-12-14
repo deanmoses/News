@@ -53,11 +53,12 @@
 
 <style>
     details {
-        padding: 4px 0 4px 16px;
+        padding-left: 16px;
     }
 
+    /* Tall enough to hit with a thumb. */
     summary {
-        cursor: pointer;
+        min-height: 44px;
     }
 
     ul {

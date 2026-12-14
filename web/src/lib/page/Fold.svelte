@@ -29,15 +29,19 @@
 
 <style>
     details {
-        padding: 8px 0;
         border-bottom: 1px solid var(--line);
 
         /* An item slid aside by a swipe must not widen the page. */
         overflow-x: clip;
     }
 
+    details[open] {
+        padding-bottom: 8px;
+    }
+
+    /* Tall enough to hit with a thumb. */
     summary {
+        min-height: 44px;
         font-weight: 600;
-        cursor: pointer;
     }
 </style>

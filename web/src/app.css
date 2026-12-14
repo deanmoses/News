@@ -64,3 +64,31 @@ a {
     color: inherit;
     text-decoration: none;
 }
+
+/* Whatever opens and closes has the app's own chevron in place of the browser's triangle: it points right when closed
+   and down when open. */
+summary {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+    display: none;
+}
+
+summary::before {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: 0 2px 0 3px;
+    border-right: 1.7px solid var(--mut);
+    border-bottom: 1.7px solid var(--mut);
+    content: '';
+    transform: rotate(-45deg);
+}
+
+details[open] > summary::before {
+    transform: translateY(-2px) rotate(45deg);
+}
