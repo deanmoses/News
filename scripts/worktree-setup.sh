@@ -4,7 +4,8 @@
 #
 #   - node_modules, installed afresh, so that @news/shared is this worktree's and not the main checkout's;
 #   - api/.dev.vars, copied;
-#   - the local database, copied, so that what is tried here leaves the main checkout's rows alone;
+#   - the local database, copied, so that what is tried here leaves the main checkout's rows alone, and brought up
+#     to this branch's migrations;
 #   - private/, linked, for the commands that load from it.
 #
 # Idempotent: it leaves alone whatever is already there. To start over with the main checkout's database as it is
@@ -27,11 +28,18 @@ if [ "$HERE" = "$MAIN" ]; then
 fi
 cd "$HERE"
 
+# A node_modules folder alone says nothing: Vite, Vitest and ESLint each make one for their caches when run before this
+# script, finding their packages in the main checkout's, which Node reaches as a parent folder. What says an install
+# finished is npm's own record of it, and it is current while no older than the lockfile. `npm ci` also runs web's
+# prepare script, which writes the types SvelteKit generates and lint needs.
 echo "node_modules"
-if [ -d node_modules ]; then
+if [ -f node_modules/.package-lock.json ] && [ ! package-lock.json -nt node_modules/.package-lock.json ]; then
     echo "  already there"
 else
-    npm ci --silent
+    npm ci --silent || {
+        echo "  npm ci failed: run it by hand to see why" >&2
+        exit 1
+    }
     echo "  installed"
 fi
 
@@ -54,8 +62,15 @@ elif [ -d "$MAIN/api/.wrangler/state" ]; then
     cp -R "$MAIN/api/.wrangler/state" api/.wrangler/state
     echo "  copied"
 else
-    echo "  the main checkout has none: the dev server will make an empty one"
+    echo "  the main checkout has none: starting empty"
 fi
+# The main checkout's database has only the migrations it had when its dev server last started, and this branch may
+# hold newer ones. The dev server applies them as it starts; the seed and the other loading scripts do not.
+if ! output=$(cd api && npm exec --no -- wrangler d1 migrations apply DB --local --force 2>&1); then
+    echo "$output" >&2
+    exit 1
+fi
+echo "  migrations applied"
 
 echo "private/"
 if [ -e private ]; then

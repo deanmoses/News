@@ -64,6 +64,7 @@ npm run dev --workspace api          # the Worker and the built app on localhost
 npm run dev --workspace web          # the app with hot reload on localhost:5173
 npm run types --workspace api        # after editing api/wrangler.jsonc
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
+npm run db:rebuild --workspace api -- '<reason>'  # then, if it rebuilds a table others point at
 npm run db:seed:local --workspace api              # load sources and preferences from private/
 npm run db:import-prototype:local --workspace api  # load the prototype's items and scores from private/prototype/, after the seed
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
@@ -140,10 +141,10 @@ others point at, and lint refuses it:
 
 - **`item` and `story` cannot be rebuilt.** Dropping either deletes every score, item state and story
   membership with it. Give a new column its rule in the code that writes it, and say so in its comment.
-- **`source`, `user` and `preferences_version`** can be, with the one hand edit a migration may have: put
-  `PRAGMA defer_foreign_keys = on` first, and in place of the rename, copy the rows aside, drop the table,
-  create it under its own name and insert the rows back. The migration ending `_violet_impossible_man.sql` is the
-  pattern. Try it on a local database with rows in every table first.
+- **`source`, `user` and `preferences_version`** can be: right after `npm run db:generate`, run
+  `npm run db:rebuild --workspace api -- '<reason>'`. It rewrites drizzle-kit's rebuild in the newest migration
+  into the order D1 can run (`api/src/db/rebuild.ts` says why) and heads it with `-- non-additive: <reason>`.
+  Try it on a local database with rows in every table first.
 
 No personal row is in a migration. `api/scripts/seed.ts` loads `private/feeds.json` and
 `private/preferences.json`; run it again after editing either. `api/feeds.example.json` and

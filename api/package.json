@@ -21,7 +21,8 @@
         "invite": "node scripts/invite.ts",
         "session:local": "node scripts/session.ts",
         "score:compare": "node scripts/compare-scores.ts",
-        "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test"
+        "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test",
+        "db:rebuild": "node scripts/rebuild-migration.ts"
     },
     "dependencies": {
         "@anthropic-ai/sdk": "^1.20.0",
