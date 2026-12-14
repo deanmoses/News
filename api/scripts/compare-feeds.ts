@@ -1,5 +1,7 @@
 import * as valibot from 'valibot';
-import { type FeedItem, fetchFeed, itemId, parseFeed, userAgent } from '../src/pipeline/feed.ts';
+import { type FeedItem, fetchFeed, itemId, parseFeed } from '../src/pipeline/feed.ts';
+import { userAgent } from '../src/pipeline/http.ts';
+import { pooled } from '../src/pipeline/pool.ts';
 import { FEEDS_FILE } from '../src/seed/preferences.ts';
 import { readJson } from './d1.ts';
 
@@ -58,10 +60,7 @@ async function pull(feed: (typeof feeds)[number]): Promise<Pulled> {
     }
 }
 
-const pulled: Pulled[] = [];
-for (let start = 0; start < feeds.length; start += CONCURRENCY) {
-    pulled.push(...(await Promise.all(feeds.slice(start, start + CONCURRENCY).map(pull))));
-}
+const pulled = await pooled(feeds, CONCURRENCY, pull);
 
 const seen = new Set<string>();
 const differing = { title: 0, summary: 0, date: 0, image: 0 };
