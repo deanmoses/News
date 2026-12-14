@@ -63,7 +63,7 @@ describe(fetchFeed, () => {
             vi.fn<typeof fetch>(async () => new Response(endless)),
         );
 
-        await expect(fetchFeed('https://example.com/feed', 'agent')).rejects.toThrow('Larger than 20 MB');
-        expect(sent).toBeLessThan(25);
+        await expect(fetchFeed('https://example.com/feed', 'agent')).rejects.toThrow('Larger than 10 MB');
+        expect(sent).toBeLessThan(15);
     });
 });
