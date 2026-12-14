@@ -6,6 +6,7 @@
     "type": "module",
     "scripts": {
         "dev": "wrangler d1 migrations apply DB --local --force && env -u npm_config_workspace npm run --silent --prefix ../web build && wrangler dev",
+        "deploy": "env -u npm_config_workspace npm run --silent --prefix ../web build && wrangler d1 migrations apply DB --remote && wrangler deploy",
         "test": "vitest run",
         "test:watch": "vitest",
         "types": "wrangler types --strict-vars=false",

@@ -2,6 +2,9 @@
     "$schema": "../node_modules/wrangler/config-schema.json",
     // One Worker, production only. `wrangler dev` and the tests run this same configuration locally.
     "name": "news",
+    // The account that holds only this project and the deanmoses.com zone, apart from the gallery's. Naming it here
+    // means a Wrangler command cannot reach another account, whatever the login allows.
+    "account_id": "2301c5e8d68343706d51a3572060ffd5",
     "main": "src/index.ts",
     "compatibility_date": "2026-09-01",
     "compatibility_flags": ["nodejs_compat"],
@@ -12,12 +15,19 @@
         {
             "binding": "DB",
             "database_name": "news",
-            // A placeholder until scripts/cloudflare-setup.sh creates the database, which is part of the first deploy.
-            // `wrangler dev` and the tests use a local database and never read it.
-            "database_id": "00000000-0000-0000-0000-000000000000",
+            // From scripts/cloudflare-setup.sh, which creates the database. `wrangler dev` and the tests use a local
+            // database and never read it.
+            "database_id": "53618697-3448-4d8f-b192-dfa306f1a3af",
             "migrations_dir": "migrations",
         },
     ],
+    // The one address the reader is served at. A deploy makes its DNS record and certificate. A passkey is bound to
+    // it, so changing it means registering again on every device.
+    "routes": [{ "pattern": "news.deanmoses.com", "custom_domain": true }],
+    // No second address: the workers.dev one would be another origin, which a passkey and the session cookie are not
+    // bound to, and preview URLs only exist there.
+    "workers_dev": false,
+    "preview_urls": false,
     "assets": {
         // The SvelteKit app's build. The dev script in package.json rebuilds it first; a bare `wrangler deploy` ships
         // whatever is there.
