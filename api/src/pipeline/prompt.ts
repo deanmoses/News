@@ -43,7 +43,8 @@ For each item return:
 something in the world got better. Use "AI" for any piece mainly about artificial intelligence, including \
 AI applied to another field.
 - reason: for kept items, one plain line (at most 14 words) saying what the piece offers him, written \
-as a description of the piece, not as praise. For left-out items, repeat the category.
+as a description of the piece, not as praise. If the headline and summary say too little to describe the \
+piece, leave the reason empty; never remark on what is missing. For left-out items, repeat the category.
 
 Use the whole range. Most feeds are mostly unremarkable; a score of 85 or more should be rare. \
 Judge each item on its own, but if two items in a batch cover the same story, score the weaker one \

@@ -21,6 +21,8 @@ function overlay(node: HTMLElement): HTMLElement | null {
 /** Moves the item with the pointer and shows, more strongly the further it goes, what letting go would mean. */
 function slide(node: HTMLElement, dx: number): void {
     node.style.transform = `translateX(${String(dx)}px)`;
+    // Entry.svelte hides the ✓ and ✕ buttons while this is set.
+    node.toggleAttribute('data-swiping', true);
     const label = overlay(node);
     if (label === null) {
         return;
@@ -35,6 +37,7 @@ function slide(node: HTMLElement, dx: number): void {
 function settle(node: HTMLElement): void {
     node.style.transition = `transform ${String(SETTLE_MS)}ms`;
     node.style.transform = '';
+    node.toggleAttribute('data-swiping', false);
     const label = overlay(node);
     if (label !== null) {
         label.style.opacity = '0';
