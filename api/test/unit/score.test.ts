@@ -28,7 +28,10 @@ describe(scoreBatch, () => {
         await scoreBatch(api, 'The prompt.', ITEMS);
 
         const [body] = create.mock.calls[0] ?? [];
-        expect(body).toMatchObject({ model: 'claude-haiku-5-5', system: 'The prompt.' });
+        expect(body).toMatchObject({
+            model: 'claude-haiku-5-5',
+            system: [{ type: 'text', text: 'The prompt.', cache_control: { type: 'ephemeral' } }],
+        });
         expect(body?.messages[0]?.content).toBe(
             'Score these 2 items.\n\n' +
                 'id: a\nsource: Paper\nformat: article\ndate: 2001-06-01\nheadline: A bridge\nsummary: Opens.\n\n' +
@@ -45,6 +48,8 @@ describe(scoreBatch, () => {
             scores: [row('a', 72), row('b', 31)],
             stopped: null,
             inputTokens: 120,
+            cacheWriteTokens: 0,
+            cacheReadTokens: 0,
             outputTokens: 30,
         });
     });

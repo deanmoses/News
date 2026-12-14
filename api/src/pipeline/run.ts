@@ -107,7 +107,8 @@ export async function score(
 ): Promise<ScoringOutcome> {
     return scoreItems(
         orm(env.DB),
-        client ?? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }),
+        // A request that hangs is given up on well inside the step's ten minutes, and tried once more.
+        client ?? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 }),
         now.toISOString().slice(0, 10),
         rescoreSources,
     );
