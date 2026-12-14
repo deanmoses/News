@@ -1,7 +1,8 @@
-import { MARK_BODY, type Page, UNMARK_BODY } from '@news/shared';
+import { type Closed, MARK_BODY, type Page, UNMARK_BODY } from '@news/shared';
 import { orm } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
+import { parsedCursor, readClosed } from '../page/closed';
 import { mark, readIcon, readPage, unmark } from '../page/read';
 import { readHealth } from '../pipeline/runs';
 
@@ -11,6 +12,15 @@ export async function page(env: PageEnv): Promise<Response> {
     const database = orm(env.DB);
     const [read, run] = await Promise.all([readPage(database), readHealth(database, new Date())]);
     return json({ ...read, run } satisfies Page);
+}
+
+/** What the reader has closed, latest first: the hundred closed before `before`, or the latest hundred without it. */
+export async function closed(env: PageEnv, before: string | undefined): Promise<Response> {
+    const cursor = before === undefined ? null : parsedCursor(before);
+    if (cursor === undefined) {
+        return failure(400, 'before is not a place in the list');
+    }
+    return json((await readClosed(orm(env.DB), cursor)) satisfies Closed);
 }
 
 export async function markItems(request: Request, env: PageEnv): Promise<Response> {

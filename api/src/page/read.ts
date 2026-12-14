@@ -15,7 +15,7 @@ function withoutPostFooter(summary: string): string {
 }
 
 /**
- * The page: every item still to show, in the page's order, and what was left out. The order is worked out over
+ * The page: every item still to show, in the page's order, and what was left out and not closed since. The order is worked out over
  * everything eligible and what the reader has cleared is dropped afterwards, so clearing an item never reshuffles the
  * ones that remain. Only items young enough to reach the page are read, so the left-out list covers the same days.
  */
@@ -64,12 +64,13 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
         };
     });
     const items = layOut(scored, now).filter((placed) => placed.ids.every((id) => !gone.has(id)));
-    return { items, leftOut: leftOut(rows) };
+    return { items, leftOut: leftOut(rows, gone) };
 }
 
 /**
- * What scored too low to show, grouped by the reason it was left out, the commonest reason first. A duplicate links to
- * the item that covers its story better, when that item is still among those read.
+ * What scored too low to show and the reader has not closed, grouped by the reason it was left out, the commonest
+ * reason first. A duplicate links to the item that covers its story better, when that item is still among those read,
+ * closed or not.
  */
 function leftOut(
     rows: readonly {
@@ -83,17 +84,19 @@ function leftOut(
         why: string;
         duplicateOf: string | null;
     }[],
+    gone: ReadonlySet<string>,
 ): LeftOut[] {
     const byId = new Map(rows.map((row) => [row.id, row]));
     const low = rows
-        .filter((row) => row.score < KEEP)
+        .filter((row) => row.score < KEEP && !gone.has(row.id))
         .toSorted((first, second) => second.score - first.score || first.link.localeCompare(second.link));
     return [...Map.groupBy(low, (row) => row.category)]
         .map(([reason, group]) => ({
             reason,
-            items: group.map(({ link, title, source, publishedOn, why, duplicateOf }) => {
+            items: group.map(({ id, link, title, source, publishedOn, why, duplicateOf }) => {
                 const other = duplicateOf === null ? undefined : byId.get(duplicateOf);
                 return {
+                    id,
                     link,
                     title,
                     source,

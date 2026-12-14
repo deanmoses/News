@@ -10,6 +10,10 @@ export {
 } from './api.ts';
 export { HEALTH, type Health } from './health.ts';
 export {
+    CLOSED,
+    type Closed,
+    CLOSED_ITEM,
+    type ClosedItem,
     type LeftOut,
     MARK_BODY,
     type MarkBody,

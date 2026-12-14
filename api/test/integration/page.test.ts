@@ -1,4 +1,4 @@
-import { PAGE, type Page } from '@news/shared';
+import { CLOSED, type Closed, type ItemState, PAGE, type Page } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -159,12 +159,13 @@ describe('GET /api/page', () => {
         ]);
     });
 
-    it('says why each item was left out, and links a duplicate to the item that covers its story', async () => {
+    it('says why each item was left out, and links a duplicate to the item that covers its story, even once read', async () => {
         await item('aaaaaaaaa1', 1, 80);
         await item('aaaaaaaaa2', 1, 45, { category: 'Duplicate', reason: '', duplicateOf: 'aaaaaaaaa1' });
         await item('aaaaaaaaa3', 1, 40, { category: 'Other', reason: 'A short video clip.' });
         await item('aaaaaaaaa4', 1, 30, { category: 'Other', reason: 'Other' });
         await item('aaaaaaaaa5', 1, 20, { category: 'Duplicate', reason: '', duplicateOf: 'gone000000' });
+        await write('PUT', { ids: ['aaaaaaaaa1'], state: 'read' });
         const { leftOut } = await page();
 
         expect(
@@ -181,6 +182,21 @@ describe('GET /api/page', () => {
             { why: '', duplicateOf: null },
             { why: 'A short video clip.', duplicateOf: null },
             { why: '', duplicateOf: null },
+        ]);
+    });
+
+    it('lists no left-out item the reader has closed, until it is put back', async () => {
+        await item('aaaaaaaaa1', 1, 10);
+        await item('aaaaaaaaa2', 1, 30);
+        await write('PUT', { ids: ['aaaaaaaaa1'], state: 'read' });
+        const after = await page();
+        await write('DELETE', { ids: ['aaaaaaaaa1'] });
+        const back = await page();
+
+        expect(after.leftOut.flatMap((group) => group.items.map((left) => left.id))).toStrictEqual(['aaaaaaaaa2']);
+        expect(back.leftOut.flatMap((group) => group.items.map((left) => left.id))).toStrictEqual([
+            'aaaaaaaaa2',
+            'aaaaaaaaa1',
         ]);
     });
 });
@@ -265,6 +281,104 @@ describe('PUT and DELETE /api/item-state', () => {
 
         expect(response.status).toBe(401);
         expect(items).toHaveLength(3);
+    });
+});
+
+/** Records that `id` was closed at `second` seconds past the minute. */
+async function close(id: string, second: number, state: ItemState = 'read'): Promise<void> {
+    const at = `2026-12-10T08:00:${String(second).padStart(2, '0')}.000Z`;
+    await orm(env.DB).insert(schema.itemState).values({ itemId: id, state, createdAt: at, updatedAt: at });
+}
+
+async function closed(before?: string): Promise<Closed> {
+    const response = await callAsReader(before === undefined ? '/api/closed' : `/api/closed?before=${before}`);
+    return valibot.parse(CLOSED, await response.json());
+}
+
+describe('GET /api/closed', () => {
+    beforeEach(sources);
+
+    it('refuses anyone but the reader', async () => {
+        const response = await call('/api/closed');
+
+        expect(response.status).toBe(401);
+    });
+
+    it('answers what was closed, read or not, the latest first, and nothing still open', async () => {
+        await item('aaaaaaaaa1', 1, 90);
+        await item('aaaaaaaaa2', 2, 80);
+        await item('aaaaaaaaa3', 3, 70);
+        await close('aaaaaaaaa1', 1);
+        await close('aaaaaaaaa2', 2, 'skipped');
+        const { items, next } = await closed();
+
+        expect(items).toStrictEqual([
+            {
+                id: 'aaaaaaaaa2',
+                ids: ['aaaaaaaaa2'],
+                link: 'https://channel.example/aaaaaaaaa2',
+                title: 'Title of aaaaaaaaa2',
+                source: 'Channel',
+                publishedOn: '2026-12-07',
+                state: 'skipped',
+                closedAt: '2026-12-10T08:00:02.000Z',
+            },
+            expect.objectContaining({ id: 'aaaaaaaaa1', state: 'read' }),
+        ]);
+        expect(next).toBeNull();
+    });
+
+    it('still answers an item too old to reach the page', async () => {
+        await item('aaaaaaaaa1', 1, 90, { seenAt: '2020-01-01T00:00:00.000Z' });
+        await close('aaaaaaaaa1', 1);
+        const { items } = await closed();
+
+        expect(items.map(({ id }) => id)).toStrictEqual(['aaaaaaaaa1']);
+    });
+
+    it('answers a story once, as its best scored version, with every version to put back', async () => {
+        await item('aaaaaaaaa1', 1, 70);
+        await item('aaaaaaaaa2', 2, 90);
+        await item('aaaaaaaaa3', 1, 60);
+        const database = orm(env.DB);
+        await database.insert(schema.story).values({ id: 1, label: 'A story' });
+        await database.insert(schema.storyItem).values([
+            { itemId: 'aaaaaaaaa1', storyId: 1 },
+            { itemId: 'aaaaaaaaa2', storyId: 1 },
+        ]);
+        await close('aaaaaaaaa1', 1);
+        await close('aaaaaaaaa2', 1);
+        await close('aaaaaaaaa3', 2);
+        const { items } = await closed();
+
+        expect(items.map(({ id, ids }) => ({ id, ids }))).toStrictEqual([
+            { id: 'aaaaaaaaa3', ids: ['aaaaaaaaa3'] },
+            { id: 'aaaaaaaaa2', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] },
+        ]);
+    });
+
+    it('answers a hundred at a time, and the rest when asked for what came before', async () => {
+        const ids = Array.from({ length: 102 }, (_unused, index) => `aaaaaaa${String(index).padStart(3, '0')}`);
+        for (const id of ids) {
+            await item(id, 1, 90);
+        }
+        // Two closed in each instant, so that the place in the list has to tell them apart.
+        for (const [index, id] of ids.entries()) {
+            await close(id, Math.floor(index / 2));
+        }
+        const first = await closed();
+        const second = await closed(first.next ?? '');
+
+        expect(first.items).toHaveLength(100);
+        expect(first.items[0]?.id).toBe('aaaaaaa101');
+        expect(second.items.map(({ id }) => id)).toStrictEqual(['aaaaaaa001', 'aaaaaaa000']);
+        expect(second.next).toBeNull();
+    });
+
+    it('refuses a place in the list that is not one', async () => {
+        const response = await callAsReader('/api/closed?before=yesterday');
+
+        expect(response.status).toBe(400);
     });
 });
 

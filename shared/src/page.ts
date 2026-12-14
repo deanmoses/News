@@ -26,11 +26,12 @@ export const PAGE_ITEM = valibot.object({
 });
 export type PageItem = valibot.InferOutput<typeof PAGE_ITEM>;
 
-/** What was scored too low to show, under one reason for leaving it out. */
+/** What was scored too low to show and the reader has not closed, under one reason for leaving it out. */
 const LEFT_OUT = valibot.object({
     reason: valibot.string(),
     items: valibot.array(
         valibot.object({
+            id: valibot.string(),
             link: valibot.string(),
             title: valibot.string(),
             source: valibot.string(),
@@ -67,3 +68,26 @@ export type MarkBody = valibot.InferOutput<typeof MARK_BODY>;
 /** The body of `DELETE /api/item-state`: undo, so the items show again. */
 export const UNMARK_BODY = valibot.object({ ids: IDS });
 export type UnmarkBody = valibot.InferOutput<typeof UNMARK_BODY>;
+
+/** One item the reader closed, or one story of them: the version they are likeliest to have seen. */
+export const CLOSED_ITEM = valibot.object({
+    id: valibot.string(),
+    /** Every closed item of its story, itself included: what putting it back puts back. */
+    ids: valibot.array(valibot.string()),
+    link: valibot.string(),
+    title: valibot.string(),
+    source: valibot.string(),
+    /** A calendar day, as `2026-12-07`. */
+    publishedOn: valibot.string(),
+    state: ITEM_STATE,
+    /** When it was closed, as `2026-12-07T12:34:56.789Z`. */
+    closedAt: valibot.string(),
+});
+export type ClosedItem = valibot.InferOutput<typeof CLOSED_ITEM>;
+
+/**
+ * What `GET /api/closed` answers: what the reader closed, latest first. `next` is what to ask for `before` to get the
+ * ones closed earlier; null when there are none.
+ */
+export const CLOSED = valibot.object({ items: valibot.array(CLOSED_ITEM), next: valibot.nullable(valibot.string()) });
+export type Closed = valibot.InferOutput<typeof CLOSED>;
