@@ -1,0 +1,88 @@
+import { env } from 'cloudflare:workers';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { orm, schema } from '../../src/db';
+import { ORIGIN, call } from '../helpers';
+import { item, page, sources, write } from '../page';
+
+describe('PUT and DELETE /api/item-state', () => {
+    beforeEach(async () => {
+        await sources();
+        await item('aaaaaaaaa1', 1, 90);
+        await item('aaaaaaaaa2', 1, 80);
+        await item('aaaaaaaaa3', 2, 70);
+    });
+
+    it.each(['read', 'skipped'] as const)('takes an item marked %s off the page, on every device', async (state) => {
+        const response = await write('PUT', { ids: ['aaaaaaaaa1'], state });
+        const { items } = await page();
+        const stored = await orm(env.DB).select().from(schema.itemState).all();
+
+        expect(response.status).toBe(204);
+        expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2', 'aaaaaaaaa3']);
+        expect(stored).toMatchObject([{ itemId: 'aaaaaaaaa1', state }]);
+    });
+
+    it('takes every version of a story off the page when one is marked', async () => {
+        await orm(env.DB).insert(schema.story).values({ id: 1, label: 'A story' });
+        await orm(env.DB)
+            .insert(schema.storyItem)
+            .values([
+                { itemId: 'aaaaaaaaa1', storyId: 1 },
+                { itemId: 'aaaaaaaaa3', storyId: 1 },
+            ]);
+        const before = await page();
+        const [leader] = before.items;
+        await write('PUT', { ids: leader?.ids, state: 'read' });
+        const after = await page();
+
+        expect(before.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa1', 'aaaaaaaaa2', 'aaaaaaaaa3']);
+        expect(after.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2']);
+    });
+
+    it('restores an item when the mark is undone', async () => {
+        await write('PUT', { ids: ['aaaaaaaaa1', 'aaaaaaaaa2'], state: 'skipped' });
+        const response = await write('DELETE', { ids: ['aaaaaaaaa1'] });
+        const { items } = await page();
+
+        expect(response.status).toBe(204);
+        expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa1', 'aaaaaaaaa3']);
+    });
+
+    it('lets a later mark replace an earlier one', async () => {
+        await write('PUT', { ids: ['aaaaaaaaa1'], state: 'skipped' });
+        await write('PUT', { ids: ['aaaaaaaaa1'], state: 'read' });
+        const stored = await orm(env.DB).select().from(schema.itemState).all();
+
+        expect(stored).toMatchObject([{ itemId: 'aaaaaaaaa1', state: 'read' }]);
+    });
+
+    it('ignores an id that is no item', async () => {
+        const response = await write('PUT', { ids: ['nosuchitem', 'aaaaaaaaa2'], state: 'read' });
+        const stored = await orm(env.DB).select().from(schema.itemState).all();
+
+        expect(response.status).toBe(204);
+        expect(stored).toMatchObject([{ itemId: 'aaaaaaaaa2' }]);
+    });
+
+    it.each([
+        { name: 'no ids', body: { ids: [], state: 'read' } },
+        { name: 'a state that is not one', body: { ids: ['aaaaaaaaa1'], state: 'saved' } },
+        { name: 'no state', body: { ids: ['aaaaaaaaa1'] } },
+    ])('refuses $name', async ({ body }) => {
+        const response = await write('PUT', body);
+
+        expect(response.status).toBe(400);
+    });
+
+    it('refuses anyone but the reader', async () => {
+        const response = await call('/api/item-state', {
+            method: 'PUT',
+            headers: { origin: ORIGIN, 'content-type': 'application/json' },
+            body: JSON.stringify({ ids: ['aaaaaaaaa1'], state: 'read' }),
+        });
+        const { items } = await page();
+
+        expect(response.status).toBe(401);
+        expect(items).toHaveLength(3);
+    });
+});
