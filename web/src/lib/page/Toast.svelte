@@ -21,27 +21,35 @@
 </div>
 
 <style>
+    /* Large enough to read and hit at arm's length on an iPad: it is on screen for only a few seconds. */
     div {
         position: fixed;
-        bottom: 28px;
+        bottom: 32px;
         left: 50%;
-        padding: 9px 16px;
+        display: flex;
+        gap: 20px;
+        align-items: center;
+        max-width: calc(100vw - 32px);
+        padding: 12px 12px 12px 28px;
         border-radius: 999px;
         background: var(--fg);
-        box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+        box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
         color: var(--bg);
-        font-size: 14px;
+        font-size: 20px;
         transform: translateX(-50%);
     }
 
+    /* Undo is the reason the toast exists, so it is a button in its own right, not a link in a sentence. */
     button {
-        margin-left: 8px;
+        min-width: 120px;
+        padding: 12px 28px;
         border: 0;
-        background: none;
-        color: inherit;
+        border-radius: 999px;
+        background: var(--bg);
+        color: var(--fg);
         font: inherit;
-        font-weight: 600;
-        text-decoration: underline;
+        font-size: 22px;
+        font-weight: 700;
         cursor: pointer;
     }
 </style>
