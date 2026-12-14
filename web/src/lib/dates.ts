@@ -18,20 +18,17 @@ export function displayDate(day: string, thisYear: number): string {
 }
 
 const LONG_DAY = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-const DAY_AND_TIME = new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-});
+const SHORT_DAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** A moment's day where the reader is, as the page's header shows it: "Sunday, December 13". */
 export function longDay(moment: Date): string {
     return LONG_DAY.format(moment);
 }
 
-/** A moment where the reader is, as the status page lists it: "Sun, Dec 13, 5:00 AM". */
+/** A moment where the reader is, as the status page lists it: "Sun, Dec 13 @ 1:43pm", or "@ 5am" on the hour. */
 export function dayAndTime(moment: Date): string {
-    return DAY_AND_TIME.format(moment);
+    const hours = moment.getHours();
+    const minutes = moment.getMinutes();
+    const time = `${String(hours % 12 || 12)}${minutes === 0 ? '' : `:${String(minutes).padStart(2, '0')}`}`;
+    return `${SHORT_DAY.format(moment)} @ ${time}${hours < 12 ? 'am' : 'pm'}`;
 }
