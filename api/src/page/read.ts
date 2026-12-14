@@ -36,6 +36,8 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
                 score: score.score,
                 category: score.category,
                 topic: score.topic,
+                cadence: source.cadence,
+                seenAt: item.createdAt,
                 storyId: storyItem.storyId,
             })
             .from(item)
@@ -58,7 +60,7 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
             icon: withIcon.has(host) ? `${API.icon}/${host}` : null,
         };
     });
-    const items = layOut(scored).filter((placed) => placed.ids.every((id) => !gone.has(id)));
+    const items = layOut(scored, new Date()).filter((placed) => placed.ids.every((id) => !gone.has(id)));
     return { items, leftOut: leftOut(rows) };
 }
 

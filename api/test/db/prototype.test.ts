@@ -75,8 +75,8 @@ describe('importing the prototype', () => {
         await run(
             seedStatements(
                 [
-                    { name: 'Example Magazine', url: 'https://example.com/feed', kind: 'read' },
-                    { name: 'Example Channel', url: 'https://video.example/feed', kind: 'watch' },
+                    { name: 'Example Magazine', url: 'https://example.com/feed', kind: 'read', cadence: 'weekly' },
+                    { name: 'Example Channel', url: 'https://video.example/feed', kind: 'watch', cadence: 'weekly' },
                 ],
                 { note: 'First', sourceStances: [], interests: [], exclusions: [], styleRules: [], examples: [] },
             ),

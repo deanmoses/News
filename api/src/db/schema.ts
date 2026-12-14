@@ -5,6 +5,7 @@ import {
     INTEREST_WANTS,
     ITEM_STATE,
     RUN_STARTER,
+    SOURCE_CADENCE,
     SOURCE_KIND,
     SOURCE_STANCE,
 } from '@news/shared';
@@ -85,6 +86,12 @@ export const source = sqliteTable(
         name: text('name').notNull(),
         feedUrl: text('feed_url').notNull().unique(),
         kind: text('kind', { enum: SOURCE_KIND.options }).notNull(),
+        /**
+         * How often it publishes, which sets how long its items keep their full score on the page. It has no check
+         * constraint, unlike the other word lists: adding one to a table that exists means rebuilding the table. The
+         * seed checks it instead.
+         */
+        cadence: text('cadence', { enum: SOURCE_CADENCE.options }).notNull().default('weekly'),
         stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
         /** Why the stance, in the reader's words; part of the scoring prompt. */
         stanceNote: text('stance_note'),
