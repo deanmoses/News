@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Scored, layOut } from '../../src/page/layout';
+import { type Scored, layOut, seenSince } from '../../src/page/layout';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
 
@@ -152,5 +152,14 @@ describe(layOut, () => {
         );
 
         expect(ids(page)).toStrictEqual(['kept']);
+    });
+
+    it('reads back far enough for a top-scored item from the slowest source, and no further', () => {
+        const since = seenSince(NOW);
+        const top = (id: string, seenAt: string): Scored => scored({ id, score: 100, cadence: 'monthly', seenAt });
+        const justAfter = new Date(Date.parse(since) + 60 * 1000).toISOString();
+
+        expect(ids(layOut([top('last-day', justAfter)], NOW))).toStrictEqual(['last-day']);
+        expect(ids(layOut([top('gone', since)], NOW))).toStrictEqual([]);
     });
 });
