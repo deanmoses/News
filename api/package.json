@@ -35,7 +35,7 @@
     },
     "devDependencies": {
         "@cloudflare/vitest-plugin": "^1.10.2",
-        "@levischuck/tiny-cbor": "^0.3.6",
+        "@levischuck/tiny-cbor": "^0.4.2",
         "@types/node": "^26.6.11",
         "drizzle-kit": "^0.31.11",
         "typescript": "~6.0.3",
