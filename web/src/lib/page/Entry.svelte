@@ -87,7 +87,7 @@
             {@render meta()}
             <h2>{@render title()}</h2>
             {@render also()}
-            <p>{item.summary}</p>
+            <p class="summary">{item.summary}</p>
             {@render why()}
         </div>
         <Swipe does="clear" link={item.link} onswipe={onclear} {shape} />
@@ -229,6 +229,16 @@
     p {
         margin: 0 0 8px;
         font-size: 14px;
+    }
+
+    /* A long summary stops at four lines, so that the cards of a row end nearer the same height. */
+    .summary {
+        display: -webkit-box;
+        flex: none;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 4;
+        line-clamp: 4;
     }
 
     .also a {
