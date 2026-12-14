@@ -1,0 +1,29 @@
+name: Dependabot auto-merge
+
+# Dependabot's pull requests merge themselves once `merge-ok` passes, majors included: a broken update reaches one
+# reader, who would rather fix it than review every bump. This only asks GitHub to merge when the required check is
+# green; branch protection still decides whether it may.
+#
+# The merge is made with the workflow's own token, and GitHub starts no workflow for what that token does, so the
+# update is not deployed by its own merge. It goes out with the next deploy, which carries main.
+on:
+    pull_request:
+        branches: [main]
+        types: [opened, synchronize, reopened]
+
+permissions:
+    contents: write
+    pull-requests: write
+
+jobs:
+    enable:
+        # Only what Dependabot opened and last pushed: a commit someone added to its branch waits for a person.
+        if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Merge when merge-ok passes
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR_URL: ${{ github.event.pull_request.html_url }}
+              run: gh pr merge --auto --squash "$PR_URL"
