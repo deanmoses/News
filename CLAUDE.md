@@ -4,8 +4,9 @@ A personal news reader for one person, Moses. Once a day it will collect items f
 sources, have a model score each against his stated preferences, and serve a page ranked by how much he would
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
-The page, login and deploy are built. The daily pipeline is not: the page shows items imported from the
-Python prototype in `prototype/`. `docs/pipeline.md` is the brief for the pipeline and scoring.
+The page, login and deploy are built. The daily pipeline is under way: the scoring prompt and scorer exist,
+but nothing runs yet, so the page shows items imported from the Python prototype in `prototype/`.
+`docs/pipeline.md` is the brief for the pipeline and scoring, and says what is built.
 
 ## Standing rules
 
@@ -39,7 +40,7 @@ Settled with the reader.
 ## Stack
 
 One Cloudflare Worker at `news.deanmoses.com`, production only, in a Cloudflare account of its own ("deanmoses.com").
-`api/wrangler.jsonc` names the account. Never touch the Tacocat account, which holds Moses's gallery.
+`api/wrangler.jsonc` names the account. The pipeline needs the account on Workers Paid; see `docs/pipeline.md`. Never touch the Tacocat account, which holds Moses's gallery.
 
 - `api/`: the Worker. Hono, D1 with Drizzle. It serves the app's files too.
 - `web/`: SvelteKit 5 static single-page app. Not server-rendered: the Cloudflare adapter takes over the
@@ -62,6 +63,7 @@ npm run db:generate --workspace api  # write a migration after changing api/src/
 npm run db:seed:local --workspace api              # load sources and preferences from private/
 npm run db:import-prototype:local --workspace api  # load the prototype's items and scores, after the seed
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
+npm run score:compare --workspace api              # score a sample with the prompt, against the prototype's; 4 cents
 ```
 
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
