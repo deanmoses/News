@@ -133,7 +133,7 @@
     button {
         padding: 8px 14px;
         border: 1px solid var(--line);
-        border-radius: 7px;
+        border-radius: var(--radius-s);
         background: var(--card);
         color: var(--fg);
         font: inherit;

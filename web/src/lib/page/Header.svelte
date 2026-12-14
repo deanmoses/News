@@ -118,7 +118,7 @@
         display: flex;
         gap: 4px;
         padding: 3px;
-        border-radius: 9px;
+        border-radius: var(--radius-m);
         background: var(--tile);
     }
 
@@ -126,7 +126,7 @@
         display: flex;
         padding: 5px 14px;
         border: 0;
-        border-radius: 7px;
+        border-radius: var(--radius-s);
         background: none;
         color: var(--mut);
         cursor: pointer;
