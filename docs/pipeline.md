@@ -87,7 +87,7 @@ after a change: `npm run score:compare --workspace api`, which scores a sample o
   asks for every feed whole.
 - A feed that fails is logged with the day it last answered, so a feed that has gone shows as one failing
   since a date further back each day.
-- Podcast feeds carry every episode ever made: the largest source is 5 MB. A feed over 20 MB is not read.
+- Podcast feeds carry every episode ever made: the largest source is 5 MB. A feed over 10 MB is not read: six are read at once in a Worker with 128 MB, and one that used it up would fail the whole run.
 
 ## Scoring
 
