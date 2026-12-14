@@ -1,4 +1,15 @@
-import { API, CLOSED, type Closed, type ItemState, PAGE, type Page, RUNS, type Runs } from '@news/shared';
+import {
+    API,
+    CLOSED,
+    type Closed,
+    FOUND,
+    type Found,
+    type ItemState,
+    PAGE,
+    type Page,
+    RUNS,
+    type Runs,
+} from '@news/shared';
 import * as valibot from 'valibot';
 import { post, serverMessage } from '#lib/auth/api.ts';
 
@@ -20,6 +31,16 @@ export async function loadClosed(before: string | null): Promise<Closed | null> 
     if (response.status === 401) return null;
     if (!response.ok) throw new Error(await serverMessage(response));
     return valibot.parse(CLOSED, await response.json());
+}
+
+/** Every item that holds each word of `query`, the best hundred, or null when nobody is logged in. */
+export async function findItems(query: string): Promise<Found | null> {
+    const response = await fetch(`${API.search}?${new URLSearchParams({ q: query }).toString()}`, {
+        headers: { accept: 'application/json' },
+    });
+    if (response.status === 401) return null;
+    if (!response.ok) throw new Error(await serverMessage(response));
+    return valibot.parse(FOUND, await response.json());
 }
 
 /** Records that the reader has read these items, or won't, so they are gone on every device. */

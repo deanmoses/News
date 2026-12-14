@@ -14,7 +14,7 @@ import {
 } from '../auth/passkeys';
 import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
-import { closed, icon, markItems, page, unmarkItems } from './page';
+import { closed, icon, markItems, page, searchItems, unmarkItems } from './page';
 import { runNow, runs } from './runs';
 
 /** The bindings, and the site a passkey request comes from, which the origin check below leaves for its handlers. */
@@ -119,6 +119,7 @@ export function createApp(): Hono<App> {
 
     app.get(API.page, async (context) => page(context.env));
     app.get(API.closed, async (context) => closed(context.env, context.req.query('before')));
+    app.get(API.search, async (context) => searchItems(context.env, context.req.query('q')));
     app.put(API.itemState, async (context) => markItems(context.req.raw, context.env));
     app.delete(API.itemState, async (context) => unmarkItems(context.req.raw, context.env));
     app.get(`${API.icon}/:host`, async (context) => icon(context.env, context.req.param('host')));

@@ -170,12 +170,15 @@ The reader likes how it behaves; change it only when he asks.
   a quiet heading per day. A swipe either way puts an item back, as does the ↩ a mouse's hover shows.
   `GET /api/closed` answers it a hundred at a time, one row per story, when the section is first opened. It shows
   no count. A left-out item swipes away to it as one on the page does.
-- The page's compact list, Left out and Closed all draw their rows with `web/src/lib/page/Line.svelte`, so each
+- The magnifier at the header's far right, after the tabs, opens a search over every scored item, whatever became of it: `GET /api/search`
+  matches each word in a title, summary or source name and answers the best hundred, on the page first, then read,
+  then not read, then what was left out or has faded, each by score. A found item swipes as it would where it lives.
+- The page's compact list, Left out, Closed and the search all draw their rows with `web/src/lib/page/Line.svelte`, so each
   swipes, shows its buttons on hover and opens on a click the same way. Keep it so.
 - Swipe right or ✓ means read, swipe left or ✕ means won't read; `web/src/lib/page/swipe.ts`.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
-- The date at the top is the day of the pipeline's latest run, with a warning beside it when all is not well. It
-  links to `/status`, which lists the latest runs with what went wrong in each and has a "Run now" button. Errors
+- The M at the top left has a warning beside it when all is not well, and no date: its tooltip names the day of
+  the pipeline's latest run. It links to `/status`, which lists the latest runs with what went wrong in each and has a "Run now" button. Errors
   show there, never on the reading page. `docs/pipeline.md` says what counts as well.
 
 ## Later
