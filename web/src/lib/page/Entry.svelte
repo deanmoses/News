@@ -25,7 +25,7 @@
     /** Whether the image failed to load, as it does from a site that refuses requests from other pages. */
     let broken = $state(false);
     let hasImage = $derived(item.image !== null && !broken);
-    /* Whether the source's icon failed to load, which would leave a gap before its name. */
+    /** Whether the source's icon failed to load, which would leave a gap before its name. */
     let iconBroken = $state(false);
     let date = $derived(displayDate(item.publishedOn));
 
@@ -135,9 +135,19 @@
         grid-template-columns: 120px 1fr;
         gap: 14px;
         align-items: center;
+        margin-bottom: 1px;
         padding: 12px;
-        border-bottom: 1px solid var(--line);
         border-radius: 8px;
+    }
+
+    /* The rule under a row, drawn apart from it so that the row's rounded corners, which shape what a swipe shows
+       over it, do not curl the rule's ends. */
+    .row::after {
+        position: absolute;
+        inset: auto 0 -1px;
+        border-bottom: 1px solid var(--line);
+        content: '';
+        pointer-events: none;
     }
 
     .row.square {
