@@ -241,6 +241,23 @@ describe('GET /api/page', () => {
         ).toStrictEqual([['Aged out', [{ id: 'aaaaaaaaa2', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] }]]]);
     });
 
+    it('keeps a closed story off the page when a version joins it later, even once the closed one has aged out', async () => {
+        const daysAgo = (days: number): string => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+        await item('aaaaaaaaa1', 1, 90, { seenAt: daysAgo(60) });
+        await item('aaaaaaaaa2', 2, 80);
+        const database = orm(env.DB);
+        await database.insert(schema.story).values({ id: 1, label: 'A story' });
+        await database.insert(schema.storyItem).values([
+            { itemId: 'aaaaaaaaa1', storyId: 1 },
+            { itemId: 'aaaaaaaaa2', storyId: 1 },
+        ]);
+        await write('PUT', { ids: ['aaaaaaaaa1'], state: 'read' });
+        const { items, leftOut } = await page();
+
+        expect(items).toStrictEqual([]);
+        expect(leftOut).toStrictEqual([]);
+    });
+
     it('lists no left-out item the reader has closed, until it is restored', async () => {
         await item('aaaaaaaaa1', 1, 10);
         await item('aaaaaaaaa2', 1, 30);
@@ -549,6 +566,24 @@ describe('GET /api/search', () => {
 
         expect(read.map(({ id, ids }) => ({ id, ids }))).toStrictEqual([
             { id: 'aaaaaaaaa2', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] },
+        ]);
+    });
+
+    it('answers an open version of a story the reader closed with that story, not as on the page', async () => {
+        await item('aaaaaaaaa1', 1, 90, { title: 'Viaduct, the first telling' });
+        await item('aaaaaaaaa2', 2, 80, { title: 'Viaduct, told again later' });
+        const database = orm(env.DB);
+        await database.insert(schema.story).values({ id: 1, label: 'A story' });
+        await database.insert(schema.storyItem).values([
+            { itemId: 'aaaaaaaaa1', storyId: 1 },
+            { itemId: 'aaaaaaaaa2', storyId: 1 },
+        ]);
+        await close('aaaaaaaaa1', 1, 'skipped');
+        const { items, skipped } = await find('later');
+
+        expect(items).toStrictEqual([]);
+        expect(skipped.map(({ id, ids, closedAt }) => ({ id, ids, closedAt }))).toStrictEqual([
+            { id: 'aaaaaaaaa2', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'], closedAt: '2026-12-10T08:00:01.000Z' },
         ]);
     });
 

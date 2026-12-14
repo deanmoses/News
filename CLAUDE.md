@@ -161,6 +161,9 @@ The reader likes how it behaves; change it only when he asks.
 - Ordering is `api/src/page/layout.ts`: items scoring 50 or more, with a penalty for repeating a topic or
   source, one item per story per tab. It is worked out before cleared items are dropped, so clearing never
   reshuffles the rest.
+- Where an item stands (on the page, left out, aged out, read or not) is `api/src/page/standing.ts`, which the
+  page and the search both ask. A story closes as one: closing a version good enough for the page closes every
+  such version, including one that joins later. Add no second answer elsewhere.
 - Nothing expires outright: a score fades with age instead. An item keeps its full score for 10, 21 or 90
   days from when it was first seen, by its source's cadence (daily, weekly, monthly in `private/feeds.json`),
   then loses 2 points a day until it drops below 50. When in doubt about a cadence, and for evergreen

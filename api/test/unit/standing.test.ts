@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { type Stood, standings } from '../../src/page/standing';
+
+const NOW = new Date('2026-12-14T12:00:00Z');
+
+/** When an item seen `days` days before NOW was first seen. */
+function daysAgo(days: number): string {
+    return new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+/** A fresh item good enough for the page that the reader has not touched, with whatever a test says differs. */
+function stood(fields: Partial<Stood> & { id: string }): Stood {
+    return { score: 80, cadence: 'daily', seenAt: daysAgo(1), storyId: null, state: null, closedAt: null, ...fields };
+}
+
+/** Where each of `rows` stands, as `id: where`. */
+function placed(rows: readonly Stood[]): Record<string, string> {
+    return Object.fromEntries([...standings(rows, NOW)].map(([id, stand]) => [id, stand.is]));
+}
+
+describe(standings, () => {
+    it('puts an open item on the page, left out or aged out, by its score and its age', () => {
+        const where = placed([
+            stood({ id: 'fresh' }),
+            stood({ id: 'edge', score: 50 }),
+            stood({ id: 'low', score: 49 }),
+            stood({ id: 'old', seenAt: daysAgo(60) }),
+            stood({ id: 'old-and-low', score: 20, seenAt: daysAgo(60) }),
+        ]);
+
+        expect(where).toStrictEqual({
+            fresh: 'page',
+            edge: 'page',
+            low: 'leftOut',
+            old: 'agedOut',
+            'old-and-low': 'leftOut',
+        });
+    });
+
+    it('puts a closed item where the reader put it, however it scored and however old it is', () => {
+        const at = '2026-12-10T08:00:00.000Z';
+        const where = standings(
+            [
+                stood({ id: 'read', state: 'read', closedAt: at }),
+                stood({ id: 'low', score: 20, state: 'skipped', closedAt: at }),
+                stood({ id: 'old', seenAt: daysAgo(60), state: 'read', closedAt: at }),
+            ],
+            NOW,
+        );
+
+        expect(Object.fromEntries(where)).toStrictEqual({
+            read: { is: 'read', closedAt: at },
+            low: { is: 'skipped', closedAt: at },
+            old: { is: 'read', closedAt: at },
+        });
+    });
+
+    it('closes a story as one, as its version closed last was, even once that version has aged out', () => {
+        const where = standings(
+            [
+                stood({ id: 'first', storyId: 1, state: 'read', closedAt: '2026-12-10T08:00:00.000Z' }),
+                stood({
+                    id: 'last',
+                    storyId: 1,
+                    seenAt: daysAgo(60),
+                    state: 'skipped',
+                    closedAt: '2026-12-11T08:00:00.000Z',
+                }),
+                stood({ id: 'joined-later', storyId: 1 }),
+                stood({ id: 'another-story', storyId: 2 }),
+            ],
+            NOW,
+        );
+
+        expect(where.get('joined-later')).toStrictEqual({ is: 'skipped', closedAt: '2026-12-11T08:00:00.000Z' });
+        expect(where.get('first')?.is).toBe('read');
+        expect(where.get('another-story')?.is).toBe('page');
+    });
+
+    it('lets a version that scored too low stand alone: closing it closes no story, and a closed story leaves it', () => {
+        const at = '2026-12-10T08:00:00.000Z';
+        const where = placed([
+            stood({ id: 'low-closed', storyId: 1, score: 20, state: 'read', closedAt: at }),
+            stood({ id: 'good', storyId: 1 }),
+            stood({ id: 'good-closed', storyId: 2, state: 'read', closedAt: at }),
+            stood({ id: 'low', storyId: 2, score: 20 }),
+        ]);
+
+        expect(where).toStrictEqual({ 'low-closed': 'read', good: 'page', 'good-closed': 'read', low: 'leftOut' });
+    });
+});
