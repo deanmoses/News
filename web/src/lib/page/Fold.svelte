@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import { closeUp } from '#lib/page/closeUp.ts';
 
     interface Props {
         label: string;
@@ -26,6 +27,7 @@
             onopen?.();
         }
     }}
+    {@attach closeUp}
 >
     <summary>{label}</summary>
     {@render children()}

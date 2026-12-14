@@ -202,6 +202,9 @@ The reader likes how it behaves; change it only when he asks.
   closed lists and what a search found. It closes an item, undoes that and restores one, and every list is the
   server's answer with what the reader has done since laid over it, so a move shows at once in every section. The
   route and the components only draw it: give none a copy of its own to keep in step.
+- When an item leaves a list or comes back to one, what is under it slides into place over 180 ms:
+  `web/src/lib/page/closeUp.ts`, attached to each list's container. Cards and the lines of the two-column list
+  do not, and nothing moves for a reader who asked their device for less motion.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
 - The M at the top left has a warning beside it when all is not well, and no date: its tooltip names the day of
   the pipeline's latest run. It links to `/status`, which lists the latest runs with what went wrong in each and has a "Run now" button. Errors
