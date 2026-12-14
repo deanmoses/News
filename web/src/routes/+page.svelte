@@ -5,12 +5,14 @@
 -->
 <script lang="ts">
     import { type ItemState, type PageItem, SOURCE_KIND, type SourceKind } from '@news/shared';
-    import { goto } from '$app/navigation';
+    import { afterNavigate, goto } from '$app/navigation';
+    import { page } from '$app/state';
     import Closed from '#lib/page/Closed.svelte';
     import { closeUp } from '#lib/page/closeUp.ts';
     import { CLOSED } from '#lib/page/closed.ts';
     import Entry from '#lib/page/Entry.svelte';
     import LeftOut from '#lib/page/LeftOut.svelte';
+    import { type Place, hrefOf, placeOf } from '#lib/page/place.ts';
     import { Reading } from '#lib/page/reading.svelte.ts';
     import { onReturn } from '#lib/page/return.ts';
     import Search from '#lib/page/Search.svelte';
@@ -22,10 +24,67 @@
     const EMPTY = { read: "That's everything.", watch: 'Nothing to watch.', listen: 'Nothing to listen to.' } as const;
 
     let { data }: PageProps = $props();
-    let tab = $state<SourceKind>('read');
+    /** How long the reader has to stop typing before the address takes what the search box holds. */
+    const ADDRESS_MS = 300;
+
+    /** Where the reader is, which the address holds: the browser's Back and a reload both go by it. */
+    let place = $derived(placeOf(page.url));
+    let tab = $derived(place.tab);
     /** Whether the search shows in place of the tabs' items. */
-    let searching = $state(false);
+    let searching = $derived(place.query !== null);
     const reading = new Reading({ loaded: () => data, onloggedout: () => void goto('/login') });
+    /** Whether the reader opened the search from the page, so that the browser's Back is the way out of it. */
+    let hasOpened = false;
+    let addressTimer: ReturnType<typeof setTimeout> | undefined;
+
+    // The search box follows the address wherever the reader did not type it: on Back and Forward, on a reload, and
+    // on leaving the search, which empties it. What they type is already in the box, and is on its way to the address.
+    afterNavigate(({ type, to }) => {
+        clearTimeout(addressTimer);
+        const query = to === null ? null : placeOf(to.url).query;
+        if (query === null) {
+            hasOpened = false;
+        }
+        if (type !== 'goto' || query === null) {
+            reading.seek(query ?? '');
+        }
+    });
+
+    /** Goes to a place on the page, without moving what is on screen. */
+    function go(to: Place, replace: boolean): void {
+        clearTimeout(addressTimer);
+        void goto(hrefOf(to), { replace, reset: false });
+    }
+
+    /** Shows a tab, which leaves the search. Back does not go through the tabs. */
+    function showTab(next: SourceKind): void {
+        go({ tab: next, query: null }, true);
+    }
+
+    /** Opens the search, as a step that Back undoes. */
+    function openSearch(): void {
+        hasOpened = true;
+        go({ tab, query: '' }, false);
+    }
+
+    /** Leaves the search for the tab it was opened from. */
+    function leaveSearch(): void {
+        clearTimeout(addressTimer);
+        if (hasOpened) {
+            history.back();
+        } else {
+            go({ tab, query: null }, true);
+        }
+    }
+
+    /** Takes what the reader typed: it is searched for, and the address holds it once they pause. */
+    function typed(query: string): void {
+        reading.seek(query);
+        clearTimeout(addressTimer);
+        addressTimer = setTimeout(() => {
+            go({ tab, query }, true);
+        }, ADDRESS_MS);
+    }
 
     $effect(() => onReturn(() => void comeBack()));
 
@@ -44,15 +103,10 @@
 {/snippet}
 
 <main {@attach closeUp}>
-    <Header run={reading.page.run} bind:searching bind:tab />
+    <Header onsearch={searching ? leaveSearch : openSearch} ontab={showTab} run={reading.page.run} {searching} {tab} />
 
     {#if searching}
-        <Search
-            onclose={() => {
-                searching = false;
-            }}
-            {reading}
-        />
+        <Search onclose={leaveSearch} ontype={typed} {reading} />
     {/if}
 
     {#each SOURCE_KIND.options as kind (kind)}
