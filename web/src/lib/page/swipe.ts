@@ -1,8 +1,14 @@
 import type { ItemState } from '@news/shared';
 
-// How an item answers the pointer: a swipe right means "I've read it", a swipe left "I won't read it", and a click
-// anywhere on it opens the article. Ported from the prototype, which the reader likes as it is. This is the gesture
-// alone: it moves the item and says what is happening, and Swipe.svelte draws what the reader sees over it.
+// How an item answers the pointer: a swipe one way means "I've read it", the other way "I won't read it", and a click
+// anywhere on it opens the article. Ported from the prototype. This is the gesture alone: it moves the item and says
+// what is happening, and Swipe.svelte draws what the reader sees over it.
+
+/**
+ * Which way a swipe that means "I've read it" goes: 1 for right, -1 for left. The other way means "I won't read it".
+ * Every other part of the app takes the direction from here.
+ */
+const READ_WAY = 1;
 
 /** How far, in pixels, a swipe has to go to count. Short of it the item springs back. */
 const THRESHOLD = 110;
@@ -52,8 +58,14 @@ let wheeling: {
     settle: () => void;
 } | null = null;
 
+/** What letting go of an item moved `dx` pixels would mean. */
 function stateOf(dx: number): ItemState {
-    return dx > 0 ? 'read' : 'skipped';
+    return Math.sign(dx) === READ_WAY ? 'read' : 'skipped';
+}
+
+/** Which way an item slides off for `state`: 1 for right, -1 for left. */
+function wayOf(state: ItemState): number {
+    return state === 'read' ? READ_WAY : -READ_WAY;
 }
 
 export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
@@ -95,7 +107,7 @@ export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
             return;
         }
         item.style.transition = `transform ${String(SETTLE_MS)}ms, opacity ${String(SETTLE_MS)}ms`;
-        item.style.transform = `translateX(${state === 'read' ? '110%' : '-110%'})`;
+        item.style.transform = `translateX(${String(wayOf(state) * 110)}%)`;
         item.style.opacity = '0';
         setTimeout(() => void finish(state), SETTLE_MS);
     }

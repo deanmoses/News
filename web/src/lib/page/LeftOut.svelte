@@ -2,8 +2,7 @@
   @component
 
   What was scored too low to show, collapsed, grouped by the reason it was left out. Under each item, why, or for a
-  duplicate, the item that covers its story better. An item swipes away as one on the page does: right for read, left
-  for won't read.
+  duplicate, the item that covers its story better. An item swipes away as one on the page does.
 -->
 <script lang="ts">
     import type { ItemState, LeftOut } from '@news/shared';
