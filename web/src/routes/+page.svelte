@@ -4,14 +4,16 @@
   The page: three tabs of what is most worth the reader's time, best first, each showing only the top of its list
 -->
 <script lang="ts">
-    import { type ItemState, type PageItem, SOURCE_KIND, type SourceKind } from '@news/shared';
+    import { type ItemState, type Page, type PageItem, SOURCE_KIND, type SourceKind } from '@news/shared';
+    import { goto } from '$app/navigation';
     import { SvelteSet } from 'svelte/reactivity';
     import { errorText } from '#lib/auth/api.ts';
     import Entry from '#lib/page/Entry.svelte';
     import LeftOut from '#lib/page/LeftOut.svelte';
     import Tabs from '#lib/page/Tabs.svelte';
     import Toast from '#lib/page/Toast.svelte';
-    import { markItems, unmarkItems } from '#lib/page/api.ts';
+    import { loadPage, markItems, unmarkItems } from '#lib/page/api.ts';
+    import { onReturn } from '#lib/page/return.ts';
     import { sections } from '#lib/page/sections.ts';
     import type { PageProps } from './$types';
 
@@ -27,8 +29,36 @@
     let toast = $state<{ message: string; ids: readonly string[] | null } | null>(null);
     let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-    let live = $derived(data.items.filter((item) => item.ids.every((id) => !gone.has(id))));
+    /** The page as fetched again on coming back to it, which replaces what it loaded with. */
+    let fresh = $state<Page | null>(null);
+    let page = $derived(fresh ?? data);
+
+    let live = $derived(page.items.filter((item) => item.ids.every((id) => !gone.has(id))));
     let shown = $derived(sections(live));
+
+    $effect(() => onReturn(() => void refresh()));
+
+    /**
+     * Fetches the page again, keeping the tab and anything just cleared, and goes back to the top if the list changed.
+     * A failure keeps what is showing, since the network is often not back yet just after the iPad wakes.
+     */
+    async function refresh(): Promise<void> {
+        let next: Page | null;
+        try {
+            next = await loadPage();
+        } catch {
+            return;
+        }
+        if (next === null) {
+            await goto('/login');
+            return;
+        }
+        const changed = next.items.map((item) => item.id).join(' ') !== page.items.map((item) => item.id).join(' ');
+        fresh = next;
+        if (changed) {
+            window.scrollTo(0, 0);
+        }
+    }
 
     function show(message: string, ids: readonly string[] | null): void {
         toast = { message, ids };
@@ -77,7 +107,7 @@
 {/snippet}
 
 <main>
-    <Tabs run={data.run} bind:tab />
+    <Tabs run={page.run} bind:tab />
 
     {#each SOURCE_KIND.options as kind (kind)}
         {@const { cards, rows, list } = shown[kind]}
@@ -96,7 +126,7 @@
             {/if}
             {#if kind === 'read'}
                 <hr />
-                <LeftOut groups={data.leftOut} />
+                <LeftOut groups={page.leftOut} />
             {/if}
         </section>
     {/each}
