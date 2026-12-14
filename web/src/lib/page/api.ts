@@ -1,6 +1,6 @@
-import { API, type ItemState, PAGE, type Page } from '@news/shared';
+import { API, type ItemState, PAGE, type Page, RUNS, type Runs } from '@news/shared';
 import * as valibot from 'valibot';
-import { serverMessage } from '#lib/auth/api.ts';
+import { post, serverMessage } from '#lib/auth/api.ts';
 
 /** The page's items and what was left out, or null when nobody is logged in. */
 export async function loadPage(): Promise<Page | null> {
@@ -26,5 +26,19 @@ async function write(method: 'PUT' | 'DELETE', body: unknown): Promise<void> {
         headers: { accept: 'application/json', 'content-type': 'application/json' },
         body: JSON.stringify(body),
     });
+    if (!response.ok) throw new Error(await serverMessage(response));
+}
+
+/** The pipeline's latest runs, or null when nobody is logged in. */
+export async function loadRuns(): Promise<Runs | null> {
+    const response = await fetch(API.runs, { headers: { accept: 'application/json' } });
+    if (response.status === 401) return null;
+    if (!response.ok) throw new Error(await serverMessage(response));
+    return valibot.parse(RUNS, await response.json());
+}
+
+/** Starts a run of the pipeline now. Throws the server's reason when it will not, as while one is going. */
+export async function startRun(): Promise<void> {
+    const response = await post(API.runs);
     if (!response.ok) throw new Error(await serverMessage(response));
 }

@@ -16,3 +16,22 @@ export function displayDate(day: string, thisYear: number): string {
     const date = new Date(`${day}T00:00:00Z`);
     return (date.getUTCFullYear() === thisYear ? MONTH_AND_DAY : WITH_YEAR).format(date);
 }
+
+const LONG_DAY = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+const DAY_AND_TIME = new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+});
+
+/** A moment's day where the reader is, as the page's header shows it: "Sunday, December 13". */
+export function longDay(moment: Date): string {
+    return LONG_DAY.format(moment);
+}
+
+/** A moment where the reader is, as the status page lists it: "Sun, Dec 13, 5:00 AM". */
+export function dayAndTime(moment: Date): string {
+    return DAY_AND_TIME.format(moment);
+}
