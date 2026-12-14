@@ -49,7 +49,7 @@ interface Pulled {
 
 async function pull(feed: (typeof feeds)[number]): Promise<Pulled> {
     try {
-        const items = parseFeed(await fetchFeed(feed.url, agent), now);
+        const items = parseFeed((await fetchFeed(feed.url, agent))?.xml ?? '', now);
         return {
             name: feed.name,
             items: await Promise.all(items.map(async (item) => ({ ...item, id: await itemId(item.link) }))),

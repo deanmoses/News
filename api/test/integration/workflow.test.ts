@@ -40,6 +40,7 @@ describe('the daily run', () => {
         await run?.waitForStatus('complete');
         await expect(run?.getOutput()).resolves.toStrictEqual({
             feeds: 1,
+            unchangedFeeds: 0,
             failedFeeds: [],
             newItems: 1,
             scored: 1,

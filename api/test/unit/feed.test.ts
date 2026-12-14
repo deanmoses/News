@@ -283,9 +283,9 @@ describe(fetchFeed, () => {
         const fetcher = vi.fn<typeof fetch>(async () => new Response(body));
         vi.stubGlobal('fetch', fetcher);
 
-        const xml = await fetchFeed('https://example.com/feed', userAgent('https://reader.example'));
+        const fetched = await fetchFeed('https://example.com/feed', userAgent('https://reader.example'));
 
-        expect(xml.endsWith('café')).toBe(true);
+        expect(fetched?.xml.endsWith('café')).toBe(true);
         expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('User-Agent')).toBe(
             'NewsReader/1.0 (a personal feed reader; +https://reader.example)',
         );
@@ -298,6 +298,26 @@ describe(fetchFeed, () => {
         );
 
         await expect(fetchFeed('https://example.com/feed', 'agent')).rejects.toThrow('HTTP 403');
+    });
+
+    it('asks only for a copy newer than the one it names, and answers null when there is none', async () => {
+        const known = { etag: '"one"', lastModified: 'Fri, 15 Jun 2001 10:00:00 GMT' };
+        const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+            const asked = new Request(input, init).headers;
+            return asked.get('If-None-Match') === '"one"' && asked.get('If-Modified-Since') === known.lastModified
+                ? new Response(null, { status: 304 })
+                : new Response('<rss/>', { headers: { etag: '"one"', 'Last-Modified': known.lastModified } });
+        });
+        vi.stubGlobal('fetch', fetcher);
+
+        await expect(fetchFeed('https://example.com/feed', 'agent')).resolves.toStrictEqual({
+            xml: '<rss/>',
+            validators: known,
+        });
+        await expect(fetchFeed('https://example.com/feed', 'agent', known)).resolves.toBeNull();
+        await expect(
+            fetchFeed('https://example.com/feed', 'agent', { etag: null, lastModified: null }),
+        ).resolves.toMatchObject({ xml: '<rss/>' });
     });
 
     it('stops reading a feed that is too large', async () => {
