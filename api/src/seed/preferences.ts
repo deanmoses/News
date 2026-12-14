@@ -19,7 +19,7 @@ const DAY = valibot.pipe(valibot.string(), valibot.isoDate());
 
 /**
  * `private/feeds.json`: the source list, as `api/feeds.example.json` shows. It also holds the sources turned down, each
- * with why, so that the list is the record of what was tried. Any other key, such as the prototype's `group`, is not kept.
+ * with why, so that the list is the record of what was tried. Any other key is not kept.
  */
 export const FEEDS_FILE = valibot.array(
     valibot.object({
