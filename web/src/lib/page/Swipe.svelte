@@ -19,7 +19,7 @@
         /** The item's shape, which sizes and places the buttons. */
         shape: 'card' | 'row' | 'line';
         /**
-         * Called once the item has slid away, with the direction's meaning: `read` for right, `skipped` for left. It
+         * Called once the item has slid away, with the direction's meaning, `read` or `skipped`, which swipe.ts decides. It
          * answers whether it did what was asked; an item it did not springs back.
          */
         onswipe: (state: ItemState) => Promise<boolean>;

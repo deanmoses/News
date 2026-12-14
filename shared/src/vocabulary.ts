@@ -21,7 +21,7 @@ export type SourceCadence = valibot.InferOutput<typeof SOURCE_CADENCE>;
 export const SOURCE_STANCE = valibot.picklist(['normal', 'favourite', 'exempt']);
 export type SourceStance = valibot.InferOutput<typeof SOURCE_STANCE>;
 
-/** What the reader did with an item: swiped right for "I've read it", or left for "I won't read it". */
+/** What the reader did with an item: "I've read it", or "I won't read it". */
 export const ITEM_STATE = valibot.picklist(['read', 'skipped']);
 export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
 
