@@ -21,13 +21,15 @@
         label: string;
         /** What was closed since the page loaded, either way, the latest first. */
         recent: ClosedItem[];
+        /** The items restored since the page was last fetched, which what is loaded may still hold. */
+        reopened: ReadonlySet<string>;
         /** How many times the page has been fetched again: when it is, so is this list, if it has been opened. */
         fetches: number;
         /** Restores an item, answering whether it did. */
         onrestore: (item: ClosedItem) => Promise<boolean>;
     }
 
-    let { which, label, recent, fetches, onrestore }: Props = $props();
+    let { which, label, recent, reopened, fetches, onrestore }: Props = $props();
     /** What the server answered; null until the list is first opened. */
     let loaded = $state<ClosedItem[] | null>(null);
     /** What to ask for to get the items closed before those loaded; null when there are none. */
@@ -38,6 +40,7 @@
         closedDays(
             recent.filter((item) => item.state === which),
             loaded ?? [],
+            reopened,
         ),
     );
 
@@ -66,14 +69,6 @@
             loading = false;
         }
     }
-
-    async function restore(item: ClosedItem): Promise<boolean> {
-        const isRestored = await onrestore(item);
-        if (isRestored) {
-            loaded = (loaded ?? []).filter((other) => other.id !== item.id);
-        }
-        return isRestored;
-    }
 </script>
 
 <Fold
@@ -84,7 +79,7 @@
         }
     }}
 >
-    <ClosedDays {days} onrestore={restore} />
+    <ClosedDays {days} {onrestore} />
     {#if problem !== null}
         <p>Couldn't load these: {problem}</p>
     {:else if loading && loaded === null}
