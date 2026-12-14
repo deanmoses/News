@@ -15,8 +15,8 @@ scorer exist, but nothing runs yet, so the page shows items imported from the Py
   `private/` (git-ignored) and in D1.
 - **Do not delete `prototype/`** without Moses's explicit confirmation.
 - **Commit, open pull requests and merge them without asking.** `main` is protected: every change lands
-  through a pull request whose `merge-ok` check passed. The repository's settings are
-  `scripts/github-setup.sh`.
+  through a pull request whose `merge-ok` check passed. GitHub deletes a branch when its pull request
+  merges, so only the local copy is left to delete. The repository's settings are `scripts/github-setup.sh`.
 - **Speed of iteration comes first.** Every push deploys; see Deploying.
 - **Secrets** live in `.env` and `api/.dev.vars` locally, in Wrangler secrets when deployed. Never print or
   commit them.
