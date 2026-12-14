@@ -1,4 +1,5 @@
 import * as valibot from 'valibot';
+import { RUN_HEALTH } from './runs.ts';
 import { ITEM_STATE, SOURCE_KIND } from './vocabulary.ts';
 
 /** Another version of an item's story, linked from its "Also:" line. */
@@ -41,9 +42,14 @@ export type LeftOut = valibot.InferOutput<typeof LEFT_OUT>;
 
 /**
  * What `GET /api/page` answers: every item the reader could still be shown, best first across all three tabs, and what
- * was left out. The page shows the top of each tab and brings the next ones in as the reader clears those above.
+ * was left out. The page shows the top of each tab and brings the next ones in as the reader clears those above. `run`
+ * is the pipeline's latest run, whose day heads the page; null before there has been one.
  */
-export const PAGE = valibot.object({ items: valibot.array(PAGE_ITEM), leftOut: valibot.array(LEFT_OUT) });
+export const PAGE = valibot.object({
+    items: valibot.array(PAGE_ITEM),
+    leftOut: valibot.array(LEFT_OUT),
+    run: valibot.nullable(RUN_HEALTH),
+});
 export type Page = valibot.InferOutput<typeof PAGE>;
 
 const IDS = valibot.pipe(valibot.array(valibot.string()), valibot.minLength(1), valibot.maxLength(50));

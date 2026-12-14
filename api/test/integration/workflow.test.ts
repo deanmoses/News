@@ -34,7 +34,7 @@ describe('the daily run', () => {
         });
         await using runs = await introspectWorkflow(env.PIPELINE);
 
-        await worker.scheduled(createScheduledController(), env);
+        await worker.scheduled(createScheduledController({ cron: '0 13 * * *' }), env);
 
         const [run] = await runs.get();
         await run?.waitForStatus('complete');
@@ -54,5 +54,8 @@ describe('the daily run', () => {
             iconsFound: 0,
         });
         await expect(database.select().from(schema.score).all()).resolves.toMatchObject([{ score: 80 }]);
+        await expect(database.select().from(schema.run).all()).resolves.toMatchObject([
+            { startedBy: 'schedule', cron: '0 13 * * *', error: null },
+        ]);
     });
 });

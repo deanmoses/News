@@ -26,6 +26,13 @@ export const ITEM_STATE = valibot.picklist(['read', 'skipped']);
 export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
 
 /**
+ * What started a run of the pipeline: the cron trigger, the reader's "Run now" on the status page, or a command given
+ * by hand, which the run itself records when it finds nobody has.
+ */
+export const RUN_STARTER = valibot.picklist(['schedule', 'reader', 'hand']);
+export type RunStarter = valibot.InferOutput<typeof RUN_STARTER>;
+
+/**
  * Where an interest stands. A `priority` is one of the standing subjects, ranked among themselves by position; a
  * `boost` is a narrower or passing interest layered on top, often with an end date.
  */

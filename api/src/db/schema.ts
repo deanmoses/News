@@ -4,6 +4,7 @@ import {
     INTEREST_STRENGTH,
     INTEREST_WANTS,
     ITEM_STATE,
+    RUN_STARTER,
     SOURCE_CADENCE,
     SOURCE_KIND,
     SOURCE_STANCE,
@@ -460,3 +461,43 @@ export type NewSource = typeof source.$inferInsert;
 export type NewItem = typeof item.$inferInsert;
 export type NewItemState = typeof itemState.$inferInsert;
 export type NewInterest = typeof interest.$inferInsert;
+
+/**
+ * Each run of the pipeline, so that what one did outlives its log line and a run that failed or never started can be
+ * seen. `created_at` is when it started. Whoever starts a run writes its row first; the run fills in the rest when it
+ * ends. A row that stays unfinished is a run that died without a word, and the next run records what Cloudflare says
+ * became of it. Rows are kept 90 days.
+ */
+export const run = sqliteTable(
+    'run',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        /** The id of its Workflow instance, by which Cloudflare can be asked what became of it. */
+        instanceId: text('instance_id').notNull().unique(),
+        startedBy: text('started_by', { enum: RUN_STARTER.options }).notNull(),
+        /**
+         * The cron expression that fired, for a scheduled run. The schedule is written only in api/wrangler.jsonc, and
+         * this is how the Worker knows when the next run is due.
+         */
+        cron: text('cron'),
+        /** When it ended, well or badly, as `2001-06-15T12:34:56.789Z`. Null while it runs, and if it never said. */
+        finishedAt: text('finished_at'),
+        /** What its stages did, as the RunSummary of api/src/pipeline/run.ts: only the stages that finished. */
+        summary: text('summary'),
+        /** Why the run as a whole stopped. Null for a run that got through every stage, whatever failed within them. */
+        error: text('error'),
+        ...timestamps,
+    },
+    () => [
+        check('run_instance_id_check', sql.raw(filledSql('instance_id'))),
+        check('run_started_by_check', sql.raw(`started_by IN (${sqlList(RUN_STARTER.options)})`)),
+        check('run_cron_check', sql.raw(filledOrNullSql('cron'))),
+        check('run_finished_at_format', sql.raw(`finished_at IS NULL OR ${timestampSql('finished_at')}`)),
+        check(
+            'run_summary_check',
+            sql.raw(`summary IS NULL OR (json_valid(summary) AND json_type(summary) = 'object')`),
+        ),
+        check('run_error_check', sql.raw(filledOrNullSql('error'))),
+        ...timestampChecks('run'),
+    ],
+);
