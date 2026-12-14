@@ -31,6 +31,8 @@ export {
     type InterestWants,
     ITEM_STATE,
     type ItemState,
+    SOURCE_CADENCE,
+    type SourceCadence,
     SOURCE_KIND,
     type SourceKind,
     SOURCE_STANCE,

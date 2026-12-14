@@ -1,0 +1,1 @@
+ALTER TABLE `source` ADD `cadence` text DEFAULT 'weekly' NOT NULL;

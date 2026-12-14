@@ -3,6 +3,7 @@ import {
     INTEREST_FED_BY,
     INTEREST_STRENGTH,
     INTEREST_WANTS,
+    SOURCE_CADENCE,
     SOURCE_KIND,
     SOURCE_STANCE,
 } from '@news/shared';
@@ -22,6 +23,8 @@ export const FEEDS_FILE = valibot.array(
         name: TEXT,
         url: valibot.pipe(valibot.string(), valibot.url()),
         kind: SOURCE_KIND,
+        /** How often it publishes; when in doubt, the slower. */
+        cadence: valibot.optional(SOURCE_CADENCE, 'weekly'),
     }),
 );
 export type FeedsFile = valibot.InferOutput<typeof FEEDS_FILE>;
@@ -117,8 +120,8 @@ function sourceStatements(feeds: FeedsFile, preferences: PreferencesFile): strin
         ...feeds.map((feed) =>
             insert(
                 'source',
-                { name: feed.name, feed_url: feed.url, kind: feed.kind },
-                `ON CONFLICT (feed_url) DO UPDATE SET name = excluded.name, kind = excluded.kind, active = 1, updated_at = ${NOW_SQL.raw}`,
+                { name: feed.name, feed_url: feed.url, kind: feed.kind, cadence: feed.cadence },
+                `ON CONFLICT (feed_url) DO UPDATE SET name = excluded.name, kind = excluded.kind, cadence = excluded.cadence, active = 1, updated_at = ${NOW_SQL.raw}`,
             ),
         ),
         `UPDATE source SET active = 0, updated_at = ${NOW_SQL.raw} WHERE active = 1 AND feed_url NOT IN (${listed || 'NULL'})`,
