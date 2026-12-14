@@ -1,11 +1,18 @@
 import * as valibot from 'valibot';
 
-// The fixed word lists the database, the Worker and the page all agree on. Each is a check constraint in
-// api/src/db/schema.ts, so adding a word needs a migration.
+// The fixed word lists the database, the Worker and the page all agree on. Each but SOURCE_CADENCE is a check
+// constraint in api/src/db/schema.ts, so adding a word needs a migration.
 
 /** How an item is taken in, which is also the tab it shows under: Articles, Videos or Podcasts. */
 export const SOURCE_KIND = valibot.picklist(['read', 'watch', 'listen']);
 export type SourceKind = valibot.InferOutput<typeof SOURCE_KIND>;
+
+/**
+ * How often a source publishes, which sets how long its items keep their full score on the page: a monthly essay waits
+ * longer for the reader than a daily post. Evergreen writing counts as slower than it is published.
+ */
+export const SOURCE_CADENCE = valibot.picklist(['daily', 'weekly', 'monthly']);
+export type SourceCadence = valibot.InferOutput<typeof SOURCE_CADENCE>;
 
 /**
  * How the reader regards a source before any one item is judged: `favourite` starts with the benefit of the doubt, and
