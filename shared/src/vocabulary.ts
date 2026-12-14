@@ -1,0 +1,38 @@
+import * as valibot from 'valibot';
+
+// The fixed word lists the database, the Worker and the page all agree on. Each is a check constraint in
+// api/src/db/schema.ts, so adding a word needs a migration.
+
+/** How an item is taken in, which is also the tab it shows under: Articles, Videos or Podcasts. */
+export const SOURCE_KIND = valibot.picklist(['read', 'watch', 'listen']);
+export type SourceKind = valibot.InferOutput<typeof SOURCE_KIND>;
+
+/**
+ * How the reader regards a source before any one item is judged: `favourite` starts with the benefit of the doubt, and
+ * `exempt` is let past rules that would otherwise leave it out, as its note says.
+ */
+export const SOURCE_STANCE = valibot.picklist(['normal', 'favourite', 'exempt']);
+export type SourceStance = valibot.InferOutput<typeof SOURCE_STANCE>;
+
+/** What the reader did with an item: swiped right for "I've read it", or left for "I won't read it". */
+export const ITEM_STATE = valibot.picklist(['read', 'skipped']);
+export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
+
+/**
+ * Where an interest stands. A `priority` is one of the standing subjects, ranked among themselves by position; a
+ * `boost` is a narrower or passing interest layered on top, often with an end date.
+ */
+export const INTEREST_STRENGTH = valibot.picklist(['priority', 'boost']);
+export type InterestStrength = valibot.InferOutput<typeof INTEREST_STRENGTH>;
+
+/** Where an interest's items come from: the feeds, a periodic web search, or both. */
+export const INTEREST_FED_BY = valibot.picklist(['feeds', 'search', 'both']);
+export type InterestFedBy = valibot.InferOutput<typeof INTEREST_FED_BY>;
+
+/** What an interest asks for: pieces as they appear, or one briefing and then silence. */
+export const INTEREST_WANTS = valibot.picklist(['trickle', 'briefing']);
+export type InterestWants = valibot.InferOutput<typeof INTEREST_WANTS>;
+
+/** Whether an example piece is one the reader liked or one he did not. */
+export const EXAMPLE_VERDICT = valibot.picklist(['liked', 'disliked']);
+export type ExampleVerdict = valibot.InferOutput<typeof EXAMPLE_VERDICT>;

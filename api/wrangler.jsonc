@@ -8,6 +8,16 @@
     "observability": { "enabled": true },
     // Stack traces in logs and `wrangler tail` point at the TypeScript source instead of the bundle.
     "upload_source_maps": true,
+    "d1_databases": [
+        {
+            "binding": "DB",
+            "database_name": "news",
+            // A placeholder until scripts/cloudflare-setup.sh creates the database, which is part of the first deploy.
+            // `wrangler dev` and the tests use a local database and never read it.
+            "database_id": "00000000-0000-0000-0000-000000000000",
+            "migrations_dir": "migrations",
+        },
+    ],
     "assets": {
         // The SvelteKit app's build. The dev script in package.json rebuilds it first; a bare `wrangler deploy` ships
         // whatever is there.

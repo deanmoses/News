@@ -1,18 +1,22 @@
-import { cloudflareTest } from '@cloudflare/vitest-plugin';
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-    // Tests run inside workerd against local bindings built from wrangler.jsonc. They call the Worker directly, so the
-    // asset router in front of it is not part of what they see.
+    // Tests run inside workerd against local bindings built from wrangler.jsonc, with the migrations in TEST_MIGRATIONS
+    // for test/setup.ts to apply. They call the Worker directly, so the asset router in front of it is not part of what
+    // they see.
     plugins: [
-        cloudflareTest({
+        cloudflareTest(async () => ({
             wrangler: { configPath: './wrangler.jsonc' },
             // Never reach the Cloudflare account from a test.
             remoteBindings: false,
-        }),
+            miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations('./migrations') } },
+        })),
     ],
     test: {
-        include: ['test/**/*.test.ts'],
+        // Three tiers, by what a test touches: unit/ only the code under test, db/ D1, integration/ the Worker's fetch.
+        include: ['test/{unit,db,integration}/**/*.test.ts'],
+        setupFiles: ['./test/setup.ts'],
         // Undoes vi.spyOn() after each test, so no test needs an afterEach hook for it.
         restoreMocks: true,
         // Undoes vi.stubGlobal() after each test in the same way.

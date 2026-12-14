@@ -1,0 +1,189 @@
+import * as valibot from 'valibot';
+import { describe, expect, it } from 'vitest';
+import example from '../../preferences.example.json';
+import { type FeedsFile, PREFERENCES_FILE, type PreferencesFile, seedStatements } from '../../src/seed/preferences';
+import { rows, run } from './run';
+
+const FEEDS: FeedsFile = [
+    { name: 'Example Magazine', url: 'https://example.com/feed', kind: 'read' },
+    { name: 'Example Comic', url: 'https://comic.example/rss', kind: 'read' },
+    { name: 'Example Podcast', url: 'https://example.com/podcast.xml', kind: 'listen' },
+];
+
+const PREFERENCES: PreferencesFile = valibot.parse(PREFERENCES_FILE, {
+    note: 'First preferences',
+    sourceStances: [{ source: 'Example Comic', stance: 'exempt', note: "Always show; it's never fluff." }],
+    interests: [
+        { name: 'Progress', description: 'Things that got better.', strength: 'priority' },
+        { name: 'Example place', description: 'Anything substantial.', strength: 'boost', endsOn: '2027-06-30' },
+        {
+            name: 'Example game',
+            description: 'Thoughtful analysis only.',
+            strength: 'boost',
+            pageCap: 1,
+            fedBy: 'both',
+            wants: 'briefing',
+            note: 'Will get old quickly.',
+        },
+    ],
+    exclusions: [{ name: 'Sports', description: 'Scores, teams, leagues, athletes.' }],
+    styleRules: ['Prefer reported pieces over personal ones.', 'No single topic should dominate.'],
+    examples: [{ title: 'The best road ever built', verdict: 'liked', note: 'The model progress piece.' }],
+});
+
+describe('seeding', () => {
+    it('loads the sources with their stances', async () => {
+        await run(seedStatements(FEEDS, PREFERENCES));
+
+        await expect(
+            rows('SELECT name, feed_url, kind, stance, stance_note, active FROM source ORDER BY id'),
+        ).resolves.toStrictEqual([
+            {
+                name: 'Example Magazine',
+                feed_url: 'https://example.com/feed',
+                kind: 'read',
+                stance: 'normal',
+                stance_note: null,
+                active: 1,
+            },
+            {
+                name: 'Example Comic',
+                feed_url: 'https://comic.example/rss',
+                kind: 'read',
+                stance: 'exempt',
+                stance_note: "Always show; it's never fluff.",
+                active: 1,
+            },
+            {
+                name: 'Example Podcast',
+                feed_url: 'https://example.com/podcast.xml',
+                kind: 'listen',
+                stance: 'normal',
+                stance_note: null,
+                active: 1,
+            },
+        ]);
+    });
+
+    it('loads the preferences in the file order, with the defaults filled in', async () => {
+        await run(seedStatements(FEEDS, PREFERENCES));
+
+        await expect(
+            rows(
+                'SELECT name, strength, position, ends_on, page_cap, fed_by, wants, note FROM interest ORDER BY position',
+            ),
+        ).resolves.toStrictEqual([
+            {
+                name: 'Progress',
+                strength: 'priority',
+                position: 0,
+                ends_on: null,
+                page_cap: null,
+                fed_by: 'feeds',
+                wants: 'trickle',
+                note: null,
+            },
+            {
+                name: 'Example place',
+                strength: 'boost',
+                position: 1,
+                ends_on: '2027-06-30',
+                page_cap: null,
+                fed_by: 'feeds',
+                wants: 'trickle',
+                note: null,
+            },
+            {
+                name: 'Example game',
+                strength: 'boost',
+                position: 2,
+                ends_on: null,
+                page_cap: 1,
+                fed_by: 'both',
+                wants: 'briefing',
+                note: 'Will get old quickly.',
+            },
+        ]);
+        await expect(rows('SELECT name, position FROM exclusion')).resolves.toStrictEqual([
+            { name: 'Sports', position: 0 },
+        ]);
+        await expect(rows('SELECT body FROM style_rule ORDER BY position')).resolves.toStrictEqual([
+            { body: 'Prefer reported pieces over personal ones.' },
+            { body: 'No single topic should dominate.' },
+        ]);
+        await expect(rows('SELECT title, verdict, note, item_id FROM example')).resolves.toStrictEqual([
+            { title: 'The best road ever built', verdict: 'liked', note: 'The model progress piece.', item_id: null },
+        ]);
+    });
+
+    it('records a version holding the preferences as they were', async () => {
+        await run(seedStatements(FEEDS, PREFERENCES));
+
+        const [version] = await rows<{ id: number; note: string; snapshot: string }>(
+            'SELECT id, note, snapshot FROM preferences_version',
+        );
+
+        expect(version).toMatchObject({ id: 1, note: 'First preferences' });
+        expect(JSON.parse(version?.snapshot ?? '')).toStrictEqual(PREFERENCES);
+    });
+
+    it('run again, replaces the preferences, keeps source ids and retires a feed the file dropped', async () => {
+        await run(seedStatements(FEEDS, PREFERENCES));
+
+        await run(
+            seedStatements(
+                [
+                    { name: 'Example Monthly', url: 'https://example.com/feed', kind: 'read' },
+                    { name: 'Example Podcast', url: 'https://example.com/podcast.xml', kind: 'listen' },
+                ],
+                {
+                    ...PREFERENCES,
+                    note: 'Dropped the comic',
+                    sourceStances: [],
+                    interests: PREFERENCES.interests.slice(0, 1),
+                },
+            ),
+        );
+
+        await expect(rows('SELECT id, name, stance, active FROM source ORDER BY id')).resolves.toStrictEqual([
+            { id: 1, name: 'Example Monthly', stance: 'normal', active: 1 },
+            { id: 2, name: 'Example Comic', stance: 'normal', active: 0 },
+            { id: 3, name: 'Example Podcast', stance: 'normal', active: 1 },
+        ]);
+        await expect(rows('SELECT name FROM interest')).resolves.toStrictEqual([{ name: 'Progress' }]);
+        await expect(rows('SELECT id, note FROM preferences_version ORDER BY id')).resolves.toStrictEqual([
+            { id: 1, note: 'First preferences' },
+            { id: 2, note: 'Dropped the comic' },
+        ]);
+    });
+
+    it('gives a stance to every feed of the name', async () => {
+        const feeds: FeedsFile = [
+            ...FEEDS,
+            { name: 'Example Comic', url: 'https://comic.example/extras', kind: 'read' },
+        ];
+
+        await run(seedStatements(feeds, PREFERENCES));
+
+        await expect(rows("SELECT feed_url FROM source WHERE stance = 'exempt' ORDER BY id")).resolves.toStrictEqual([
+            { feed_url: 'https://comic.example/rss' },
+            { feed_url: 'https://comic.example/extras' },
+        ]);
+    });
+
+    it('refuses a stance for a source the feeds file lacks', () => {
+        const preferences = { ...PREFERENCES, sourceStances: [{ source: 'Nobody', stance: 'favourite' as const }] };
+
+        expect(() => seedStatements(FEEDS, preferences)).toThrow('Nobody');
+    });
+
+    it('refuses a feed listed twice', () => {
+        const feeds: FeedsFile = [...FEEDS, { name: 'Another Name', url: 'https://example.com/feed', kind: 'read' }];
+
+        expect(() => seedStatements(feeds, PREFERENCES)).toThrow('twice');
+    });
+
+    it('accepts the example file the repo shows the format with', () => {
+        expect(valibot.is(PREFERENCES_FILE, example)).toBe(true);
+    });
+});

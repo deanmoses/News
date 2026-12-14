@@ -12,6 +12,6 @@
         "lib": ["es2025"],
         "types": ["node"]
     },
-    "include": ["*.ts"],
+    "include": ["*.ts", "scripts"],
     "exclude": ["worker-configuration.d.ts"]
 }
