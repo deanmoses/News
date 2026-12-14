@@ -16,9 +16,10 @@ prototyping session. A working Python prototype is in `prototype/`; the real ver
   calls, and on the page.
 - **Do not delete `prototype/`** without Moses's explicit confirmation. It goes once he is happy with the
   real version, and only on his say-so.
-- **Commit and push only when asked.** `main` is protected: every change lands through a pull request whose
-  `merge-ok` check passed, and nobody pushes to `main`. The repository's settings are
-  `scripts/github-setup.sh`, not the dashboard.
+- **Commit when appropriate, without asking, and merge your own pull requests.** `main` is protected: every
+  change lands through a pull request whose `merge-ok` check passed, and nobody pushes to `main`. Open the
+  pull request and merge it once the check is green; Moses does not review or approve them. The repository's
+  settings are `scripts/github-setup.sh`, not the dashboard.
 - **Secrets** live in `.env` and `.dev.vars` locally and in Wrangler secrets when deployed. Never print or
   commit them. `ANTHROPIC_API_KEY` is in `.env`.
 - **Keep model spend low.** The Anthropic workspace has a small monthly limit. Score only what is new;
