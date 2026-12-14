@@ -1,0 +1,224 @@
+import { PAGE, type Page } from '@news/shared';
+import { env } from 'cloudflare:workers';
+import * as valibot from 'valibot';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { orm, schema } from '../../src/db';
+import { ORIGIN, call, callAsReader } from '../helpers';
+
+const ICON = 'data:image/png;base64,iVBORw0KGgo=';
+
+/** Three sources, one per tab, and one version of the preferences for items to be scored against. */
+async function sources(): Promise<void> {
+    const database = orm(env.DB);
+    await database.insert(schema.source).values([
+        { id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' },
+        { id: 2, name: 'Channel', feedUrl: 'https://channel.example/feed', kind: 'watch' },
+        { id: 3, name: 'Show', feedUrl: 'https://show.example/feed', kind: 'listen' },
+    ]);
+    await database.insert(schema.preferencesVersion).values({ id: 1, note: 'test', snapshot: '{}' });
+    await database.insert(schema.siteIcon).values([
+        { host: 'paper.example', dataUrl: ICON },
+        { host: 'show.example', dataUrl: null },
+    ]);
+}
+
+async function item(
+    id: string,
+    sourceId: number,
+    score: number,
+    fields: { summary?: string; category?: string } = {},
+): Promise<void> {
+    const host = ['paper', 'channel', 'show'][sourceId - 1] ?? 'paper';
+    const database = orm(env.DB);
+    await database.insert(schema.item).values({
+        id,
+        sourceId,
+        title: `Title of ${id}`,
+        link: `https://${host}.example/${id}`,
+        summary: fields.summary ?? `Summary of ${id}`,
+        publishedOn: '2026-12-07',
+    });
+    await database.insert(schema.score).values({
+        itemId: id,
+        score,
+        category: fields.category ?? (score >= 50 ? 'keep' : 'Other'),
+        topic: `Topic of ${id}`,
+        reason: `Reason for ${id}`,
+        model: 'test-model',
+        preferencesVersionId: 1,
+    });
+}
+
+async function page(): Promise<Page> {
+    const response = await callAsReader('/api/page');
+    return valibot.parse(PAGE, await response.json());
+}
+
+async function write(method: string, body: unknown): Promise<Response> {
+    return callAsReader('/api/item-state', {
+        method,
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+}
+
+describe('GET /api/page', () => {
+    beforeEach(sources);
+
+    it('refuses anyone but the reader', async () => {
+        const response = await call('/api/page');
+
+        expect(response.status).toBe(401);
+    });
+
+    it('answers every item good enough to show, best first, as the page shows it', async () => {
+        await item('aaaaaaaaa1', 1, 90, { summary: 'A summary. The post A title appeared first on Paper.' });
+        await item('aaaaaaaaa2', 2, 95);
+        await item('aaaaaaaaa3', 3, 60);
+        await item('aaaaaaaaa4', 1, 20);
+        const { items } = await page();
+
+        expect(items.map((shown) => [shown.id, shown.tab])).toStrictEqual([
+            ['aaaaaaaaa2', 'watch'],
+            ['aaaaaaaaa1', 'read'],
+            ['aaaaaaaaa3', 'listen'],
+        ]);
+        expect(items[1]).toStrictEqual({
+            id: 'aaaaaaaaa1',
+            ids: ['aaaaaaaaa1'],
+            tab: 'read',
+            link: 'https://paper.example/aaaaaaaaa1',
+            title: 'Title of aaaaaaaaa1',
+            summary: 'A summary.',
+            why: 'Reason for aaaaaaaaa1',
+            source: 'Paper',
+            publishedOn: '2026-12-07',
+            image: null,
+            icon: '/api/icon/paper.example',
+            also: [],
+        });
+    });
+
+    it('names no icon for a site that has none', async () => {
+        await item('aaaaaaaaa1', 2, 90);
+        await item('aaaaaaaaa2', 3, 80);
+        const { items } = await page();
+
+        expect(items.map((shown) => shown.icon)).toStrictEqual([null, null]);
+    });
+
+    it('lists what was left out by reason, the commonest reason first', async () => {
+        await item('aaaaaaaaa1', 1, 10, { category: 'Opinion or column' });
+        await item('aaaaaaaaa2', 1, 30, { category: 'Markets and finance' });
+        await item('aaaaaaaaa3', 1, 40, { category: 'Markets and finance' });
+        const { items, leftOut } = await page();
+
+        expect(items).toStrictEqual([]);
+        expect(leftOut.map((group) => [group.reason, group.items.map((left) => left.title)])).toStrictEqual([
+            ['Markets and finance', ['Title of aaaaaaaaa3', 'Title of aaaaaaaaa2']],
+            ['Opinion or column', ['Title of aaaaaaaaa1']],
+        ]);
+    });
+});
+
+describe('PUT and DELETE /api/item-state', () => {
+    beforeEach(async () => {
+        await sources();
+        await item('aaaaaaaaa1', 1, 90);
+        await item('aaaaaaaaa2', 1, 80);
+        await item('aaaaaaaaa3', 2, 70);
+    });
+
+    it.each(['read', 'skipped'] as const)('takes an item marked %s off the page, on every device', async (state) => {
+        const response = await write('PUT', { ids: ['aaaaaaaaa1'], state });
+        const { items } = await page();
+        const stored = await orm(env.DB).select().from(schema.itemState).all();
+
+        expect(response.status).toBe(204);
+        expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2', 'aaaaaaaaa3']);
+        expect(stored).toMatchObject([{ itemId: 'aaaaaaaaa1', state }]);
+    });
+
+    it('takes every version of a story off the page when one is marked', async () => {
+        await orm(env.DB).insert(schema.story).values({ id: 1, label: 'A story' });
+        await orm(env.DB)
+            .insert(schema.storyItem)
+            .values([
+                { itemId: 'aaaaaaaaa1', storyId: 1 },
+                { itemId: 'aaaaaaaaa3', storyId: 1 },
+            ]);
+        const before = await page();
+        const [leader] = before.items;
+        await write('PUT', { ids: leader?.ids, state: 'read' });
+        const after = await page();
+
+        expect(before.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa1', 'aaaaaaaaa2', 'aaaaaaaaa3']);
+        expect(after.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2']);
+    });
+
+    it('puts an item back when the mark is undone', async () => {
+        await write('PUT', { ids: ['aaaaaaaaa1', 'aaaaaaaaa2'], state: 'skipped' });
+        const response = await write('DELETE', { ids: ['aaaaaaaaa1'] });
+        const { items } = await page();
+
+        expect(response.status).toBe(204);
+        expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa1', 'aaaaaaaaa3']);
+    });
+
+    it('lets a later mark replace an earlier one', async () => {
+        await write('PUT', { ids: ['aaaaaaaaa1'], state: 'skipped' });
+        await write('PUT', { ids: ['aaaaaaaaa1'], state: 'read' });
+        const stored = await orm(env.DB).select().from(schema.itemState).all();
+
+        expect(stored).toMatchObject([{ itemId: 'aaaaaaaaa1', state: 'read' }]);
+    });
+
+    it('ignores an id that is no item', async () => {
+        const response = await write('PUT', { ids: ['nosuchitem', 'aaaaaaaaa2'], state: 'read' });
+        const stored = await orm(env.DB).select().from(schema.itemState).all();
+
+        expect(response.status).toBe(204);
+        expect(stored).toMatchObject([{ itemId: 'aaaaaaaaa2' }]);
+    });
+
+    it.each([
+        { name: 'no ids', body: { ids: [], state: 'read' } },
+        { name: 'a state that is not one', body: { ids: ['aaaaaaaaa1'], state: 'saved' } },
+        { name: 'no state', body: { ids: ['aaaaaaaaa1'] } },
+    ])('refuses $name', async ({ body }) => {
+        const response = await write('PUT', body);
+
+        expect(response.status).toBe(400);
+    });
+
+    it('refuses anyone but the reader', async () => {
+        const response = await call('/api/item-state', {
+            method: 'PUT',
+            headers: { origin: ORIGIN, 'content-type': 'application/json' },
+            body: JSON.stringify({ ids: ['aaaaaaaaa1'], state: 'read' }),
+        });
+        const { items } = await page();
+
+        expect(response.status).toBe(401);
+        expect(items).toHaveLength(3);
+    });
+});
+
+describe('GET /api/icon/:host', () => {
+    beforeEach(sources);
+
+    it("serves a site's icon as an image the browser may keep", async () => {
+        const response = await callAsReader('/api/icon/paper.example');
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toBe('image/png');
+        expect(response.headers.get('cache-control')).toBe('private, max-age=604800');
+        await expect(response.bytes()).resolves.toStrictEqual(Uint8Array.fromBase64('iVBORw0KGgo='));
+    });
+
+    it.each(['show.example', 'unknown.example'])('answers 404 for %s, which has none', async (host) => {
+        const response = await callAsReader(`/api/icon/${host}`);
+
+        expect(response.status).toBe(404);
+    });
+});

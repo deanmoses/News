@@ -10,6 +10,17 @@ export {
 } from './api.ts';
 export { HEALTH, type Health } from './health.ts';
 export {
+    type LeftOut,
+    MARK_BODY,
+    type MarkBody,
+    PAGE,
+    type Page,
+    PAGE_ITEM,
+    type PageItem,
+    UNMARK_BODY,
+    type UnmarkBody,
+} from './page.ts';
+export {
     EXAMPLE_VERDICT,
     type ExampleVerdict,
     INTEREST_FED_BY,
