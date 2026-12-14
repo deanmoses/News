@@ -102,14 +102,25 @@ async function latestRuns(database: Orm, limit: number): Promise<Row[]> {
     return database.select().from(schema.run).orderBy(desc(schema.run.id)).limit(limit).all();
 }
 
-/** The latest run and whether all is well, for the page's header. Null before there has been a run. */
+function healthOf(latest: Row, isMissed: boolean, now: Date): RunHealth['health'] {
+    if (isMissed) {
+        return 'failed';
+    }
+    if (stateOf(latest, now) !== 'failed') {
+        return 'good';
+    }
+    // A run that ended without an error did all it could, with some part missing; any other did not finish.
+    return latest.finishedAt !== null && latest.error === null ? 'warning' : 'failed';
+}
+
+/** The latest run and how well all is, for the page's header. Null before there has been a run. */
 export async function readHealth(database: Orm, now: Date): Promise<RunHealth | null> {
     const [latest] = await latestRuns(database, 1);
     if (latest === undefined) {
         return null;
     }
     const missed = await missedRun(database, latest, now);
-    return { at: latest.createdAt, healthy: missed === null && stateOf(latest, now) !== 'failed' };
+    return { at: latest.createdAt, health: healthOf(latest, missed !== null, now) };
 }
 
 /** What Cloudflare says when a run is created while a deploy is replacing the Worker's code. */

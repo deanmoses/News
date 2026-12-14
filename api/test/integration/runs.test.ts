@@ -122,7 +122,7 @@ describe('the record of runs', () => {
         ]);
         expect(runs[0]?.finishedAt).not.toBeNull();
         expect(missed).toBeNull();
-        await expect(health()).resolves.toMatchObject({ healthy: true });
+        await expect(health()).resolves.toMatchObject({ health: 'good' });
     });
 
     it('says a run with a feed that failed was not good, and names the feed', async () => {
@@ -138,7 +138,7 @@ describe('the record of runs', () => {
                 failedFeeds: [{ source: 'Paper', error: 'HTTP 503', lastCollected: null }],
             },
         ]);
-        await expect(health()).resolves.toMatchObject({ healthy: false });
+        await expect(health()).resolves.toMatchObject({ health: 'warning' });
     });
 
     it('says a run whose key the model refused was not good, though the Workflow completed', async () => {
@@ -159,7 +159,7 @@ describe('the record of runs', () => {
         expect((await listed()).runs).toMatchObject([
             { state: 'failed', error: 'the database is away', feeds: 1, newItems: 1, scored: null },
         ]);
-        await expect(health()).resolves.toMatchObject({ healthy: false });
+        await expect(health()).resolves.toMatchObject({ health: 'failed' });
     });
 
     it('records a run nobody wrote a row for as started by hand', async () => {
@@ -182,14 +182,14 @@ describe('the health of the pipeline', () => {
     it('is well while a run that has just started is going', async () => {
         await row(2);
 
-        await expect(health()).resolves.toMatchObject({ healthy: true });
+        await expect(health()).resolves.toMatchObject({ health: 'good' });
         expect((await listed()).runs).toMatchObject([{ state: 'running', error: null }]);
     });
 
     it('is not well once a run has been silent for ten minutes, and says the run did not finish', async () => {
         await row(11);
 
-        await expect(health()).resolves.toMatchObject({ healthy: false });
+        await expect(health()).resolves.toMatchObject({ health: 'failed' });
         const [run] = (await listed()).runs;
         expect(run).toMatchObject({ state: 'failed' });
         expect(run?.error).toMatch(/did not finish|has not finished/v);
@@ -208,11 +208,11 @@ describe('the health of the pipeline', () => {
             summary: GOOD,
         });
 
-        await expect(health()).resolves.toStrictEqual({ at: yesterday, healthy: false });
+        await expect(health()).resolves.toStrictEqual({ at: yesterday, health: 'failed' });
         expect((await listed()).missed).toBe('2001-06-16T13:00:00.000Z');
 
         vi.setSystemTime(new Date('2001-06-16T13:09:00Z'));
-        await expect(health()).resolves.toStrictEqual({ at: yesterday, healthy: true });
+        await expect(health()).resolves.toStrictEqual({ at: yesterday, health: 'good' });
         vi.useRealTimers();
     });
 
@@ -220,7 +220,7 @@ describe('the health of the pipeline', () => {
         await row(60, { finishedAt: new Date(Date.now() - 59 * 60_000).toISOString(), error: 'It broke' });
         await row(5, { finishedAt: new Date().toISOString(), summary: GOOD });
 
-        await expect(health()).resolves.toMatchObject({ healthy: true });
+        await expect(health()).resolves.toMatchObject({ health: 'good' });
     });
 });
 

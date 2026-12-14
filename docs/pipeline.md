@@ -44,7 +44,8 @@ days). Rows are kept 90 days.
 Health is worked out when it is read, never stored. A run is good only when no step threw, no feed failed and
 nothing it meant to score was left unscored: the Workflow says Completed even when the model refused every request.
 All is not well when the latest run was not good, when a run has been silent for 10 minutes, or when a scheduled
-run is 10 minutes overdue and none has started. The schedule is written only in `api/wrangler.jsonc`: each firing
+run is 10 minutes overdue and none has started. The header's warning is amber when the latest run finished with
+some part missing, and red when it did not finish or a run is overdue. The schedule is written only in `api/wrangler.jsonc`: each firing
 hands the Worker its cron expression, which is kept on the run's row and read from there.
 
 `GET /api/page` carries the latest run's time and health for the page's header. `GET /api/runs` lists the last 30

@@ -24,7 +24,7 @@
         { tab: 'listen', label: 'Podcasts' },
     ] as const;
     let { tab = $bindable(), run, searching = $bindable() }: Props = $props();
-    let isUnwell = $derived(run !== null && !run.healthy);
+    let isUnwell = $derived(run !== null && run.health !== 'good');
 </script>
 
 <header>
@@ -35,7 +35,7 @@
     >
         <img class="logo" alt="" src="/favicon.svg" />
         {#if isUnwell}
-            <span class="warning"><Icon name="warning" size={16} /></span>
+            <span class={['warning', run?.health]}><Icon name="warning" size={16} /></span>
         {/if}
     </a>
     <div class="right">
@@ -99,7 +99,12 @@
         min-height: 44px;
     }
 
+    /* The status page's two colours: amber for a run with some part missing, red for one that did not finish. */
     .warning {
+        color: var(--warn);
+    }
+
+    .failed {
         color: var(--no);
     }
 
