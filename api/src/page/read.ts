@@ -1,6 +1,7 @@
 import { API, type ItemState, type LeftOut, type Page } from '@news/shared';
 import { eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
+import { isShort } from '../pipeline/feed';
 import { KEEP, type Scored, layOut } from './layout';
 
 /** What some feeds end a summary with: "The post … appeared first on …", at most this long. */
@@ -20,7 +21,7 @@ function withoutPostFooter(summary: string): string {
  */
 export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
     const { item, itemState, score, siteIcon, source, storyItem } = schema;
-    const [rows, icons, cleared] = await Promise.all([
+    const [found, icons, cleared] = await Promise.all([
         database
             .select({
                 id: item.id,
@@ -47,6 +48,8 @@ export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
         database.select({ host: siteIcon.host }).from(siteIcon).where(isNotNull(siteIcon.dataUrl)).all(),
         database.select({ id: itemState.itemId }).from(itemState).all(),
     ]);
+    // Shorts collected before the pipeline began leaving them out.
+    const rows = found.filter((row) => !isShort(row.link));
     const withIcon = new Set(icons.map((icon) => icon.host));
     const gone = new Set(cleared.map((state) => state.id));
     const scored = rows.map((row): Scored => {

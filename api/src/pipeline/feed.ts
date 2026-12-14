@@ -249,6 +249,14 @@ function rssItems(root: unknown): Draft[] {
     });
 }
 
+/** A YouTube Short's address: the feed links one under `/shorts/`, a full video under `/watch`. */
+const SHORT = /^https?:\/\/(?:w{3}\.|m\.)?youtube\.com\/shorts\//v;
+
+/** Whether `link` is a YouTube Short, which is never collected: it is made to grab attention, not to be read slowly. */
+export function isShort(link: string): boolean {
+    return SHORT.test(link);
+}
+
 function isWebAddress(url: string | undefined): url is string {
     return url !== undefined && /^https?:\/\/./v.test(url);
 }
@@ -272,7 +280,7 @@ function drafts(rootName: string, root: unknown): Draft[] {
 
 /**
  * The feed's newest items from the last MAX_AGE_DAYS days, at most MAX_PER_FEED, newest first. An item without a title,
- * a web address or a date is left out. Throws when `xml` is not an RSS or Atom feed, and when it has items but none
+ * a web address or a date is left out, and so is a YouTube Short. Throws when `xml` is not an RSS or Atom feed, and when it has items but none
  * with all three, so a feed this cannot read is a failure the run reports and not a source that went quiet.
  *
  * @param xml - The feed as text. Space before the XML declaration, which some feeds have, is allowed.
@@ -299,7 +307,7 @@ export function parseFeed(xml: string, now: Date): FeedItem[] {
 
     const cutoff = now.getTime() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
     return readable
-        .filter((draft) => draft.published.at >= cutoff)
+        .filter((draft) => draft.published.at >= cutoff && !isShort(draft.link))
         .toSorted((a, b) => b.published.at - a.published.at)
         .slice(0, MAX_PER_FEED)
         .map((draft) => ({
