@@ -3,6 +3,9 @@ name: Deploy
 # Every push deploys itself to production, the only environment: a pull request's branch as soon as it is pushed, and
 # main again when the pull request merges. Not gated on CI, which runs beside it: the one reader would rather see a
 # change at once and have a broken one fixed than wait. A run can also be started by hand, to deploy a branch again.
+#
+# A branch that does not hold everything on main is not deployed: it would put production back to before whatever main
+# has gained since, cron trigger and Workflow included, until the next deploy. Merge main into it and push.
 on:
     push:
         branches: [main]
@@ -42,10 +45,26 @@ jobs:
                   # A pull request run would otherwise check out GitHub's merge of the branch into main, a commit no one
                   # can look up.
                   ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  # The whole history, which the next step needs to tell whether main is part of this commit.
+                  fetch-depth: 0
+            # Asked here rather than when the run was queued, since main may have moved while it waited its turn. An
+            # older commit of main itself is skipped the same way: the newer one's run deploys.
+            - name: Check that the commit holds everything on main
+              id: current
+              run: |
+                  git fetch --quiet --no-tags origin main
+                  if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+                      echo "deploy=true" >>"$GITHUB_OUTPUT"
+                  else
+                      echo "deploy=false" >>"$GITHUB_OUTPUT"
+                      echo "::warning::Not deployed: this commit is behind main. Merge main into the branch and push."
+                  fi
             - uses: ./.github/actions/setup
+              if: steps.current.outputs.deploy == 'true'
             # Builds the web app, applies new migrations to the deployed database, then deploys the Worker. The account
             # is named in api/wrangler.jsonc, so the token is all Wrangler needs.
             - name: Deploy
+              if: steps.current.outputs.deploy == 'true'
               env:
                   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
                   WRANGLER_HIDE_BANNER: 'true'
