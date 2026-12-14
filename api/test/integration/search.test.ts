@@ -81,6 +81,14 @@ describe('GET /api/search', () => {
         expect(found.items.map((shown) => shown.link)).toStrictEqual([`${APPLE_SHOW}?i=aaaaaaaaa1`]);
     });
 
+    it('names no better version that is a podcast episode not found in Apple Podcasts', async () => {
+        await item('aaaaaaaaa1', 3, 90, { title: 'Canals', appleLink: null });
+        await item('aaaaaaaaa2', 1, 40, { title: 'Canals too', category: 'Duplicate', duplicateOf: 'aaaaaaaaa1' });
+        const { leftOut } = await find('canals');
+
+        expect(leftOut.flatMap((group) => group.items)).toMatchObject([{ id: 'aaaaaaaaa2', duplicateOf: null }]);
+    });
+
     it("names every version of a found item's story", async () => {
         await item('aaaaaaaaa1', 1, 70, { title: 'Harbour' });
         await item('aaaaaaaaa2', 2, 90);

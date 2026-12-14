@@ -17,6 +17,7 @@ function run(changes: Partial<Run>): Run {
         failedFeeds: [],
         stopped: [],
         groupingStopped: null,
+        appleFailed: [],
         ...changes,
     };
 }
@@ -53,6 +54,13 @@ describe(went, () => {
 
     it('leaves out the number of feeds when the run did not get as far as counting them', () => {
         expect(went(run({ feeds: null, failedFeeds: [FEED] }))).toBe('1 feed failed');
+    });
+
+    it('counts the podcasts Apple Podcasts gave nothing for', () => {
+        const show = { source: 'Show', error: 'HTTP 503' };
+        expect(went(run({ appleFailed: [show, { ...show, source: 'Other' }] }))).toBe(
+            'Apple Podcasts gave nothing for 2 podcasts',
+        );
     });
 
     it('blames scoring when nothing else is wrong', () => {

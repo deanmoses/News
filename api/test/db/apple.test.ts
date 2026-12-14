@@ -81,6 +81,7 @@ describe(lookUpAppleLinks, () => {
         await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
             podcastsAsked: 1,
             appleLinksFound: 2,
+            appleFailed: [],
         });
         expect(asked.map((request) => [request.url, request.headers.get('User-Agent')])).toStrictEqual([
             [LOOKUP, AGENT],
@@ -105,6 +106,7 @@ describe(lookUpAppleLinks, () => {
         await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
             podcastsAsked: 1,
             appleLinksFound: 1,
+            appleFailed: [],
         });
         expect(asked).toHaveLength(1);
         await expect(appleLinks()).resolves.toMatchObject({
@@ -113,13 +115,22 @@ describe(lookUpAppleLinks, () => {
         });
     });
 
-    it('leaves everything for the next run when Apple does not answer', async () => {
+    it('leaves everything for the next run when Apple does not answer, and names the show', async () => {
         apple([{ title: 'Canals', id: 11 }], 503);
 
         await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
             podcastsAsked: 1,
             appleLinksFound: 0,
+            appleFailed: [{ source: 'Show', error: 'HTTP 503' }],
         });
         await expect(appleLinks()).resolves.toMatchObject({ aaaaaaaaa1: null, aaaaaaaaa2: null });
+    });
+
+    it('names a show Apple lists no episodes for, as when its id is wrong', async () => {
+        apple([]);
+
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toMatchObject({
+            appleFailed: [{ source: 'Show', error: 'Apple lists no episodes for id 1000000001' }],
+        });
     });
 });

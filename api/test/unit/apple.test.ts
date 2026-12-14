@@ -37,9 +37,9 @@ describe(episodesOf, () => {
         ]);
     });
 
-    it('answers nothing for what is not a lookup', () => {
-        expect(episodesOf({ errorMessage: 'Invalid value(s) for key(s): [id]' })).toStrictEqual([]);
-        expect(episodesOf(null)).toStrictEqual([]);
+    it('answers null for what is not a lookup', () => {
+        expect(episodesOf({ errorMessage: 'Invalid value(s) for key(s): [id]' })).toBeNull();
+        expect(episodesOf(null)).toBeNull();
     });
 });
 

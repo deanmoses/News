@@ -100,6 +100,9 @@
                                 {#if run.groupingStopped !== null}
                                     <li>Grouping: {run.groupingStopped}</li>
                                 {/if}
+                                {#each run.appleFailed as show (show)}
+                                    <li>Apple Podcasts, {show.source}: {show.error}</li>
+                                {/each}
                                 {#if run.newItems !== null}
                                     <li class="meta">
                                         {count(run.newItems, 'new item', 'new items')}{run.scored === null

@@ -210,6 +210,11 @@ The reader likes how it behaves; change it only when he asks.
   reads both from it. The articles are where the page starts: leaving them for another tab, and opening the
   search, are each a step the browser's Back undoes, so Back from either other tab is the articles. Going between
   the other two tabs, and typing, replace the current step. Keep neither in state of its own.
+- A podcast episode opens only in Apple Podcasts, and one the pipeline has not found there is not shown anywhere.
+  Every list reads its items through `shownItems()` in `api/src/page/link.ts`, which holds that rule; the page alone
+  reads every version, for where a story stands, and drops what `canOpen` says it cannot show. On a Mac the browser
+  follows the episode's `podcasts://` address so the Podcasts app opens it (`web/src/lib/page/opening.ts`); every
+  link and click goes through that file.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
 - The M at the top left has a warning beside it when all is not well, and no date: its tooltip names the day of
   the pipeline's latest run. It links to `/status`, which lists the latest runs with what went wrong in each and has a "Run now" button. Errors

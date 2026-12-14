@@ -55,11 +55,14 @@ export function appleLink(address: string): string | null {
     return url.href;
 }
 
-/** The episodes in an answer of Apple's lookup, leaving out the show itself and any that has no address. */
-export function episodesOf(answer: unknown): AppleEpisode[] {
+/**
+ * The episodes in an answer of Apple's lookup, leaving out the show itself and any that has no address. Null for an
+ * answer that is not a lookup's.
+ */
+export function episodesOf(answer: unknown): AppleEpisode[] | null {
     const parsed = valibot.safeParse(ANSWER, answer);
     if (!parsed.success) {
-        return [];
+        return null;
     }
     return parsed.output.results.flatMap(({ kind, trackName, trackViewUrl = '', episodeUrl }) => {
         const link = appleLink(trackViewUrl);
@@ -100,8 +103,11 @@ export function matching(
     return around.length === 1 ? around[0]?.episode : undefined;
 }
 
-/** A show's latest episodes from Apple, or null when Apple does not answer with them. */
-async function latestEpisodes(appleId: number, agent: string): Promise<AppleEpisode[] | null> {
+/**
+ * A show's latest episodes from Apple, or why there are none: Apple did not answer, or answered with no episodes, as
+ * for an id that is not the show's.
+ */
+async function latestEpisodes(appleId: number, agent: string): Promise<AppleEpisode[] | string> {
     const url = `${LOOKUP}?id=${String(appleId)}&entity=podcastEpisode&limit=${String(EPISODES)}`;
     try {
         const response = await fetch(url, {
@@ -110,12 +116,19 @@ async function latestEpisodes(appleId: number, agent: string): Promise<AppleEpis
         });
         if (!response.ok) {
             await response.body?.cancel();
-            return null;
+            return `HTTP ${String(response.status)}`;
         }
         const { bytes, complete } = await readBody(response, ANSWER_BYTES);
-        return complete ? episodesOf(JSON.parse(new TextDecoder().decode(bytes))) : null;
-    } catch {
-        return null;
+        if (!complete) {
+            return 'The answer was too long';
+        }
+        const episodes = episodesOf(JSON.parse(new TextDecoder().decode(bytes)));
+        if (episodes === null) {
+            return 'The answer was not a list of episodes';
+        }
+        return episodes.length === 0 ? `Apple lists no episodes for id ${String(appleId)}` : episodes;
+    } catch (error) {
+        return error instanceof Error ? error.message : String(error);
     }
 }
 
@@ -124,34 +137,43 @@ export interface AppleOutcome {
     /** Podcasts asked for their episodes, and episodes given an Apple link. */
     podcastsAsked: number;
     appleLinksFound: number;
+    /**
+     * Each podcast Apple gave no episodes for, and why. Its episodes wait for a run it answers, and are not shown until
+     * then, so the run is not good.
+     */
+    appleFailed: { source: string; error: string }[];
 }
 
 /**
  * Gives each podcast episode young enough to reach the page, whose show has an Apple id, its link in Apple Podcasts.
  * Apple is asked once per show with such an episode, one show at a time, since it limits how often it is asked. A show
- * Apple does not answer for is left for the next run.
+ * Apple does not answer for is left for the next run, and named in what the run did.
  *
  * @param agent - What the pipeline calls itself, from userAgent().
  */
 export async function lookUpAppleLinks(database: Orm, agent: string, now: Date): Promise<AppleOutcome> {
     const { item, source } = schema;
     const wanting = await database
-        .select({ id: item.id, title: item.title, link: item.link, appleId: source.applePodcastsId })
+        .select({ id: item.id, title: item.title, link: item.link, appleId: source.applePodcastsId, name: source.name })
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
         .where(and(isNotNull(source.applePodcastsId), isNull(item.appleLink), gte(item.createdAt, seenSince(now))))
         .all();
     const byShow = Map.groupBy(wanting, (row) => row.appleId);
-    let found = 0;
+    const outcome: AppleOutcome = { podcastsAsked: byShow.size, appleLinksFound: 0, appleFailed: [] };
     for (const [appleId, items] of byShow) {
-        const episodes = appleId === null ? null : await latestEpisodes(appleId, agent);
+        const episodes = appleId === null ? [] : await latestEpisodes(appleId, agent);
+        if (typeof episodes === 'string') {
+            outcome.appleFailed.push({ source: items[0]?.name ?? String(appleId), error: episodes });
+            continue;
+        }
         for (const row of items) {
-            const episode = episodes === null ? undefined : matching(row, episodes);
+            const episode = matching(row, episodes);
             if (episode !== undefined) {
                 await database.update(item).set({ appleLink: episode.link }).where(eq(item.id, row.id));
-                found += 1;
+                outcome.appleLinksFound += 1;
             }
         }
     }
-    return { podcastsAsked: byShow.size, appleLinksFound: found };
+    return outcome;
 }
