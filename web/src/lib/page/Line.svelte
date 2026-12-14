@@ -64,8 +64,10 @@
         text-decoration-color: var(--acc);
     }
 
+    /* A source and its date stay together, moving to the next line as one. */
     .meta {
         color: var(--mut);
+        white-space: nowrap;
         font-size: var(--fs-meta);
     }
 
