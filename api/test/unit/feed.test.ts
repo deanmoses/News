@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchFeed, itemId, parseFeed, userAgent } from '../../src/pipeline/feed';
+import { fetchFeed, itemId, parseFeed } from '../../src/pipeline/feed';
+import { userAgent } from '../../src/pipeline/http';
 
 const NOW = new Date('2001-07-01T12:00:00Z');
 
@@ -130,7 +131,18 @@ describe(parseFeed, () => {
         { name: 'no link', xml: item({ link: '' }) },
         { name: 'a link that is not a web address', xml: item({ link: 'mailto:a@example.com' }) },
     ])('leaves out an item with $name', ({ xml }) => {
-        expect(parseFeed(rss(xml), NOW)).toStrictEqual([]);
+        expect(parseFeed(rss(xml + item({ link: 'https://example.com/whole' })), NOW)).toMatchObject([
+            { link: 'https://example.com/whole' },
+        ]);
+    });
+
+    it('refuses a feed none of whose items it can read, which is not a feed with nothing new', () => {
+        const unreadable = rss(item({ date: 'yesterday' }) + item({ date: 'the day before' }));
+        const old = rss(item({ date: 'Tue, 01 May 2001 10:00:00 GMT' }));
+
+        expect(() => parseFeed(unreadable, NOW)).toThrow("None of the feed's 2 items");
+        expect(parseFeed(old, NOW)).toStrictEqual([]);
+        expect(parseFeed(rss(''), NOW)).toStrictEqual([]);
     });
 
     it.each([
@@ -241,6 +253,19 @@ describe(parseFeed, () => {
     it('refuses text with no XML in it', () => {
         expect(() => parseFeed('Forbidden', NOW)).toThrow('Not a feed');
     });
+
+    it('refuses a web page answered in place of the feed', () => {
+        const page = '<!DOCTYPE html><html><head><title>Moved</title></head><body><p>Moved.</p></body></html>';
+
+        expect(() => parseFeed(page, NOW)).toThrow('Not a feed: its root is <html>');
+    });
+
+    it('reads an RSS 1.0 feed, whose items sit beside the channel', () => {
+        const xml = `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/">
+            <channel><title>Paper</title></channel>${item({})}</rdf:RDF>`;
+
+        expect(parseFeed(xml, NOW)).toMatchObject([{ link: 'https://example.com/a' }]);
+    });
 });
 
 describe(itemId, () => {
@@ -273,5 +298,23 @@ describe(fetchFeed, () => {
         );
 
         await expect(fetchFeed('https://example.com/feed', 'agent')).rejects.toThrow('HTTP 403');
+    });
+
+    it('stops reading a feed that is too large', async () => {
+        const megabyte = new Uint8Array(1_000_000);
+        let sent = 0;
+        const endless = new ReadableStream<Uint8Array>({
+            pull(controller) {
+                sent++;
+                controller.enqueue(megabyte);
+            },
+        });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn<typeof fetch>(async () => new Response(endless)),
+        );
+
+        await expect(fetchFeed('https://example.com/feed', 'agent')).rejects.toThrow('Larger than 20 MB');
+        expect(sent).toBeLessThan(25);
     });
 });
