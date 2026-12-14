@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, isNull } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { seenSince } from '../page/layout';
@@ -6,9 +6,17 @@ import { readBody } from './http';
 
 // Each podcast episode's page in Apple Podcasts, which the reader's iPad and iPhone open in the Podcasts app. Apple's
 // public lookup lists a show's latest episodes; an episode is matched to an item by its audio file or its title. An item
-// Apple does not list yet is asked about again next run, for as long as it could reach the page.
+// Apple does not list yet is asked about again next run, for as long as it could reach the page. A podcast's id there
+// is found the same way: Apple's public search finds shows by its name, and the show is the one that lists its episodes.
 
 const LOOKUP = 'https://itunes.apple.com/lookup';
+const SEARCH = 'https://itunes.apple.com/search';
+/** How many of the shows a search finds are looked at. The podcast has been the first wherever this was tried. */
+const CANDIDATES = 3;
+/** How many of a podcast's latest episodes are looked for in a show. */
+const COMPARED = 10;
+/** How many of them a show must list to be the podcast. Apple lists only a few episodes of a show whose archive is paid for. */
+const ENOUGH = 2;
 /** The most episodes Apple's lookup lists. */
 const EPISODES = 200;
 const TIMEOUT_MS = 12_000;
@@ -26,6 +34,10 @@ const ANSWER = valibot.object({
             episodeUrl: valibot.optional(valibot.string()),
         }),
     ),
+});
+
+const FOUND = valibot.object({
+    results: valibot.array(valibot.looseObject({ collectionId: valibot.optional(valibot.number()) })),
 });
 
 /** An episode as Apple lists it. */
@@ -103,12 +115,8 @@ export function matching(
     return around.length === 1 ? around[0]?.episode : undefined;
 }
 
-/**
- * A show's latest episodes from Apple, or why there are none: Apple did not answer, or answered with no episodes, as
- * for an id that is not the show's.
- */
-async function latestEpisodes(appleId: number, agent: string): Promise<AppleEpisode[] | string> {
-    const url = `${LOOKUP}?id=${String(appleId)}&entity=podcastEpisode&limit=${String(EPISODES)}`;
+/** What Apple answers at an address, or why it gave no answer, in a line. */
+async function ask(url: string, agent: string): Promise<{ answer: unknown } | string> {
     try {
         const response = await fetch(url, {
             headers: { 'User-Agent': agent },
@@ -119,40 +127,134 @@ async function latestEpisodes(appleId: number, agent: string): Promise<AppleEpis
             return `HTTP ${String(response.status)}`;
         }
         const { bytes, complete } = await readBody(response, ANSWER_BYTES);
-        if (!complete) {
-            return 'The answer was too long';
-        }
-        const episodes = episodesOf(JSON.parse(new TextDecoder().decode(bytes)));
-        if (episodes === null) {
-            return 'The answer was not a list of episodes';
-        }
-        return episodes.length === 0 ? `Apple lists no episodes for id ${String(appleId)}` : episodes;
+        return complete ? { answer: JSON.parse(new TextDecoder().decode(bytes)) } : 'The answer was too long';
     } catch (error) {
         return error instanceof Error ? error.message : String(error);
     }
 }
 
+/** A show's latest episodes from Apple, none for an id that is not a show's, or why Apple did not answer with them. */
+async function latestEpisodes(appleId: number, agent: string): Promise<AppleEpisode[] | string> {
+    const asked = await ask(`${LOOKUP}?id=${String(appleId)}&entity=podcastEpisode&limit=${String(EPISODES)}`, agent);
+    if (typeof asked === 'string') {
+        return asked;
+    }
+    return episodesOf(asked.answer) ?? 'The answer was not a list of episodes';
+}
+
+/** The ids of the shows Apple's search finds by a name, best first, or why it did not answer with them. */
+async function showsNamed(name: string, agent: string): Promise<number[] | string> {
+    const query = new URLSearchParams({ term: name, entity: 'podcast', limit: String(CANDIDATES) });
+    const asked = await ask(`${SEARCH}?${query.toString()}`, agent);
+    if (typeof asked === 'string') {
+        return asked;
+    }
+    const parsed = valibot.safeParse(FOUND, asked.answer);
+    return parsed.success
+        ? parsed.output.results.flatMap(({ collectionId }) => (collectionId === undefined ? [] : [collectionId]))
+        : 'The answer was not a list of shows';
+}
+
+/** A show in Apple Podcasts with the episodes Apple lists for it. */
+interface AppleShow {
+    appleId: number;
+    episodes: AppleEpisode[];
+}
+
+/**
+ * The show in Apple Podcasts that a podcast is, or why none was found. It is the one, of the first few Apple's search
+ * finds by the podcast's name, that lists the most of the podcast's latest episodes, and at least ENOUGH of them. The
+ * feed's address does not say: Apple lists some shows under another address, and some addresses under several shows.
+ * Shows that list as many are one show listed twice, and the first serves.
+ */
+async function showOf(
+    name: string,
+    latest: readonly { title: string; link: string }[],
+    agent: string,
+): Promise<AppleShow | string> {
+    const shows = await showsNamed(name, agent);
+    if (typeof shows === 'string') {
+        return shows;
+    }
+    let best: (AppleShow & { listed: number }) | undefined;
+    for (const appleId of shows) {
+        const episodes = await latestEpisodes(appleId, agent);
+        if (typeof episodes === 'string') {
+            return episodes;
+        }
+        const listed = latest.filter((row) => matching(row, episodes) !== undefined).length;
+        if (listed > (best?.listed ?? 0)) {
+            best = { appleId, episodes, listed };
+        }
+    }
+    return best !== undefined && best.listed >= ENOUGH
+        ? { appleId: best.appleId, episodes: best.episodes }
+        : 'No show Apple finds by this name lists its latest episodes';
+}
+
 /** What a run's Apple lookups did. */
 export interface AppleOutcome {
+    /** Podcasts found in Apple Podcasts and given their id there. */
+    appleIdsFound: number;
     /** Podcasts asked for their episodes, and episodes given an Apple link. */
     podcastsAsked: number;
     appleLinksFound: number;
     /**
-     * Each podcast Apple gave no episodes for, and why. Its episodes wait for a run it answers, and are not shown until
-     * then, so the run is not good.
+     * Each podcast that was not found in Apple Podcasts or that Apple gave no episodes for, and why. Its episodes wait
+     * for a run that goes better, and are not shown until then, so the run is not good.
      */
     appleFailed: { source: string; error: string }[];
 }
 
 /**
- * Gives each podcast episode young enough to reach the page, whose show has an Apple id, its link in Apple Podcasts.
- * Apple is asked once per show with such an episode, one show at a time, since it limits how often it is asked. A show
- * Apple does not answer for is left for the next run, and named in what the run did.
+ * Gives each active podcast that has no Apple id the id of the show that lists its latest episodes, and answers the
+ * shows found with their episodes. An id that is set is never replaced, so one set by hand stands. A podcast with no
+ * episodes yet waits for a run after its feed answers.
+ */
+async function findAppleIds(database: Orm, agent: string, outcome: AppleOutcome): Promise<Map<number, AppleEpisode[]>> {
+    const { item, source } = schema;
+    const found = new Map<number, AppleEpisode[]>();
+    const unfound = await database
+        .select({ id: source.id, name: source.name })
+        .from(source)
+        .where(and(eq(source.kind, 'listen'), eq(source.active, true), isNull(source.applePodcastsId)))
+        .orderBy(asc(source.id))
+        .all();
+    for (const { id, name } of unfound) {
+        const latest = await database
+            .select({ title: item.title, link: item.link })
+            .from(item)
+            .where(eq(item.sourceId, id))
+            .orderBy(desc(item.publishedOn), desc(item.createdAt))
+            .limit(COMPARED)
+            .all();
+        if (latest.length === 0) {
+            continue;
+        }
+        const show = await showOf(name, latest, agent);
+        if (typeof show === 'string') {
+            outcome.appleFailed.push({ source: name, error: show });
+            continue;
+        }
+        await database.update(source).set({ applePodcastsId: show.appleId }).where(eq(source.id, id));
+        found.set(show.appleId, show.episodes);
+        outcome.appleIdsFound += 1;
+    }
+    return found;
+}
+
+/**
+ * Finds each podcast that has no Apple id its show in Apple Podcasts, then gives each podcast episode young enough to
+ * reach the page, whose show has an id, its link there. Apple is asked once per show with such an episode, one show at
+ * a time, since it limits how often it is asked. A podcast that is not found, and a show Apple does not answer for, is
+ * left for the next run, and named in what the run did.
  *
  * @param agent - What the pipeline calls itself, from userAgent().
  */
 export async function lookUpAppleLinks(database: Orm, agent: string, now: Date): Promise<AppleOutcome> {
     const { item, source } = schema;
+    const outcome: AppleOutcome = { appleIdsFound: 0, podcastsAsked: 0, appleLinksFound: 0, appleFailed: [] };
+    const found = await findAppleIds(database, agent, outcome);
     const wanting = await database
         .select({ id: item.id, title: item.title, link: item.link, appleId: source.applePodcastsId, name: source.name })
         .from(item)
@@ -160,11 +262,15 @@ export async function lookUpAppleLinks(database: Orm, agent: string, now: Date):
         .where(and(isNotNull(source.applePodcastsId), isNull(item.appleLink), gte(item.createdAt, seenSince(now))))
         .all();
     const byShow = Map.groupBy(wanting, (row) => row.appleId);
-    const outcome: AppleOutcome = { podcastsAsked: byShow.size, appleLinksFound: 0, appleFailed: [] };
+    outcome.podcastsAsked = byShow.size;
     for (const [appleId, items] of byShow) {
-        const episodes = appleId === null ? [] : await latestEpisodes(appleId, agent);
-        if (typeof episodes === 'string') {
-            outcome.appleFailed.push({ source: items[0]?.name ?? String(appleId), error: episodes });
+        if (appleId === null) {
+            continue;
+        }
+        const episodes = found.get(appleId) ?? (await latestEpisodes(appleId, agent));
+        if (typeof episodes === 'string' || episodes.length === 0) {
+            const error = typeof episodes === 'string' ? episodes : `Apple lists no episodes for id ${String(appleId)}`;
+            outcome.appleFailed.push({ source: items[0]?.name ?? String(appleId), error });
             continue;
         }
         for (const row of items) {

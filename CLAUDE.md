@@ -211,6 +211,8 @@ The reader likes how it behaves; change it only when he asks.
   search, are each a step the browser's Back undoes, so Back from either other tab is the articles. Going between
   the other two tabs, and typing, replace the current step. Keep neither in state of its own.
 - A podcast episode opens only in Apple Podcasts, and one the pipeline has not found there is not shown anywhere.
+  The pipeline finds each podcast's show there itself, by its name and latest episodes, so adding a podcast takes
+  only its feed; one it cannot find is named on the status page (`docs/pipeline.md`).
   Every list reads its items through `shownItems()` in `api/src/page/link.ts`, which holds that rule; the page alone
   reads every version, for where a story stands, and drops what `canOpen` says it cannot show. On a Mac the browser
   follows the episode's `podcasts://` address so the Podcasts app opens it (`web/src/lib/page/opening.ts`); every

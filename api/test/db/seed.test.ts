@@ -229,7 +229,7 @@ describe('seeding', () => {
         ]);
     });
 
-    it("keeps a podcast's Apple Podcasts id, and lets it go when the file does", async () => {
+    it("sets a podcast's Apple Podcasts id, and keeps one the file does not give, as a run found it", async () => {
         const podcast = "SELECT apple_podcasts_id FROM source WHERE name = 'Example Podcast'";
         const withId = FEEDS.map((feed) => (feed.kind === 'listen' ? { ...feed, apple: 394_775_318 } : feed));
         await run(seedStatements(withId, PREFERENCES));
@@ -237,6 +237,11 @@ describe('seeding', () => {
         await expect(rows(podcast)).resolves.toStrictEqual([{ apple_podcasts_id: 394_775_318 }]);
 
         await run(seedStatements(FEEDS, PREFERENCES));
+
+        await expect(rows(podcast)).resolves.toStrictEqual([{ apple_podcasts_id: 394_775_318 }]);
+
+        const asArticles = FEEDS.map((feed) => (feed.kind === 'listen' ? { ...feed, kind: 'read' as const } : feed));
+        await run(seedStatements(asArticles, PREFERENCES));
 
         await expect(rows(podcast)).resolves.toStrictEqual([{ apple_podcasts_id: null }]);
     });

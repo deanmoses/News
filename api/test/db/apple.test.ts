@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { lookUpAppleLinks } from '../../src/pipeline/apple';
@@ -38,7 +39,8 @@ async function seed(): Promise<void> {
                 kind: 'listen',
                 applePodcastsId: 1_000_000_001,
             },
-            { id: 2, name: 'Other show', feedUrl: 'https://other.example/feed', kind: 'listen' },
+            // No longer collected, so it is not looked for in Apple Podcasts.
+            { id: 2, name: 'Other show', feedUrl: 'https://other.example/feed', kind: 'listen', active: false },
         ]);
     const item = (id: string, sourceId: number, title: string, link: string, seenAt = '2001-06-30T13:00:00.000Z') => ({
         id,
@@ -79,6 +81,7 @@ describe(lookUpAppleLinks, () => {
         ]);
 
         await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+            appleIdsFound: 0,
             podcastsAsked: 1,
             appleLinksFound: 2,
             appleFailed: [],
@@ -104,6 +107,7 @@ describe(lookUpAppleLinks, () => {
         ]);
 
         await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+            appleIdsFound: 0,
             podcastsAsked: 1,
             appleLinksFound: 1,
             appleFailed: [],
@@ -119,6 +123,7 @@ describe(lookUpAppleLinks, () => {
         apple([{ title: 'Canals', id: 11 }], 503);
 
         await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+            appleIdsFound: 0,
             podcastsAsked: 1,
             appleLinksFound: 0,
             appleFailed: [{ source: 'Show', error: 'HTTP 503' }],
@@ -132,5 +137,153 @@ describe(lookUpAppleLinks, () => {
         await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toMatchObject({
             appleFailed: [{ source: 'Show', error: 'Apple lists no episodes for id 1000000001' }],
         });
+    });
+});
+
+const SEARCH = 'https://itunes.apple.com/search?term=New+show&entity=podcast&limit=3';
+const NEW_SHOW = 'https://podcasts.apple.com/us/podcast/new-show/id2000000002';
+
+/** Apple's search answering these shows for the new podcast, each listing these titles, and the addresses asked. */
+function directory(shows: Readonly<Record<number, readonly string[]>>, searchStatus = 200) {
+    const asked: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = new URL(new Request(input, init).url);
+        asked.push(url.href);
+        if (url.href === SEARCH) {
+            const results = Object.keys(shows).map((id) => ({ kind: 'podcast', collectionId: Number(id) }));
+            return Response.json({ resultCount: results.length, results }, { status: searchStatus });
+        }
+        const id = url.searchParams.get('id') ?? '';
+        const results = (shows[Number(id)] ?? []).map((title, index) => ({
+            kind: 'podcast-episode',
+            trackName: title,
+            trackViewUrl: `https://podcasts.apple.com/us/podcast/new-show/id${id}?i=${String(index + 1)}&uo=4`,
+        }));
+        return Response.json({ resultCount: results.length, results });
+    });
+    return asked;
+}
+
+function lookup(id: number): string {
+    return `https://itunes.apple.com/lookup?id=${String(id)}&entity=podcastEpisode&limit=200`;
+}
+
+async function appleIds(): Promise<Record<string, number | null>> {
+    const rows = await orm(env.DB)
+        .select({ name: schema.source.name, appleId: schema.source.applePodcastsId })
+        .from(schema.source)
+        .all();
+    return Object.fromEntries(rows.map(({ name, appleId }) => [name, appleId]));
+}
+
+describe('finding a podcast in Apple Podcasts', () => {
+    beforeEach(async () => {
+        const seenAt = '2001-06-30T13:00:00.000Z';
+        await orm(env.DB)
+            .insert(schema.source)
+            .values([
+                { id: 3, name: 'New show', feedUrl: 'https://new.example/feed', kind: 'listen' },
+                // Neither is looked for: one has no episodes yet, the other is not a podcast.
+                { id: 4, name: 'Empty show', feedUrl: 'https://empty.example/feed', kind: 'listen' },
+                { id: 5, name: 'magazine', feedUrl: 'https://magazine.example/feed', kind: 'read' },
+            ]);
+        await orm(env.DB)
+            .insert(schema.item)
+            .values(
+                ['Locks', 'Weirs', 'Aqueducts'].map((title, index) => ({
+                    id: `bbbbbbbbb${String(index + 1)}`,
+                    sourceId: 3,
+                    title,
+                    link: `https://new.example/${title}`,
+                    publishedOn: `2001-06-${String(28 + index)}`,
+                    createdAt: seenAt,
+                    updatedAt: seenAt,
+                })),
+            );
+        await orm(env.DB).insert(schema.item).values({
+            id: 'ccccccccc1',
+            sourceId: 5,
+            title: 'Locks',
+            link: 'https://magazine.example/locks',
+            publishedOn: '2001-06-30',
+            createdAt: seenAt,
+            updatedAt: seenAt,
+        });
+    });
+
+    it('gives a podcast the id of the show that lists its episodes, and links them in the same run', async () => {
+        const asked = directory({
+            2_000_000_001: ['Locks of hair', 'Something else'],
+            2_000_000_002: ['Aqueducts', 'Weirs', 'Earlier'],
+        });
+
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+            appleIdsFound: 1,
+            podcastsAsked: 1,
+            appleLinksFound: 2,
+            appleFailed: [],
+        });
+        // The show's episodes are asked for once, though they both find the show and link its episodes.
+        expect(asked).toStrictEqual([SEARCH, lookup(2_000_000_001), lookup(2_000_000_002)]);
+        await expect(appleIds()).resolves.toStrictEqual({
+            'New show': 2_000_000_002,
+            'Empty show': null,
+            magazine: null,
+        });
+        await expect(appleLinks()).resolves.toStrictEqual({
+            bbbbbbbbb1: null,
+            bbbbbbbbb2: `${NEW_SHOW}?i=2`,
+            bbbbbbbbb3: `${NEW_SHOW}?i=1`,
+            ccccccccc1: null,
+        });
+    });
+
+    it('takes the first of shows that list the same episodes, which are one show listed twice', async () => {
+        directory({
+            2_000_000_002: ['Aqueducts', 'Weirs', 'Locks'],
+            2_000_000_003: ['Aqueducts', 'Weirs', 'Locks'],
+        });
+
+        await lookUpAppleLinks(orm(env.DB), AGENT, NOW);
+
+        await expect(appleIds()).resolves.toMatchObject({ 'New show': 2_000_000_002 });
+    });
+
+    it('names a podcast no show lists two episodes of, and asks again next run', async () => {
+        directory({ 2_000_000_001: ['Locks', 'Something else'] });
+        const error = 'No show Apple finds by this name lists its latest episodes';
+
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+            appleIdsFound: 0,
+            podcastsAsked: 0,
+            appleLinksFound: 0,
+            appleFailed: [{ source: 'New show', error }],
+        });
+        await expect(appleIds()).resolves.toMatchObject({ 'New show': null });
+
+        const asked = directory({ 2_000_000_002: ['Locks', 'Weirs'] });
+        await lookUpAppleLinks(orm(env.DB), AGENT, NOW);
+
+        expect(asked).toStrictEqual([SEARCH, lookup(2_000_000_002)]);
+        await expect(appleIds()).resolves.toMatchObject({ 'New show': 2_000_000_002 });
+    });
+
+    it('names a podcast when the search does not answer', async () => {
+        directory({}, 403);
+
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toMatchObject({
+            appleIdsFound: 0,
+            appleFailed: [{ source: 'New show', error: 'HTTP 403' }],
+        });
+    });
+
+    it('leaves alone an id that is set', async () => {
+        await orm(env.DB).update(schema.source).set({ applePodcastsId: 2_000_000_009 }).where(eq(schema.source.id, 3));
+        const asked = directory({ 2_000_000_009: ['Locks'] });
+
+        await lookUpAppleLinks(orm(env.DB), AGENT, NOW);
+
+        expect(asked).toStrictEqual([lookup(2_000_000_009)]);
+        await expect(appleIds()).resolves.toMatchObject({ 'New show': 2_000_000_009 });
     });
 });
