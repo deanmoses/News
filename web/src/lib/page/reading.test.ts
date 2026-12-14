@@ -143,6 +143,20 @@ describe(Reading, () => {
         expect(loadPage).not.toHaveBeenCalled();
     });
 
+    it('remembers what was reopened, by a restore or an undo, until the page is fetched again', async () => {
+        const { reading } = start(page('a', 'b', 'c'), { loadPage: async () => page('a', 'b', 'c') });
+        await reading.clear(item('a'), 'read');
+        await reading.restore(closedItem('a'));
+        await reading.clear(item('b'), 'skipped');
+        reading.note?.undo?.();
+        await reading.clear(item('a'), 'skipped');
+        const before = [...reading.reopened];
+        await reading.refresh();
+
+        expect(before).toStrictEqual(['a', 'b']);
+        expect([...reading.reopened]).toStrictEqual([]);
+    });
+
     it('fetches the page again to show an item closed before it loaded', async () => {
         const { reading } = start(page('b'), { loadPage: async () => page('old', 'b') });
 
