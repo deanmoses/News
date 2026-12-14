@@ -6,12 +6,12 @@ than date.
 
 One Cloudflare Worker (Hono, D1, a Workflow on a cron trigger) that also serves a SvelteKit single-page app.
 `CLAUDE.md` describes the product, the stack and the rules for changing it; `docs/pipeline.md` the daily run
-and scoring; `docs/ideas.md` what is deferred. `prototype/` is the Python prototype it grew from.
+and scoring; `docs/ideas.md` what is deferred.
 
 ## Setting up a checkout
 
 Needs Node 26. The source list and preferences are personal and not in the repo: write your own as
-`private/feeds.json` and `private/preferences.json`, in the formats of `prototype/feeds.example.json` and
+`private/feeds.json` and `private/preferences.json`, in the formats of `api/feeds.example.json` and
 `api/preferences.example.json`.
 
 `api/.dev.vars` holds what the local Worker reads:

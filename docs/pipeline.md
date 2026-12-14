@@ -1,6 +1,7 @@
 # The pipeline
 
-Built, except grouping. `prototype/` is the working reference.
+Built, except grouping. It replaced a Python prototype: `prototype/` in the repository's history, removed in
+December 2026. What the prototype knew about grouping is under Grouping.
 
 A cron trigger starts a Workflow each day at 13:00 UTC: 6am in California in summer, 5am in winter. It runs
 these stages:
@@ -12,7 +13,7 @@ these stages:
 4. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
    `twitter:image` on the article page, reading up to 1.5 MB. Resolve once. Fetch each site's favicon once.
 5. **Group** items that cover the same event, matching new items against existing stories. Leave it until
-   daily runs show it matters: the prototype found 2 groups among 360 kept items.
+   daily runs show it matters: the prototype found 2 groups among 360 kept items. See Grouping.
 
 Stages 1 to 4 are in `api/src/pipeline/`: `run.ts` holds the stages and `workflow.ts` the Workflow,
 `news-pipeline`. Its steps are "fetch and store", "score" and "pictures". A failed step is tried again on its
@@ -32,8 +33,9 @@ A daily run never recomputes a stored score. After a preference change, name the
 only those, and the run scores their items again: `npx wrangler workflows trigger news-pipeline
 '{"rescoreSources":["A Source"]}'`, with `--local` for the local database.
 
-Feed parsing and the prompt were checked against the prototype and matched it. To check again after a change:
-`npm run feeds:compare --workspace api` and `npm run score:compare --workspace api`.
+Feed parsing and the prompt were checked against the prototype and matched it. To check the prompt again
+after a change: `npm run score:compare --workspace api`, which scores a sample of the prototype's items
+(`private/prototype/items.json`) and compares with the scores it gave them (`auto_scores.json` beside it).
 
 ## What the platform needs
 
@@ -73,6 +75,42 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
   87%. A full rescore costs about 8 cents on Haiku and $1.60 on Opus; a daily run is a fraction of a cent.
 - Two runs of one prompt disagree on about one item in five, nearly all near 50. Stored scores keep the page
   from flickering, but a rescore will move borderline items.
-- `private/scores.py` is an answer key for 217 items, and `prototype/compare.py` reports agreement with it.
-  Claude scored it, not Moses, and it predates several preference changes: a rough check. The real test is
-  Moses's reaction to the page.
+- The real test is Moses's reaction to the page. The prototype also had an answer key for 217 items
+  (`private/scores.py`), scored by Claude, not Moses, and older than several preference changes. Nothing
+  reads it now.
+- The prototype's runs on Opus asked the API to retry a declined batch on a fallback model (the beta
+  `server-side-fallback-2026-07-01`), which Haiku does not offer. The pipeline leaves a declined batch
+  unscored for the next run.
+
+## Grouping
+
+Not built. The page already shows a story's versions as one item per tab, led by the best-scored, with the
+others in its "Also:" line (`api/src/page/layout.ts`); the two stories in the database came from the
+prototype. What is missing is the stage that finds them. The prototype did it this way, and it worked:
+
+- One request for every item scoring 50 or more, each listed as id, source, format, date, headline and the
+  first 200 characters of its summary, under "Here are N items." It asked again for everything on each run;
+  the real stage should match new items against existing stories instead.
+- The scoring model at medium effort, answering as JSON held to a schema: `groups`, each a `story` label and
+  a list of `ids`. Streamed, with room for 32,000 tokens.
+- From the answer it dropped ids it had not sent, kept an item only in the first group that named it, and
+  dropped any group left with fewer than two. An answer that stopped early changed nothing.
+
+The system prompt:
+
+```text
+You are helping lay out a one-reader newspaper. Several sources often cover the same piece of news, and the
+reader wants those shown together as one entry rather than scattered down the page.
+
+You will get a list of items (id, source, format, date, headline, summary). Return groups of items that are
+about the same underlying news: the same event, announcement, discovery, study, release or decision. For
+example, three outlets covering one telescope's first images are one group, and a video about those same
+images belongs with them.
+
+Sharing a topic is not enough. Two different pieces about housing policy, or two unrelated AI results, are
+not a group. Two instalments of one author's ongoing series are not a group. When unsure, leave the items
+ungrouped: a missed group costs little, but a wrong one hides something the reader wanted.
+
+Only return groups with two or more items. Each item may appear in at most one group. Give each group a
+short plain label for the story.
+```

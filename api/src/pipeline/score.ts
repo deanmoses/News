@@ -2,7 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { SourceKind } from '@news/shared';
 import * as valibot from 'valibot';
 
-// Scores a batch of items against the reader's preferences, as prototype/score.py does: one request, answered as JSON
+// Scores a batch of items against the reader's preferences, as the Python prototype did: one request, answered as JSON
 // the API holds to a schema.
 
 /** The model that scores, and the one for an occasional check against a stronger model. */

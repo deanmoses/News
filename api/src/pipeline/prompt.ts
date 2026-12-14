@@ -1,6 +1,6 @@
 import type { ExampleVerdict, InterestStrength, SourceStance } from '@news/shared';
 
-// The scoring prompt: prototype/score.py's SYSTEM, with the reader's preferences written out from the preference rows
+// The scoring prompt: the Python prototype's, with the reader's preferences written out from the preference rows
 // instead of read from one document. Change the wording only with evidence; api/scripts/compare-scores.ts measures a
 // change against the prototype's scores.
 

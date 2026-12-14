@@ -1,0 +1,6 @@
+[
+    { "name": "Quanta Magazine", "url": "https://www.quantamagazine.org/feed/", "kind": "read" },
+    { "name": "Works in Progress", "url": "https://worksinprogress.co/rss.xml", "kind": "read" },
+    { "name": "Example Podcast", "url": "https://example.com/podcast/feed.xml", "kind": "listen" },
+    { "name": "Example Channel", "url": "https://www.youtube.com/feeds/videos.xml?channel_id=EXAMPLE", "kind": "watch" }
+]
