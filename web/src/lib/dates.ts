@@ -32,3 +32,10 @@ export function dayAndTime(moment: Date): string {
     const time = `${String(hours % 12 || 12)}${minutes === 0 ? '' : `:${String(minutes).padStart(2, '0')}`}`;
     return `${SHORT_DAY.format(moment)} @ ${time}${hours < 12 ? 'am' : 'pm'}`;
 }
+
+/** A moment's calendar day where the reader is, as `2026-12-07`. */
+export function localDay(moment: Date): string {
+    const month = String(moment.getMonth() + 1).padStart(2, '0');
+    const day = String(moment.getDate()).padStart(2, '0');
+    return `${String(moment.getFullYear())}-${month}-${day}`;
+}
