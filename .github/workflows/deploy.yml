@@ -1,0 +1,41 @@
+name: Deploy
+
+# Every merge to main deploys itself, so production is always what main holds. Not gated on CI: branch protection lets
+# nothing onto main that did not pass CI on a branch up to date with it, so the tree merged is the tree tested. A run
+# can also be started by hand, to deploy main again.
+on:
+    push:
+        branches: [main]
+        paths-ignore: ['**/*.md', 'prototype/**']
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+env:
+    HUSKY: 0
+
+jobs:
+    production:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        environment:
+            name: production
+            url: https://news.deanmoses.com
+        # One deploy at a time, in the order the merges landed: each applies its migrations before its Worker goes out,
+        # so two interleaved could leave an older Worker over a newer schema.
+        concurrency:
+            group: deploy-production
+            cancel-in-progress: false
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+            # Builds the web app, applies new migrations to the deployed database, then deploys the Worker. The account
+            # is named in api/wrangler.jsonc, so the token is all Wrangler needs.
+            - name: Deploy
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  WRANGLER_HIDE_BANNER: 'true'
+              run: npm run deploy --workspace api

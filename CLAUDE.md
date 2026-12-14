@@ -119,8 +119,7 @@ on or off.
 
 Left out on purpose, compared with the gallery: the old-browser floor (see Browsers above), Playwright and browser-run component
 tests, OpenTofu and Dockerfile checks, and generated agent docs. To add when their
-subject arrives: the Worker's layer rules in its `eslint.config.ts` (with the layers), and a deploy
-workflow.
+subject arrives: the Worker's layer rules in its `eslint.config.ts` (with the layers).
 
 ## Git history and private files
 
@@ -156,18 +155,25 @@ No personal row is ever in a migration. Two scripts load them, each taking `--lo
 
 ## Deploying
 
-`npm run deploy --workspace api`, from a Mac where `wrangler login` allowed the "deanmoses.com" account, is
-the only way to production today; nothing deploys on merge. It builds the web app, applies new migrations
-to the deployed database, then deploys the Worker, which makes the hostname's DNS record and certificate.
+Every merge to `main` deploys itself: `.github/workflows/deploy.yml` runs `npm run deploy --workspace api`,
+which builds the web app, applies new migrations to the deployed database, then deploys the Worker. Do not
+deploy a branch by hand; production is what `main` holds. The Deploy workflow can be run by hand from GitHub to
+deploy `main` again.
 
+- The workflow's Wrangler uses the repository secret `CLOUDFLARE_API_TOKEN`, the only credential in GitHub: an
+  account API token made in the Cloudflare dashboard from the "Edit Cloudflare Workers" template with D1 Edit
+  added, limited to the "deanmoses.com" account, and stored with `gh secret set CLOUDFLARE_API_TOKEN`. Making
+  it is the one dashboard step; Wrangler cannot.
+- Scripts that load data (`db:seed`, `db:import-prototype`, `invite`) still run from a Mac where
+  `wrangler login` allowed the "deanmoses.com" account.
 - `scripts/cloudflare-setup.sh` makes what a deploy does not: so far the D1 database. It is idempotent;
   add a step there, not in the dashboard.
 - `api/wrangler.jsonc` names the account, so a Wrangler command cannot reach the gallery's.
 - The Worker has no `workers.dev` address and no preview URLs, so `news.deanmoses.com` is its only origin.
 - The zone does not redirect plain HTTP, and Wrangler's login cannot change zone settings, so the Worker
   redirects it. That is why every request goes through the Worker, the app's files included.
-- The deployed database has the schema but no rows yet: run the seed and the prototype import with
-  `--remote` once login protects the routes that read them.
+- The deployed database was loaded on 2026-12-13 with the seed and the prototype import. Run the seed with
+  `--remote` again after editing `private/feeds.json` or `private/preferences.json`.
 
 ## The page as built
 
