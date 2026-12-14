@@ -106,6 +106,9 @@
                     {:else if mark === 'running'}
                         <circle cx="12" cy="12" r="9.5" />
                         <path d="M12 7v5l3 2" />
+                    {:else if mark === 'failed'}
+                        <circle cx="12" cy="12" r="9.5" />
+                        <path d="m8.5 8.5 7 7m0-7-7 7" />
                     {:else}
                         <path d="M12 3.5 2.5 20h19z" />
                         <path d="M12 10v4.5M12 17.4v.1" />
