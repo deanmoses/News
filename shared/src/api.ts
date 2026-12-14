@@ -19,7 +19,7 @@ export const API = {
     page: '/api/page',
     /** PUT marks items read or skipped; DELETE undoes it. */
     itemState: '/api/item-state',
-    /** GET: what the reader has closed, latest first, a hundred at a time; `before` asks for the next hundred. */
+    /** GET, with `state`: what the reader read, or would not, latest first, a hundred at a time; `before` asks for the next hundred. */
     closed: '/api/closed',
     /** GET, with `q`: every scored item whose title, summary or source holds each word of it. */
     search: '/api/search',

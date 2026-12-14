@@ -1,0 +1,46 @@
+<!--
+  @component
+
+  Items the reader closed, as the page's two lists of them and the search both show them: under a quiet heading for the
+  day each was closed, in the order given. Swiping one either way restores it, as does the button a mouse's hover shows.
+-->
+<script lang="ts">
+    import type { ClosedItem } from '@news/shared';
+    import { displayDate } from '#lib/dates.ts';
+    import type { ClosedDay } from '#lib/page/closed.ts';
+    import Line from '#lib/page/Line.svelte';
+
+    interface Props {
+        days: ClosedDay[];
+        /** Restores an item, answering whether it did. */
+        onrestore: (item: ClosedItem) => Promise<boolean>;
+    }
+
+    let { days, onrestore }: Props = $props();
+</script>
+
+{#each days as { day, items } (day)}
+    <h3>{displayDate(day)}</h3>
+    <ul>
+        {#each items as item (item.id)}
+            <Line
+                does="restore"
+                link={item.link}
+                onswipe={async () => onrestore(item)}
+                publishedOn={item.publishedOn}
+                source={item.source}
+                title={item.title}
+            />
+        {/each}
+    </ul>
+{/each}
+
+<style>
+    /* A day's heading is quiet, so that the eye runs down the headlines. */
+    h3 {
+        margin: 14px 8px 2px;
+        color: var(--mut);
+        font-weight: 400;
+        font-size: var(--fs-meta);
+    }
+</style>

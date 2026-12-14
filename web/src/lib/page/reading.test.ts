@@ -74,7 +74,7 @@ describe(Reading, () => {
 
     it('takes a left-out item out of its group, and the group with its last', async () => {
         const { id, link, title, source, publishedOn } = item('low');
-        const leftOut = { id, link, title, source, publishedOn, why: '', duplicateOf: null };
+        const leftOut = { id, ids: [id], link, title, source, publishedOn, why: '', duplicateOf: null };
         const loaded = { ...page('a'), leftOut: [{ reason: 'Lower ranked', items: [leftOut] }] };
         const { reading } = start(loaded);
 
@@ -120,11 +120,11 @@ describe(Reading, () => {
         vi.useRealTimers();
     });
 
-    it('counts every close and put back, saved or not, so the search looks again', async () => {
+    it('counts every close and restore, saved or not, so the search looks again', async () => {
         const { reading } = start(page('a', 'b'), { unmarkItems: OFFLINE });
 
         await reading.clear(item('a'), 'read');
-        await reading.putBack(closedItem('a'));
+        await reading.restore(closedItem('a'));
 
         expect(reading.writes).toBe(2);
     });
@@ -134,19 +134,19 @@ describe(Reading, () => {
         const { reading } = start(page('a', 'b'), { loadPage });
         await reading.clear(item('a'), 'read');
 
-        const isBack = await reading.putBack(closedItem('a'));
+        const isRestored = await reading.restore(closedItem('a'));
 
-        expect(isBack).toBe(true);
+        expect(isRestored).toBe(true);
         expect(idsOf(reading.live)).toStrictEqual(['a', 'b']);
         expect(reading.closed).toStrictEqual([]);
-        expect(reading.note?.message).toBe('Put back');
+        expect(reading.note?.message).toBe('Restored');
         expect(loadPage).not.toHaveBeenCalled();
     });
 
     it('fetches the page again to show an item closed before it loaded', async () => {
         const { reading } = start(page('b'), { loadPage: async () => page('old', 'b') });
 
-        await reading.putBack(closedItem('old'));
+        await reading.restore(closedItem('old'));
 
         expect(idsOf(reading.live)).toStrictEqual(['old', 'b']);
         expect(reading.fetches).toBe(1);
@@ -156,18 +156,18 @@ describe(Reading, () => {
         const { reading } = start(page('a', 'b'), { unmarkItems: OFFLINE });
         await reading.clear(item('a'), 'read');
 
-        const isBack = await reading.putBack(closedItem('a'));
+        const isRestored = await reading.restore(closedItem('a'));
 
-        expect(isBack).toBe(false);
+        expect(isRestored).toBe(false);
         expect(idsOf(reading.live)).toStrictEqual(['b']);
-        expect(reading.note).toStrictEqual({ message: "Couldn't put that back: offline", undo: null });
+        expect(reading.note).toStrictEqual({ message: "Couldn't restore that: offline", undo: null });
     });
 
-    it('closes an item again, as it was, when a put back is undone', async () => {
+    it('closes an item again, as it was, when a restore is undone', async () => {
         const markItems = vi.fn<Server['markItems']>().mockResolvedValue();
         const { reading } = start(page('a', 'b'), { markItems });
         await reading.clear(item('a'), 'skipped');
-        await reading.putBack({ ...closedItem('a'), state: 'skipped' });
+        await reading.restore({ ...closedItem('a'), state: 'skipped' });
 
         reading.note?.undo?.();
         await vi.waitFor(() => {

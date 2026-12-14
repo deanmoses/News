@@ -1,8 +1,9 @@
 <!--
   @component
 
-  What was scored too low to show, collapsed, grouped by the reason it was left out. Under each item, why, or for a
-  duplicate, the item that covers its story better. An item swipes away as one on the page does.
+  What is not on the page and was not closed, grouped by reason: what scored too low to show, and what aged out. Under
+  each item left out, why, or for a duplicate, the item that covers its story better. On the page it and its groups
+  start folded; the search, which shows what it found the same way, starts them open. An item swipes away as one on the page does.
 -->
 <script lang="ts">
     import type { ItemState, LeftOut } from '@news/shared';
@@ -12,23 +13,25 @@
 
     interface Props {
         groups: LeftOut[];
+        /** Whether it and its groups start unfolded. */
+        open?: boolean | undefined;
         /** Called once an item has slid away, with what the reader meant. It answers whether the item was closed. */
         onclear: (item: Closable, state: ItemState) => Promise<boolean>;
     }
 
-    let { groups, onclear }: Props = $props();
+    let { groups, open = false, onclear }: Props = $props();
 </script>
 
-<Fold label="Left out">
+<Fold label="Left out" {open}>
     {#each groups as group (group.reason)}
-        <details>
+        <details {open}>
             <summary>{group.reason} <span class="meta">({group.items.length})</span></summary>
             <ul>
                 {#each group.items as item (item.link)}
                     <Line
                         does="clear"
                         link={item.link}
-                        onswipe={async (state: ItemState) => onclear({ ...item, ids: [item.id] }, state)}
+                        onswipe={async (state: ItemState) => onclear(item, state)}
                         publishedOn={item.publishedOn}
                         source={item.source}
                         title={item.title}

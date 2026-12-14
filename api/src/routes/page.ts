@@ -1,4 +1,5 @@
-import { type Closed, type Found, MARK_BODY, type Page, UNMARK_BODY } from '@news/shared';
+import { type Closed, type Found, ITEM_STATE, MARK_BODY, type Page, UNMARK_BODY } from '@news/shared';
+import * as valibot from 'valibot';
 import { orm } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
@@ -15,16 +16,23 @@ export async function page(env: PageEnv): Promise<Response> {
     return json({ ...read, run } satisfies Page);
 }
 
-/** What the reader has closed, latest first: the hundred closed before `before`, or the latest hundred without it. */
-export async function closed(env: PageEnv, before: string | undefined): Promise<Response> {
+/**
+ * What the reader read, or would not, as `state` says, latest first: the hundred closed before `before`, or the latest
+ * hundred without it.
+ */
+export async function closed(env: PageEnv, state: string | undefined, before: string | undefined): Promise<Response> {
+    const which = valibot.safeParse(ITEM_STATE, state);
+    if (!which.success) {
+        return failure(400, 'state is read or skipped');
+    }
     const cursor = before === undefined ? null : parsedCursor(before);
     if (cursor === undefined) {
         return failure(400, 'before is not a place in the list');
     }
-    return json((await readClosed(orm(env.DB), cursor)) satisfies Closed);
+    return json((await readClosed(orm(env.DB), which.output, cursor)) satisfies Closed);
 }
 
-/** Every scored item that holds each word of `query`, the best hundred. */
+/** Every scored item that holds each word of `query`, in the page's sections, a hundred of each at most. */
 export async function searchItems(env: PageEnv, query = ''): Promise<Response> {
     const words = parsedQuery(query);
     if (words === undefined) {
