@@ -212,14 +212,6 @@
         padding: 14px 16px 12px;
     }
 
-    /* A headline's lines break at near the same length, so that no word is left on a line of its own. */
-    h2,
-    h3 {
-        /* Figures that stand on the line, which some serifs draw dipping below it. */
-        font-variant-numeric: lining-nums;
-        text-wrap: balance;
-    }
-
     h2 {
         margin: 6px 0 8px;
         font: 600 var(--fs-title) / 1.25 var(--serif);
@@ -228,6 +220,15 @@
     h3 {
         margin: 2px 0 4px;
         font: 600 var(--fs-body) / 1.3 var(--serif);
+    }
+
+    /* A headline's lines break at near the same length, so that no word is left on a line of its own, and its figures
+       stand on the line, which some serifs draw dipping below it. This comes after the headlines' `font`, which would
+       otherwise put the figures back as the typeface has them. */
+    h2,
+    h3 {
+        font-variant-numeric: lining-nums;
+        text-wrap: balance;
     }
 
     p {
