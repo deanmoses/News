@@ -4,7 +4,7 @@
     "workspaces": {
         ".": {
             // Run by scripts/lint.sh, which knip does not read.
-            "entry": ["scripts/check-dependency-versions.ts"],
+            "entry": ["scripts/check-dependency-versions.ts", "scripts/icons.ts"],
         },
         "api": {},
         "web": {},

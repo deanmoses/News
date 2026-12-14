@@ -15,6 +15,7 @@
         "lint": "scripts/lint.sh",
         "lint:fix": "eslint . --fix",
         "format": "prettier --write --log-level warn . && shfmt --write scripts .husky/pre-commit .husky/commit-msg",
+        "icons": "node scripts/icons.ts",
         "quality": "npm run format && npm run lint && npm run check && npm test",
         "prepare": "husky"
     },
@@ -27,6 +28,7 @@
         "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
         "@eslint/js": "^10.0.1",
         "@eslint/json": "^2.1.1",
+        "@resvg/resvg-js": "^2.6.2",
         "@types/node": "^26.6.11",
         "@vitest/eslint-plugin": "^1.6.28",
         "eslint": "^10.16.0",
