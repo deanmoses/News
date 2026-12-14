@@ -205,7 +205,7 @@
         }
 
         h3 {
-            font-size: 16px;
+            font-size: var(--fs-body);
         }
     }
 
@@ -218,17 +218,17 @@
 
     h2 {
         margin: 6px 0 8px;
-        font: 600 20px / 1.25 var(--serif);
+        font: 600 var(--fs-title) / 1.25 var(--serif);
     }
 
     h3 {
         margin: 2px 0 4px;
-        font: 600 17px / 1.3 var(--serif);
+        font: 600 var(--fs-head) / 1.3 var(--serif);
     }
 
     p {
         margin: 0 0 8px;
-        font-size: 14px;
+        font-size: var(--fs-small);
     }
 
     /* A long summary stops at four lines, so that the cards of a row end nearer the same height. */
@@ -258,7 +258,7 @@
 
     .meta {
         color: var(--mut);
-        font-size: 12px;
+        font-size: var(--fs-meta);
     }
 
     .icon {
@@ -273,13 +273,13 @@
     .why {
         margin: 0;
         color: var(--mut);
-        font-size: 13px;
+        font-size: var(--fs-meta);
     }
 
     .also {
         margin: 2px 0 6px;
         color: var(--mut);
-        font-size: 12px;
+        font-size: var(--fs-meta);
     }
 
     .dot {

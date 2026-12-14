@@ -55,7 +55,7 @@
         margin: 0 0 4px;
         padding: 6px 8px;
         border-radius: 8px;
-        font-size: 14px;
+        font-size: var(--fs-small);
         break-inside: avoid;
     }
 
@@ -66,13 +66,13 @@
 
     .meta {
         color: var(--mut);
-        font-size: 12px;
+        font-size: var(--fs-meta);
     }
 
     .mark {
         display: inline-block;
         width: 16px;
         color: var(--mut);
-        font-size: 12px;
+        font-size: var(--fs-meta);
     }
 </style>

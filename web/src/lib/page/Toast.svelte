@@ -35,7 +35,7 @@
         background: var(--fg);
         box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
         color: var(--bg);
-        font-size: 20px;
+        font-size: var(--fs-title);
         transform: translateX(-50%);
     }
 
@@ -48,7 +48,7 @@
         background: var(--bg);
         color: var(--fg);
         font: inherit;
-        font-size: 22px;
+        font-size: var(--fs-display);
         font-weight: 700;
         cursor: pointer;
     }

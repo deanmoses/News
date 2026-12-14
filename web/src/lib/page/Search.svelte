@@ -152,7 +152,7 @@
         background: var(--card);
         color: var(--fg);
         font: inherit;
-        font-size: 17px;
+        font-size: var(--fs-head);
     }
 
     input:focus {
@@ -168,7 +168,7 @@
         background: none;
         color: var(--acc);
         font: inherit;
-        font-size: 17px;
+        font-size: var(--fs-head);
         cursor: pointer;
     }
 
@@ -180,12 +180,12 @@
     .note {
         margin-top: 2px;
         color: var(--mut);
-        font-size: 13px;
+        font-size: var(--fs-meta);
     }
 
     p {
         margin: 24px 8px;
         color: var(--mut);
-        font: italic 16px var(--serif);
+        font: italic var(--fs-body) var(--serif);
     }
 </style>
