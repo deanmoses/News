@@ -66,9 +66,19 @@ hands the Worker its cron expression, which is kept on the run's row and read fr
 `GET /api/page` carries the latest run's time and health for the page's header. `GET /api/runs` lists the last 30
 runs for the status page, and `POST /api/runs` starts a plain run, refused while one is going.
 
-A daily run never recomputes a stored score. After a preference change, name the sources it bears on, and
-only those, and the run scores their items again: `npx wrangler workflows trigger news-pipeline
-'{"rescoreSources":["A Source"]}'`, with `--local` for the local database.
+A daily run never recomputes a stored score, and no change to a setting does either: a change bears on what is
+scored after it. Scoring again is asked for, of the run that `POST /api/runs` starts:
+
+- `{"rescore": {"sources": [3, 12]}}` scores every item of those sources again, by id. Right after a change to a
+  source's stance.
+- `{"rescore": "page"}` scores again everything the page could still show: every item young enough to reach it that
+  the reader has not closed, the ones left out included. Right after a change to an interest, an exclusion or a
+  style rule.
+
+`GET /api/runs/rescore?sources=3,12`, or `?scope=page`, answers how many items that would be, so the cost can be
+said first: about a cent per hundred items (see Scoring). By hand, the same two are `npx wrangler workflows trigger
+news-pipeline '{"rescoreSources":["A Source"]}'`, which names sources, and `'{"rescorePage":true}'`, with `--local`
+for the local database.
 
 Feed parsing and the prompt were checked against the prototype and matched it. The script that measured it,
 and the one that loaded the prototype's items, are in the repository's history, removed in December 2026:

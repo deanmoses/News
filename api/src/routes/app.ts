@@ -16,7 +16,7 @@ import { tokenAccess } from '../auth/tokens';
 import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { closed, icon, markItems, page, searchItems, unmarkItems } from './page';
-import { runNow, runs } from './runs';
+import { rescoreCount, runNow, runs } from './runs';
 import type { Actor } from '../settings/changes';
 import { settings, settingsChanges, settingsRoutes } from './settings';
 
@@ -143,7 +143,10 @@ export function createApp(): Hono<App> {
     app.delete(API.itemState, async (context) => unmarkItems(context.req.raw, context.env));
     app.get(`${API.icon}/:host`, async (context) => icon(context.env, context.req.param('host')));
     app.get(API.runs, async (context) => runs(context.env));
-    app.post(API.runs, async (context) => runNow(context.env));
+    app.post(API.runs, async (context) => runNow(context.req.raw, context.env));
+    app.get(API.rescore, async (context) =>
+        rescoreCount(context.env, context.req.query('scope'), context.req.query('sources')),
+    );
     app.get(API.settings, async (context) => settings(context.env));
     app.get(API.settingsChanges, async (context) => settingsChanges(context.env, context.req.query('before')));
     for (const { method, path, handle } of settingsRoutes()) {

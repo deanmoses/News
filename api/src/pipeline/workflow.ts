@@ -5,17 +5,21 @@ import { backUpSettings } from './backup';
 import { type RunSummary, collect, group, linkToApple, picture, score } from './run';
 import { recordEnd, recordStart } from './runs';
 
-/** What a run started by hand can be given: `npx wrangler workflows trigger news-pipeline '{"rescoreSources":["…"]}'`, or `'{"group":true}'`. */
+/**
+ * What a run can be given, by `POST /api/runs` or by hand: `npx wrangler workflows trigger news-pipeline
+ * '{"rescoreSources":["…"]}'`, or `'{"rescorePage":true}'`, or `'{"group":true}'`.
+ */
 const PARAMS = valibot.nullish(
     valibot.object({
-        /** The names of sources whose items are all scored again, as after a change to the preferences. */
+        /** The names of sources whose items are all scored again, as after a change to their stance. */
         rescoreSources: valibot.optional(valibot.array(valibot.string()), []),
+        /** Whether everything the page could still show is scored again, as after a change to the preferences. */
+        rescorePage: valibot.optional(valibot.boolean(), false),
         /** Whether to look for repeats even when the run scores nothing. */
         group: valibot.optional(valibot.boolean(), false),
     }),
-    { rescoreSources: [], group: false },
+    { rescoreSources: [], rescorePage: false, group: false },
 );
-
 /**
  * The daily run, each stage a step that is tried again on its own when it fails, so a bad minute at one end does not
  * cost the rest. The cron trigger in api/wrangler.jsonc starts one; so do the status page and the command above. Its
@@ -23,7 +27,7 @@ const PARAMS = valibot.nullish(
  */
 export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
     override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<RunSummary> {
-        const { rescoreSources, group: isGroupAsked } = valibot.parse(PARAMS, event.payload);
+        const { rescoreSources, rescorePage, group: isGroupAsked } = valibot.parse(PARAMS, event.payload);
         await step.do('record the start', async () => recordStart(this.env, event.instanceId, new Date()));
         const done: Partial<RunSummary> = {};
         try {
@@ -32,7 +36,7 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
             // Scoring catches a failed request itself and leaves its items for tomorrow. Whatever else goes wrong is
             // tried once more and no further, since every try can spend money.
             const scoring = await step.do('score', { retries: { limit: 1, delay: '1 minute' } }, async () =>
-                score(this.env, { rescoreSources }),
+                score(this.env, { rescoreSources, rescorePage }),
             );
             Object.assign(done, scoring);
             // Grouping keeps a failed request to itself as scoring does, and is tried again as sparingly.

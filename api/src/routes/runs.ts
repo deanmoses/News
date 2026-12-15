@@ -1,5 +1,10 @@
-import { AlreadyRunning, readRuns, startRun } from '../pipeline/runs';
+import { RUN_BODY, type RescoreCount } from '@news/shared';
+import { inArray } from 'drizzle-orm';
+import { type Orm, orm, schema } from '../db';
+import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
+import { AlreadyRunning, readRuns, startRun } from '../pipeline/runs';
+import { countRescored } from '../pipeline/scoring';
 
 type RunsEnv = Pick<Env, 'DB' | 'PIPELINE'>;
 
@@ -7,10 +12,33 @@ export async function runs(env: RunsEnv): Promise<Response> {
     return json(await readRuns(env, new Date()));
 }
 
-/** Starts a run as the cron trigger would: a plain one, which scores only what is new. */
-export async function runNow(env: RunsEnv): Promise<Response> {
+/** The names of the sources with `ids`, or null when one of them is no source. The pipeline rescores by name. */
+async function sourceNames(database: Orm, ids: readonly number[]): Promise<string[] | null> {
+    const { source } = schema;
+    const found = await database
+        .select({ id: source.id, name: source.name })
+        .from(source)
+        .where(inArray(source.id, [...ids]))
+        .all();
+    return new Set(ids).size === found.length ? [...new Set(found.map(({ name }) => name))] : null;
+}
+
+/**
+ * Starts a run as the cron trigger would. A plain one scores only what is new; one given `rescore` also scores again
+ * what that names. No change to a setting does this on its own: the reader asks, having been told what it costs.
+ */
+export async function runNow(request: Request, env: RunsEnv): Promise<Response> {
+    const body = await parsedBody(request, RUN_BODY);
+    if ('response' in body) {
+        return body.response;
+    }
+    const { rescore } = body.output;
+    const names = typeof rescore === 'object' ? await sourceNames(orm(env.DB), rescore.sources) : [];
+    if (names === null) {
+        return failure(400, 'No such source');
+    }
     try {
-        await startRun(env, 'reader');
+        await startRun(env, 'reader', { rescore: { rescoreSources: names, rescorePage: rescore === 'page' } });
     } catch (error) {
         if (error instanceof AlreadyRunning) {
             return failure(409, error.message);
@@ -18,4 +46,27 @@ export async function runNow(env: RunsEnv): Promise<Response> {
         throw error;
     }
     return new Response(null, { status: 202 });
+}
+
+/**
+ * How many items a rescore would score again: of the whole page with `scope=page`, or of the sources whose ids
+ * `sources` lists between commas. Scoring costs about a cent per hundred items (docs/pipeline.md).
+ */
+export async function rescoreCount(
+    env: RunsEnv,
+    scope: string | undefined,
+    sources: string | undefined,
+): Promise<Response> {
+    const database = orm(env.DB);
+    if (scope === 'page' && sources === undefined) {
+        return json({ items: await countRescored(database, { page: true }, new Date()) } satisfies RescoreCount);
+    }
+    if (scope !== undefined || sources === undefined || !/^\d{1,15}(?:,\d{1,15})*$/v.test(sources)) {
+        return failure(400, 'Give scope=page, or sources as ids between commas');
+    }
+    const names = await sourceNames(database, sources.split(',').map(Number));
+    if (names === null) {
+        return failure(400, 'No such source');
+    }
+    return json({ items: await countRescored(database, { sources: names }, new Date()) } satisfies RescoreCount);
 }

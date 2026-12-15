@@ -35,8 +35,10 @@ export interface RunOptions {
     now?: Date;
     /** In place of the real model, for a test. */
     client?: Pick<Anthropic, 'messages'>;
-    /** The names of sources whose items are all scored again, as after a change to the preferences. */
+    /** The names of sources whose items are all scored again, as after a change to their stance. */
     rescoreSources?: readonly string[];
+    /** Whether everything the page could still show is scored again, as after a change to the preferences. */
+    rescorePage?: boolean;
     /** Whether to look for repeats even when the run scores nothing, as after a change to the grouping. */
     group?: boolean;
 }
@@ -109,12 +111,12 @@ function model(env: Env): Anthropic {
     return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
 }
 
-/** Scores what has no score, and everything from the sources named in `rescoreSources`. */
+/** Scores what has no score, and again whatever `rescoreSources` and `rescorePage` name. */
 export async function score(
     env: Env,
-    { now = new Date(), client, rescoreSources }: RunOptions,
+    { now = new Date(), client, rescoreSources, rescorePage }: RunOptions,
 ): Promise<ScoringOutcome> {
-    return scoreItems(orm(env.DB), client ?? model(env), now.toISOString().slice(0, 10), rescoreSources);
+    return scoreItems(orm(env.DB), client ?? model(env), now, { sources: rescoreSources, page: rescorePage });
 }
 
 /**

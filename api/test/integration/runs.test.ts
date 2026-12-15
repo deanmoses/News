@@ -247,6 +247,63 @@ describe('Run now', () => {
         expect((await listed()).runs).toMatchObject([{ startedBy: 'reader', state: 'good' }]);
     });
 
+    it('scores again the sources it is told to, where a plain run scores only what is new', async () => {
+        world();
+        const started = async (body?: unknown): Promise<void> => {
+            await using runs = await introspectWorkflow(env.PIPELINE);
+            const response = await callAsReader('/api/runs', {
+                method: 'POST',
+                ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            });
+            expect(response.status).toBe(202);
+            const [run] = await runs.get();
+            await run?.waitForStatus('complete');
+        };
+
+        await started();
+        await started();
+        await started({ rescore: { sources: [1] } });
+        await started({ rescore: 'page' });
+
+        const { runs } = await listed();
+        expect(runs.map(({ scored }) => scored)).toStrictEqual([1, 1, 0, 1]);
+    });
+
+    it.for([
+        { name: 'a source that is not one', body: { rescore: { sources: [9] } } },
+        { name: 'no sources', body: { rescore: { sources: [] } } },
+        { name: 'a scope that is not one', body: { rescore: 'everything' } },
+        { name: 'a key it does not know', body: { rescoreSources: ['Paper'] } },
+    ])('refuses $name, and starts nothing', async ({ body }) => {
+        const response = await callAsReader('/api/runs', { method: 'POST', body: JSON.stringify(body) });
+
+        expect(response.status).toBe(400);
+        expect((await listed()).runs).toStrictEqual([]);
+    });
+
+    it('says how many items a rescore would score again, before it is asked for', async () => {
+        world();
+        await scheduledRun();
+        const count = async (query: string): Promise<unknown> => {
+            const response = await callAsReader(`/api/runs/rescore${query}`);
+            return response.status === 200 ? response.json() : response.status;
+        };
+
+        await expect(count('?scope=page')).resolves.toStrictEqual({ items: 1 });
+        await expect(count('?sources=1')).resolves.toStrictEqual({ items: 1 });
+        await expect(count('?sources=9')).resolves.toBe(400);
+        await expect(count('?scope=all')).resolves.toBe(400);
+        await expect(count('')).resolves.toBe(400);
+
+        const [item] = await orm(env.DB).select().from(schema.item).all();
+        await orm(env.DB)
+            .insert(schema.itemState)
+            .values({ itemId: item?.id ?? '', state: 'skipped' });
+
+        await expect(count('?scope=page')).resolves.toStrictEqual({ items: 0 });
+        await expect(count('?sources=1')).resolves.toStrictEqual({ items: 1 });
+    });
+
     it('is refused from another site', async () => {
         const response = await callAsReader('/api/runs', {
             method: 'POST',

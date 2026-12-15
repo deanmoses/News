@@ -361,6 +361,43 @@ describe(runPipeline, () => {
         ]);
     });
 
+    it('scores again what the page could still show, and not what the reader closed or what has aged off it', async () => {
+        site({
+            'https://paper.example/feed': PAGES['https://paper.example/feed'],
+            'https://gone.example/old': { type: 'text/html', body: '' },
+        });
+        const database = orm(env.DB);
+        await database.insert(schema.item).values({
+            id: '00000000aa',
+            sourceId: 3,
+            title: 'An old piece',
+            link: 'https://gone.example/old',
+            publishedOn: '2001-01-01',
+            createdAt: '2001-01-01T00:00:00.000Z',
+            updatedAt: '2001-01-01T00:00:00.000Z',
+        });
+        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55, 'An old piece': 70 }).client });
+        const canal = await database.select().from(schema.item).where(eq(schema.item.title, 'A canal')).get();
+        await database.insert(schema.itemState).values({ itemId: canal?.id ?? '', state: 'read' });
+        const { client } = model({ 'A bridge': 90, 'A canal': 99, 'A match': 60, 'An old piece': 5 });
+
+        const summary = await runPipeline(env, { now: NOW, client, rescorePage: true });
+
+        expect(summary).toMatchObject({ newItems: 0, scored: 2, unscored: 0 });
+        const scores = await database
+            .select({ title: schema.item.title, score: schema.score.score })
+            .from(schema.score)
+            .innerJoin(schema.item, eq(schema.item.id, schema.score.itemId))
+            .orderBy(schema.item.title)
+            .all();
+        expect(scores).toStrictEqual([
+            { title: 'A bridge', score: 90 },
+            { title: 'A canal', score: 0 },
+            { title: 'A match', score: 60 },
+            { title: 'An old piece', score: 70 },
+        ]);
+    });
+
     it('asks each item alone when the model stops a batch, and leaves out only the one it stops at', async () => {
         site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
         const { create: scoring } = model({ 'A bridge': 90 });
