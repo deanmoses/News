@@ -1,10 +1,12 @@
 import { TRIAL_PROPOSAL, type Trial, type TrialBody } from '@news/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
 import type { ScoringOutcome } from '../pipeline/scoring';
-import { Refused } from '../settings/changes';
+import { type Actor, Refused } from '../settings/changes';
+import { EXAMPLES, EXCLUSIONS, INTERESTS, STYLE_RULES, matchRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
+import { scoringVersion } from '../settings/version';
 import { compare } from './compare';
 import { basis, proposalOf } from './proposal';
 
@@ -128,6 +130,106 @@ export async function rejectTrial(env: TrialEnv, reader: string): Promise<boolea
         }
     }
     return true;
+}
+
+/**
+ * Accepts the reader's trial: makes each list it proposes the list, by the settings' own operations with the trial's
+ * note as their why, makes its scores the live ones, and removes it. So the page is the one the trial showed, and
+ * nothing is scored a second time.
+ *
+ * @throws Refused when there is no trial, when it has not been scored, and when the preferences are no longer what they
+ * were as it started: the proposal would undo whatever changed them, and its scores would not be those of the result.
+ */
+export async function acceptTrial(database: Orm, actor: Actor & { reader: string }, now = new Date()): Promise<void> {
+    const { score, trial, trialScore } = schema;
+    const row = await rowOf(database, actor.reader);
+    if (row === undefined) {
+        throw new Refused(404, 'There is no trial');
+    }
+    if (stateOf(row, now) !== 'ready') {
+        throw new Refused(409, 'The trial has not been scored');
+    }
+    if (basis(await readSettings(database)) !== row.base) {
+        throw new Refused(409, 'The preferences have changed since the trial started. Start it again.');
+    }
+    const { interests, exclusions, styleRules, examples } = parsed(TRIAL_PROPOSAL, row.proposal);
+    const why = row.note ?? undefined;
+    if (interests !== undefined) {
+        await matchRows(
+            INTERESTS,
+            database,
+            actor,
+            interests.map(({ id, ...fields }) => ({ id, fields })),
+            why,
+        );
+    }
+    if (exclusions !== undefined) {
+        await matchRows(
+            EXCLUSIONS,
+            database,
+            actor,
+            exclusions.map(({ id, ...fields }) => ({ id, fields })),
+            why,
+        );
+    }
+    if (styleRules !== undefined) {
+        await matchRows(
+            STYLE_RULES,
+            database,
+            actor,
+            styleRules.map(({ id, ...fields }) => ({ id, fields })),
+            why,
+        );
+    }
+    if (examples !== undefined) {
+        await matchRows(
+            EXAMPLES,
+            database,
+            actor,
+            examples.map(({ id, ...fields }) => ({ id, fields })),
+            why,
+        );
+    }
+    // The version the trial's scores are of: the preferences as they now are, which scoring alone records.
+    const version = await scoringVersion(database);
+    if (version === null) {
+        throw new Refused(409, 'No preferences are set');
+    }
+    await database.batch([
+        database
+            .insert(score)
+            .select(
+                database
+                    .select({
+                        itemId: trialScore.itemId,
+                        score: trialScore.score,
+                        category: trialScore.category,
+                        topic: trialScore.topic,
+                        reason: trialScore.reason,
+                        duplicateOf: trialScore.duplicateOf,
+                        model: trialScore.model,
+                        preferencesVersionId: sql<number>`${version.versionId}`.as('preferences_version_id'),
+                        createdAt: sql<string>`${schema.NOW}`.as('created_at'),
+                        updatedAt: sql<string>`${schema.NOW}`.as('updated_at'),
+                    })
+                    .from(trialScore)
+                    .where(eq(trialScore.trialId, row.id)),
+            )
+            .onConflictDoUpdate({
+                target: score.itemId,
+                set: {
+                    score: sql`excluded.score`,
+                    category: sql`excluded.category`,
+                    topic: sql`excluded.topic`,
+                    reason: sql`excluded.reason`,
+                    duplicateOf: sql`excluded.duplicate_of`,
+                    model: sql`excluded.model`,
+                    preferencesVersionId: sql`excluded.preferences_version_id`,
+                    updatedAt: schema.NOW,
+                },
+            }),
+        database.delete(trial).where(eq(trial.id, row.id)),
+    ]);
 }
 
 /**

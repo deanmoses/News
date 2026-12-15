@@ -31,9 +31,11 @@ export const API = {
     rescore: '/api/runs/rescore',
     /**
      * A change to the preferences tried before it is made. POST starts one from the lists as they would be and scores it
-     * in the background; GET answers how it stands and what it would change of the page; DELETE rejects it.
+     * in the background; GET answers how it stands and what it would change of the page; DELETE rejects it, and `trialAccept` accepts it.
      */
     trial: '/api/trial',
+    /** POST: makes the trial's proposal the preferences and its scores the live ones, and removes the trial. */
+    trialAccept: '/api/trial/accept',
     /** GET: what `page` answers, under the trial's scores. */
     trialPage: '/api/trial/page',
     /** GET: every source and preference the reader has set. */

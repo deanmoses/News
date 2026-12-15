@@ -4,8 +4,8 @@ import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { readPage } from '../page/read';
 import { readHealth } from '../pipeline/runs';
-import { Refused } from '../settings/changes';
-import { readTrial, rejectTrial, startTrial, trialId } from '../trial/trial';
+import { type Actor, Refused } from '../settings/changes';
+import { acceptTrial, readTrial, rejectTrial, startTrial, trialId } from '../trial/trial';
 
 type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
 
@@ -47,4 +47,17 @@ export async function trialPage(env: TrialEnv, reader: string): Promise<Response
 /** Rejects the reader's trial, which removes it. */
 export async function reject(env: TrialEnv, reader: string): Promise<Response> {
     return (await rejectTrial(env, reader)) ? new Response(null, { status: 204 }) : failure(404, NO_TRIAL);
+}
+
+/** Accepts the reader's trial: its proposal becomes the preferences and its scores the live ones. */
+export async function accept(env: TrialEnv, actor: Actor & { reader: string }): Promise<Response> {
+    try {
+        await acceptTrial(orm(env.DB), actor);
+        return new Response(null, { status: 204 });
+    } catch (error) {
+        if (error instanceof Refused) {
+            return failure(error.status, error.message);
+        }
+        throw error;
+    }
 }
