@@ -13,6 +13,9 @@
             | 'search'
             | 'status'
             | 'sources'
+            | 'prefs'
+            | 'like'
+            | 'dislike'
             | 'assistant'
             | 'good'
             | 'running'
@@ -23,6 +26,10 @@
         /** Its width and height, in pixels. */
         size?: number;
     }
+
+    /** A thumb pointing up. The icon of the preferences has it twice, the second turned over to point down. */
+    const THUMB =
+        'M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.3a2 2 0 0 0 2-1.7l1.4-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3';
 
     let { name, size = 20 }: Props = $props();
 </script>
@@ -45,6 +52,15 @@
     {:else if name === 'sources'}
         <path d="M5 5a14 14 0 0 1 14 14M5 11.5a7.5 7.5 0 0 1 7.5 7.5" />
         <circle class="fill" cx="6.2" cy="17.8" r="1.3" />
+    {:else if name === 'prefs'}
+        <g class="small">
+            <path d={THUMB} transform="scale(.56)" />
+            <path d={THUMB} transform="translate(24 24) scale(-.56)" />
+        </g>
+    {:else if name === 'like'}
+        <path d={THUMB} />
+    {:else if name === 'dislike'}
+        <path d={THUMB} transform="rotate(180 12 12)" />
     {:else if name === 'assistant'}
         <path d="M6.5 4.5h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H12l-4.5 4v-4h-1a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z" />
     {:else if name === 'good'}
@@ -75,6 +91,11 @@
         stroke-linecap: round;
         stroke-linejoin: round;
         stroke-width: 1.7;
+    }
+
+    /* Drawn at about half size, and its lines with it, so they start out thicker. */
+    .small {
+        stroke-width: 2.6;
     }
 
     .fill {

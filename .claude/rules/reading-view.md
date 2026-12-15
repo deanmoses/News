@@ -24,6 +24,8 @@ The reader likes how it behaves; change it only when he asks.
   it when all is not well.
 - **The reader is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.
+- **`/prefs` shows what the scorer is told of the reader and changes nothing,** as `/sources` does. Leave out what the scorer is not
+  told, and how scoring works: the page is about the information, not the mechanics.
 - **`/sources` shows what the reader follows and changes nothing;** changes go through MCP. He sees "Always shown" and "Favorites"
   for the stances `exempt` and `favourite`.
 

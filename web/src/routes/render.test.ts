@@ -20,6 +20,8 @@ import AssistantPage from './assistant/+page.svelte';
 import { load as loadAssistantPage } from './assistant/+page.ts';
 import InvitePage from './invite/[token]/+page.svelte';
 import LoginPage from './login/+page.svelte';
+import PrefsPage from './prefs/+page.svelte';
+import { load as loadPrefsPage } from './prefs/+page.ts';
 import SourcesPage from './sources/+page.svelte';
 import { load as loadSourcesPage } from './sources/+page.ts';
 import StatusPage from './status/+page.svelte';
@@ -255,9 +257,11 @@ describe('the assistant page', () => {
     });
 });
 
-describe('the sources page', () => {
-    type Settings = InferInput<typeof SETTINGS>;
+type Settings = InferInput<typeof SETTINGS>;
 
+const NONE: Settings = { sources: [], about: null, interests: [], exclusions: [], styleRules: [], examples: [] };
+
+describe('the sources page', () => {
     const SOURCE = {
         id: 1,
         name: 'Canal Weekly',
@@ -270,7 +274,6 @@ describe('the sources page', () => {
         stanceNote: null,
         applePodcastsId: null,
     } satisfies Settings['sources'][number];
-    const NONE: Settings = { sources: [], about: null, interests: [], exclusions: [], styleRules: [], examples: [] };
 
     it('shows what the reader follows in its groups, each linked to the search for it', async () => {
         const sources: Settings['sources'] = [
@@ -305,6 +308,65 @@ describe('the sources page', () => {
         await draw(SourcesPage, loadSourcesPage);
 
         await expect.poll(missing('You follow no sources yet.')).toStrictEqual([]);
+    });
+});
+
+describe('the preferences page', () => {
+    const LIKE = {
+        id: 1,
+        name: 'Canals',
+        description: 'How they are dug',
+        strength: 'priority',
+        endsOn: null,
+        itemCap: null,
+        fedBy: 'feeds',
+        wants: 'trickle',
+        note: null,
+        kinds: null,
+    } satisfies Settings['interests'][number];
+
+    it('shows what the news is chosen by, and nothing that it is not', async () => {
+        answering({
+            [API.settings]: {
+                ...NONE,
+                about: 'I live on a boat.',
+                interests: [
+                    { ...LIKE, note: 'A private note' },
+                    { ...LIKE, id: 2, name: 'Regattas', endsOn: '2999-02-28', kinds: ['watch'] },
+                    { ...LIKE, id: 3, name: 'Last summer', endsOn: '2001-06-15' },
+                ],
+                exclusions: [
+                    { id: 1, name: 'Weather', description: 'Even local', kinds: ['read', 'watch'] },
+                    { id: 2, name: 'Adverts', description: 'In disguise', kinds: ['read', 'watch', 'listen'] },
+                ],
+                styleRules: [{ id: 1, body: 'A rule of style' }],
+            },
+        });
+
+        await draw(PrefsPage, loadPrefsPage);
+
+        await expect
+            .poll(
+                missing(
+                    'About Me I live on a boat.',
+                    'Canals How they are dug',
+                    'Regattas • until Feb 28, 2999 • videos only',
+                    'Weather • articles and videos only Even local',
+                    'Adverts In disguise',
+                ),
+            )
+            .toStrictEqual([]);
+        for (const untold of ['A private note', 'Last summer', 'A rule of style']) {
+            expect(said()).not.toContain(untold);
+        }
+    });
+
+    it('says so when the reader has said nothing', async () => {
+        answering({ [API.settings]: NONE });
+
+        await draw(PrefsPage, loadPrefsPage);
+
+        await expect.poll(missing('nothing about yourself yet', 'no likes yet', 'no dislikes yet')).toStrictEqual([]);
     });
 });
 

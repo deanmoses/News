@@ -14,6 +14,7 @@
     const PAGES = [
         { href: '/status', label: 'Status', icon: 'status' },
         { href: '/sources', label: 'Sources', icon: 'sources' },
+        { href: '/prefs', label: 'Prefs', icon: 'prefs' },
         { href: '/assistant', label: 'Assistant', icon: 'assistant' },
     ] as const;
 
@@ -76,6 +77,17 @@
         .meta {
             color: var(--mut);
             font-size: var(--fs-meta);
+        }
+
+        /* A link among words. */
+        .inline {
+            color: var(--acc);
+
+            @media (hover: hover) {
+                &:hover {
+                    text-decoration: underline;
+                }
+            }
         }
 
         .bad {

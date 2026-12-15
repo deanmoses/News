@@ -2,7 +2,7 @@
   @component
 
   A section of a page behind the reading view: its heading over a line, with an icon before it or a button at the right
-  where it has one, and under the line what the section holds
+  where it has one, and under the line what the section holds. One that is long can be made to fold
 -->
 <script lang="ts">
     import type { SourceKind } from '@news/shared';
@@ -11,24 +11,37 @@
 
     interface Props {
         label: string;
-        icon?: SourceKind | undefined;
+        icon?: SourceKind | 'like' | 'dislike' | undefined;
         /** The button at the right of the heading. */
         action?: Snippet | undefined;
+        /** Whether a section that the reader folds and unfolds starts unfolded. One without it does not fold. */
+        open?: boolean | undefined;
         children: Snippet;
     }
 
-    let { label, icon, action, children }: Props = $props();
+    let { label, icon, action, open, children }: Props = $props();
 </script>
 
+{#snippet heading()}
+    <h2>
+        {#if icon !== undefined}<Icon name={icon} />{/if}
+        {label}
+    </h2>
+{/snippet}
+
 <section>
-    <div>
-        <h2>
-            {#if icon !== undefined}<Icon name={icon} />{/if}
-            {label}
-        </h2>
-        {@render action?.()}
-    </div>
-    {@render children()}
+    {#if open === undefined}
+        <div class="head">
+            {@render heading()}
+            {@render action?.()}
+        </div>
+        {@render children()}
+    {:else}
+        <details {open}>
+            <summary class="head">{@render heading()}</summary>
+            {@render children()}
+        </details>
+    {/if}
 </section>
 
 <style>
@@ -36,7 +49,12 @@
         margin-bottom: 40px;
     }
 
-    div {
+    /* Folded sections stand together as a list of headings. */
+    section:has(> details:not([open])) {
+        margin-bottom: 14px;
+    }
+
+    .head {
         display: flex;
         gap: 12px;
         align-items: center;
@@ -44,6 +62,12 @@
         margin-bottom: 10px;
         padding-bottom: 8px;
         border-bottom: 1px solid var(--line);
+    }
+
+    /* Tall enough to hit with a thumb. */
+    summary.head {
+        justify-content: flex-start;
+        min-height: 44px;
     }
 
     h2 {

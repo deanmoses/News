@@ -66,10 +66,6 @@
         break-inside: avoid;
     }
 
-    .inline {
-        color: var(--acc);
-    }
-
     /* Tall enough to hit with a thumb. */
     li a {
         display: flex;
@@ -83,10 +79,6 @@
     @media (hover: hover) {
         li a:hover {
             color: var(--acc);
-        }
-
-        .inline:hover {
-            text-decoration: underline;
         }
     }
 </style>
