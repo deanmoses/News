@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, isNotNull, isNull } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { seenSince } from '../page/layout';
+import { setApplePodcastsId } from '../settings/sources';
 import { readBody } from './http';
 
 // Each podcast episode's page in Apple Podcasts, which the reader's iPad and iPhone open in the Podcasts app. Apple's
@@ -208,8 +209,9 @@ export interface AppleOutcome {
 
 /**
  * Gives each active podcast that has no Apple id the id of the show that lists its latest episodes, and answers the
- * shows found with their episodes. An id that is set is never replaced, so one set by hand stands. A podcast with no
- * episodes yet waits for a run after its feed answers.
+ * shows found with their episodes. An id that is set is never replaced, so one set by hand stands. The id is set by
+ * the operation the reader's own change goes through, so it is recorded as a change the pipeline made. A podcast with
+ * no episodes yet waits for a run after its feed answers.
  */
 async function findAppleIds(database: Orm, agent: string, outcome: AppleOutcome): Promise<Map<number, AppleEpisode[]>> {
     const { item, source } = schema;
@@ -236,7 +238,7 @@ async function findAppleIds(database: Orm, agent: string, outcome: AppleOutcome)
             outcome.appleFailed.push({ source: name, error: show });
             continue;
         }
-        await database.update(source).set({ applePodcastsId: show.appleId }).where(eq(source.id, id));
+        await setApplePodcastsId(database, { reader: null, via: 'pipeline' }, id, show.appleId);
         found.set(show.appleId, show.episodes);
         outcome.appleIdsFound += 1;
     }
