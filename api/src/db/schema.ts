@@ -8,9 +8,10 @@ import {
     SOURCE_CADENCE,
     SOURCE_KIND,
     SOURCE_STANCE,
+    TOKEN_SCOPE,
 } from '@news/shared';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
 
 // Every rule about a single row is a constraint here, so that no code path can write a row the rules forbid. A check
 // whose expression comes out NULL passes, so every rule below says what it needs to be non-null.
@@ -528,6 +529,43 @@ export const spentChallenge = sqliteTable(
         check('spent_challenge_challenge_check', sql.raw(filledSql('challenge'))),
         check('spent_challenge_expires_at_format', sql.raw(timestampSql('expires_at'))),
         ...timestampChecks('spent_challenge'),
+    ],
+);
+
+/**
+ * Tokens that let something other than a browser act as `username`: a script, a coding session, another service. The
+ * caller sends one as `Authorization: Bearer`. Only the hash of each is stored; api/scripts/token.ts prints the token
+ * once as it makes it. Revoking one deletes its row.
+ */
+export const accessToken = sqliteTable(
+    'access_token',
+    {
+        tokenHash: text('token_hash').primaryKey(),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        /** What the token is for, in a few words, by which its user tells it from their others and revokes it. */
+        name: text('name').notNull(),
+        scope: text('scope', { enum: TOKEN_SCOPE.options }).notNull(),
+        /** When it stops working; null for one that works until it is revoked. */
+        expiresAt: text('expires_at'),
+        /** When it last let a request in, to the hour: it is written at most once an hour. */
+        lastUsedAt: text('last_used_at'),
+        ...timestamps,
+    },
+    (table) => [
+        unique('access_token_username_name').on(table.username, table.name),
+        // SHA-256 as lowercase hex.
+        check(
+            'access_token_token_hash_format',
+            sql.raw(`length(token_hash) = 64 AND token_hash NOT GLOB '*[^0-9a-f]*'`),
+        ),
+        check('access_token_name_check', sql.raw(filledSql('name'))),
+        check('access_token_scope_check', sql.raw(`scope IN (${sqlList(TOKEN_SCOPE.options)})`)),
+        check('access_token_expires_at_format', sql.raw(timestampOrNullSql('expires_at'))),
+        check('access_token_last_used_at_format', sql.raw(timestampOrNullSql('last_used_at'))),
+        check('access_token_used_after_created', sql.raw('last_used_at IS NULL OR last_used_at >= created_at')),
+        ...timestampChecks('access_token'),
     ],
 );
 

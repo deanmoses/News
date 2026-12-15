@@ -1,0 +1,58 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { insert, literal } from '../src/seed/sql.ts';
+import { execute } from './d1.ts';
+
+// Makes an access token for a user and prints it, or revokes one. A token lets something that is not a browser act
+// as the user: it is sent as `Authorization: Bearer <token>`. What is printed is the only copy, since the database
+// holds its hash; keep it where secrets are kept, never in the repo. The name becomes a user if it is not one yet.
+//
+// A user's tokens are told apart by what each is for. Making one for a purpose that has one replaces it, which is how
+// a token is changed for a new one.
+//
+// Usage: node scripts/token.ts <user> <purpose> (--local | --remote) [--read] [--days=<count>]
+//        node scripts/token.ts <user> <purpose> (--local | --remote) --revoke
+//   --read    the token asks for anything and changes nothing; without it, it does whatever the user could.
+//   --days    it stops working after so many days; without it, it works until it is revoked.
+
+const USAGE =
+    'Usage: node scripts/token.ts <user> <purpose> (--local | --remote) [--read] [--days=<count>] | --revoke, ' +
+    'the user and the purpose in lowercase letters, digits and hyphens';
+
+const [user = '', purpose = '', where, ...flags] = process.argv.slice(2);
+const days = flags.find((flag) => /^--days=[1-9]\d*$/v.test(flag));
+const known = new Set(['--read', '--revoke', days]);
+if (
+    !/^[a-z][0-9_a-z]*$/v.test(user) ||
+    !/^[a-z][\-0-9a-z]*$/v.test(purpose) ||
+    (where !== '--local' && where !== '--remote') ||
+    flags.some((flag) => !known.has(flag)) ||
+    (flags.includes('--revoke') && flags.length > 1)
+) {
+    throw new Error(USAGE);
+}
+
+const mine = `username = ${literal(user)} AND name = ${literal(purpose)}`;
+if (flags.includes('--revoke')) {
+    execute([`DELETE FROM access_token WHERE ${mine}`], where);
+    console.log(`${user} has no token for ${purpose} now`);
+} else {
+    const token = `news_${randomBytes(32).toString('hex')}`;
+    execute(
+        [
+            insert('user', { username: user }, 'ON CONFLICT (username) DO NOTHING'),
+            `DELETE FROM access_token WHERE ${mine}`,
+            insert('access_token', {
+                token_hash: createHash('sha256').update(token).digest('hex'),
+                username: user,
+                name: purpose,
+                scope: flags.includes('--read') ? 'read' : 'full',
+                expires_at:
+                    days === undefined
+                        ? null
+                        : { raw: `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+${days.slice('--days='.length)} days')` },
+            }),
+        ],
+        where,
+    );
+    console.log(token);
+}

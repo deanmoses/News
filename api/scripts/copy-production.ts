@@ -22,7 +22,7 @@ if (process.argv.length > 2) {
 }
 
 /** The tables that say who may log in. */
-const LOGIN = new Set(['user', 'passkey', 'invite', 'spent_challenge']);
+const LOGIN = new Set(['user', 'passkey', 'invite', 'spent_challenge', 'access_token']);
 
 const tables = Object.values(schema)
     .filter((value) => is(value, SQLiteTable))

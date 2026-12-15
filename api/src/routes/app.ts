@@ -12,6 +12,7 @@ import {
     requestSite,
     setsSession,
 } from '../auth/passkeys';
+import { tokenAccess } from '../auth/tokens';
 import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { closed, icon, markItems, page, searchItems, unmarkItems } from './page';
@@ -99,7 +100,8 @@ export function createApp(): Hono<App> {
     app.post(API.loginVerify, async (context) => loginVerify(context.req.raw, context.env, context.get('site')));
     app.post(API.logout, () => logout());
 
-    // Everything else under /api/ is the reader's alone, reads included. A browser's write also has to come from the
+    // Everything else under /api/ is the reader's alone, reads included, whether they come as a browser with a session
+    // or as something else with an access token (api/src/auth/tokens.ts). A browser's write also has to come from the
     // site's own pages: a browser names the page in Origin, and a page on another host of the domain sends the session
     // cookie whatever the cookie's SameSite says. A request with no Origin is a script's, whose cookie no page could
     // have attached. This comes after the routes above, which answer before it would run, and before every route it
@@ -113,8 +115,15 @@ export function createApp(): Hono<App> {
         ) {
             return failure(403, 'origin not allowed');
         }
-        const session = await readerSession(context.req.raw, context.env);
-        return session === null ? failure(401, 'Unauthorized') : next();
+        if ((await readerSession(context.req.raw, context.env)) !== null) {
+            return next();
+        }
+        // Anything that is not a browser comes with an access token in place of a session.
+        const token = await tokenAccess(context.req.raw, context.env);
+        if (token === null) {
+            return failure(401, 'Unauthorized');
+        }
+        return isWrite && token.scope !== 'full' ? failure(403, 'This token only reads') : next();
     });
 
     app.get(API.page, async (context) => page(context.env));

@@ -310,6 +310,6 @@ async function readChallenge(request: Request, env: AuthEnv): Promise<string | n
     return payload?.challenge ?? null;
 }
 
-async function sha256(text: string): Promise<Uint8Array> {
+export async function sha256(text: string): Promise<Uint8Array> {
     return new Uint8Array(await crypto.subtle.digest('SHA-256', ENCODER.encode(text)));
 }

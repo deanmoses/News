@@ -48,4 +48,6 @@ export {
     type SourceKind,
     SOURCE_STANCE,
     type SourceStance,
+    TOKEN_SCOPE,
+    type TokenScope,
 } from './vocabulary.ts';

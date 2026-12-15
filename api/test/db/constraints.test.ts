@@ -17,6 +17,7 @@ const ITEM = {
     link: 'https://example.com/bridges',
     publishedOn: '2026-12-07',
 } as const;
+const ACCESS_TOKEN = { tokenHash: 'a'.repeat(64), username: 'ada', name: 'scripts', scope: 'full' } as const;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/v;
 
 function database(): Orm {
@@ -273,6 +274,47 @@ describe('a login row', () => {
         const insert = db.insert(schema.passkey).values({ ...PASSKEY, ...row } as typeof schema.passkey.$inferInsert);
 
         await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+
+    it.for([
+        {
+            name: 'a hash that is not SHA-256 in hex',
+            row: { tokenHash: 'ABC' },
+            constraint: 'access_token_token_hash_format',
+        },
+        { name: 'a blank name', row: { name: ' ' }, constraint: 'access_token_name_check' },
+        { name: 'a scope that is not one', row: { scope: 'admin' }, constraint: 'access_token_scope_check' },
+        {
+            name: 'a last day that is not a time',
+            row: { expiresAt: 'never' },
+            constraint: 'access_token_expires_at_format',
+        },
+        {
+            name: 'a use before it was made',
+            row: { lastUsedAt: '2001-06-15T12:34:56.789Z' },
+            constraint: 'access_token_used_after_created',
+        },
+    ])('refuses an access token with $name', async ({ row, constraint }) => {
+        const db = database();
+        await db.insert(schema.user).values({ username: 'ada' });
+
+        const insert = db
+            .insert(schema.accessToken)
+            .values({ ...ACCESS_TOKEN, ...row } as typeof schema.accessToken.$inferInsert);
+
+        await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+
+    it('refuses a second access token of one name for one user', async () => {
+        const db = database();
+        await db.insert(schema.user).values({ username: 'ada' });
+        await db.insert(schema.accessToken).values(ACCESS_TOKEN);
+
+        const insert = db.insert(schema.accessToken).values({ ...ACCESS_TOKEN, tokenHash: 'b'.repeat(64) });
+
+        await expect(insert).rejects.toMatchObject({
+            cause: { message: expect.stringContaining('access_token.username, access_token.name') },
+        });
     });
 
     it('refuses a blank spent challenge', async () => {
