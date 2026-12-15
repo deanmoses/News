@@ -132,12 +132,17 @@ function described(trial: Trial): string {
     ].join('\n');
 }
 
+/** A file named from where the command was typed: npm runs a script from its package's folder. */
+function named(file: string): string {
+    return path.resolve(process.env['INIT_CWD'] ?? process.cwd(), file);
+}
+
 async function current(): Promise<Trial> {
     return valibot.parse(TRIAL, await ask('GET', API.trial));
 }
 
 if (first === 'settings' && second !== undefined && rest.length === 0) {
-    const file = path.resolve(second);
+    const file = named(second);
     if (path.relative(PRIVATE, file).startsWith('..')) {
         throw new Error('The settings are personal: write them to a file under private/, which git ignores');
     }
@@ -159,7 +164,7 @@ if (first === 'settings' && second !== undefined && rest.length === 0) {
 } else if (first !== '' && second === undefined) {
     const proposal = valibot.parse(
         valibot.record(valibot.string(), valibot.unknown()),
-        JSON.parse(readFileSync(first, 'utf8')),
+        JSON.parse(readFileSync(named(first), 'utf8')),
     );
     let trial = valibot.parse(
         TRIAL,
