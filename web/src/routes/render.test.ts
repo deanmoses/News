@@ -165,11 +165,7 @@ describe('the status page', () => {
 
         await expect
             .poll(
-                missing(
-                    'Collects and ranks new articles every day. ',
-                    'Check for new articles',
-                    'There have been no checks yet.',
-                ),
+                missing('The system processes new articles every day. ', 'Check now', 'There have been no checks yet.'),
             )
             .toStrictEqual([]);
     });
@@ -182,7 +178,7 @@ describe('the status page', () => {
 
         await draw(StatusPage, loadStatusPage);
 
-        await expect.poll(missing('new articles every day at 5am. Next: tomorrow.')).toStrictEqual([]);
+        await expect.poll(missing('new articles every day at 5am.')).toStrictEqual([]);
     });
 });
 

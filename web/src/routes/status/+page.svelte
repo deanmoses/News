@@ -2,17 +2,17 @@
   @component
 
   The status page: the pipeline's latest runs, newest first, each a mark, when it started and a line saying how it
-  went, which opens to show what went wrong. Above them, what a run does, when the next is due, and a button that starts
-  one now. The reader is told of a run as a check for new articles
+  went, which opens to show what went wrong. Above them, what a run does and when, and a button that starts one
+  now. The reader is told of a run as a check for new articles
 -->
 <script lang="ts">
-    import { markOf, momentOf } from '@news/shared';
+    import { markOf } from '@news/shared';
     import { refreshAll } from '$app/navigation';
     import { errorText } from '#lib/http.ts';
     import Icon from '#lib/Icon.svelte';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import { count, went } from '#lib/runs.ts';
-    import { dayAndTime, displayDate, localDay, timeOfDay } from '#lib/dates.ts';
+    import { dayAndTime, displayDate, timeOfDay } from '#lib/dates.ts';
     import { startRun } from '#lib/reading-view/api.ts';
     import type { PageProps } from './$types';
 
@@ -26,14 +26,8 @@
     let refusal = $state<string | null>(null);
     let isRunning = $derived(data.runs.some((run) => run.state === 'running'));
     let isChecking = $derived(isStarting || isRunning);
-    /** When the daily run is, as the reader's clock has it. The next is never more than a day away. */
-    let schedule = $derived.by(() => {
-        if (data.next === null) {
-            return 'every day.';
-        }
-        const isToday = localDay(data.next) === localDay(momentOf(new Date()));
-        return `every day at ${timeOfDay(data.next)}. Next: ${isToday ? 'today' : 'tomorrow'}.`;
-    });
+    /** When the daily run is, as the reader's clock has it. */
+    let schedule = $derived(data.next === null ? 'every day' : `every day at ${timeOfDay(data.next)}`);
 
     // A run takes about half a minute, and its row changes when it ends.
     $effect(() => {
@@ -59,10 +53,12 @@
 <svelte:head><title>Status</title></svelte:head>
 
 <MaintenancePage current="/status">
-    <div class="start">
-        <p class="meta">Collects and ranks new articles {schedule}</p>
+    <p class="meta schedule">The system processes new articles {schedule}.</p>
+
+    <div class="heading">
+        <h2>Recent checks</h2>
         <button disabled={isChecking} onclick={() => void runNow()} type="button">
-            {isChecking ? 'Checking…' : 'Check for new articles'}
+            {isChecking ? 'Checking…' : 'Check now'}
         </button>
     </div>
 
@@ -73,7 +69,6 @@
         <p class="bad">The check due {dayAndTime(data.missed)} did not start.</p>
     {/if}
 
-    <h2>Recent checks</h2>
     {#if data.runs.length === 0}
         <p class="meta">There have been no checks yet.</p>
     {/if}
@@ -135,22 +130,20 @@
 </MaintenancePage>
 
 <style>
-    .start {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px 24px;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 28px;
+    .schedule {
+        margin: 0 0 20px;
     }
 
-    .start p {
-        flex: 1 1 260px;
-        margin: 0;
+    .heading {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
     }
 
     h2 {
-        margin: 0 0 10px;
+        margin: 0;
         font-size: var(--fs-body);
     }
 
