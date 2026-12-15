@@ -136,8 +136,9 @@
         align-items: center;
     }
 
-    /* A phone has room for the icons alone, so each label is left for a screen reader to say. */
-    @media (width < 500px) {
+    /* With their labels the tabs and the M fill 532px, so a narrower window has the icons alone and each label is left
+       for a screen reader to say. Another tab needs this raised. */
+    @media (width < 600px) {
         a {
             position: relative;
         }
