@@ -139,7 +139,7 @@ describe('what one reader follows', () => {
         await addFollows('ada', { sourceId: 1 });
         await addFollows('grace', { sourceId: 1 });
 
-        await change('PUT', 'sources/1/stance', { stance: 'favourite', stanceNote: 'Trusted.' }, 'ada');
+        await change('PUT', 'sources/1/stance', { stance: 'favourite' }, 'ada');
         await change('PUT', 'sources/1/inactive', { reason: 'Dull.' }, 'grace');
 
         const [adas, graces] = [await settingsOf('ada'), await settingsOf('grace')];
@@ -197,7 +197,7 @@ describe('setting up', () => {
 
     it.for([
         { path: 'about', method: 'PUT', body: { about: 'Reads slowly.' } },
-        { path: 'interests', method: 'POST', body: { name: 'Canals', description: 'Any.', strength: 'boost' } },
+        { path: 'interests', method: 'POST', body: { name: 'Canals', description: 'Any.' } },
         { path: 'exclusions', method: 'POST', body: { name: 'Canals', description: 'Any.' } },
     ])('is done once a reader with a source has said anything: $path', async ({ path, method, body }) => {
         await addFollows('ada', { sourceId: 1 });
@@ -227,16 +227,14 @@ describe('what one reader prefers', () => {
     });
 
     it.for([
-        { list: 'interests', row: { ...CANALS, strength: 'boost' }, edit: { description: 'None.' } },
+        { list: 'interests', row: CANALS, edit: { description: 'None.' } },
         { list: 'exclusions', row: CANALS, edit: { description: 'None.' } },
-        { list: 'style-rules', row: { body: 'Calm.' }, edit: { body: 'Loud.' } },
-        { list: 'examples', row: { title: 'A fine piece', verdict: 'liked' }, edit: { verdict: 'disliked' } },
     ])(
         'cannot be edited, removed, reordered or proposed in a trial by the other: $list',
         async ({ list, row, edit }) => {
             await change('POST', list, row, 'ada');
             const before = await settingsOf('ada');
-            const proposal = { note: 'Not mine', [list === 'style-rules' ? 'styleRules' : list]: [{ ...row, id: 1 }] };
+            const proposal = { note: 'Not mine', [list]: [{ ...row, id: 1 }] };
 
             const answers = [
                 await change('PATCH', `${list}/1`, edit, 'grace'),

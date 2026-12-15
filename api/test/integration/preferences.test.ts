@@ -1,4 +1,4 @@
-import { type Day, SETTINGS, type Settings, SETTINGS_CHANGES, type SettingsChange } from '@news/shared';
+import { SETTINGS, type Settings, SETTINGS_CHANGES, type SettingsChange } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -36,8 +36,8 @@ async function changes(): Promise<SettingsChange[]> {
     return valibot.parse(SETTINGS_CHANGES, await response.json()).changes;
 }
 
-const PROGRESS = { name: 'Progress', description: 'Things that got better.', strength: 'priority' } as const;
-const DEFAULTS = { endsOn: null, itemCap: null, fedBy: 'feeds', wants: 'trickle', note: null, kinds: null } as const;
+const PROGRESS = { name: 'Progress', description: 'Things that got better.' } as const;
+const DEFAULTS = { endsOn: null, fedBy: 'feeds', wants: 'trickle', note: null, kinds: null } as const;
 
 beforeEach(async () => {
     await orm(env.DB).insert(schema.user).values({ username: 'ada' });
@@ -59,9 +59,7 @@ describe('the interests', () => {
             {
                 name: 'Example place',
                 description: 'Ahead of a trip.',
-                strength: 'boost',
                 endsOn: '2027-06-30',
-                itemCap: 1,
                 fedBy: 'both',
                 wants: 'briefing',
                 note: 'Will pass.',
@@ -74,9 +72,7 @@ describe('the interests', () => {
             id: 2,
             name: 'Example place',
             description: 'Ahead of a trip.',
-            strength: 'boost',
             endsOn: '2027-06-30',
-            itemCap: 1,
             fedBy: 'both',
             wants: 'briefing',
             note: 'Will pass.',
@@ -125,7 +121,7 @@ describe('the interests', () => {
 
     it.for([
         { name: 'a name another has', method: 'POST', path: 'interests', body: PROGRESS, status: 409 },
-        { name: 'no strength', method: 'POST', path: 'interests', body: { name: 'A', description: 'B' }, status: 400 },
+        { name: 'no description', method: 'POST', path: 'interests', body: { name: 'A' }, status: 400 },
         { name: 'a key it does not know', method: 'POST', path: 'interests', body: { ...PROGRESS, x: 1 }, status: 400 },
         {
             name: 'a day that is not one',
@@ -134,7 +130,6 @@ describe('the interests', () => {
             body: { endsOn: 'June' },
             status: 400,
         },
-        { name: 'an item cap of none', method: 'PATCH', path: 'interests/1', body: { itemCap: 0 }, status: 400 },
         { name: 'a blank name', method: 'PATCH', path: 'interests/1', body: { name: ' ' }, status: 400 },
         {
             name: 'a rename to a name another has',
@@ -259,97 +254,7 @@ describe('the exclusions', () => {
         const row = { name: 'Sports', description: 'Scores.', kinds };
 
         await expect(refused('POST', 'exclusions', row)).resolves.toBe(400);
-        await expect(refused('POST', 'interests', { ...row, strength: 'boost' })).resolves.toBe(400);
-    });
-});
-
-describe('the style rules', () => {
-    it('are added, edited, put in order and removed', async () => {
-        await done('POST', 'style-rules', { body: 'Prefer reported pieces.' }, 201);
-        await done('POST', 'style-rules', { body: 'No topic should dominate.' }, 201);
-
-        await done('PATCH', 'style-rules/2', { body: 'No single topic should dominate.' });
-        await done('PUT', 'style-rules/order', { ids: [2, 1] });
-
-        await expect(settings()).resolves.toMatchObject({
-            styleRules: [
-                { id: 2, body: 'No single topic should dominate.' },
-                { id: 1, body: 'Prefer reported pieces.' },
-            ],
-        });
-
-        await done('DELETE', 'style-rules/1', undefined, 204);
-
-        await expect(settings()).resolves.toMatchObject({ styleRules: [{ id: 2 }] });
-        await expect(changes()).resolves.toMatchObject([
-            { operation: 'style_rule.remove', subject: 'style_rule' },
-            { operation: 'style_rule.reorder' },
-            { operation: 'style_rule.edit' },
-            { operation: 'style_rule.add' },
-            { operation: 'style_rule.add' },
-        ]);
-    });
-
-    it('refuse a blank one', async () => {
-        await expect(refused('POST', 'style-rules', { body: ' ' })).resolves.toBe(400);
-    });
-});
-
-describe('the examples', () => {
-    beforeEach(async () => {
-        const database = orm(env.DB);
-        await database
-            .insert(schema.source)
-            .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
-        await database.insert(schema.item).values({
-            id: '0123456789',
-            sourceId: 1,
-            title: 'The best road ever built',
-            link: 'https://paper.example/road',
-            publishedOn: '2026-12-01' as Day,
-        });
-    });
-
-    it('are added by title, edited, put in order and removed', async () => {
-        await done('POST', 'examples', { title: 'A listicle', verdict: 'disliked' }, 201);
-        await done('POST', 'examples', { title: 'A long read', verdict: 'liked', note: 'The model piece.' }, 201);
-
-        await done('PATCH', 'examples/1', { note: 'Thin.' });
-        await done('PATCH', 'examples/2', { note: null });
-        await done('PUT', 'examples/order', { ids: [2, 1] });
-
-        await expect(settings()).resolves.toMatchObject({
-            examples: [
-                { id: 2, title: 'A long read', verdict: 'liked', note: null, itemId: null },
-                { id: 1, title: 'A listicle', verdict: 'disliked', note: 'Thin.', itemId: null },
-            ],
-        });
-
-        await done('DELETE', 'examples/1', undefined, 204);
-
-        await expect(settings()).resolves.toMatchObject({ examples: [{ id: 2 }] });
-    });
-
-    it('take the title of the collected item one is, unless given their own', async () => {
-        const first = await done('POST', 'examples', { itemId: '0123456789', verdict: 'liked' }, 201);
-        const second = await done(
-            'POST',
-            'examples',
-            { itemId: '0123456789', title: 'The road piece', verdict: 'liked' },
-            201,
-        );
-
-        expect(first).toMatchObject({ title: 'The best road ever built', itemId: '0123456789' });
-        expect(second).toMatchObject({ title: 'The road piece', itemId: '0123456789' });
-    });
-
-    it.for([
-        { name: 'neither a title nor an item', body: { verdict: 'liked' } },
-        { name: 'an item that was never collected', body: { itemId: 'abcdef0123', verdict: 'liked' } },
-        { name: 'a verdict that is not one', body: { title: 'A piece', verdict: 'fine' } },
-    ])('refuse $name', async ({ body }) => {
-        await expect(refused('POST', 'examples', body)).resolves.toBe(400);
-        await expect(settings()).resolves.toMatchObject({ examples: [] });
+        await expect(refused('POST', 'interests', row)).resolves.toBe(400);
     });
 });
 

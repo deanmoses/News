@@ -3,7 +3,7 @@
 
   The preferences page: what the reader has said that their news is chosen by, which is the text about them, what they
   like and what they dislike, in the order of each list. It only shows them; they are changed over MCP. What the scorer
-  is not told is left out: an interest whose last day has passed, its strength, cap and note, style rules and examples
+  is not told is left out: an interest whose last day has passed, and any interest's note
 -->
 <script lang="ts">
     import { momentOf, type Exclusion, type Interest } from '@news/shared';

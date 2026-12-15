@@ -1,7 +1,7 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
-import { ABOUT, COUNT, KINDS, FILLED, ID } from './settings.ts';
-import { EXAMPLE_VERDICT, INTEREST_FED_BY, INTEREST_STRENGTH, INTEREST_WANTS } from './vocabulary.ts';
+import { ABOUT, KINDS, FILLED, ID } from './settings.ts';
+import { INTEREST_FED_BY, INTEREST_WANTS } from './vocabulary.ts';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). The proposal is the text about
 // the reader and each list as they would be, and the trial scores what the reading view could show under it without touching a setting or a live score.
@@ -28,20 +28,10 @@ const INTEREST_GIVEN = valibot.strictObject({
     ...ROW,
     name: valibot.pipe(FILLED, valibot.description('A short name, which no other interest has.')),
     description: valibot.pipe(FILLED, valibot.description('What they want to read about, in their own words.')),
-    strength: valibot.pipe(
-        INTEREST_STRENGTH,
-        valibot.description('priority for a standing subject, boost for a narrower or passing one. No longer used.'),
-    ),
     endsOn: valibot.exactOptional(
         valibot.pipe(
             valibot.nullable(DAY),
             valibot.description('The last day it counts, as 2001-06-15; null for one with no end.'),
-        ),
-    ),
-    itemCap: valibot.exactOptional(
-        valibot.pipe(
-            valibot.nullable(COUNT),
-            valibot.description('The most of its items to show at once; null for no limit. No longer used.'),
         ),
     ),
     fedBy: valibot.exactOptional(
@@ -69,28 +59,6 @@ const EXCLUSION_GIVEN = valibot.strictObject({
     kinds: valibot.exactOptional(KINDS_MEANT),
 });
 
-const STYLE_RULE_GIVEN = valibot.strictObject({
-    ...ROW,
-    body: valibot.pipe(FILLED, valibot.description('A rule about voice, tone or balance.')),
-});
-
-const EXAMPLE_GIVEN = valibot.strictObject({
-    ...ROW,
-    title: valibot.exactOptional(
-        valibot.pipe(FILLED, valibot.description("The piece's title. A collected item's own is used without it.")),
-    ),
-    verdict: EXAMPLE_VERDICT,
-    note: valibot.exactOptional(
-        valibot.pipe(valibot.nullable(FILLED), valibot.description('What about the piece earned the verdict.')),
-    ),
-    itemId: valibot.exactOptional(
-        valibot.pipe(
-            valibot.nullable(valibot.string()),
-            valibot.description('The id of the collected item it is, when it is one.'),
-        ),
-    ),
-});
-
 /**
  * What `POST /api/trial` takes: what the trial changes and why it is being tried. Each list is the whole list as it
  * would be, in its order: a row with an `id` is that row, and keeps what it has of any field it leaves out; a row
@@ -113,15 +81,6 @@ export const TRIAL_BODY = valibot.strictObject({
             valibot.description('What they want left out, the most disliked last.'),
         ),
     ),
-    styleRules: valibot.optional(
-        valibot.pipe(valibot.array(STYLE_RULE_GIVEN), valibot.description('Rules of style. No longer used.')),
-    ),
-    examples: valibot.optional(
-        valibot.pipe(
-            valibot.array(EXAMPLE_GIVEN),
-            valibot.description('Pieces they liked or did not. No longer used.'),
-        ),
-    ),
     /** The preview shows it, and accepting makes it the changes' `why`. */
     note: valibot.pipe(FILLED, valibot.description('What is being tried, in a few words, shown over the preview.')),
 });
@@ -138,7 +97,6 @@ export const TRIAL_PROPOSAL = valibot.object({
             valibot.object({
                 ...INTEREST_GIVEN.entries,
                 endsOn: valibot.optional(valibot.nullable(DAY), null),
-                itemCap: valibot.optional(valibot.nullable(COUNT), null),
                 fedBy: valibot.optional(INTEREST_FED_BY, 'feeds'),
                 wants: valibot.optional(INTEREST_WANTS, 'trickle'),
                 note: valibot.optional(valibot.nullable(FILLED), null),
@@ -148,17 +106,6 @@ export const TRIAL_PROPOSAL = valibot.object({
     ),
     exclusions: valibot.optional(
         valibot.array(valibot.object({ ...EXCLUSION_GIVEN.entries, kinds: valibot.optional(KINDS, null) })),
-    ),
-    styleRules: valibot.optional(valibot.array(valibot.object(STYLE_RULE_GIVEN.entries))),
-    examples: valibot.optional(
-        valibot.array(
-            valibot.object({
-                ...EXAMPLE_GIVEN.entries,
-                title: FILLED,
-                note: valibot.optional(valibot.nullable(FILLED), null),
-                itemId: valibot.optional(valibot.nullable(valibot.string()), null),
-            }),
-        ),
     ),
 });
 export type TrialProposal = valibot.InferOutput<typeof TRIAL_PROPOSAL>;

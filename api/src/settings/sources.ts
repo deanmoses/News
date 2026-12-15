@@ -25,12 +25,12 @@ const NEAR_NAMES = 10;
 /** What is true of a feed for everyone, apart from its address, which never changes. */
 type Shared = Partial<Pick<Source, 'name' | 'kind' | 'cadence' | 'applePodcastsId'>>;
 /** What a reader says of a feed for themselves. */
-type Own = Pick<Source, 'active' | 'inactiveReason' | 'stance' | 'stanceNote'>;
+type Own = Pick<Source, 'active' | 'inactiveReason' | 'stance'>;
 
 /** A source's settings without its id, as a change to the reader's side of it records each side of itself. */
 function fieldsOf(source: Source): Omit<Source, 'id'> {
-    const { active, inactiveReason, stance, stanceNote } = source;
-    return { ...sharedOf(source), active, inactiveReason, stance, stanceNote };
+    const { active, inactiveReason, stance } = source;
+    return { ...sharedOf(source), active, inactiveReason, stance };
 }
 
 /** The part of a source that is everyone's, as a change to it records each side of itself. */
@@ -61,20 +61,16 @@ async function checkFeed(feedUrl: string, agent: string): Promise<void> {
 }
 
 /** The stance the reader's feeds of `name` carry, or `normal` when they have said none. */
-async function stanceOfName(
-    database: Orm,
-    reader: string,
-    name: string,
-): Promise<Pick<Source, 'stance' | 'stanceNote'>> {
+async function stanceOfName(database: Orm, reader: string, name: string): Promise<Pick<Source, 'stance'>> {
     const { follow, source } = schema;
     const said = await database
-        .select({ stance: follow.stance, stanceNote: follow.stanceNote })
+        .select({ stance: follow.stance })
         .from(follow)
         .innerJoin(source, eq(source.id, follow.sourceId))
         .where(and(eq(follow.username, reader), eq(source.name, name), ne(follow.stance, 'normal')))
         .orderBy(asc(source.id))
         .get();
-    return said ?? { stance: 'normal', stanceNote: null };
+    return said ?? { stance: 'normal' };
 }
 
 /**
@@ -124,8 +120,9 @@ function say(
 ): [BatchItem<'sqlite'>, BatchItem<'sqlite'>] {
     const { follow, settingsChange } = schema;
     const changed = { ...feed, ...own };
-    const { active, inactiveReason, stance, stanceNote } = changed;
-    const set = { active, inactiveReason, stance, stanceNote };
+    const { active, inactiveReason, stance } = changed;
+    // The note is no longer used, and goes with its column in the next release; until then a normal stance cannot have one.
+    const set = { active, inactiveReason, stance, stanceNote: null };
     return [
         database
             .insert(follow)
@@ -358,19 +355,17 @@ function standingText(feed: Source): string {
 
 /**
  * Sets the reader's stance on the source and on every other feed of its name that they follow or have turned down,
- * each recorded as a change. `normal` clears the note with it.
+ * each recorded as a change.
  */
 export async function setStance(
     database: Orm,
     actor: ReaderActor,
     id: number,
     stance: Source['stance'],
-    stanceNote: string | null,
     why?: string,
 ): Promise<Source> {
     const { follow, source } = schema;
     const feed = await feedOf(database, actor, id);
-    const set = { stance, stanceNote: stance === 'normal' ? null : stanceNote };
     const theirs = database.select({ id: follow.sourceId }).from(follow).where(eq(follow.username, actor.reader));
     const named = await feedsOf(
         database,
@@ -379,18 +374,17 @@ export async function setStance(
     );
     const operation = stance === 'normal' ? 'source.clear_stance' : 'source.set_stance';
     const [first, ...rest] = named
-        .filter((other) => other.stance !== set.stance || other.stanceNote !== set.stanceNote)
-        .flatMap((other) => say(database, actor, other, operation, why, set));
+        .filter((other) => other.stance !== stance)
+        .flatMap((other) => say(database, actor, other, operation, why, { stance }));
     if (first !== undefined) {
         await database.batch([first, ...rest]);
     }
-    return { ...feed, ...set };
+    return { ...feed, stance };
 }
 
 /**
  * Sets the reader's stance on a source by its name, because that is how a person says it, on each of the feeds they
- * have of it at once. `why` is the note kept with the stance as well as the reason for the change; `normal` keeps no
- * note. Refuses a source they follow no feed of. Answers the feeds of it that they follow.
+ * have of it at once. Refuses a source they follow no feed of. Answers the feeds of it that they follow.
  */
 export async function setStanceByName(
     database: Orm,
@@ -404,7 +398,7 @@ export async function setStanceByName(
     }
     // setStance() reaches every feed of one exact name, so one of each is enough, however the names are capitalised.
     const oneOfEach = new Map(followed.map((feed) => [feed.name, feed.id]));
-    await Promise.all([...oneOfEach.values()].map(async (id) => setStance(database, actor, id, stance, why, why)));
+    await Promise.all([...oneOfEach.values()].map(async (id) => setStance(database, actor, id, stance, why)));
     return feedsOf(
         database,
         actor.reader,

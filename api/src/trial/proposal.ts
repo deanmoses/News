@@ -3,11 +3,10 @@ import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { Refused } from '../settings/changes';
-import { exampleOf } from '../settings/lists';
 import { readSettings } from '../settings/read';
 import { type Scorable, scoringPreferences } from '../settings/scoring';
 
-// What a trial proposes: the text about the reader, and any of the four lists of preferences, each as the whole list it
+// What a trial proposes: the text about the reader, and either list of preferences, each as the whole list it
 // would be. A row that names an
 // id is that row of the live list, one that names none is new, and a live row the list leaves out is removed.
 
@@ -47,11 +46,10 @@ function filled<Row extends { id?: number | undefined }, Live extends { id: numb
 
 /**
  * `body` as a trial keeps it, or the refusal that says what is wrong with it. A row that stays keeps what it has of any
- * field it leaves out. An example that is new takes the title of the item it is when it gives none; one that is a row
- * cannot become another item.
+ * field it leaves out.
  */
-export async function proposalOf(database: Orm, live: Settings, body: Omit<TrialBody, 'note'>): Promise<TrialProposal> {
-    const { about, interests, exclusions, styleRules, examples } = body;
+export function proposalOf(live: Settings, body: Omit<TrialBody, 'note'>): TrialProposal {
+    const { about, interests, exclusions } = body;
     if (interests !== undefined) {
         refuseStrangers('interest', interests, live.interests);
         refuseSharedNames('interest', interests);
@@ -60,35 +58,10 @@ export async function proposalOf(database: Orm, live: Settings, body: Omit<Trial
         refuseStrangers('exclusion', exclusions, live.exclusions);
         refuseSharedNames('exclusion', exclusions);
     }
-    if (styleRules !== undefined) {
-        refuseStrangers('style rule', styleRules, live.styleRules);
-    }
-    if (examples !== undefined) {
-        refuseStrangers('example', examples, live.examples);
-    }
-    const titled = await Promise.all(
-        (examples ?? []).map(async (example) => {
-            const row = live.examples.find(({ id }) => id === example.id);
-            if (row === undefined) {
-                const { title, itemId } = await exampleOf(database, {
-                    title: example.title,
-                    itemId: example.itemId ?? undefined,
-                });
-                return { ...example, title, itemId };
-            }
-            const itemId = example.itemId ?? row.itemId;
-            if (itemId !== row.itemId) {
-                throw new Refused(400, 'An example cannot become another item');
-            }
-            return { ...row, ...example, itemId };
-        }),
-    );
     return valibot.parse(TRIAL_PROPOSAL, {
         ...(about === undefined ? {} : { about }),
         ...(interests === undefined ? {} : { interests: filled(interests, live.interests) }),
         ...(exclusions === undefined ? {} : { exclusions: filled(exclusions, live.exclusions) }),
-        ...(styleRules === undefined ? {} : { styleRules }),
-        ...(examples === undefined ? {} : { examples: titled }),
     });
 }
 
@@ -132,8 +105,6 @@ export interface ProposalChanges {
     about?: 'added' | 'changed' | 'removed';
     interests?: ListChanges;
     exclusions?: ListChanges;
-    styleRules?: ListChanges;
-    examples?: ListChanges;
 }
 
 /** What a proposed text about the reader does to the live one; undefined is a proposal that says nothing of it. */
@@ -152,14 +123,10 @@ export function changesOf(live: Settings, proposal: TrialProposal): ProposalChan
     const named = ({ name }: { name: string }): string => name;
     const interests = listChanges(proposal.interests ?? live.interests, live.interests, named);
     const exclusions = listChanges(proposal.exclusions ?? live.exclusions, live.exclusions, named);
-    const styleRules = listChanges(proposal.styleRules ?? live.styleRules, live.styleRules, ({ body }) => body);
-    const examples = listChanges(proposal.examples ?? live.examples, live.examples, ({ title }) => title);
     return {
         ...aboutChange(live.about, proposal.about),
         ...(interests === null ? {} : { interests }),
         ...(exclusions === null ? {} : { exclusions }),
-        ...(styleRules === null ? {} : { styleRules }),
-        ...(examples === null ? {} : { examples }),
     };
 }
 
@@ -170,8 +137,6 @@ function proposed(live: Settings, proposal: TrialProposal): Scorable {
         about: proposal.about === undefined ? live.about : proposal.about,
         interests: proposal.interests ?? live.interests,
         exclusions: proposal.exclusions ?? live.exclusions,
-        styleRules: proposal.styleRules ?? live.styleRules,
-        examples: proposal.examples ?? live.examples,
     };
 }
 
@@ -194,17 +159,15 @@ export async function underTrial(
 }
 
 /**
- * What a trial holds the preferences to have been when it started: the text about the reader, the four lists, and each stance the scorer is told.
+ * What a trial holds the preferences to have been when it started: the text about the reader, the two lists, and each stance the scorer is told.
  * A trial whose preferences have since changed is one whose scores are no longer those of its proposal.
  */
 export function basis(live: Settings): string {
-    const { about, interests, exclusions, styleRules, examples } = live;
+    const { about, interests, exclusions } = live;
     return JSON.stringify({
         ...(about === null ? {} : { about }),
         interests,
         exclusions,
-        styleRules,
-        examples,
         stances: scoringPreferences(live).sourceStances,
     });
 }

@@ -36,8 +36,8 @@ stance are theirs (`follow`). `feedsOf()` reads the two as one. The rest of the 
 - Every reader is on one scoring prompt, `api/src/pipeline/prompt.ts`. It is told the text about them (`about.ts`), the
   interests as likes, most liked first, the exclusions as dislikes, and the favourite and `exempt` sources by name, whichever
   of these there are. Everything from an `exempt` source is shown. An interest past its `endsOn` is left out.
-- Nothing reads style rules, examples, a stance's note, or an interest's `strength` and `itemCap` any more. They are kept only
-  until the reader says they can go.
+- There were once style rules, examples, a note on a stance, and a strength and a cap on an interest. The scorer did no better for
+  them, so they were removed: what a reader wants said goes in their text. A backup that has them still loads, without them.
 - An interest or an exclusion is for every kind of item (`read`, `watch`, `listen`) unless its `kinds` names some, and an item is
   scored by those for its kind alone (`preferencesFor` in `prompt.ts`). What a reader wants of a kind is said in their text.
 - The order of the dislikes is also the order of the reasons in "Left out", so the most disliked goes last.

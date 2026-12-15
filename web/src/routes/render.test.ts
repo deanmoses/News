@@ -259,7 +259,7 @@ describe('the assistant page', () => {
 
 type Settings = InferInput<typeof SETTINGS>;
 
-const NONE: Settings = { sources: [], about: null, interests: [], exclusions: [], styleRules: [], examples: [] };
+const NONE: Settings = { sources: [], about: null, interests: [], exclusions: [] };
 
 describe('the sources page', () => {
     const SOURCE = {
@@ -271,7 +271,6 @@ describe('the sources page', () => {
         active: true,
         inactiveReason: null,
         stance: 'normal',
-        stanceNote: null,
         applePodcastsId: null,
     } satisfies Settings['sources'][number];
 
@@ -316,9 +315,7 @@ describe('the preferences page', () => {
         id: 1,
         name: 'Canals',
         description: 'How they are dug',
-        strength: 'priority',
         endsOn: null,
-        itemCap: null,
         fedBy: 'feeds',
         wants: 'trickle',
         note: null,
@@ -339,7 +336,6 @@ describe('the preferences page', () => {
                     { id: 1, name: 'Weather', description: 'Even local', kinds: ['read', 'watch'] },
                     { id: 2, name: 'Adverts', description: 'In disguise', kinds: ['read', 'watch', 'listen'] },
                 ],
-                styleRules: [{ id: 1, body: 'A rule of style' }],
             },
         });
 
@@ -356,7 +352,7 @@ describe('the preferences page', () => {
                 ),
             )
             .toStrictEqual([]);
-        for (const untold of ['A private note', 'Last summer', 'A rule of style']) {
+        for (const untold of ['A private note', 'Last summer']) {
             expect(said()).not.toContain(untold);
         }
     });

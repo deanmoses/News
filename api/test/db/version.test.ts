@@ -21,7 +21,7 @@ async function preferences(): Promise<void> {
         },
         { name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read' },
     ]);
-    const trusted = { stance: 'favourite', stanceNote: 'Trusted.' } as const;
+    const trusted = { stance: 'favourite' } as const;
     await addFollows('ada', { sourceId: 1, ...trusted }, { sourceId: 2, ...trusted }, { sourceId: 3, active: false });
     // Another reader's stance is nothing to ada's scorer.
     await addFollows('grace', { sourceId: 3, stance: 'exempt' });
@@ -30,16 +30,13 @@ async function preferences(): Promise<void> {
             username: 'ada',
             name: 'Canals',
             description: 'Any canal.',
-            strength: 'boost',
             position: 1,
             endsOn: '2001-08-01' as Day,
-            itemCap: 2,
         },
         {
             username: 'ada',
             name: 'Bridges',
             description: 'How they stand.',
-            strength: 'priority',
             position: 0,
             note: 'Mine alone.',
         },
@@ -47,10 +44,6 @@ async function preferences(): Promise<void> {
     await database
         .insert(schema.exclusion)
         .values({ username: 'ada', name: 'Sport', description: 'All of it.', position: 0 });
-    await database.insert(schema.styleRule).values({ username: 'ada', body: 'Calm.', position: 0 });
-    await database
-        .insert(schema.example)
-        .values({ username: 'ada', title: 'A fine piece', verdict: 'liked', position: 0 });
 }
 
 async function versions(): Promise<{ id: number; note: string }[]> {
@@ -69,32 +62,26 @@ describe(scoringVersion, () => {
         await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toStrictEqual({
             versionId: 1,
             preferences: {
-                sourceStances: [{ source: 'Paper', stance: 'favourite', note: 'Trusted.' }],
+                sourceStances: [{ source: 'Paper', stance: 'favourite' }],
                 interests: [
                     {
                         name: 'Bridges',
                         description: 'How they stand.',
-                        strength: 'priority',
                         endsOn: undefined,
-                        itemCap: undefined,
                         kinds: undefined,
                     },
                     {
                         name: 'Canals',
                         description: 'Any canal.',
-                        strength: 'boost',
                         endsOn: '2001-08-01',
-                        itemCap: 2,
                         kinds: undefined,
                     },
                 ],
                 exclusions: [{ name: 'Sport', description: 'All of it.', kinds: undefined }],
-                styleRules: ['Calm.'],
-                examples: [{ title: 'A fine piece', verdict: 'liked', note: undefined }],
             },
         });
         const [version] = await rows<{ snapshot: string }>('SELECT snapshot FROM preferences_version');
-        expect(JSON.parse(version?.snapshot ?? '')).toMatchObject({ styleRules: ['Calm.'] });
+        expect(JSON.parse(version?.snapshot ?? '')).toMatchObject({ exclusions: [{ name: 'Sport' }] });
     });
 
     it('answers the same version while nothing the scorer is told changes', async () => {
@@ -118,23 +105,23 @@ describe(scoringVersion, () => {
         await scoringVersion(database, 'ada');
         await run([
             "UPDATE preferences_version SET created_at = '2001-06-15T12:00:00.000Z', updated_at = '2001-06-15T12:00:00.000Z'",
-            "UPDATE style_rule SET body = 'Calmer.'",
+            "UPDATE interest SET description = 'Calmer.' WHERE name = 'Bridges'",
             'DELETE FROM exclusion',
         ]);
         await database.insert(schema.settingsChange).values([
-            { via: 'restore', operation: 'style_rule.edit', subject: 'style_rule', subjectId: 1 },
+            { via: 'restore', operation: 'interest.edit', subject: 'interest', subjectId: 1 },
             { via: 'restore', operation: 'exclusion.remove', subject: 'exclusion', subjectId: 1 },
-            { via: 'restore', operation: 'style_rule.edit', subject: 'style_rule', subjectId: 1 },
+            { via: 'restore', operation: 'interest.edit', subject: 'interest', subjectId: 1 },
         ]);
 
         await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({
             versionId: 2,
-            preferences: { styleRules: ['Calmer.'], exclusions: [] },
+            preferences: { interests: [{ description: 'Calmer.' }, { name: 'Canals' }], exclusions: [] },
         });
         await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({ versionId: 2 });
         await expect(versions()).resolves.toStrictEqual([
             { id: 1, note: 'Changed outside the app' },
-            { id: 2, note: 'style_rule.edit, exclusion.remove' },
+            { id: 2, note: 'interest.edit, exclusion.remove' },
         ]);
     });
 
@@ -146,7 +133,7 @@ describe(scoringVersion, () => {
 
         await expect(scoringVersion(database, 'grace')).resolves.toMatchObject({
             versionId: 2,
-            preferences: { about: 'Reads slowly.', interests: [], styleRules: [] },
+            preferences: { about: 'Reads slowly.', interests: [] },
         });
         // The newest version is now another reader's, and ada's is still their own latest.
         await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({ versionId: 1 });

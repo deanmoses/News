@@ -200,8 +200,6 @@ describe('looking up the preferences', () => {
             about: null,
             interests: [],
             exclusions: [],
-            styleRules: [],
-            examples: [],
             trialCostInCents: 1,
             waitingTrial: null,
         });

@@ -615,7 +615,10 @@ export const interest = sqliteTable(
         name: text('name').notNull(),
         /** The interest in the reader's own words, nuance included; the prompt carries it verbatim. */
         description: text('description').notNull(),
-        strength: text('strength', { enum: INTEREST_STRENGTH.options }).notNull(),
+        /** Nothing reads this or `itemCap`, and the next release drops both. */
+        strength: text('strength', { enum: INTEREST_STRENGTH.options })
+            .notNull()
+            .$default(() => 'boost'),
         position,
         /** The last day the interest counts; null for one with no end. */
         endsOn: text('ends_on').$type<Day>(),

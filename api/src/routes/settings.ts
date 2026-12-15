@@ -1,11 +1,9 @@
 import {
     ABOUT_BODY,
-    ADD_EXAMPLE_BODY,
     ADD_EXCLUSION_BODY,
     ADD_INTEREST_BODY,
     ADD_SOURCE_BODY,
     API,
-    EDIT_EXAMPLE_BODY,
     EDIT_EXCLUSION_BODY,
     EDIT_INTEREST_BODY,
     ORDER_BODY,
@@ -15,7 +13,6 @@ import {
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
     SOURCE_STANCE_BODY,
-    STYLE_RULE_BODY,
     type Settings,
     type SettingsChanges,
     WHY_BODY,
@@ -27,17 +24,7 @@ import { failure, json } from '../http/responses';
 import { userAgent } from '../pipeline/http';
 import { setAbout } from '../settings/about';
 import { type ReaderActor, Refused, readChanges } from '../settings/changes';
-import {
-    EXAMPLES,
-    EXCLUSIONS,
-    INTERESTS,
-    STYLE_RULES,
-    addRow,
-    editRow,
-    exampleOf,
-    removeRow,
-    reorderRows,
-} from '../settings/lists';
+import { EXCLUSIONS, INTERESTS, addRow, editRow, removeRow, reorderRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
 import {
     addSource,
@@ -162,10 +149,10 @@ function sourceRoutes(): Route[] {
             turnOnSource(database, actor, id, body.why),
         ),
         route('PUT', `${sources}/:id/stance`, SOURCE_STANCE_BODY, async ({ database, actor, id, body }) =>
-            setStance(database, actor, id, body.stance, body.stanceNote ?? null, body.why),
+            setStance(database, actor, id, body.stance, body.why),
         ),
         route('DELETE', `${sources}/:id/stance`, WHY_BODY, async ({ database, actor, id, body }) =>
-            setStance(database, actor, id, 'normal', null, body.why),
+            setStance(database, actor, id, 'normal', body.why),
         ),
     ];
 }
@@ -189,15 +176,13 @@ function aboutRoutes(): Route[] {
 function preferenceRoutes(): Route[] {
     const interests = API.settingsInterests;
     const exclusions = API.settingsExclusions;
-    const styleRules = API.settingsStyleRules;
-    const examples = API.settingsExamples;
     return [
         route(
             'POST',
             interests,
             ADD_INTEREST_BODY,
-            async ({ database, actor, body: { why, endsOn = null, itemCap = null, note = null, ...fields } }) =>
-                addRow(INTERESTS, database, actor, { ...fields, endsOn, itemCap, note }, why),
+            async ({ database, actor, body: { why, endsOn = null, note = null, ...fields } }) =>
+                addRow(INTERESTS, database, actor, { ...fields, endsOn, note }, why),
             201,
         ),
         route(
@@ -233,45 +218,6 @@ function preferenceRoutes(): Route[] {
         ),
         route('PUT', `${exclusions}/order`, ORDER_BODY, async ({ database, actor, body }) =>
             reorderRows(EXCLUSIONS, database, actor, body.ids, body.why),
-        ),
-
-        route(
-            'POST',
-            styleRules,
-            STYLE_RULE_BODY,
-            async ({ database, actor, body }) => addRow(STYLE_RULES, database, actor, { body: body.body }, body.why),
-            201,
-        ),
-        route('PATCH', `${styleRules}/:id`, STYLE_RULE_BODY, async ({ database, actor, id, body }) =>
-            editRow(STYLE_RULES, database, actor, id, { body: body.body }, body.why),
-        ),
-        route('DELETE', `${styleRules}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
-            removeRow(STYLE_RULES, database, actor, id, body.why),
-        ),
-        route('PUT', `${styleRules}/order`, ORDER_BODY, async ({ database, actor, body }) =>
-            reorderRows(STYLE_RULES, database, actor, body.ids, body.why),
-        ),
-
-        route(
-            'POST',
-            examples,
-            ADD_EXAMPLE_BODY,
-            async ({ database, actor, body: { why, verdict, note = null, ...given } }) =>
-                addRow(EXAMPLES, database, actor, { ...(await exampleOf(database, given)), verdict, note }, why),
-            201,
-        ),
-        route(
-            'PATCH',
-            `${examples}/:id`,
-            EDIT_EXAMPLE_BODY,
-            async ({ database, actor, id, body: { why, ...fields } }) =>
-                editRow(EXAMPLES, database, actor, id, fields, why),
-        ),
-        route('DELETE', `${examples}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
-            removeRow(EXAMPLES, database, actor, id, body.why),
-        ),
-        route('PUT', `${examples}/order`, ORDER_BODY, async ({ database, actor, body }) =>
-            reorderRows(EXAMPLES, database, actor, body.ids, body.why),
         ),
     ];
 }

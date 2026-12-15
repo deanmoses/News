@@ -118,10 +118,10 @@ describe('following a source', () => {
 describe('setting a stance on a source', () => {
     const TOOL = 'set_source_stance';
 
-    /** The stance and its note on each feed, as `reader` has them. */
-    async function stances(reader = 'ada'): Promise<[string, string | null][]> {
+    /** The stance on each feed, as `reader` has them. */
+    async function stances(reader = 'ada'): Promise<string[]> {
         const feeds = await feedsOf(orm(env.DB), reader);
-        return feeds.map(({ stance, stanceNote }) => [stance, stanceNote]);
+        return feeds.map(({ stance }) => stance);
     }
 
     it.each([
@@ -138,9 +138,9 @@ describe('setting a stance on a source', () => {
         const graces = await useTool(grace.access_token, 'list_sources');
 
         expect(isError).toBe(false);
-        await expect(stances('ada')).resolves.toStrictEqual([[stored, 'Never dull']]);
-        await expect(stances('grace')).resolves.toStrictEqual([['normal', null]]);
-        expect(JSON.parse(adas.text)).toMatchObject({ following: [{ stance, stanceNote: 'Never dull' }] });
+        await expect(stances('ada')).resolves.toStrictEqual([stored]);
+        await expect(stances('grace')).resolves.toStrictEqual(['normal']);
+        expect(JSON.parse(adas.text)).toMatchObject({ following: [{ stance }] });
         expect(graces.text).not.toContain('stance');
         await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
             { username: 'ada', tokenName: 'Test app', operation: 'source.set_stance', why: 'Never dull' },
@@ -159,7 +159,7 @@ describe('setting a stance on a source', () => {
         const afterSetting = await stances();
         const cleared = await useTool(tokens.access_token, TOOL, { ...input, stance: 'normal' });
 
-        const said = { source: 'A journal', stance: 'favorite', stanceNote: 'Said so' };
+        const said = { source: 'A journal', stance: 'favorite' };
         expect(JSON.parse(set.text)).toMatchObject({
             stance: 'favorite',
             feeds: [
@@ -167,14 +167,9 @@ describe('setting a stance on a source', () => {
                 { ...said, feedUrl: 'https://journal.example.com/3' },
             ],
         });
-        expect(afterSetting).toStrictEqual([
-            ['favourite', 'Said so'],
-            ['favourite', 'Said so'],
-            ['favourite', 'Said so'],
-            ['normal', null],
-        ]);
+        expect(afterSetting).toStrictEqual(['favourite', 'favourite', 'favourite', 'normal']);
         expect(cleared.isError).toBe(false);
-        await expect(stances()).resolves.toStrictEqual(Array.from({ length: 4 }, () => ['normal', null]));
+        await expect(stances()).resolves.toStrictEqual(Array.from({ length: 4 }, () => 'normal'));
     });
 
     it('refuses a source the reader does not follow', async () => {
@@ -191,7 +186,7 @@ describe('setting a stance on a source', () => {
             text: 'The reader does not follow that source, and a stance is for one they follow',
             isError: true,
         });
-        await expect(stances('grace')).resolves.toStrictEqual([['normal', null]]);
+        await expect(stances('grace')).resolves.toStrictEqual(['normal']);
     });
 
     it('offers the names that hold one it does not know', async () => {
@@ -208,7 +203,7 @@ describe('setting a stance on a source', () => {
             text: 'No source is called that. Did you mean: The London Journal?',
             isError: true,
         });
-        await expect(stances()).resolves.toStrictEqual([['normal', null]]);
+        await expect(stances()).resolves.toStrictEqual(['normal']);
     });
 });
 
@@ -232,12 +227,12 @@ describe('listing the sources', () => {
         expect(JSON.parse(graces.text)).toStrictEqual({ following: [], stopped: [], notFollowed: [JOURNAL, DIGEST] });
     });
 
-    it('says which are favorites or always shown, and the note only when there is one', async () => {
+    it('says which are favorites or always shown', async () => {
         await addSource(JOURNAL.source, JOURNAL.feedUrl);
         await addSource(DIGEST.source, DIGEST.feedUrl);
         const { follow } = schema;
         const database = orm(env.DB);
-        await database.update(follow).set({ stance: 'favourite', stanceNote: 'Trusted' }).where(eq(follow.sourceId, 1));
+        await database.update(follow).set({ stance: 'favourite' }).where(eq(follow.sourceId, 1));
         await database.update(follow).set({ stance: 'exempt' }).where(eq(follow.sourceId, 2));
         const tokens = await connect('ada', 'read');
 
@@ -245,11 +240,10 @@ describe('listing the sources', () => {
 
         expect(JSON.parse(text)).toMatchObject({
             following: [
-                { ...JOURNAL, stance: 'favorite', stanceNote: 'Trusted' },
+                { ...JOURNAL, stance: 'favorite' },
                 { ...DIGEST, stance: 'always shown' },
             ],
         });
-        expect(text.match(/stanceNote/gv)).toHaveLength(1);
     });
 
     it.each(['JOURNAL', 'journal.example.com'])('finds those with %s in the name or address', async (matching) => {

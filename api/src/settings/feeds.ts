@@ -21,7 +21,6 @@ export async function feedsOf(database: Orm, reader: string | null, where?: SQL)
             active: follow.active,
             inactiveReason: follow.inactiveReason,
             stance: follow.stance,
-            stanceNote: follow.stanceNote,
             applePodcastsId: source.applePodcastsId,
         })
         .from(source)

@@ -66,8 +66,6 @@ export const API = {
      */
     settingsInterests: '/api/settings/interests',
     settingsExclusions: '/api/settings/exclusions',
-    settingsStyleRules: '/api/settings/style-rules',
-    settingsExamples: '/api/settings/examples',
 } as const;
 
 /** Who is logged in: the reader's name, or null for anyone else. */

@@ -88,7 +88,6 @@ describe('adding a source', () => {
             active: true,
             inactiveReason: null,
             stance: 'normal',
-            stanceNote: null,
             applePodcastsId: null,
         });
         await expect(sources()).resolves.toStrictEqual([added]);
@@ -134,11 +133,11 @@ describe('adding a source', () => {
     it('gives a new feed of a name the stance the name has', async () => {
         world('https://paper.example/science');
         await stored(NEW);
-        await done('PUT', '/1/stance', { stance: 'favourite', stanceNote: 'Trusted.' });
+        await done('PUT', '/1/stance', { stance: 'favourite' });
 
         const added = await done('POST', '', { ...NEW, feedUrl: 'https://paper.example/science' }, 201);
 
-        expect(added).toMatchObject({ stance: 'favourite', stanceNote: 'Trusted.' });
+        expect(added).toMatchObject({ stance: 'favourite' });
     });
 
     it.for([
@@ -263,20 +262,16 @@ describe('changing a source', () => {
     });
 
     it('sets a stance on every feed of the name, and clears it from them all', async () => {
-        await done('PUT', '/1/stance', { stance: 'exempt', stanceNote: 'Never fluff.' });
+        await done('PUT', '/1/stance', { stance: 'exempt' });
 
         const set = await sources();
-        expect(set.map(({ stance, stanceNote }) => [stance, stanceNote])).toStrictEqual([
-            ['exempt', 'Never fluff.'],
-            ['normal', null],
-            ['exempt', 'Never fluff.'],
-        ]);
+        expect(set.map(({ stance }) => stance)).toStrictEqual(['exempt', 'normal', 'exempt']);
         await expect(changes()).resolves.toMatchObject([
             { operation: 'source.set_stance', subjectId: 3 },
             { operation: 'source.set_stance', subjectId: 1 },
         ]);
 
-        await expect(done('DELETE', '/3/stance')).resolves.toMatchObject({ stance: 'normal', stanceNote: null });
+        await expect(done('DELETE', '/3/stance')).resolves.toMatchObject({ stance: 'normal' });
         const cleared = await sources();
         expect(cleared.map(({ stance }) => stance)).toStrictEqual(['normal', 'normal', 'normal']);
     });

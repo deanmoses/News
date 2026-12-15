@@ -14,7 +14,6 @@ const SOURCE = {
     active: true,
     inactiveReason: null,
     stance: 'normal',
-    stanceNote: null,
     applePodcastsId: null,
 } as const;
 
@@ -28,7 +27,6 @@ const SAVED: Settings = {
             feedUrl: 'https://comic.example/rss',
             kind: 'read',
             stance: 'exempt',
-            stanceNote: "Always show; it's never fluff.",
         },
         {
             ...SOURCE,
@@ -54,9 +52,7 @@ const SAVED: Settings = {
             id: 7,
             name: 'Progress',
             description: 'Things that got better.',
-            strength: 'priority',
             endsOn: null,
-            itemCap: null,
             fedBy: 'feeds',
             wants: 'trickle',
             note: null,
@@ -66,9 +62,7 @@ const SAVED: Settings = {
             id: 3,
             name: 'Example game',
             description: 'Thoughtful analysis only.',
-            strength: 'boost',
             endsOn: '2027-06-30' as Day,
-            itemCap: 1,
             fedBy: 'both',
             wants: 'briefing',
             note: 'Will get old quickly.',
@@ -76,13 +70,6 @@ const SAVED: Settings = {
         },
     ],
     exclusions: [{ id: 2, name: 'Sports', description: 'Scores, teams, leagues, athletes.', kinds: ['read', 'watch'] }],
-    styleRules: [
-        { id: 5, body: 'Prefer reported pieces over personal ones.' },
-        { id: 4, body: 'No single topic should dominate.' },
-    ],
-    examples: [
-        { id: 1, title: 'The best road ever built', verdict: 'liked', note: 'The model progress piece.', itemId: null },
-    ],
 };
 
 describe('restoring the settings', () => {
@@ -109,12 +96,10 @@ describe('restoring the settings', () => {
             { id: 10, name: 'Old name', feedUrl: 'https://example.com/feed', kind: 'watch' },
             { id: 11, name: 'Added since', feedUrl: 'https://since.example/feed', kind: 'read' },
         ]);
-        const favourite = { stance: 'favourite', stanceNote: 'Trusted.' } as const;
+        const favourite = { stance: 'favourite' } as const;
         await addFollows('ada', { sourceId: 10, ...favourite }, { sourceId: 11, ...favourite });
         await addFollows('grace', { sourceId: 11, ...favourite });
-        await database
-            .insert(schema.interest)
-            .values({ username: 'ada', name: 'Gone', description: 'x', strength: 'boost', position: 0 });
+        await database.insert(schema.interest).values({ username: 'ada', name: 'Gone', description: 'x', position: 0 });
 
         await run(restoreStatements('ada', SAVED));
 
@@ -147,7 +132,6 @@ describe('restoring the settings', () => {
         const graces = await readSettings(orm(env.DB), 'grace');
         expect(graces.about).toBeNull();
         expect(graces.interests.map(({ name }) => name)).toStrictEqual(SAVED.interests.map(({ name }) => name));
-        expect(graces.styleRules.map(({ body }) => body)).toStrictEqual(SAVED.styleRules.map(({ body }) => body));
         expect(graces.interests.map(({ id }) => id)).toStrictEqual([8, 9]);
     });
 
@@ -157,29 +141,16 @@ describe('restoring the settings', () => {
         expect(valibot.parse(SETTINGS, older).about).toBeNull();
     });
 
-    it('keeps the item an example is only when the database holds that item', async () => {
-        const database = orm(env.DB);
-        await database
-            .insert(schema.source)
-            .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
-        await database.insert(schema.item).values({
-            id: '0123456789',
-            sourceId: 1,
-            title: 'A',
-            link: 'https://paper.example/a',
-            publishedOn: '2026-12-01' as Day,
-        });
-        const examples = [
-            { id: 1, title: 'Held', verdict: 'liked', note: null, itemId: '0123456789' },
-            { id: 2, title: 'Gone', verdict: 'disliked', note: null, itemId: 'abcdef0123' },
-        ] as const;
+    it('takes a file from when there were style rules, examples and notes on a stance, and leaves them out', () => {
+        const older = {
+            ...SAVED,
+            sources: SAVED.sources.map((source) => ({ ...source, stanceNote: null })),
+            interests: SAVED.interests.map((row) => ({ ...row, strength: 'boost', itemCap: null })),
+            styleRules: [{ id: 1, body: 'Calm.' }],
+            examples: [],
+        };
 
-        await run(restoreStatements('ada', { ...SAVED, examples: [...examples] }));
-
-        await expect(rows('SELECT title, item_id FROM example ORDER BY position')).resolves.toStrictEqual([
-            { title: 'Held', item_id: '0123456789' },
-            { title: 'Gone', item_id: null },
-        ]);
+        expect(valibot.parse(SETTINGS, older)).toStrictEqual(SAVED);
     });
 
     it('refuses a file that lists a feed twice', () => {
@@ -200,7 +171,6 @@ describe('restoring the settings', () => {
 describe('a settings file', () => {
     it.for([
         { name: 'a reason on an active source', change: { inactiveReason: 'Why.' } },
-        { name: 'a note on a normal stance', change: { stanceNote: 'Why.' } },
         { name: 'an Apple Podcasts id on what is not a podcast', change: { applePodcastsId: 5 } },
         { name: 'an address that is not on the web', change: { feedUrl: 'ftp://example.com/feed' } },
     ])('is refused with $name', ({ change }) => {

@@ -10,12 +10,12 @@ import { NOW_SQL, insert, literal } from '../seed/sql.ts';
  * The statements that make the database's feeds, and `reader`'s settings, match `settings`, in the order to run them.
  * Feeds are matched by address, so their ids and items stay, and one the file does not list is one the reader no longer
  * follows; what other readers follow is left alone. The reader's preference rows are replaced, with the ids the file
- * gives where no other reader's row has taken one. An example keeps its item only if the database holds that item. The restore is recorded as one change.
+ * gives where no other reader's row has taken one. The restore is recorded as one change.
  *
  * Throws when the file lists a feed twice. `reader` has to be a user already.
  */
 export function restoreStatements(reader: string, settings: Settings): string[] {
-    const { sources, about, interests, exclusions, styleRules, examples } = settings;
+    const { sources, about, interests, exclusions } = settings;
     if (new Set(sources.map(({ feedUrl }) => feedUrl)).size < sources.length) {
         throw new Error('The file lists a feed twice');
     }
@@ -45,9 +45,8 @@ export function restoreStatements(reader: string, settings: Settings): string[] 
                     active: row.active,
                     inactive_reason: row.inactiveReason,
                     stance: row.stance,
-                    stance_note: row.stanceNote,
                 },
-                replacing('username, source_id', ['active', 'inactive_reason', 'stance', 'stance_note']),
+                replacing('username, source_id', ['active', 'inactive_reason', 'stance']),
             ),
         ),
         `DELETE FROM about_reader WHERE username = ${username}`,
@@ -59,10 +58,10 @@ export function restoreStatements(reader: string, settings: Settings): string[] 
                 username: reader,
                 name: row.name,
                 description: row.description,
-                strength: row.strength,
+                // Nothing reads it, and it goes with the column in the next release.
+                strength: 'boost',
                 position: index,
                 ends_on: row.endsOn,
-                item_cap: row.itemCap,
                 fed_by: row.fedBy,
                 wants: row.wants,
                 note: row.note,
@@ -77,28 +76,6 @@ export function restoreStatements(reader: string, settings: Settings): string[] 
                 name: row.name,
                 description: row.description,
                 kinds: kindsOf(row),
-                position: index,
-            }),
-        ),
-        `DELETE FROM style_rule WHERE username = ${username}`,
-        ...styleRules.map((row, index) =>
-            insert('style_rule', {
-                id: freeId('style_rule', row.id),
-                username: reader,
-                body: row.body,
-                position: index,
-            }),
-        ),
-        `DELETE FROM example WHERE username = ${username}`,
-        ...examples.map((row, index) =>
-            insert('example', {
-                id: freeId('example', row.id),
-                username: reader,
-                title: row.title,
-                verdict: row.verdict,
-                note: row.note,
-                item_id:
-                    row.itemId === null ? null : { raw: `(SELECT id FROM item WHERE id = ${literal(row.itemId)})` },
                 position: index,
             }),
         ),

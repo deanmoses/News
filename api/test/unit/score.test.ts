@@ -16,15 +16,13 @@ const PREFERENCES: ScoringPreferences = {
     about: 'Reads slowly.',
     sourceStances: [{ source: 'A Comic', stance: 'exempt' }],
     interests: [
-        { name: 'Bridges', description: 'Built.', strength: 'priority' },
-        { name: 'Lighthouses', description: 'Kept.', strength: 'boost', endsOn: '2001-05-01' },
+        { name: 'Bridges', description: 'Built.' },
+        { name: 'Lighthouses', description: 'Kept.', endsOn: '2001-05-01' },
     ],
     exclusions: [
         { name: 'Sport', description: 'Scores.' },
         { name: 'Weather', description: 'Forecasts.' },
     ],
-    styleRules: [],
-    examples: [],
 };
 const JUDGE = judgeFor(PREFERENCES, '2001-06-01');
 

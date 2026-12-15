@@ -41,7 +41,7 @@ export const getPreferences = tool({
     name: 'get_preferences',
     title: 'Look up your preferences',
     description:
-        'What the news is told about the person to rank by: the text about them, then their interests, what they want left out, their style rules and examples, each list in its order. Use it when asked what they have said they like or do not, with find_items when asked why something is shown or hidden, and always before try_preferences, whose lists are written from these. trialCostInCents is what trying a change would cost now. waitingTrial is one that is ready and that they have not yet accepted or rejected, which trying another would remove. The news goes by the text, the interests and what they want left out, whichever of these there are; style rules and examples are no longer used.',
+        'What the news is told about the person to rank by: the text about them, then their interests and what they want left out, each list in its order. Use it when asked what they have said they like or do not, with find_items when asked why something is shown or hidden, and always before try_preferences, whose lists are written from these. trialCostInCents is what trying a change would cost now. waitingTrial is one that is ready and that they have not yet accepted or rejected, which trying another would remove.',
     access: 'read',
     input: valibot.strictObject({}),
     run: async (_input, { env, actor }): Promise<PreferencesAnswer> => {
@@ -56,8 +56,6 @@ export const getPreferences = tool({
             about: live.about,
             interests: live.interests,
             exclusions: live.exclusions,
-            styleRules: live.styleRules,
-            examples: live.examples,
             trialCostInCents: cents,
             waitingTrial:
                 waiting === null

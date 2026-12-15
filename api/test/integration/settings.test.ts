@@ -23,8 +23,6 @@ describe('reading the settings', () => {
             about: null,
             interests: [],
             exclusions: [],
-            styleRules: [],
-            examples: [],
         });
     });
 
@@ -54,7 +52,7 @@ describe('reading the settings', () => {
             ]);
         await addFollows(
             'ada',
-            { sourceId: 1, stance: 'exempt', stanceNote: 'Never fluff.' },
+            { sourceId: 1, stance: 'exempt' },
             { sourceId: 2 },
             { sourceId: 3, active: false, inactiveReason: 'Shorter versions of the magazine.' },
         );
@@ -71,7 +69,6 @@ describe('reading the settings', () => {
                 active: true,
                 inactiveReason: null,
                 stance: 'exempt',
-                stanceNote: 'Never fluff.',
                 applePodcastsId: null,
             },
             {
@@ -83,7 +80,6 @@ describe('reading the settings', () => {
                 active: true,
                 inactiveReason: null,
                 stance: 'normal',
-                stanceNote: null,
                 applePodcastsId: 1_000_000_001,
             },
             {
@@ -95,7 +91,6 @@ describe('reading the settings', () => {
                 active: false,
                 inactiveReason: 'Shorter versions of the magazine.',
                 stance: 'normal',
-                stanceNote: null,
                 applePodcastsId: null,
             },
         ]);
@@ -109,7 +104,6 @@ describe('reading the settings', () => {
                 username: 'ada',
                 name: 'Example place',
                 description: 'Ahead of a trip.',
-                strength: 'boost',
                 position: 1,
                 endsOn: '2027-06-30' as Day,
             },
@@ -117,24 +111,12 @@ describe('reading the settings', () => {
                 username: 'ada',
                 name: 'Progress',
                 description: 'Things that got better.',
-                strength: 'priority',
                 position: 0,
             },
         ]);
         await database
             .insert(schema.exclusion)
             .values({ username: 'ada', name: 'Sports', description: 'Scores and teams.', position: 0 });
-        await database.insert(schema.styleRule).values([
-            { username: 'ada', body: 'No single topic should dominate.', position: 1 },
-            { username: 'ada', body: 'Prefer reported pieces.', position: 0 },
-        ]);
-        await database.insert(schema.example).values({
-            username: 'ada',
-            title: 'The best road ever built',
-            verdict: 'liked',
-            note: 'The model piece.',
-            position: 0,
-        });
 
         const settings = await read();
 
@@ -143,9 +125,7 @@ describe('reading the settings', () => {
                 id: 2,
                 name: 'Progress',
                 description: 'Things that got better.',
-                strength: 'priority',
                 endsOn: null,
-                itemCap: null,
                 fedBy: 'feeds',
                 wants: 'trickle',
                 note: null,
@@ -155,9 +135,7 @@ describe('reading the settings', () => {
                 id: 1,
                 name: 'Example place',
                 description: 'Ahead of a trip.',
-                strength: 'boost',
                 endsOn: '2027-06-30',
-                itemCap: null,
                 fedBy: 'feeds',
                 wants: 'trickle',
                 note: null,
@@ -166,13 +144,6 @@ describe('reading the settings', () => {
         ]);
         expect(settings.exclusions).toStrictEqual([
             { id: 1, name: 'Sports', description: 'Scores and teams.', kinds: null },
-        ]);
-        expect(settings.styleRules).toStrictEqual([
-            { id: 2, body: 'Prefer reported pieces.' },
-            { id: 1, body: 'No single topic should dominate.' },
-        ]);
-        expect(settings.examples).toStrictEqual([
-            { id: 1, title: 'The best road ever built', verdict: 'liked', note: 'The model piece.', itemId: null },
         ]);
     });
 });

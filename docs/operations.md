@@ -35,8 +35,7 @@ npm run db:restore -- <reader> ../private/settings.json  # or db:restore:local
   and adds a feed that is missing. What other readers follow and prefer stays.
 - For an older copy, put `history/<time>/` in place of `latest/`. Wrangler cannot list a bucket: the times are in the dashboard's view
   of it, and in each run's log line, as `settingsBackedUp`.
-- Entries from before 15 December 2026 have no reader in the path, and call an interest's `itemCap` `pageCap`: rename the key first.
-  Earlier ones still are two files, `feeds.json` and `preferences.json`, which only a script in the repository's history loads.
+- Entries from before 15 December 2026 have no reader in the path. Earlier ones still are two files, `feeds.json` and `preferences.json`, which only a script in the repository's history loads.
 
 ## Worktrees
 

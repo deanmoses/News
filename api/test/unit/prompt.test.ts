@@ -4,20 +4,18 @@ import { type ScoringPreferences, preferencesFor, scoringPrompt } from '../../sr
 const PREFERENCES: ScoringPreferences = {
     about: 'Reads slowly and dislikes alarm.',
     sourceStances: [
-        { source: 'The Gazette', stance: 'favourite', note: 'Read for years.' },
+        { source: 'The Gazette', stance: 'favourite' },
         { source: 'The Letter', stance: 'favourite' },
         { source: 'A Comic', stance: 'exempt' },
     ],
     interests: [
-        { name: 'Bridges', description: 'How they are built.', strength: 'priority' },
-        { name: 'Lighthouses', description: 'Their keepers.', strength: 'boost', endsOn: '2001-06-15' },
+        { name: 'Bridges', description: 'How they are built.' },
+        { name: 'Lighthouses', description: 'Their keepers.', endsOn: '2001-06-15' },
     ],
     exclusions: [
         { name: 'Sport', description: 'Scores and transfers.' },
         { name: 'Weather', description: 'Forecasts.' },
     ],
-    styleRules: ['Prefer reporting to opinion.'],
-    examples: [{ title: 'The long bridge', verdict: 'liked' }],
 };
 
 describe(scoringPrompt, () => {
@@ -37,7 +35,7 @@ describe(scoringPrompt, () => {
     });
 
     it('says nothing of any reader in its own words', () => {
-        const nobody = { sourceStances: [], interests: [], exclusions: [], styleRules: [], examples: [] };
+        const nobody = { sourceStances: [], interests: [], exclusions: [] };
 
         const prompt = scoringPrompt(nobody, '2001-06-01');
 
@@ -60,9 +58,7 @@ describe(scoringPrompt, () => {
     it('has only the likes and dislikes that are for the kind of item', () => {
         const some = {
             ...PREFERENCES,
-            interests: [
-                { name: 'Bridges', description: 'Built.', strength: 'boost' as const, kinds: ['read' as const] },
-            ],
+            interests: [{ name: 'Bridges', description: 'Built.', kinds: ['read' as const] }],
             exclusions: [
                 ...PREFERENCES.exclusions,
                 { name: 'Recipes', description: 'Any.', kinds: ['read', 'watch'] as const },

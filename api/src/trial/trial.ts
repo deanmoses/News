@@ -5,7 +5,7 @@ import { type Orm, orm, schema } from '../db';
 import { type ScoringOutcome, countRescored } from '../pipeline/scoring';
 import { setAbout } from '../settings/about';
 import { type ReaderActor, Refused } from '../settings/changes';
-import { EXAMPLES, EXCLUSIONS, INTERESTS, STYLE_RULES, matchRows } from '../settings/lists';
+import { EXCLUSIONS, INTERESTS, matchRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
 import { scoringVersion } from '../settings/version';
 import { compare } from './compare';
@@ -119,7 +119,7 @@ export async function startTrial(
     const { trial } = schema;
     const { note, ...lists } = body;
     const live = await readSettings(database, reader);
-    const proposal = await proposalOf(database, live, lists);
+    const proposal = proposalOf(live, lists);
     const earlier = await rowOf(database, reader);
     if (earlier !== undefined && stateOf(earlier, now) === 'scoring') {
         throw new Refused(409, 'A trial is still scoring');
@@ -193,7 +193,7 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
     if (basis(await readSettings(database, actor.reader)) !== row.base) {
         throw new Refused(409, 'The preferences have changed since the trial started. Start it again.');
     }
-    const { about, interests, exclusions, styleRules, examples } = parsed(TRIAL_PROPOSAL, row.proposal);
+    const { about, interests, exclusions } = parsed(TRIAL_PROPOSAL, row.proposal);
     const why = row.note ?? undefined;
     if (about !== undefined) {
         await setAbout(database, actor, about, why);
@@ -213,24 +213,6 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
             database,
             actor,
             exclusions.map(({ id, ...fields }) => ({ id, fields })),
-            why,
-        );
-    }
-    if (styleRules !== undefined) {
-        await matchRows(
-            STYLE_RULES,
-            database,
-            actor,
-            styleRules.map(({ id, ...fields }) => ({ id, fields })),
-            why,
-        );
-    }
-    if (examples !== undefined) {
-        await matchRows(
-            EXAMPLES,
-            database,
-            actor,
-            examples.map(({ id, ...fields }) => ({ id, fields })),
             why,
         );
     }

@@ -27,9 +27,9 @@ const STORED_STANCE = {
     'always shown': 'exempt',
 } as const satisfies Record<(typeof STANCE_WORDS)[SourceStance], SourceStance>;
 
-/** The person's stance on a feed, with their note on it if it has one; nothing for a normal one. */
-function stanceOn({ stance, stanceNote }: Source): { stance?: string; stanceNote?: string } {
-    return stance === 'normal' ? {} : { stance: STANCE_WORDS[stance], ...(stanceNote === null ? {} : { stanceNote }) };
+/** The person's stance on a feed; nothing for a normal one. */
+function stanceOn({ stance }: Source): { stance?: string } {
+    return stance === 'normal' ? {} : { stance: STANCE_WORDS[stance] };
 }
 
 /** What a tool that changed the person's side of a feed answers: the feed as they now have it. */
@@ -41,7 +41,7 @@ export const listSources = tool({
     name: 'list_sources',
     title: 'List the sources',
     description:
-        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other readers have added, which they could follow. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A source with several feeds, such as the sections of a magazine, is listed once for each. One they follow that is a favorite or always shown says so as its stance, with their note on why if there is one; any other is normal.',
+        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other readers have added, which they could follow. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A source with several feeds, such as the sections of a magazine, is listed once for each. One they follow that is a favorite or always shown says so as its stance; any other is normal.',
     access: 'read',
     input: valibot.strictObject({
         matching: valibot.optional(
@@ -189,7 +189,7 @@ export const setSourceStance = tool({
         why: valibot.pipe(
             FILLED,
             valibot.description(
-                "The person's reason, in their own words. It is kept as their note on the source, in place of any it had; normal keeps none. Ask if unsaid.",
+                "The person's reason, in their own words. It is kept in the record of the change. Ask if unsaid.",
             ),
         ),
     }),

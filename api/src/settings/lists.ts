@@ -1,10 +1,10 @@
-import type { ChangeSubject, Example, Exclusion, Interest, StyleRule } from '@news/shared';
+import type { ChangeSubject, Exclusion, Interest } from '@news/shared';
 import { type SQL, asc, eq, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { type Orm, schema } from '../db';
 import { type ReaderActor, Refused, changeRow } from './changes';
 
-// The operations on the four lists of preferences: interests, exclusions, style rules and examples. Every list has the
+// The operations on the two lists of preferences: interests and exclusions. Every list has the
 // same four (add a row at the end, edit a row, remove one, put the list in a new order), so they are written once, over
 // what each list says of its own table. A list is one reader's: no operation sees a row of another's. Each stores the change with the row that records it in one batch.
 
@@ -37,7 +37,7 @@ async function found<Entry extends { id: number }>(
     const rows = await list.rows(database, reader);
     const row = rows.find(({ entry }) => entry.id === id);
     if (row === undefined) {
-        throw new Refused(404, `No such ${list.subject.replace('_', ' ')}`);
+        throw new Refused(404, `No such ${list.subject}`);
     }
     return { entry: row.entry, others: rows.map(({ entry }) => entry).filter((entry) => entry.id !== id) };
 }
@@ -218,33 +218,29 @@ function nameTaken(others: readonly { name: string }[], fields: { name?: string 
     return others.some(({ name }) => name === fields.name) ? `Another ${kind} has that name` : null;
 }
 
-const { example, exclusion, interest, item, styleRule } = schema;
+const { exclusion, interest } = schema;
 
 export const INTERESTS: List<Interest> = {
     subject: 'interest',
     newestId: sql`(SELECT max(id) FROM interest)`,
     rows: async (database, reader) => {
         const rows = await database
-            .select()
+            .select({
+                id: interest.id,
+                name: interest.name,
+                description: interest.description,
+                endsOn: interest.endsOn,
+                fedBy: interest.fedBy,
+                wants: interest.wants,
+                note: interest.note,
+                kinds: interest.kinds,
+                position: interest.position,
+            })
             .from(interest)
             .where(eq(interest.username, reader))
             .orderBy(asc(interest.position), asc(interest.id))
             .all();
-        return rows.map((row) => ({
-            position: row.position,
-            entry: {
-                id: row.id,
-                name: row.name,
-                description: row.description,
-                strength: row.strength,
-                endsOn: row.endsOn,
-                itemCap: row.itemCap,
-                fedBy: row.fedBy,
-                wants: row.wants,
-                note: row.note,
-                kinds: row.kinds,
-            },
-        }));
+        return rows.map(({ position, ...entry }) => ({ position, entry }));
     },
     add: (database, username, fields, position) => database.insert(interest).values({ ...fields, username, position }),
     set: (database, id, fields) => database.update(interest).set(fields).where(eq(interest.id, id)),
@@ -274,63 +270,3 @@ export const EXCLUSIONS: List<Exclusion> = {
     remove: (database, id) => database.delete(exclusion).where(eq(exclusion.id, id)),
     clash: (others, fields) => nameTaken(others, fields, 'exclusion'),
 };
-
-export const STYLE_RULES: List<StyleRule> = {
-    subject: 'style_rule',
-    newestId: sql`(SELECT max(id) FROM style_rule)`,
-    rows: async (database, reader) => {
-        const rows = await database
-            .select()
-            .from(styleRule)
-            .where(eq(styleRule.username, reader))
-            .orderBy(asc(styleRule.position), asc(styleRule.id))
-            .all();
-        return rows.map(({ id, body, position }) => ({ position, entry: { id, body } }));
-    },
-    add: (database, username, fields, position) => database.insert(styleRule).values({ ...fields, username, position }),
-    set: (database, id, fields) => database.update(styleRule).set(fields).where(eq(styleRule.id, id)),
-    place: (database, id, position) => database.update(styleRule).set({ position }).where(eq(styleRule.id, id)),
-    remove: (database, id) => database.delete(styleRule).where(eq(styleRule.id, id)),
-};
-
-export const EXAMPLES: List<Example> = {
-    subject: 'example',
-    newestId: sql`(SELECT max(id) FROM example)`,
-    rows: async (database, reader) => {
-        const rows = await database
-            .select()
-            .from(example)
-            .where(eq(example.username, reader))
-            .orderBy(asc(example.position), asc(example.id))
-            .all();
-        return rows.map(({ id, title, verdict, note, itemId, position }) => ({
-            position,
-            entry: { id, title, verdict, note, itemId },
-        }));
-    },
-    add: (database, username, fields, position) => database.insert(example).values({ ...fields, username, position }),
-    set: (database, id, fields) => database.update(example).set(fields).where(eq(example.id, id)),
-    place: (database, id, position) => database.update(example).set({ position }).where(eq(example.id, id)),
-    remove: (database, id) => database.delete(example).where(eq(example.id, id)),
-};
-
-/**
- * What an example to add is called and which collected item it is. One that names an item must name one the database
- * holds, and takes the item's title when it gives none of its own.
- */
-export async function exampleOf(
-    database: Orm,
-    given: { title?: string | undefined; itemId?: string | undefined },
-): Promise<{ title: string; itemId: string | null }> {
-    if (given.itemId === undefined) {
-        if (given.title === undefined) {
-            throw new Refused(400, 'An example needs a title or the item it is');
-        }
-        return { title: given.title, itemId: null };
-    }
-    const held = await database.select({ title: item.title }).from(item).where(eq(item.id, given.itemId)).get();
-    if (held === undefined) {
-        throw new Refused(400, 'No such item');
-    }
-    return { title: given.title ?? held.title, itemId: given.itemId };
-}

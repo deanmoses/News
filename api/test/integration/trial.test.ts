@@ -123,16 +123,6 @@ describe('starting a trial', () => {
         },
         { name: 'a way of scoring it does not know', body: { scoring: 'pairs' }, status: 400 },
         { name: 'two rows by one name', body: { exclusions: [DULL, DULL] }, status: 409 },
-        {
-            name: 'a new example with neither a title nor an item',
-            body: { examples: [{ verdict: 'liked' }] },
-            status: 400,
-        },
-        {
-            name: 'a new example that is no item',
-            body: { examples: [{ verdict: 'liked', itemId: 'none' }] },
-            status: 400,
-        },
     ])('refuses $name', async ({ body, status }) => {
         await expect(refused('POST', '/api/trial', { note: NOTE, ...body })).resolves.toBe(status);
         await expect(orm(env.DB).select().from(schema.trial).all()).resolves.toStrictEqual([]);
@@ -147,14 +137,14 @@ describe('starting a trial', () => {
 
         const response = await send('POST', '/api/trial', {
             note: 'Fewer columns.',
-            examples: [{ verdict: 'liked', itemId: STAYS }],
+            exclusions: [DULL],
         });
 
         expect(response.status).toBe(202);
         expect(valibot.parse(TRIAL, await response.json())).toMatchObject({
             state: 'scoring',
             note: 'Fewer columns.',
-            proposal: { examples: [{ title: `Title of ${STAYS}`, verdict: 'liked', note: null, itemId: STAYS }] },
+            proposal: { exclusions: [DULL] },
             comparison: null,
         });
         const [scoring] = await scorings.get();
@@ -164,10 +154,9 @@ describe('starting a trial', () => {
     it('keeps what a row that stays has of each field the proposal leaves out, and gives a new one the defaults', async () => {
         await using scorings = await introspectWorkflow(env.TRIAL);
         const database = orm(env.DB);
-        const said = { name: 'Rivers', strength: 'boost' } as const;
+        const said = { name: 'Rivers' } as const;
         const held = {
             endsOn: '2027-06-15' as Day,
-            itemCap: 2,
             fedBy: 'both',
             wants: 'briefing',
             note: 'Since the trip.',
@@ -191,7 +180,7 @@ describe('starting a trial', () => {
             note: NOTE,
             interests: [
                 { id: 1, ...said, description: 'Long ones.' },
-                { name: 'Maps', strength: 'boost', description: 'Old ones.' },
+                { name: 'Maps', description: 'Old ones.' },
             ],
             exclusions: [{ id: 1, name: 'Sport', description: 'All of it.' }],
         });
@@ -201,10 +190,8 @@ describe('starting a trial', () => {
             { id: 1, ...said, ...held, description: 'Long ones.' },
             {
                 name: 'Maps',
-                strength: 'boost',
                 description: 'Old ones.',
                 endsOn: null,
-                itemCap: null,
                 fedBy: 'feeds',
                 wants: 'trickle',
                 note: null,

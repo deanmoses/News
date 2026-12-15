@@ -82,7 +82,7 @@ async function seed(): Promise<void> {
     ]);
     await addFollows(
         'ada',
-        { sourceId: 1, stance: 'favourite', stanceNote: 'Trusted.' },
+        { sourceId: 1, stance: 'favourite' },
         { sourceId: 2, stance: 'favourite' },
         { sourceId: 3, active: false },
     );
@@ -91,20 +91,14 @@ async function seed(): Promise<void> {
             username: 'ada',
             name: 'Canals',
             description: 'Any canal.',
-            strength: 'boost',
             position: 1,
             endsOn: '2001-08-01' as Day,
-            itemCap: 2,
         },
-        { username: 'ada', name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0 },
+        { username: 'ada', name: 'Bridges', description: 'How they stand.', position: 0 },
     ]);
     await database
         .insert(schema.exclusion)
         .values({ username: 'ada', name: 'Sport', description: 'All of it.', position: 0 });
-    await database.insert(schema.styleRule).values({ username: 'ada', body: 'Calm.', position: 0 });
-    await database
-        .insert(schema.example)
-        .values({ username: 'ada', title: 'A fine piece', verdict: 'liked', position: 0 });
     await database.insert(schema.preferencesVersion).values([
         { username: 'ada', id: 1, note: 'first', snapshot: '{}' },
         { username: 'ada', id: 2, note: 'second', snapshot: '{}' },

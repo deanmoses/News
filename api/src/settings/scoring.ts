@@ -1,14 +1,12 @@
-import type { Example, Exclusion, Interest, Source, StyleRule } from '@news/shared';
+import type { Exclusion, Interest, Source } from '@news/shared';
 import type { ScoringPreferences } from '../pipeline/prompt.ts';
 
 /** The settings the scorer is told of. Their rows need no id, so that lists which are only proposed can be given. */
 export interface Scorable {
-    sources: readonly Pick<Source, 'name' | 'stance' | 'stanceNote'>[];
+    sources: readonly Pick<Source, 'name' | 'stance'>[];
     about: string | null;
     interests: readonly Omit<Interest, 'id'>[];
     exclusions: readonly Omit<Exclusion, 'id'>[];
-    styleRules: readonly Omit<StyleRule, 'id'>[];
-    examples: readonly Omit<Example, 'id' | 'itemId'>[];
 }
 
 /**
@@ -17,9 +15,9 @@ export interface Scorable {
  */
 export function scoringPreferences(settings: Scorable): ScoringPreferences {
     const stances = new Map<string, ScoringPreferences['sourceStances'][number]>();
-    for (const { name, stance, stanceNote } of settings.sources) {
+    for (const { name, stance } of settings.sources) {
         if (stance !== 'normal' && !stances.has(name)) {
-            stances.set(name, { source: name, stance, note: stanceNote ?? undefined });
+            stances.set(name, { source: name, stance });
         }
     }
     return {
@@ -29,9 +27,7 @@ export function scoringPreferences(settings: Scorable): ScoringPreferences {
         interests: settings.interests.map((row) => ({
             name: row.name,
             description: row.description,
-            strength: row.strength,
             endsOn: row.endsOn ?? undefined,
-            itemCap: row.itemCap ?? undefined,
             kinds: row.kinds ?? undefined,
         })),
         exclusions: settings.exclusions.map(({ name, description, kinds }) => ({
@@ -39,7 +35,5 @@ export function scoringPreferences(settings: Scorable): ScoringPreferences {
             description,
             kinds: kinds ?? undefined,
         })),
-        styleRules: settings.styleRules.map(({ body }) => body),
-        examples: settings.examples.map(({ title, verdict, note }) => ({ title, verdict, note: note ?? undefined })),
     };
 }

@@ -22,9 +22,8 @@ import { LOCAL_WORKER } from './local.ts';
 //        node scripts/trial.ts reject            remove it
 //   --local   this checkout's local Worker, in place of the deployed site.
 //
-// A proposal is a JSON object with any of `about`, the text about the reader, and `interests`, `exclusions`,
-// `styleRules` and `examples`, each the whole list
-// as it would be: a row with an `id` is that row, one without is new, one left out is removed. A row that stays keeps
+// A proposal is a JSON object with any of `about`, the text about the reader, and `interests` and
+// `exclusions`, each the whole list as it would be: a row with an `id` is that row, one without is new, one left out is removed. A row that stays keeps
 // what it has of a field it leaves out. It may hold the `note`, which a trial needs, in place of --note.
 
 const USAGE = `Usage: node scripts/trial.ts settings <file under private/>
@@ -147,12 +146,9 @@ if (first === 'settings' && second !== undefined && rest.length === 0) {
     if (path.relative(PRIVATE, file).startsWith('..')) {
         throw new Error('The settings are personal: write them to a file under private/, which git ignores');
     }
-    const { about, interests, exclusions, styleRules, examples } = valibot.parse(
-        SETTINGS,
-        await ask('GET', API.settings),
-    );
+    const { about, interests, exclusions } = valibot.parse(SETTINGS, await ask('GET', API.settings));
     mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify({ about, interests, exclusions, styleRules, examples }, null, 4)}\n`);
+    writeFileSync(file, `${JSON.stringify({ about, interests, exclusions }, null, 4)}\n`);
     console.log(`Wrote the preferences to ${file}`);
 } else if (first === 'show' && second === undefined) {
     console.log(described(await current()));

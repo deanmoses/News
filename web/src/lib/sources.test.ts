@@ -12,7 +12,6 @@ function source(changes: Partial<Source>): Source {
         active: true,
         inactiveReason: null,
         stance: 'normal',
-        stanceNote: null,
         applePodcastsId: null,
         ...changes,
     };

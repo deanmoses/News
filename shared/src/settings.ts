@@ -3,9 +3,7 @@ import { DAY, MOMENT } from './dates.ts';
 import {
     CHANGE_SUBJECT,
     CHANGE_VIA,
-    EXAMPLE_VERDICT,
     INTEREST_FED_BY,
-    INTEREST_STRENGTH,
     INTEREST_WANTS,
     SOURCE_CADENCE,
     SOURCE_KIND,
@@ -48,18 +46,12 @@ export const SOURCE = valibot.pipe(
         inactiveReason: valibot.nullable(FILLED),
         /** Set on every feed the reader has of a name at once, since the scorer is told it once per name. */
         stance: SOURCE_STANCE,
-        /** Why the stance, in the reader's words, which the scorer reads; null for a `normal` source. */
-        stanceNote: valibot.nullable(FILLED),
         /** A podcast's id in Apple Podcasts, the number after `id` in its address there; null for anything else. */
         applePodcastsId: valibot.nullable(COUNT),
     }),
     valibot.check(
         ({ active, inactiveReason }) => inactiveReason === null || !active,
         'Only a source that is not followed has a reason for it',
-    ),
-    valibot.check(
-        ({ stance, stanceNote }) => stanceNote === null || stance !== 'normal',
-        'Only a source whose stance is not normal has a note on it',
     ),
     valibot.check(
         ({ kind, applePodcastsId }) => applePodcastsId === null || kind === 'listen',
@@ -89,11 +81,8 @@ export const INTEREST = valibot.object({
     name: FILLED,
     /** The interest in the reader's own words, which the scorer reads as written. */
     description: FILLED,
-    strength: INTEREST_STRENGTH,
     /** The last day the interest counts; null for one with no end. */
     endsOn: valibot.nullable(DAY),
-    /** At most this many of its items are to make the cut at once; null for no limit. */
-    itemCap: valibot.nullable(COUNT),
     fedBy: INTEREST_FED_BY,
     wants: INTEREST_WANTS,
     /** Anything else worth keeping about the interest, which the scorer is not told. */
@@ -111,22 +100,6 @@ export const EXCLUSION = valibot.object({
 });
 export type Exclusion = valibot.InferOutput<typeof EXCLUSION>;
 
-/** A rule about voice, tone or balance. */
-export const STYLE_RULE = valibot.object({ id: ID, body: FILLED });
-export type StyleRule = valibot.InferOutput<typeof STYLE_RULE>;
-
-/** A piece the reader liked or disliked, to show the scorer what is meant. */
-export const EXAMPLE = valibot.object({
-    id: ID,
-    title: FILLED,
-    verdict: EXAMPLE_VERDICT,
-    /** What about the piece earned the verdict. */
-    note: valibot.nullable(FILLED),
-    /** The collected item the example is, when it is one. */
-    itemId: valibot.nullable(valibot.string()),
-});
-export type Example = valibot.InferOutput<typeof EXAMPLE>;
-
 /**
  * Everything a reader has set: every source, the ones they do not follow included, in the order they were added, the
  * text about them, and each list of preferences in the order the scorer is given it.
@@ -137,8 +110,6 @@ export const SETTINGS = valibot.object({
     about: valibot.optional(ABOUT, null),
     interests: valibot.array(INTEREST),
     exclusions: valibot.array(EXCLUSION),
-    styleRules: valibot.array(STYLE_RULE),
-    examples: valibot.array(EXAMPLE),
 });
 export type Settings = valibot.InferOutput<typeof SETTINGS>;
 
@@ -172,7 +143,6 @@ export const SOURCE_INACTIVE_BODY = valibot.strictObject({ reason: FILLED });
 /** Sets a stance that is not `normal`; deleting the stance is how a source goes back to normal. */
 export const SOURCE_STANCE_BODY = valibot.strictObject({
     stance: valibot.picklist(['favourite', 'exempt']),
-    stanceNote: valibot.optional(FILLED),
     why: WHY,
 });
 /** What an operation that only undoes takes: turning a source back on, or clearing a stance or an Apple Podcasts id. */
@@ -187,9 +157,7 @@ export const ABOUT_BODY = valibot.strictObject({ about: FILLED, why: WHY });
 export const ADD_INTEREST_BODY = valibot.strictObject({
     name: FILLED,
     description: FILLED,
-    strength: INTEREST_STRENGTH,
     endsOn: valibot.optional(DAY),
-    itemCap: valibot.optional(COUNT),
     fedBy: valibot.optional(INTEREST_FED_BY, 'feeds'),
     wants: valibot.optional(INTEREST_WANTS, 'trickle'),
     note: valibot.optional(FILLED),
@@ -199,9 +167,7 @@ export const ADD_INTEREST_BODY = valibot.strictObject({
 export const EDIT_INTEREST_BODY = valibot.strictObject({
     name: valibot.exactOptional(FILLED),
     description: valibot.exactOptional(FILLED),
-    strength: valibot.exactOptional(INTEREST_STRENGTH),
     endsOn: valibot.exactOptional(valibot.nullable(DAY)),
-    itemCap: valibot.exactOptional(valibot.nullable(COUNT)),
     fedBy: valibot.exactOptional(INTEREST_FED_BY),
     wants: valibot.exactOptional(INTEREST_WANTS),
     note: valibot.exactOptional(valibot.nullable(FILLED)),
@@ -219,23 +185,6 @@ export const EDIT_EXCLUSION_BODY = valibot.strictObject({
     name: valibot.exactOptional(FILLED),
     description: valibot.exactOptional(FILLED),
     kinds: valibot.exactOptional(KINDS),
-    why: WHY,
-});
-
-export const STYLE_RULE_BODY = valibot.strictObject({ body: FILLED, why: WHY });
-
-/** Adds an example. One that is a collected item names it as `itemId`, and may leave its title to be the item's. */
-export const ADD_EXAMPLE_BODY = valibot.strictObject({
-    title: valibot.optional(FILLED),
-    verdict: EXAMPLE_VERDICT,
-    note: valibot.optional(FILLED),
-    itemId: valibot.optional(valibot.string()),
-    why: WHY,
-});
-export const EDIT_EXAMPLE_BODY = valibot.strictObject({
-    title: valibot.exactOptional(FILLED),
-    verdict: valibot.exactOptional(EXAMPLE_VERDICT),
-    note: valibot.exactOptional(valibot.nullable(FILLED)),
     why: WHY,
 });
 

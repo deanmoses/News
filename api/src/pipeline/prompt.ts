@@ -1,4 +1,4 @@
-import type { ExampleVerdict, InterestStrength, SourceKind, SourceStance } from '@news/shared';
+import type { SourceKind, SourceStance } from '@news/shared';
 
 // The scoring prompt. The text here knows nothing of any reader, and names no subject of its own: who the reader is and
 // what they like and dislike are slotted in from their settings. Change the wording only with evidence.
@@ -8,14 +8,12 @@ export interface ScoringPreferences {
     /** Who the reader is as a reader, in plain English; not there when they have said nothing. */
     about?: string | undefined;
     /** Sources that are not `normal`. */
-    sourceStances: readonly { source: string; stance: SourceStance; note?: string | undefined }[];
+    sourceStances: readonly { source: string; stance: SourceStance }[];
     interests: readonly {
         name: string;
         description: string;
-        strength: InterestStrength;
         /** The last day the interest counts, as `2001-06-15`. */
         endsOn?: string | undefined;
-        itemCap?: number | undefined;
         /** The kinds of item it is for; every kind when not given. */
         kinds?: readonly SourceKind[] | undefined;
     }[];
@@ -25,8 +23,6 @@ export interface ScoringPreferences {
         /** As an interest's. */
         kinds?: readonly SourceKind[] | undefined;
     }[];
-    styleRules: readonly string[];
-    examples: readonly { title: string; verdict: ExampleVerdict; note?: string | undefined }[];
 }
 
 /** The kinds of piece there are, with what each means. Recorded with every score, which does not turn on it. */
@@ -81,7 +77,7 @@ export function preferencesFor(preferences: ScoringPreferences, kind: SourceKind
 
 /**
  * The system prompt for scoring one item. It is told the text about the reader, their interests as likes, their
- * exclusions as dislikes and the names of their favourite sources, and none of their other preferences.
+ * exclusions as dislikes and the names of their favourite sources.
  *
  * @param today - The day of the scoring, as `2001-06-15`.
  */
