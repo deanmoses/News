@@ -230,6 +230,16 @@ describe('finding a podcast in Apple Podcasts', () => {
             'Empty show': null,
             magazine: null,
         });
+        await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
+            {
+                username: null,
+                via: 'pipeline',
+                operation: 'source.set_apple_podcasts_id',
+                subject: 'source',
+                before: expect.stringContaining('"applePodcastsId":null'),
+                after: expect.stringContaining('"applePodcastsId":2000000002'),
+            },
+        ]);
         await expect(appleLinks()).resolves.toStrictEqual({
             bbbbbbbbb1: null,
             bbbbbbbbb2: `${NEW_SHOW}?i=2`,

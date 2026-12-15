@@ -26,7 +26,8 @@ these stages:
    found, that lists the most of the podcast's latest ten episodes, and at least two: Apple lists only a few
    episodes of a show whose archive is paid for. The feed's address is not compared, since Apple lists some shows
    under another address and some addresses under several shows. An id that is set is never replaced, so one set by
-   hand stands. A podcast that is not found is named on the status
+   hand stands. An id the pipeline finds is recorded in `settings_change` as its own change, which tells it from one
+   set by hand. A podcast that is not found is named on the status
    page and looked for again each run, at a cost of four requests; one that is not in Apple Podcasts at all can
    never be shown, so make it inactive with that as the reason.
 6. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
