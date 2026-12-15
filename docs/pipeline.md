@@ -8,7 +8,8 @@ these stages:
 1. **Fetch** every active source, sending back the `ETag` and `Last-Modified` of the copy last collected so
    that a feed that has not changed is not sent again. Keep items from the last 60 days, at most 12 per
    source per run.
-2. **Store** new items only. Items already seen keep their score and state.
+2. **Store** new items only. Items already seen keep their score and state. An item is stored under the feed that
+   brought it in first; any other feed found to carry it is recorded in `item_also_in`, which nothing reads yet.
 3. **Score** new items in batches of 30: a score, a category (keep, or a reason for leaving out), a topic and
    a one-line reason: what a kept item offers, or why one was left out. "Duplicate" marks the weaker of two
    items in a batch that cover one story and names the other, which the left-out list links to; "Lower ranked"
@@ -149,7 +150,7 @@ repository's history.
   whose root is not `rss`, `rdf:RDF` or `feed` is a failed feed, and so is one with items of which none has a
   title, a link and a date. A feed whose items are all older than 60 days is only quiet.
 - Most sites give a feed an `ETag` or `Last-Modified`, kept on the source once its items are stored. After a
-  change to the parsing that feeds already read should get, raise `PARSER_VERSION` in `feed.ts`: the next run
+  change to the parsing, or to what is stored of a feed, that feeds already read should get, raise `PARSER_VERSION` in `feed.ts`: the next run
   asks for every feed whole.
 - A feed that fails is logged with the day it last answered, so a feed that has gone shows as one failing
   since a date further back each day.

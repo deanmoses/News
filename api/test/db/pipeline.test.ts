@@ -127,6 +127,36 @@ describe(storeItems, () => {
             { id: await itemId('https://paper.example/11'), title: 'Changed', imageLookedUp: false },
         ]);
     });
+
+    it('records each other feed that carries an item, once, and never the one it is stored under', async () => {
+        const database = orm(env.DB);
+        const piece = (path: string) => ({
+            title: path,
+            link: `https://paper.example/${path}`,
+            summary: '',
+            publishedOn: '2001-06-15',
+            imageUrl: null,
+        });
+
+        await storeItems(database, 1, [piece('shared'), piece('first-only')]);
+        await storeItems(database, 2, [piece('shared'), piece('second-only')]);
+        await storeItems(database, 3, [piece('shared')]);
+        // Each feed read again, as on the next day.
+        await storeItems(database, 1, [piece('shared'), piece('first-only')]);
+        await storeItems(database, 2, [piece('shared'), piece('second-only')]);
+
+        const shared = await itemId('https://paper.example/shared');
+        const { itemId: id, sourceId } = schema.itemAlsoIn;
+        await expect(
+            database.select({ id, sourceId }).from(schema.itemAlsoIn).orderBy(sourceId).all(),
+        ).resolves.toStrictEqual([
+            { id: shared, sourceId: 2 },
+            { id: shared, sourceId: 3 },
+        ]);
+        await expect(
+            database.select({ sourceId: schema.item.sourceId }).from(schema.item).where(eq(schema.item.id, shared)),
+        ).resolves.toStrictEqual([{ sourceId: 1 }]);
+    });
 });
 
 describe(runPipeline, () => {

@@ -248,6 +248,27 @@ export const item = sqliteTable(
 );
 
 /**
+ * The other feeds that carry an item, as two sections of one magazine carry one article. An item is stored once, under
+ * the feed that brought it in first, its `source_id`; a row here is a feed seen to carry it since. Nothing reads them
+ * yet: they are for when readers follow different feeds (deanmoses/News#74), and an item that has dropped out of a feed
+ * leaves no other sign that the feed had it.
+ */
+export const itemAlsoIn = sqliteTable(
+    'item_also_in',
+    {
+        itemId: text('item_id')
+            .notNull()
+            .references(() => item.id, { onDelete: 'cascade' }),
+        /** Never the item's own `source_id`, which api/src/pipeline/store.ts, the one writer, sees to. */
+        sourceId: integer('source_id')
+            .notNull()
+            .references(() => source.id),
+        ...timestamps,
+    },
+    (table) => [primaryKey({ columns: [table.itemId, table.sourceId] }), ...timestampChecks('item_also_in')],
+);
+
+/**
  * Each state the preferences have been in that scored something. `snapshot` is what the scorer was told at that
  * version, as JSON, so a score can be traced to the preferences that produced it. No change to a setting writes a row:
  * scoring does, when what it is about to tell the scorer differs from the latest snapshot

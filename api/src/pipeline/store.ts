@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { type FeedItem, PARSER_VERSION } from './feed';
 import type { Validators } from './fetch';
@@ -16,7 +16,8 @@ export async function itemId(link: string): Promise<string> {
 
 /**
  * Stores the items of one source that the database does not have, and answers how many those were. An item already
- * there, under this source or another that carries the same link, is left exactly as it is.
+ * there, under this source or another that carries the same link, is left exactly as it is; that this source carries
+ * another's item too is recorded beside it.
  */
 export async function storeItems(database: Orm, sourceId: number, items: readonly FeedItem[]): Promise<number> {
     const rows = await Promise.all(items.map(async (item) => ({ ...item, id: await itemId(item.link), sourceId })));
@@ -28,8 +29,31 @@ export async function storeItems(database: Orm, sourceId: number, items: readonl
             .onConflictDoNothing()
             .returning({ id: schema.item.id });
         stored += inserted.length;
+        if (inserted.length < chunk.length) {
+            await recordAlsoIn(
+                database,
+                sourceId,
+                chunk.map(({ id }) => id),
+            );
+        }
     }
     return stored;
+}
+
+/** Records that a source carries those of the items `ids` that are stored under another. */
+async function recordAlsoIn(database: Orm, sourceId: number, ids: readonly string[]): Promise<void> {
+    const { item, itemAlsoIn } = schema;
+    const elsewhere = await database
+        .select({ itemId: item.id })
+        .from(item)
+        .where(and(inArray(item.id, [...ids]), ne(item.sourceId, sourceId)))
+        .all();
+    if (elsewhere.length > 0) {
+        await database
+            .insert(itemAlsoIn)
+            .values(elsewhere.map(({ itemId: id }) => ({ itemId: id, sourceId })))
+            .onConflictDoNothing();
+    }
 }
 
 /** What a run got from one feed: its items and the validators of the copy they came from, or nothing new to read. */

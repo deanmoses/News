@@ -181,6 +181,8 @@ describe('the rows about an item', () => {
         const db = await withItem();
         await db.insert(schema.score).values(SCORE);
         await db.insert(schema.itemState).values({ itemId: ITEM.id, state: 'read' });
+        await db.insert(schema.source).values({ ...SOURCE, feedUrl: 'https://example.com/science/feed' });
+        await db.insert(schema.itemAlsoIn).values({ itemId: ITEM.id, sourceId: 2 });
         await db.insert(schema.story).values({ label: 'A new bridge' });
         await db.insert(schema.storyItem).values({ itemId: ITEM.id, storyId: 1 });
         await db.insert(schema.example).values({ title: ITEM.title, itemId: ITEM.id, verdict: 'liked', position: 0 });
@@ -190,6 +192,7 @@ describe('the rows about an item', () => {
         await expect(db.select().from(schema.score)).resolves.toStrictEqual([]);
         await expect(db.select().from(schema.itemState)).resolves.toStrictEqual([]);
         await expect(db.select().from(schema.storyItem)).resolves.toStrictEqual([]);
+        await expect(db.select().from(schema.itemAlsoIn)).resolves.toStrictEqual([]);
         await expect(db.select().from(schema.example)).resolves.toMatchObject([{ title: ITEM.title, itemId: null }]);
     });
 });
