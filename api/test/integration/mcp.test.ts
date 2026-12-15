@@ -219,9 +219,9 @@ describe('the endpoint', () => {
     it('shows an app that only reads no tool that changes anything, and lets it use none', async () => {
         await addSource('A journal', 'https://journal.example.com/feed');
         const full = await connect('ada');
+        const every = await listTools(full.access_token);
         const readOnly = await connect('ada', 'read');
 
-        const every = await listTools(full.access_token);
         const shown = await listTools(readOnly.access_token);
         await send(readOnly.access_token, 'tools/call', {
             name: 'set_source_following',
@@ -349,6 +349,19 @@ describe('a connection', () => {
             Math.round((Date.parse(end) - Date.parse(start)) / (60 * 60 * 1000));
         expect(hoursFrom(before?.since, before?.lastUsed)).toBe(0);
         expect(hoursFrom(after?.since, after?.lastUsed)).toBe(2);
+    });
+
+    it('replaces the one the same app had for the reader, and no one else', async () => {
+        const first = await connect('ada');
+        const grace = await connect('grace');
+
+        const second = await connect('ada', 'read');
+
+        await expect(connectionsOf('ada')).resolves.toMatchObject([{ access: 'read' }]);
+        expect((await send(first.access_token, 'tools/list')).status).toBe(401);
+        expect((await refresh(first)).status).toBe(400);
+        expect((await send(second.access_token, 'tools/list')).status).toBe(200);
+        expect((await send(grace.access_token, 'tools/list')).status).toBe(200);
     });
 
     it('ends when its reader disconnects it, and no other does', async () => {

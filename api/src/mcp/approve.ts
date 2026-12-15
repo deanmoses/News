@@ -74,6 +74,10 @@ export async function decideApproval(request: Request, env: Env): Promise<Respon
             props,
             // The same again, where the list of connections can read it: props are sealed with the app's own token.
             metadata: props,
+            // Connecting an app again ends its connection before, which removing it in Claude was seen to leave behind.
+            // The library would keep both, since every copy of an app has the one id: so a reader who connects two
+            // accounts of the same app keeps only the latest.
+            revokeExistingGrants: true,
         });
         console.info({ event: 'mcp_connected', reader: session.name, app, access });
         approved.headers.set('location', redirectTo);

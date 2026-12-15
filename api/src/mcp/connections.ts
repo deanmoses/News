@@ -13,7 +13,7 @@ function siteOf(redirectUri: string | undefined): string | null {
     return host === '' || LOOPBACK.has(host) ? null : host;
 }
 
-/** The reader's connections, the latest first. An app connected from two places is two, each ended on its own. */
+/** The reader's connections, the latest first. An app has one, which connecting it again replaces (approve.ts). */
 export async function readConnections(request: Request, env: Env, reader: string): Promise<Connection[]> {
     const helpers = oauthHelpers(request, env);
     const connections: Connection[] = [];
