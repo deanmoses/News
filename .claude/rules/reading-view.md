@@ -22,6 +22,8 @@ The reader likes how it behaves; change it only when he asks.
   dislikes in their order), "I've read" and "I won't read".
 - **The pipeline's errors show on `/status`,** never in the reading view. The M at the top left links there and has a warning beside
   it when all is not well.
+- **`/sources` shows what the reader follows and changes nothing;** changes go through MCP. He sees "Always shown" and "Favorites"
+  for the stances `exempt` and `favourite`.
 
 ## Server
 
@@ -49,5 +51,6 @@ The reader likes how it behaves; change it only when he asks.
   may run ahead of it, while the reader types. Leaving the articles, and opening the search, are each a step Back undoes; going
   between the other tabs, and typing, replace the current step.
 - **What is under an item that leaves slides into place** (`closeUp.ts`), in lists but not in cards or the two-column list.
+- **A page behind the M** is framed by `MaintenancePage.svelte`, whose header links them all. Add a new one to its list.
 - **`web/src/routes/render.test.ts` draws every page** from made-up answers of the Worker: give it a new page, and whatever an
   answer newly holds.

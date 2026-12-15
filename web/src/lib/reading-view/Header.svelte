@@ -9,6 +9,7 @@
     import { longDay } from '#lib/dates.ts';
     import Icon from '#lib/Icon.svelte';
     import Logo from '#lib/Logo.svelte';
+    import { KINDS } from '#lib/kinds.ts';
 
     interface Props {
         /** The tab showing. */
@@ -23,11 +24,6 @@
         onsearch: () => void;
     }
 
-    const TABS = [
-        { tab: 'read', label: 'Articles' },
-        { tab: 'watch', label: 'Videos' },
-        { tab: 'listen', label: 'Podcasts' },
-    ] as const;
     let { tab, run, searching, ontab, onsearch }: Props = $props();
     let isUnwell = $derived(run !== null && run.health !== 'good');
 </script>
@@ -44,20 +40,20 @@
     </Logo>
     <div class="right">
         <div class="tabs" role="tablist">
-            {#each TABS as choice (choice.tab)}
+            {#each KINDS as choice (choice.kind)}
                 <button
-                    id="tab-{choice.tab}"
-                    aria-controls="panel-{choice.tab}"
+                    id="tab-{choice.kind}"
+                    aria-controls="panel-{choice.kind}"
                     aria-label={choice.label}
-                    aria-selected={!searching && tab === choice.tab}
+                    aria-selected={!searching && tab === choice.kind}
                     onclick={() => {
-                        ontab(choice.tab);
+                        ontab(choice.kind);
                     }}
                     role="tab"
                     title={choice.label}
                     type="button"
                 >
-                    <Icon name={choice.tab} />
+                    <Icon name={choice.kind} />
                 </button>
             {/each}
         </div>

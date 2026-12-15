@@ -1,7 +1,8 @@
 <!--
   @component
 
-  The M at the top left of a page, which is a link: from the reading view to the status page, and from there back.
+  The M at the top left of a page, which is a link: from the reading view to the status page, and from
+  every other page back to the news.
 -->
 <script lang="ts">
     import type { Snippet } from 'svelte';

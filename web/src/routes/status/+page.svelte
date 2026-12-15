@@ -9,7 +9,7 @@
     import { errorText } from '#lib/http.ts';
     import Connections from '#lib/Connections.svelte';
     import Icon from '#lib/Icon.svelte';
-    import Logo from '#lib/Logo.svelte';
+    import MaintenancePage from '#lib/MaintenancePage.svelte';
     import { count, markOf, went } from '#lib/runs.ts';
     import { dayAndTime, displayDate } from '#lib/dates.ts';
     import { startRun } from '#lib/reading-view/api.ts';
@@ -48,11 +48,10 @@
 
 <svelte:head><title>Status</title></svelte:head>
 
-<main>
-    <header>
-        <Logo href="/" label="Back to the news" title="Back to the news" />
+<MaintenancePage current="/status">
+    <div class="start">
         <button disabled={isStarting || isRunning} onclick={() => void runNow()} type="button">Run now</button>
-    </header>
+    </div>
 
     {#if refusal !== null}
         <p class="bad">{refusal}</p>
@@ -120,21 +119,13 @@
     </ol>
 
     <Connections />
-</main>
+</MaintenancePage>
 
 <style>
-    main {
-        max-width: 720px;
-        margin: 0 auto;
-        padding: 32px 24px 80px;
-    }
-
-    header {
+    .start {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 28px;
-        padding: 3px 2px;
+        justify-content: flex-end;
+        margin-bottom: 14px;
     }
 
     button {

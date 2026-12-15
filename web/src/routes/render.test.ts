@@ -6,6 +6,7 @@ import {
     type FOUND,
     type READING_VIEW,
     type RUNS,
+    type SETTINGS,
     type SourceKind,
     type TRIAL,
 } from '@news/shared';
@@ -16,6 +17,8 @@ import ReadingViewPage from './+page.svelte';
 import { load as loadReadingViewPage } from './+page.ts';
 import InvitePage from './invite/[token]/+page.svelte';
 import LoginPage from './login/+page.svelte';
+import SourcesPage from './sources/+page.svelte';
+import { load as loadSourcesPage } from './sources/+page.ts';
 import StatusPage from './status/+page.svelte';
 import { load as loadStatusPage } from './status/+page.ts';
 
@@ -180,6 +183,59 @@ describe('the status page', () => {
 
         await expect.poll(missing('Run now', 'There has been no run yet.')).toStrictEqual([]);
         expect(said()).not.toContain('Connected apps');
+    });
+});
+
+describe('the sources page', () => {
+    type Settings = InferInput<typeof SETTINGS>;
+
+    const SOURCE = {
+        id: 1,
+        name: 'Canal Weekly',
+        feedUrl: 'https://canal.example/feed',
+        kind: 'read',
+        cadence: 'weekly',
+        active: true,
+        inactiveReason: null,
+        stance: 'normal',
+        stanceNote: null,
+        applePodcastsId: null,
+    } satisfies Settings['sources'][number];
+    const NONE: Settings = { sources: [], about: null, interests: [], exclusions: [], styleRules: [], examples: [] };
+
+    it('shows what the reader follows in its groups, each linked to the search for it', async () => {
+        const sources: Settings['sources'] = [
+            { ...SOURCE, id: 1, stance: 'exempt' },
+            { ...SOURCE, id: 2, name: 'Bridge Review', stance: 'favourite' },
+            { ...SOURCE, id: 3, name: 'Paper', feedUrl: 'https://paper.example/tea/rss.xml' },
+            { ...SOURCE, id: 4, name: 'Paper', feedUrl: 'https://paper.example/boats/rss.xml' },
+            { ...SOURCE, id: 5, name: 'Lock Talk', kind: 'listen' },
+            { ...SOURCE, id: 6, name: 'Dull Daily', active: false, inactiveReason: 'Too fast' },
+        ];
+        answering({ [API.settings]: { ...NONE, sources } });
+
+        await draw(SourcesPage, loadSourcesPage);
+
+        await expect
+            .poll(
+                missing(
+                    'Articles Always shown Canal Weekly',
+                    'Favorites Bridge Review',
+                    'Others Paper Boats • Tea',
+                    'Podcasts Lock Talk',
+                ),
+            )
+            .toStrictEqual([]);
+        expect(said()).not.toContain('Dull Daily');
+        expect(document.querySelector('a[href="/?q=Bridge+Review"]')).not.toBeNull();
+    });
+
+    it('says so when the reader follows nothing', async () => {
+        answering({ [API.settings]: NONE });
+
+        await draw(SourcesPage, loadSourcesPage);
+
+        await expect.poll(missing('You follow no sources yet.')).toStrictEqual([]);
     });
 });
 
