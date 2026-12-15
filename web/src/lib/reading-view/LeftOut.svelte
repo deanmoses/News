@@ -72,8 +72,10 @@
         margin-top: 2px;
     }
 
-    .why a:hover {
-        text-decoration: underline;
-        text-decoration-color: var(--acc);
+    @media (hover: hover) {
+        .why a:hover {
+            text-decoration: underline;
+            text-decoration-color: var(--acc);
+        }
     }
 </style>

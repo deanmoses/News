@@ -53,9 +53,11 @@
         break-inside: avoid;
     }
 
-    a:hover {
-        text-decoration: underline;
-        text-decoration-color: var(--acc);
+    @media (hover: hover) {
+        a:hover {
+            text-decoration: underline;
+            text-decoration-color: var(--acc);
+        }
     }
 
     /* A source and its date stay together, moving to the next line as one. */

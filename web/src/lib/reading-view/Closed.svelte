@@ -70,8 +70,10 @@
         cursor: pointer;
     }
 
-    .more:hover:enabled {
-        color: var(--fg);
-        text-decoration: underline;
+    @media (hover: hover) {
+        .more:hover:enabled {
+            color: var(--fg);
+            text-decoration: underline;
+        }
     }
 </style>

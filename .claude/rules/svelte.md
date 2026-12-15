@@ -21,3 +21,4 @@ paths:
 - A component opens with an `@component` comment on what it is for, and each prop that needs explaining has a `/** */`. Both show in
   the editor where it is used.
 - Import a component from its own file: no index file that re-exports.
+- A hover's style goes in a `@media (hover: hover)` query, which lint checks: an iPad leaves a hover on after the tap.

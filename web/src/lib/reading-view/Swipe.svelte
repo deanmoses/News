@@ -182,9 +182,11 @@
         font-size: 18px;
     }
 
-    button:hover {
-        background: var(--tint);
-        color: #ffffff;
+    @media (hover: hover) {
+        button:hover {
+            background: var(--tint);
+            color: #ffffff;
+        }
     }
 
     .read {
