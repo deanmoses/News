@@ -34,9 +34,21 @@ function refuseSharedNames(kind: string, rows: readonly { name: string }[]): voi
     }
 }
 
+/** `rows` with what the live row of the same id has of each field they leave out. */
+function filled<Row extends { id?: number | undefined }, Live extends { id: number }>(
+    rows: readonly Row[],
+    live: readonly Live[],
+): (Row | (Live & Row))[] {
+    return rows.map((row) => {
+        const kept = live.find(({ id }) => id === row.id);
+        return kept === undefined ? row : { ...kept, ...row };
+    });
+}
+
 /**
- * `body` as a trial keeps it, or the refusal that says what is wrong with it. An example that is new takes the title of
- * the item it is when it gives none; one that is a row keeps the row's item, and its title when it gives none.
+ * `body` as a trial keeps it, or the refusal that says what is wrong with it. A row that stays keeps what it has of any
+ * field it leaves out. An example that is new takes the title of the item it is when it gives none; one that is a row
+ * cannot become another item.
  */
 export async function proposalOf(database: Orm, live: Settings, body: Omit<TrialBody, 'note'>): Promise<TrialProposal> {
     const { about, interests, exclusions, styleRules, examples } = body;
@@ -64,19 +76,20 @@ export async function proposalOf(database: Orm, live: Settings, body: Omit<Trial
                 });
                 return { ...example, title, itemId };
             }
-            if (example.itemId !== null && example.itemId !== row.itemId) {
+            const itemId = example.itemId ?? row.itemId;
+            if (itemId !== row.itemId) {
                 throw new Refused(400, 'An example cannot become another item');
             }
-            return { ...example, title: example.title ?? row.title, itemId: row.itemId };
+            return { ...row, ...example, itemId };
         }),
     );
-    return {
+    return valibot.parse(TRIAL_PROPOSAL, {
         ...(about === undefined ? {} : { about }),
-        ...(interests === undefined ? {} : { interests }),
-        ...(exclusions === undefined ? {} : { exclusions }),
+        ...(interests === undefined ? {} : { interests: filled(interests, live.interests) }),
+        ...(exclusions === undefined ? {} : { exclusions: filled(exclusions, live.exclusions) }),
         ...(styleRules === undefined ? {} : { styleRules }),
         ...(examples === undefined ? {} : { examples: titled }),
-    };
+    });
 }
 
 /** What the scorer would be told of were `proposal` made: what it proposes, and what is live where it says nothing. */

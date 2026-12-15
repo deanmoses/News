@@ -1,4 +1,4 @@
-import { type Compared, FILLED, type Settings, TRIAL_BODY } from '@news/shared';
+import { type Compared, type Settings, TRIAL_BODY } from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { Refused } from '../../settings/changes';
@@ -8,8 +8,6 @@ import { tool } from '../tool';
 
 /** How many items it names of those that would come in, go or move. */
 const NAMED_MAX = 40;
-
-const { about, interests, exclusions, styleRules, examples } = TRIAL_BODY.entries;
 
 /** Where the person sees the reading view under a trial, and accepts or rejects it. */
 function previewOf(env: Env, id: number): string {
@@ -77,39 +75,10 @@ export const tryPreferences = tool({
     name: 'try_preferences',
     title: 'Try a change to your preferences',
     description:
-        'Tries a change to what the news is told about the person, without making it: everything they could still be shown is scored under the change, and they see the result and accept or reject it at the address this answers. It costs money. Call it first without agreedCents: nothing starts, and it answers what it would cost. Tell the person that, and only once they agree call it again with the same change and agreedCents. Call get_preferences first. A list given is the whole list as it would be, in its order: keep the id of each row that stays, leave the id out of a new one, and leave a row out to remove it. A list not given stays as it is. An interest or exclusion that is only for articles (read), videos (watch) or podcasts (listen) names those in kinds; null is every kind. It replaces an earlier trial that has finished. Scoring takes up to a quarter of an hour; get_trial says when it is ready.',
+        'Tries a change to what the news is told about the person, without making it: everything they could still be shown is scored under the change, and they see the result and accept or reject it at the address this answers. It costs money. Call it first without agreedCents: nothing starts, and it answers what it would cost. Tell the person that, and only once they agree call it again with the same change and agreedCents. Call get_preferences first. A list given is the whole list as it would be, in its order: keep the id of each row that stays, leave the id out of a new one, and leave a row out to remove it. A row that stays keeps what it has of any field left out. A list not given stays as it is. It replaces an earlier trial that has finished. Scoring takes up to a quarter of an hour; get_trial says when it is ready.',
     access: 'full',
     input: valibot.strictObject({
-        about: valibot.optional(
-            valibot.pipe(
-                about.wrapped,
-                valibot.description('Who the person is as a reader, in plain English; null to take the text away.'),
-            ),
-        ),
-        interests: valibot.optional(
-            valibot.pipe(interests.wrapped, valibot.description('What they like, most liked first.')),
-        ),
-        exclusions: valibot.optional(
-            valibot.pipe(
-                exclusions.wrapped,
-                valibot.description(
-                    'What they want left out, the most disliked last. Describe each as a kind of coverage, not a list of words.',
-                ),
-            ),
-        ),
-        styleRules: valibot.optional(
-            valibot.pipe(
-                styleRules.wrapped,
-                valibot.description('Rules of style. Not used when there is a text about the person.'),
-            ),
-        ),
-        examples: valibot.optional(
-            valibot.pipe(
-                examples.wrapped,
-                valibot.description('Pieces they liked or did not. Not used when there is a text about the person.'),
-            ),
-        ),
-        note: valibot.pipe(FILLED, valibot.description('What is being tried, in a few words, shown over the preview.')),
+        ...TRIAL_BODY.entries,
         agreedCents: valibot.optional(
             valibot.pipe(
                 valibot.number(),

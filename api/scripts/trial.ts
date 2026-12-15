@@ -24,7 +24,8 @@ import { LOCAL_WORKER } from './local.ts';
 //
 // A proposal is a JSON object with any of `about`, the text about the reader, and `interests`, `exclusions`,
 // `styleRules` and `examples`, each the whole list
-// as it would be: a row with an `id` is that row, one without is new, one left out is removed. It may hold the `note`, which a trial needs, in place of --note.
+// as it would be: a row with an `id` is that row, one without is new, one left out is removed. A row that stays keeps
+// what it has of a field it leaves out. It may hold the `note`, which a trial needs, in place of --note.
 
 const USAGE = `Usage: node scripts/trial.ts settings <file under private/>
        node scripts/trial.ts <file> --note=<why>

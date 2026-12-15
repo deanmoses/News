@@ -1,4 +1,4 @@
-import { type Moment, momentOf, READING_VIEW, type ReadingView, TRIAL, type Trial } from '@news/shared';
+import { type Day, type Moment, momentOf, READING_VIEW, type ReadingView, TRIAL, type Trial } from '@news/shared';
 import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
@@ -160,6 +160,80 @@ describe('starting a trial', () => {
             proposal: { examples: [{ title: `Title of ${STAYS}`, verdict: 'liked', note: null, itemId: STAYS }] },
             comparison: null,
         });
+        const [scoring] = await scorings.get();
+        await scoring?.waitForStatus('complete');
+    });
+
+    it('keeps what a row that stays has of each field the proposal leaves out, and gives a new one the defaults', async () => {
+        await using scorings = await introspectWorkflow(env.TRIAL);
+        const database = orm(env.DB);
+        const said = { name: 'Rivers', strength: 'boost' } as const;
+        const held = {
+            endsOn: '2027-06-15' as Day,
+            itemCap: 2,
+            fedBy: 'both',
+            wants: 'briefing',
+            note: 'Since the trip.',
+            kinds: ['read'],
+        } as const;
+        await database.insert(schema.interest).values({
+            ...said,
+            ...held,
+            kinds: [...held.kinds],
+            username: 'ada',
+            id: 1,
+            description: 'Any of them.',
+            position: 0,
+        });
+        await database
+            .update(schema.exclusion)
+            .set({ kinds: ['watch'] })
+            .where(eq(schema.exclusion.id, 1));
+
+        const response = await send('POST', '/api/trial', {
+            note: NOTE,
+            interests: [
+                { id: 1, ...said, description: 'Long ones.' },
+                { name: 'Maps', strength: 'boost', description: 'Old ones.' },
+            ],
+            exclusions: [{ id: 1, name: 'Sport', description: 'All of it.' }],
+        });
+
+        const { proposal } = valibot.parse(TRIAL, await response.json());
+        expect(proposal.interests).toStrictEqual([
+            { id: 1, ...said, ...held, description: 'Long ones.' },
+            {
+                name: 'Maps',
+                strength: 'boost',
+                description: 'Old ones.',
+                endsOn: null,
+                itemCap: null,
+                fedBy: 'feeds',
+                wants: 'trickle',
+                note: null,
+                kinds: null,
+            },
+        ]);
+        expect(proposal.exclusions).toStrictEqual([
+            { id: 1, name: 'Sport', description: 'All of it.', kinds: ['watch'] },
+        ]);
+        const [scoring] = await scorings.get();
+        await scoring?.waitForStatus('complete');
+    });
+
+    it('clears a field of a row that stays when the proposal gives null for it', async () => {
+        await using scorings = await introspectWorkflow(env.TRIAL);
+        await orm(env.DB)
+            .update(schema.exclusion)
+            .set({ kinds: ['watch'] })
+            .where(eq(schema.exclusion.id, 1));
+
+        const response = await send('POST', '/api/trial', {
+            note: NOTE,
+            exclusions: [{ id: 1, name: 'Sport', description: 'Any of it.', kinds: null }],
+        });
+
+        expect(valibot.parse(TRIAL, await response.json()).proposal.exclusions).toMatchObject([{ kinds: null }]);
         const [scoring] = await scorings.get();
         await scoring?.waitForStatus('complete');
     });

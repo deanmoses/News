@@ -12,7 +12,7 @@ personal: never paste it into anything git or GitHub keeps.
    favorite or always shown (`set_source_stance` over MCP), than worded around.
 2. **Write the preferences as they are:** `npm run trial --workspace api -- settings private/proposal.json`.
 3. **Edit that file.** Each list is the whole list as it would be: a row with an `id` is that row, one without is new, one left out is
-   removed. Interests go most liked first, exclusions most disliked last.
+   removed. A row that stays keeps what it has of a field left out; null clears it. Interests go most liked first, exclusions most disliked last.
     - Keep the reader's own words: they carry more than a polished portrait does.
     - An interest or exclusion that is only for articles, videos or podcasts names those in `kinds`: `["read", "watch"]`.
     - Say what kind of coverage an exclusion means. A bare list of nouns gets pieces left out because a word comes up in them.
