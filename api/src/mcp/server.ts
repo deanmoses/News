@@ -1,16 +1,16 @@
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import type { Caller, Tool } from './tool';
-import { addNewSource, followSource, listSources, setSourceStance } from './tools/sources';
+import { getPreferences, getTrial, tryPreferences } from './tools/preferences';
+import { addSource, listSources, setSourceFollowing, setSourceStance } from './tools/sources';
 import { getStatus } from './tools/status';
-import { getPreferences, getTrial, tryPreferences } from './tools/trial';
 
 // The MCP server: the tools, and what an app is told about them all.
 
 const TOOLS: readonly Tool[] = [
     getStatus,
     listSources,
-    addNewSource,
-    followSource,
+    addSource,
+    setSourceFollowing,
     setSourceStance,
     getPreferences,
     tryPreferences,

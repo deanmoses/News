@@ -5,7 +5,7 @@ import { type Orm, schema } from '../db';
 import { parseFeed } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
 import { type Actor, type ReaderActor, Refused, changeRow } from './changes';
-import { feedsOf } from './feeds';
+import { feedsOf, standingOn } from './feeds';
 
 // The operations on a source. Each does one thing, refuses what would break a rule by throwing Refused, and stores the
 // change with the row that records it in one batch. Nothing deletes a source: its items point at it, and a source that
@@ -168,7 +168,7 @@ export async function addSource(
     if (known !== undefined) {
         const own = and(eq(follow.username, actor.reader), eq(follow.sourceId, known.id));
         if ((await database.select().from(follow).where(own).get()) !== undefined) {
-            throw new Refused(409, `You already have that feed, as ${known.name} (${standingOf(known)})`);
+            throw new Refused(409, `You already have that feed, as ${known.name} (${standingText(known)})`);
         }
         return inactiveReason === undefined
             ? turnOnSource(database, actor, known.id, body.why)
@@ -339,22 +339,21 @@ export async function setFollowing(
     const named = await feedsNamed(database, actor.reader, name);
     const [feed, another] = feedUrl === undefined ? named : named.filter((row) => row.feedUrl === feedUrl);
     if (feed === undefined || another !== undefined) {
-        const choices = named.map((row) => `${row.feedUrl} (${standingOf(row)})`).join('; ');
+        const choices = named.map((row) => `${row.feedUrl} (${standingText(row)})`).join('; ');
         throw feed === undefined
             ? new Refused(404, `That source has no such feed. It has: ${choices}`)
             : new Refused(409, `That source has several feeds. Say which one: ${choices}`);
     }
-    if (following ? feed.active : feed.inactiveReason !== null) {
+    if (standingOn(feed) === (following ? 'followed' : 'stopped')) {
         return feed;
     }
     return following ? turnOnSource(database, actor, feed.id, why) : turnOffSource(database, actor, feed.id, why);
 }
 
-function standingOf({ active, inactiveReason }: Source): string {
-    if (active) {
-        return 'followed';
-    }
-    return inactiveReason === null ? 'not followed' : `stopped: ${inactiveReason}`;
+/** Where the reader stands on the feed, with the reason they gave for stopping it. */
+function standingText(feed: Source): string {
+    const standing = standingOn(feed);
+    return standing === 'stopped' ? `${standing}: ${String(feed.inactiveReason)}` : standing;
 }
 
 /**

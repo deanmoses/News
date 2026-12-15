@@ -2,7 +2,7 @@
 paths:
     - 'api/src/trial/**'
     - 'api/src/routes/trial.ts'
-    - 'api/src/mcp/tools/trial.ts'
+    - 'api/src/mcp/tools/preferences.ts'
     - 'api/scripts/trial.ts'
     - 'api/test/integration/trial.test.ts'
     - 'shared/src/trial.ts'

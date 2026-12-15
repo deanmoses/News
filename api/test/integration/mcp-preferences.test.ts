@@ -49,12 +49,22 @@ beforeEach(async () => {
 });
 
 describe('trying a change to the preferences', () => {
-    it('says what it would cost and starts nothing until that is agreed to', async () => {
-        const cost = { started: false, items: 2, costInCents: 1 };
+    it('starts nothing for less than it costs, and says what that is', async () => {
+        await expect(ask(ada, 'get_preferences')).resolves.toMatchObject({ trialCostInCents: 1 });
 
-        await expect(ask(ada, 'try_preferences', PROPOSAL)).resolves.toMatchObject(cost);
-        await expect(ask(ada, 'try_preferences', { ...PROPOSAL, agreedCents: 0 })).resolves.toMatchObject(cost);
+        const answer = await useTool(ada, 'try_preferences', { ...PROPOSAL, agreedCents: 0 });
 
+        expect(answer).toStrictEqual({
+            text: 'It would cost 1 cents. Ask the person whether to go ahead at that.',
+            isError: true,
+        });
+        await expect(orm(env.DB).select().from(schema.trial).all()).resolves.toStrictEqual([]);
+    });
+
+    it('starts nothing until a cost has been agreed to', async () => {
+        const { isError } = await useTool(ada, 'try_preferences', PROPOSAL);
+
+        expect(isError).toBe(true);
         await expect(orm(env.DB).select().from(schema.trial).all()).resolves.toStrictEqual([]);
     });
 
@@ -67,7 +77,7 @@ describe('trying a change to the preferences', () => {
         await scoring?.waitForStatus('complete');
         const [row] = await orm(env.DB).select().from(schema.trial).all();
         const preview = `${env.SITE_ORIGIN}/?trial=${String(row?.id)}`;
-        expect(started).toStrictEqual({ started: true, items: 2, costInCents: 1, preview });
+        expect(started).toStrictEqual({ items: 2, costInCents: 1, preview });
         expect(row).toMatchObject({ username: 'ada', note: 'Fewer columns' });
         await expect(ask(ada, 'get_trial')).resolves.toMatchObject({
             state: 'ready',
@@ -85,7 +95,7 @@ describe('trying a change to the preferences', () => {
 
     it('refuses a row that is not the reader’s', async () => {
         await expect(
-            useTool(ada, 'try_preferences', { exclusions: [{ ...DULL, id: 99 }], note: 'Not mine' }),
+            useTool(ada, 'try_preferences', { exclusions: [{ ...DULL, id: 99 }], note: 'Not mine', agreedCents: 1 }),
         ).resolves.toStrictEqual({ text: 'No exclusion has the id 99', isError: true });
     });
 
@@ -109,6 +119,7 @@ describe('looking up the preferences', () => {
             exclusions: [],
             styleRules: [],
             examples: [],
+            trialCostInCents: 1,
         });
     });
 });

@@ -3,7 +3,8 @@ import type { TokenScope } from '@news/shared';
 import * as valibot from 'valibot';
 import { vi } from 'vitest';
 import { orm, schema } from '../src/db';
-import { ORIGIN, call } from './helpers';
+import { feedsOf } from '../src/settings/feeds';
+import { ORIGIN, addFollows, call } from './helpers';
 import { readerCookie } from './session';
 
 // An app that connects to the MCP endpoint as Claude does, written against the standards rather than the library.
@@ -23,6 +24,23 @@ export async function addUsers(...names: string[]): Promise<void> {
     await orm(env.DB)
         .insert(schema.user)
         .values(names.map((username) => ({ username })));
+}
+
+/** Adds a source that ada follows, or has stopped for `inactiveReason`, and grace has said nothing of. */
+export async function addSource(name: string, feedUrl: string, inactiveReason: string | null = null): Promise<void> {
+    const [row] = await orm(env.DB)
+        .insert(schema.source)
+        .values({ name, feedUrl, kind: 'read', cadence: 'weekly' })
+        .returning({ id: schema.source.id });
+    await addFollows('ada', { sourceId: row?.id ?? 0, active: inactiveReason === null, inactiveReason });
+}
+
+/** The sources as `reader` has them. */
+export async function sources(
+    reader = 'ada',
+): Promise<{ feedUrl: string; active: boolean; inactiveReason: string | null }[]> {
+    const feeds = await feedsOf(orm(env.DB), reader);
+    return feeds.map(({ feedUrl, active, inactiveReason }) => ({ feedUrl, active, inactiveReason }));
 }
 
 /**

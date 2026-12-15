@@ -81,17 +81,10 @@ export async function trialId(database: Orm, reader: string): Promise<number | n
 }
 
 /**
- * How many items a trial of `body` would score and about what that costs, in whole US cents.
- *
- * @throws Refused when the proposal names what is not there.
+ * How many items a trial the reader started now would score, and about what that costs, in whole US cents. What it
+ * proposes makes no difference: everything the reading view could show is scored.
  */
-export async function estimateTrial(
-    database: Orm,
-    reader: string,
-    body: TrialBody,
-    now: Date,
-): Promise<{ items: number; cents: number }> {
-    await proposalOf(database, await readSettings(database, reader), body);
+export async function trialCost(database: Orm, reader: string, now: Date): Promise<{ items: number; cents: number }> {
     const items = await countRescored(database, { readingView: reader }, now);
     return { items, cents: Math.ceil(items * CENTS_PER_ITEM) };
 }

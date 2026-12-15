@@ -2,8 +2,8 @@ import { FEED_URL, FILLED, SOURCE_CADENCE, SOURCE_KIND, type Source, type Source
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { userAgent } from '../../pipeline/http';
-import { feedsOf } from '../../settings/feeds';
-import { addSource, setFollowing, setStanceByName } from '../../settings/sources';
+import { feedsOf, standingOn } from '../../settings/feeds';
+import * as operations from '../../settings/sources';
 import { tool } from '../tool';
 
 /** What a tool says of a feed, before where the person stands on it. */
@@ -58,24 +58,24 @@ export const listSources = tool({
         const feeds = (await feedsOf(orm(env.DB), actor.reader)).filter(({ name, feedUrl }) =>
             [name, feedUrl].some((text) => text.toLowerCase().includes(asked)),
         );
-        const others = feeds.filter(({ active }) => !active);
+        const standing = (wanted: ReturnType<typeof standingOn>): Source[] =>
+            feeds.filter((feed) => standingOn(feed) === wanted);
         return {
-            following: feeds.filter(({ active }) => active).map((feed) => ({ ...described(feed), ...stanceOn(feed) })),
-            stopped: others
-                .filter(({ inactiveReason }) => inactiveReason !== null)
-                .map((feed) => ({ ...described(feed), because: feed.inactiveReason })),
-            notFollowed: others.filter(({ inactiveReason }) => inactiveReason === null).map((feed) => described(feed)),
+            following: standing('followed').map((feed) => ({ ...described(feed), ...stanceOn(feed) })),
+            stopped: standing('stopped').map((feed) => ({ ...described(feed), because: feed.inactiveReason })),
+            notFollowed: standing('not followed').map((feed) => described(feed)),
         };
     },
 });
 
-export const addNewSource = tool({
+export const addSource = tool({
     name: 'add_source',
     title: 'Add a source',
     description:
         "Adds a feed the news does not know yet and has the person follow it, from the next daily run on. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. With following false it is not asked for or followed, only kept as one the person considered and turned down, so that it is not suggested again. Call list_sources first. Tell the person the name, kind and cadence you mean to give it, since every reader shares those. A feed another reader already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following.",
     access: 'full',
     asksOutside: true,
+    onlyAdds: true,
     input: valibot.strictObject({
         source: valibot.pipe(
             FILLED,
@@ -110,7 +110,7 @@ export const addNewSource = tool({
     }),
     run: async ({ source, following, why, ...feed }, { env, actor }) =>
         changed(
-            await addSource(
+            await operations.addSource(
                 orm(env.DB),
                 actor,
                 { ...feed, name: source, ...(following ? { why } : { inactiveReason: why }) },
@@ -119,7 +119,7 @@ export const addNewSource = tool({
         ),
 });
 
-export const followSource = tool({
+export const setSourceFollowing = tool({
     name: 'set_source_following',
     title: 'Follow a source or stop following it',
     description:
@@ -142,7 +142,7 @@ export const followSource = tool({
         ),
     }),
     run: async ({ source, following, why, feedUrl }, { env, actor }) =>
-        changed(await setFollowing(orm(env.DB), actor, { name: source, following, why, feedUrl })),
+        changed(await operations.setFollowing(orm(env.DB), actor, { name: source, following, why, feedUrl })),
 });
 
 export const setSourceStance = tool({
@@ -165,7 +165,11 @@ export const setSourceStance = tool({
         ),
     }),
     run: async ({ source, stance, why }, { env, actor }) => {
-        const feeds = await setStanceByName(orm(env.DB), actor, { name: source, stance: STORED_STANCE[stance], why });
+        const feeds = await operations.setStanceByName(orm(env.DB), actor, {
+            name: source,
+            stance: STORED_STANCE[stance],
+            why,
+        });
         return { stance, feeds: feeds.map((feed) => ({ ...described(feed), ...stanceOn(feed) })) };
     },
 });

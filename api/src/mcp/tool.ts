@@ -23,7 +23,7 @@ export interface Tool {
 }
 
 interface Definition<Input extends valibot.GenericSchema> {
-    /** In snake_case, for what the person means by it rather than for how it is stored. */
+    /** In snake_case, for what the person means by it rather than for how it is stored. Export it by the same name. */
     name: string;
     /** What the person sees it called when asked to approve it. */
     title: string;
@@ -32,6 +32,8 @@ interface Definition<Input extends valibot.GenericSchema> {
     access: TokenScope;
     /** Whether it reaches an address the model gives, beyond the site's own data. */
     asksOutside?: boolean;
+    /** Whether all it changes is to add something, so that it can replace or take away nothing of the person's. */
+    onlyAdds?: boolean;
     /** Describe every field with v.description(): the model reads that too. */
     input: Input;
     /** Does it, by calling what the site's own routes call. What it answers reaches the model as JSON. */
@@ -53,7 +55,7 @@ function inputSchemaOf<Input extends valibot.GenericSchema>(
 
 /** Defines a tool. What its operation refuses is told to the model, which can put it right; a fault is only logged. */
 export function tool<Input extends valibot.GenericSchema>(definition: Definition<Input>): Tool {
-    const { name, title, description, access, asksOutside = false, input, run } = definition;
+    const { name, title, description, access, asksOutside = false, onlyAdds = false, input, run } = definition;
     const inputSchema = inputSchemaOf(input);
     const isReadOnly = access === 'read';
     return {
@@ -69,7 +71,7 @@ export function tool<Input extends valibot.GenericSchema>(definition: Definition
                     annotations: {
                         title,
                         readOnlyHint: isReadOnly,
-                        destructiveHint: !isReadOnly,
+                        destructiveHint: !isReadOnly && !onlyAdds,
                         openWorldHint: asksOutside,
                     },
                 },

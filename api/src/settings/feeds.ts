@@ -35,6 +35,14 @@ export async function feedsOf(database: Orm, reader: string | null, where?: SQL)
     return rows.map((row) => ({ ...row, active: row.active ?? false, stance: row.stance ?? 'normal' }));
 }
 
+/** Where the reader stands on a feed: they follow it, have stopped it or turned it down, or have said nothing of it. */
+export function standingOn({ active, inactiveReason }: Source): 'followed' | 'stopped' | 'not followed' {
+    if (active) {
+        return 'followed';
+    }
+    return inactiveReason === null ? 'not followed' : 'stopped';
+}
+
 /** Whether anyone follows the source a query is at, which is what keeps it collected. One who was removed does not count. */
 export function isFollowed(database: Orm): SQL {
     const { follow, source, user } = schema;

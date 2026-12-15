@@ -3,7 +3,7 @@ import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { Refused } from '../../settings/changes';
 import { readSettings } from '../../settings/read';
-import { estimateTrial, readTrial, startTrial } from '../../trial/trial';
+import { readTrial, startTrial, trialCost } from '../../trial/trial';
 import { tool } from '../tool';
 
 /** How many items it names of those that would come in, go or move. */
@@ -26,17 +26,22 @@ export const getPreferences = tool({
     name: 'get_preferences',
     title: 'Look up your preferences',
     description:
-        'What the news is told about the person to rank by: the text about them, then their interests, what they want left out, their style rules and examples, each list in its order. Use it when asked why something is shown or hidden, and always before try_preferences, whose lists are written from these. When there is a text about them, the interests and what they want left out are all it goes by besides, and style rules and examples are not used.',
+        'What the news is told about the person to rank by: the text about them, then their interests, what they want left out, their style rules and examples, each list in its order. Use it when asked why something is shown or hidden, and always before try_preferences, whose lists are written from these. trialCostInCents is what trying a change would cost now. When there is a text about them, the interests and what they want left out are all it goes by besides, and style rules and examples are not used.',
     access: 'read',
     input: valibot.strictObject({}),
-    run: async (_input, { env, actor }): Promise<Omit<Settings, 'sources'>> => {
-        const live = await readSettings(orm(env.DB), actor.reader);
+    run: async (_input, { env, actor }): Promise<Omit<Settings, 'sources'> & { trialCostInCents: number }> => {
+        const database = orm(env.DB);
+        const [live, { cents }] = await Promise.all([
+            readSettings(database, actor.reader),
+            trialCost(database, actor.reader, new Date()),
+        ]);
         return {
             about: live.about,
             interests: live.interests,
             exclusions: live.exclusions,
             styleRules: live.styleRules,
             examples: live.examples,
+            trialCostInCents: cents,
         };
     },
 });
@@ -75,29 +80,22 @@ export const tryPreferences = tool({
     name: 'try_preferences',
     title: 'Try a change to your preferences',
     description:
-        'Tries a change to what the news is told about the person, without making it: everything they could still be shown is scored under the change, and they see the result and accept or reject it at the address this answers. It costs money. Call it first without agreedCents: nothing starts, and it answers what it would cost. Tell the person that, and only once they agree call it again with the same change and agreedCents. Call get_preferences first. A list given is the whole list as it would be, in its order: keep the id of each row that stays, leave the id out of a new one, and leave a row out to remove it. A row that stays keeps what it has of any field left out. A list not given stays as it is. It replaces an earlier trial that has finished. Scoring takes up to a quarter of an hour; get_trial says when it is ready.',
+        'Tries a change to what the news is told about the person, without making it: everything they could still be shown is scored under the change, and they see the result and accept or reject it at the address this answers. It costs money. Call get_preferences first, which says how much as trialCostInCents: tell the person the change and the cost, and call this only once they agree to both. A list given is the whole list as it would be, in its order: keep the id of each row that stays, leave the id out of a new one, and leave a row out to remove it. A row that stays keeps what it has of any field left out. A list not given stays as it is. It replaces an earlier trial that has finished. Scoring takes up to a quarter of an hour; get_trial says when it is ready.',
     access: 'full',
     input: valibot.strictObject({
         ...TRIAL_BODY.entries,
-        agreedCents: valibot.optional(
-            valibot.pipe(
-                valibot.number(),
-                valibot.description('The cost in US cents the person agreed to. Leave it out until they have.'),
-            ),
+        agreedCents: valibot.pipe(
+            valibot.number(),
+            valibot.description('The cost in US cents the person agreed to. It is refused if it would now cost more.'),
         ),
     }),
     run: async ({ agreedCents, ...body }, { env, actor }) => {
         const now = new Date();
-        const { items, cents } = await estimateTrial(orm(env.DB), actor.reader, body, now);
-        if (agreedCents === undefined || agreedCents < cents) {
-            return {
-                started: false,
-                items,
-                costInCents: cents,
-                next: 'Ask the person whether to go ahead at this cost',
-            };
+        const { items, cents } = await trialCost(orm(env.DB), actor.reader, now);
+        if (agreedCents < cents) {
+            throw new Refused(409, `It would cost ${String(cents)} cents. Ask the person whether to go ahead at that.`);
         }
         const { id } = await startTrial(env, actor.reader, body, now);
-        return { started: true, items, costInCents: cents, preview: previewOf(env, id) };
+        return { items, costInCents: cents, preview: previewOf(env, id) };
     },
 });
