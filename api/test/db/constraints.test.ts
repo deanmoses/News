@@ -170,10 +170,11 @@ describe('the rows about an item', () => {
 
     it('refuse a state that is neither read nor skipped', async () => {
         const db = await withItem();
+        await db.insert(schema.user).values({ username: 'ada' });
 
         const insert = db
             .insert(schema.itemState)
-            .values({ itemId: ITEM.id, state: 'saved' } as unknown as schema.NewItemState);
+            .values({ username: 'ada', itemId: ITEM.id, state: 'saved' } as unknown as schema.NewItemState);
 
         await expect(insert).rejects.toMatchObject(refusedBy('item_state_state_check'));
     });
@@ -181,7 +182,8 @@ describe('the rows about an item', () => {
     it('go when the item goes, and an example keeps its title', async () => {
         const db = await withItem();
         await db.insert(schema.score).values(SCORE);
-        await db.insert(schema.itemState).values({ itemId: ITEM.id, state: 'read' });
+        await db.insert(schema.user).values({ username: 'ada' });
+        await db.insert(schema.itemState).values({ username: 'ada', itemId: ITEM.id, state: 'read' });
         await db.insert(schema.source).values({ ...SOURCE, feedUrl: 'https://example.com/science/feed' });
         await db.insert(schema.itemAlsoIn).values({ itemId: ITEM.id, sourceId: 2 });
         await db.insert(schema.story).values({ label: 'A new bridge' });

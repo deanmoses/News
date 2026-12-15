@@ -300,7 +300,7 @@ describe('Run now', () => {
         const [item] = await orm(env.DB).select().from(schema.item).all();
         await orm(env.DB)
             .insert(schema.itemState)
-            .values({ itemId: item?.id ?? '', state: 'skipped' });
+            .values({ username: 'ada', itemId: item?.id ?? '', state: 'skipped' });
 
         await expect(count('?scope=readingView')).resolves.toStrictEqual({ items: 0 });
         await expect(count('?sources=1')).resolves.toStrictEqual({ items: 1 });

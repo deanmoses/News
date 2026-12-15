@@ -11,8 +11,8 @@ const MOVED = 10;
  * them and which would move, by where each stands under the live scores and under the trial's. Only what the reader can
  * open is counted, as in the reading view itself.
  */
-export async function compare(database: Orm, trialId: number, now: Date): Promise<Comparison> {
-    const rows = await scoredRows(database, now, trialId);
+export async function compare(database: Orm, reader: string, trialId: number, now: Date): Promise<Comparison> {
+    const rows = await scoredRows(database, reader, now, trialId);
     const under = standings(rows, now);
     const live = standings(
         rows.map((row) => ({ ...row, score: row.live.score })),

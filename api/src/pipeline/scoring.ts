@@ -44,30 +44,32 @@ export interface Rescore {
     /** The names of sources whose items are all scored again, as after a change to their stance. */
     sources?: readonly string[] | undefined;
     /**
-     * Whether everything the reading view could still show is scored again, as after a change to an interest, an
-     * exclusion or a style rule: every item young enough to make the cut that the reader has not closed, the ones left
-     * out included, since the change may bring one in.
+     * The reader whose reading view is scored again, as after a change to an interest, an exclusion or a style rule:
+     * every item young enough to make the cut that they have not closed, the ones left out included, since the change
+     * may bring one in.
      */
-    readingView?: boolean | undefined;
+    readingView?: string | undefined;
 }
 
-/** The items `rescore` names, as a condition on `item` joined to `source` and to the item's state. */
-export function rescored({ sources = [], readingView = false }: Rescore, now: Date): SQL | undefined {
-    const { item, itemState, source } = schema;
+/** The items `rescore` names, as a condition on `item` joined to `source`. */
+export function rescored({ sources = [], readingView: reader }: Rescore, now: Date): SQL | undefined {
+    const { item, source } = schema;
+    const isOpen = sql`NOT EXISTS (
+        SELECT 1 FROM item_state closed WHERE closed.item_id = ${item.id} AND closed.username = ${reader}
+    )`;
     return or(
         inArray(source.name, [...sources]),
-        readingView ? and(gte(item.createdAt, seenSince(now)), isNull(itemState.itemId)) : undefined,
+        reader === undefined ? undefined : and(gte(item.createdAt, seenSince(now)), isOpen),
     );
 }
 
 /** How many items `rescore` would score again, so that what it costs can be said before it is asked for. */
 export async function countRescored(database: Orm, rescore: Rescore, now: Date): Promise<number> {
-    const { item, itemState, source } = schema;
+    const { item, source } = schema;
     const counted = await database
         .select({ items: count() })
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
-        .leftJoin(itemState, eq(itemState.itemId, item.id))
         .where(rescored(rescore, now) ?? sql`false`)
         .get();
     return counted?.items ?? 0;
@@ -87,11 +89,11 @@ function nothingScored(unscored: number): ScoringOutcome {
 }
 
 /**
- * The items `condition` picks, as the scorer is shown them. The condition is on `item` joined to its source, score and
- * state.
+ * The items `condition` picks, as the scorer is shown them. The condition is on `item` joined to its source and
+ * score.
  */
 export async function scorable(database: Orm, condition: SQL | undefined): Promise<ScorableItem[]> {
-    const { item, itemState, score, source } = schema;
+    const { item, score, source } = schema;
     return database
         .select({
             id: item.id,
@@ -104,7 +106,6 @@ export async function scorable(database: Orm, condition: SQL | undefined): Promi
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(score, eq(score.itemId, item.id))
-        .leftJoin(itemState, eq(itemState.itemId, item.id))
         .where(condition)
         .orderBy(asc(item.id))
         .all();

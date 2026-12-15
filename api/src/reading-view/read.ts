@@ -3,7 +3,7 @@ import { type AnyColumn, type SQL, and, eq, gte, inArray, isNotNull, sql } from 
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
 import { type Scored, layOut, seenSince } from './layout';
-import { canOpen, opensAt } from './link';
+import { canOpen, closedBy, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
 import { type Standing, standings } from './standing';
 import { versionIds } from './versions';
@@ -29,7 +29,7 @@ function either<Value>(ofTrial: AnyColumn, live: AnyColumn): SQL<Value> {
  *
  * @param trialId - The trial to read the scores of; null for the live scores alone.
  */
-export async function scoredRows(database: Orm, now: Date, trialId: number | null) {
+export async function scoredRows(database: Orm, reader: string, now: Date, trialId: number | null) {
     const { item, itemState, score, source, storyItem, trialScore } = schema;
     const found = await database
         .select({
@@ -59,7 +59,7 @@ export async function scoredRows(database: Orm, now: Date, trialId: number | nul
         .innerJoin(score, eq(score.itemId, item.id))
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
-        .leftJoin(itemState, eq(itemState.itemId, item.id))
+        .leftJoin(itemState, closedBy(reader))
         // No trial has the id 0, so without one every judgment is the live score's.
         .leftJoin(trialScore, and(eq(trialScore.itemId, item.id), eq(trialScore.trialId, trialId ?? 0)))
         .where(gte(item.createdAt, seenSince(now)))
@@ -81,11 +81,12 @@ export async function scoredRows(database: Orm, now: Date, trialId: number | nul
  */
 export async function buildReadingView(
     database: Orm,
+    reader: string,
     trialId: number | null = null,
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
     const [rows, icons] = await Promise.all([
-        scoredRows(database, now, trialId),
+        scoredRows(database, reader, now, trialId),
         database
             .select({ host: schema.siteIcon.host })
             .from(schema.siteIcon)
@@ -189,7 +190,7 @@ function agedOut(rows: readonly Candidate[], isAt: (id: string, where: Standing)
 /**
  * Records that the reader has read these items, or won't, replacing what was recorded before. Unknown ids are ignored.
  */
-export async function mark(database: Orm, ids: readonly string[], state: ItemState): Promise<void> {
+export async function mark(database: Orm, reader: string, ids: readonly string[], state: ItemState): Promise<void> {
     const { item, itemState } = schema;
     const known = await database
         .select({ itemId: item.id })
@@ -201,13 +202,17 @@ export async function mark(database: Orm, ids: readonly string[], state: ItemSta
     }
     await database
         .insert(itemState)
-        .values(known.map(({ itemId }) => ({ itemId, state })))
-        .onConflictDoUpdate({ target: itemState.itemId, set: { state: sql`excluded.state`, updatedAt: schema.NOW } });
+        .values(known.map(({ itemId }) => ({ username: reader, itemId, state })))
+        .onConflictDoUpdate({
+            target: [itemState.username, itemState.itemId],
+            set: { state: sql`excluded.state`, updatedAt: schema.NOW },
+        });
 }
 
 /** Forgets that the reader cleared these items, so they show again. */
-export async function unmark(database: Orm, ids: readonly string[]): Promise<void> {
-    await database.delete(schema.itemState).where(inArray(schema.itemState.itemId, [...ids]));
+export async function unmark(database: Orm, reader: string, ids: readonly string[]): Promise<void> {
+    const { itemState } = schema;
+    await database.delete(itemState).where(and(eq(itemState.username, reader), inArray(itemState.itemId, [...ids])));
 }
 
 /** A site's icon as the image it is, or null when the site has none. */

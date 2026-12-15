@@ -81,7 +81,7 @@ scored after it. Scoring again is asked for, of the run that `POST /api/runs` st
 `GET /api/runs/rescore?sources=3,12`, or `?scope=readingView`, answers how many items that would be, so the
 cost can be said first: about a cent per hundred items (see Scoring). By hand, the same two are `npx wrangler
 workflows trigger news-pipeline '{"rescoreSources":["A Source"]}'`, which names sources, and
-`'{"rescoreReadingView":true}'`, with `--local` for the local database.
+`'{"rescoreReadingView":"<a reader>"}'`, with `--local` for the local database.
 
 Feed parsing and the prompt were checked against the prototype and matched it. The script that measured it,
 and the one that loaded the prototype's items, are in the repository's history, removed in December 2026:

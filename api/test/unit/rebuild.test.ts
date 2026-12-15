@@ -3,13 +3,17 @@ import violetBefore from '../../migrations/meta/20261214064920_snapshot.json';
 import violetAfter from '../../migrations/meta/20261214070307_snapshot.json';
 import mongooseBefore from '../../migrations/meta/20261214075822_snapshot.json';
 import mongooseAfter from '../../migrations/meta/20261214202957_snapshot.json';
+import rictorAfter from '../../migrations/meta/20261215050035_snapshot.json';
+import ozymandiasAfter from '../../migrations/meta/20261215050918_snapshot.json';
 import wigginAfter from '../../migrations/meta/20261214215117_snapshot.json';
 import violet from '../../migrations/20261214070307_violet_impossible_man.sql?raw';
 import mongoose from '../../migrations/20261214202957_next_mongoose.sql?raw';
 import wiggin from '../../migrations/20261214215117_white_ender_wiggin.sql?raw';
-import { rewriteRebuilds } from '../../src/db/rebuild';
+import ozymandias from '../../migrations/20261215050918_abandoned_ozymandias.sql?raw';
+import { fillOwners, rewriteRebuilds } from '../../src/db/rebuild';
 import rawViolet from '../fixtures/drizzle/20261214070307_violet_impossible_man.sql?raw';
 import rawMongoose from '../fixtures/drizzle/20261214202957_next_mongoose.sql?raw';
+import rawOzymandias from '../fixtures/drizzle/20261215050918_abandoned_ozymandias.sql?raw';
 import rawWiggin from '../fixtures/drizzle/20261214215117_white_ender_wiggin.sql?raw';
 
 // The fixtures are what drizzle-kit wrote for the three migrations that rebuilt `source` before this rewrite existed,
@@ -70,5 +74,17 @@ describe(rewriteRebuilds, () => {
     it('refuses a rebuild in an order it does not know', () => {
         const migration = rawMongoose.replace('DROP TABLE `source`;', 'DELETE FROM `source`;');
         expect(() => rewriteRebuilds(migration, mongooseAfter, wigginAfter, 'why')).toThrow(/rewrite it by hand/v);
+    });
+});
+
+describe(fillOwners, () => {
+    it('gives the rows of a table that gains readers to the first user', () => {
+        const filled = fillOwners(rawOzymandias, rictorAfter, ozymandiasAfter, reason(ozymandias));
+        expect(filled).toBe(ozymandias);
+        expect(filled).toContain('SELECT (SELECT "username" FROM "user"');
+    });
+
+    it('leaves alone a migration that gives no table readers', () => {
+        expect(fillOwners(rawMongoose, mongooseBefore, mongooseAfter, 'why')).toBe(rawMongoose);
     });
 });

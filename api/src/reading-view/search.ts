@@ -1,7 +1,7 @@
 import type { ClosedItem, Day, Found, ItemState, Moment } from '@news/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { shownItems } from './link';
+import { closedBy, shownItems } from './link';
 import { isShort } from '../pipeline/feed';
 import { CUT } from './layout';
 import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
@@ -43,7 +43,7 @@ function anywhere(word: string): string {
  * whatever their case. Unlike the reading view it reaches back past the days that one reads, and an open story's
  * versions are each listed.
  */
-export async function search(database: Orm, words: readonly string[], now: Date): Promise<Found> {
+export async function search(database: Orm, reader: string, words: readonly string[], now: Date): Promise<Found> {
     const { item, itemState, score, source, storyItem } = schema;
     const holds = and(
         ...words.map((word) => {
@@ -51,7 +51,7 @@ export async function search(database: Orm, words: readonly string[], now: Date)
             return sql`(${item.title} LIKE ${pattern} ESCAPE '\\' OR ${item.summary} LIKE ${pattern} ESCAPE '\\' OR ${source.name} LIKE ${pattern} ESCAPE '\\')`;
         }),
     );
-    const rows = await shownItems(database, holds).orderBy(desc(score.score), item.id).limit(READ_MAX).all();
+    const rows = await shownItems(database, reader, holds).orderBy(desc(score.score), item.id).limit(READ_MAX).all();
     // Shorts collected before the pipeline began leaving them out.
     const matches = rows.filter((row) => !isShort(row.link));
     // Every version of the stories found, matched or not: a story closes as one, and each is named in `ids`.
@@ -70,7 +70,7 @@ export async function search(database: Orm, words: readonly string[], now: Date)
               .innerJoin(item, eq(item.id, storyItem.itemId))
               .innerJoin(score, eq(score.itemId, item.id))
               .innerJoin(source, eq(source.id, item.sourceId))
-              .leftJoin(itemState, eq(itemState.itemId, item.id))
+              .leftJoin(itemState, closedBy(reader))
               .where(
                   sql`${storyItem.storyId} IN (
                       SELECT found_story.story_id FROM story_item found_story
@@ -96,7 +96,7 @@ export async function search(database: Orm, words: readonly string[], now: Date)
     const skipped = all.skipped.slice(0, SECTION_MAX);
 
     const better = [...new Set(out.map((row) => row.duplicateOf).filter((id) => id !== null))];
-    const others = better.length === 0 ? [] : await shownItems(database, inArray(item.id, better)).all();
+    const others = better.length === 0 ? [] : await shownItems(database, reader, inArray(item.id, better)).all();
     const byId = new Map(
         others.map((other) => [other.id, { link: other.link, title: other.title, source: other.source }]),
     );

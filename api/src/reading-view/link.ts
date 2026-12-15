@@ -12,11 +12,16 @@ export const opensAt = sql<string>`coalesce(${schema.item.appleLink}, ${schema.i
 /** Whether an item can be shown: anything not a podcast, and a podcast episode found in Apple Podcasts. */
 export const canOpen = sql<boolean>`(${schema.source.kind} <> 'listen' OR ${schema.item.appleLink} IS NOT NULL)`;
 
+/** What `reader` did with an item, as the condition that joins `item_state` to `item`. */
+export function closedBy(reader: string): SQL | undefined {
+    return and(eq(schema.itemState.itemId, schema.item.id), eq(schema.itemState.username, reader));
+}
+
 /**
  * Every scored item the reader can be shown that `where` holds for, with all any list says of it: its source, its
  * score, what the reader did with it and its story.
  */
-export function shownItems(database: Orm, where?: SQL) {
+export function shownItems(database: Orm, reader: string, where?: SQL) {
     const { item, itemState, score, source, storyItem } = schema;
     return database
         .select({
@@ -39,7 +44,7 @@ export function shownItems(database: Orm, where?: SQL) {
         .from(item)
         .innerJoin(score, eq(score.itemId, item.id))
         .innerJoin(source, eq(source.id, item.sourceId))
-        .leftJoin(itemState, eq(itemState.itemId, item.id))
+        .leftJoin(itemState, closedBy(reader))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
         .where(and(canOpen, where));
 }

@@ -27,7 +27,7 @@ async function sourceNames(database: Orm, ids: readonly number[]): Promise<strin
  * Starts a run as the cron trigger would. A plain one scores only what is new; one given `rescore` also scores again
  * what that names. No change to a setting does this on its own: the reader asks, having been told what it costs.
  */
-export async function runNow(request: Request, env: RunsEnv): Promise<Response> {
+export async function runNow(request: Request, env: RunsEnv, reader: string): Promise<Response> {
     const body = await parsedBody(request, RUN_BODY);
     if ('response' in body) {
         return body.response;
@@ -39,7 +39,7 @@ export async function runNow(request: Request, env: RunsEnv): Promise<Response> 
     }
     try {
         await startRun(env, 'reader', {
-            rescore: { rescoreSources: names, rescoreReadingView: rescore === 'readingView' },
+            rescore: { rescoreSources: names, ...(rescore === 'readingView' && { rescoreReadingView: reader }) },
         });
     } catch (error) {
         if (error instanceof AlreadyRunning) {
@@ -56,12 +56,15 @@ export async function runNow(request: Request, env: RunsEnv): Promise<Response> 
  */
 export async function rescoreCount(
     env: RunsEnv,
+    reader: string,
     scope: string | undefined,
     sources: string | undefined,
 ): Promise<Response> {
     const database = orm(env.DB);
     if (scope === 'readingView' && sources === undefined) {
-        return json({ items: await countRescored(database, { readingView: true }, new Date()) } satisfies RescoreCount);
+        return json({
+            items: await countRescored(database, { readingView: reader }, new Date()),
+        } satisfies RescoreCount);
     }
     if (scope !== undefined || sources === undefined || !/^\d{1,15}(?:,\d{1,15})*$/v.test(sources)) {
         return failure(400, 'Give scope=readingView, or sources as ids between commas');

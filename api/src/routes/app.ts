@@ -138,18 +138,27 @@ export function createApp(): Hono<App> {
         return isWrite && token.scope !== 'full' ? failure(403, 'This token only reads') : next();
     });
 
-    app.get(API.readingView, async (context) => readingView(context.env));
+    app.get(API.readingView, async (context) => readingView(context.env, context.get('actor').reader));
     app.get(API.closed, async (context) =>
-        closed(context.env, context.req.query('state'), context.req.query('before')),
+        closed(context.env, context.get('actor').reader, context.req.query('state'), context.req.query('before')),
     );
-    app.get(API.search, async (context) => searchItems(context.env, context.req.query('q')));
-    app.put(API.itemState, async (context) => markItems(context.req.raw, context.env));
-    app.delete(API.itemState, async (context) => unmarkItems(context.req.raw, context.env));
+    app.get(API.search, async (context) =>
+        searchItems(context.env, context.get('actor').reader, context.req.query('q')),
+    );
+    app.put(API.itemState, async (context) => markItems(context.req.raw, context.env, context.get('actor').reader));
+    app.delete(API.itemState, async (context) =>
+        unmarkItems(context.req.raw, context.env, context.get('actor').reader),
+    );
     app.get(`${API.icon}/:host`, async (context) => icon(context.env, context.req.param('host')));
     app.get(API.runs, async (context) => runs(context.env));
-    app.post(API.runs, async (context) => runNow(context.req.raw, context.env));
+    app.post(API.runs, async (context) => runNow(context.req.raw, context.env, context.get('actor').reader));
     app.get(API.rescore, async (context) =>
-        rescoreCount(context.env, context.req.query('scope'), context.req.query('sources')),
+        rescoreCount(
+            context.env,
+            context.get('actor').reader,
+            context.req.query('scope'),
+            context.req.query('sources'),
+        ),
     );
     app.get(API.settings, async (context) => settings(context.env));
     app.get(API.settingsChanges, async (context) => settingsChanges(context.env, context.req.query('before')));

@@ -1,0 +1,21 @@
+-- non-additive: rebuilds `item_state`, which no table points at, to key it by reader as well as item, which SQLite cannot change on a table that exists. Every row is kept, and goes to the first user.
+PRAGMA foreign_keys=OFF;--> statement-breakpoint
+CREATE TABLE `__new_item_state` (
+	`username` text NOT NULL,
+	`item_id` text NOT NULL,
+	`state` text NOT NULL,
+	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+	`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+	PRIMARY KEY(`username`, `item_id`),
+	FOREIGN KEY (`username`) REFERENCES `user`(`username`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`item_id`) REFERENCES `item`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "item_state_state_check" CHECK(state IN ('read', 'skipped')),
+	CONSTRAINT "item_state_created_at_format" CHECK(strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at),
+	CONSTRAINT "item_state_updated_at_format" CHECK(strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at),
+	CONSTRAINT "item_state_updated_after_created" CHECK(updated_at >= created_at)
+);
+--> statement-breakpoint
+INSERT INTO `__new_item_state`("username", "item_id", "state", "created_at", "updated_at") SELECT (SELECT "username" FROM "user" WHERE "removed_at" IS NULL ORDER BY "created_at" LIMIT 1), "item_id", "state", "created_at", "updated_at" FROM `item_state`;--> statement-breakpoint
+DROP TABLE `item_state`;--> statement-breakpoint
+ALTER TABLE `__new_item_state` RENAME TO `item_state`;--> statement-breakpoint
+PRAGMA foreign_keys=ON;

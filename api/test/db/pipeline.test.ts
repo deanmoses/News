@@ -416,10 +416,16 @@ describe(runPipeline, () => {
         });
         await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55, 'An old piece': 70 }).client });
         const canal = await database.select().from(schema.item).where(eq(schema.item.title, 'A canal')).get();
-        await database.insert(schema.itemState).values({ itemId: canal?.id ?? '', state: 'read' });
+        const match = await database.select().from(schema.item).where(eq(schema.item.title, 'A match')).get();
+        await database.insert(schema.user).values([{ username: 'ada' }, { username: 'grace' }]);
+        await database.insert(schema.itemState).values([
+            { username: 'ada', itemId: canal?.id ?? '', state: 'read' },
+            // What another reader closed is still open for this one.
+            { username: 'grace', itemId: match?.id ?? '', state: 'read' },
+        ]);
         const { client } = model({ 'A bridge': 90, 'A canal': 99, 'A match': 60, 'An old piece': 5 });
 
-        const summary = await runPipeline(env, { now: NOW, client, rescoreReadingView: true });
+        const summary = await runPipeline(env, { now: NOW, client, rescoreReadingView: 'ada' });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 2, unscored: 0 });
         const scores = await database

@@ -38,8 +38,11 @@ export interface RunOptions {
     client?: Pick<Anthropic, 'messages'>;
     /** The names of sources whose items are all scored again, as after a change to their stance. */
     rescoreSources?: readonly string[];
-    /** Whether everything the reading view could still show is scored again, as after a change to the preferences. */
-    rescoreReadingView?: boolean;
+    /**
+     * The reader for whom everything the reading view could still show is scored again, as after a change to the
+     * preferences.
+     */
+    rescoreReadingView?: string | undefined;
     /** Whether to look for repeats even when the run scores nothing, as after a change to the grouping. */
     group?: boolean;
 }

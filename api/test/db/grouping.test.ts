@@ -77,9 +77,10 @@ describe(groupItems, () => {
         await items('abcd');
         await items('e', 40);
         await items('f', 70, () => 'https://www.youtube.com/shorts/f');
+        await orm(env.DB).insert(schema.user).values({ username: 'ada' });
         await orm(env.DB)
             .insert(schema.itemState)
-            .values({ itemId: id('a'), state: 'read' });
+            .values({ username: 'ada', itemId: id('a'), state: 'read' });
         const { create, client } = model(['ab']);
 
         const outcome = await groupItems(orm(env.DB), client, NOW);

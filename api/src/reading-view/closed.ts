@@ -28,10 +28,16 @@ export function parsedCursor(before: string): Cursor | undefined {
  * scored, which is the one the tabs showed, and it is listed by what was done with that one. Only a scored item is
  * ever shown to be closed, so only those are read.
  */
-export async function readClosed(database: Orm, state: ItemState, before: Cursor | null): Promise<Closed> {
+export async function readClosed(
+    database: Orm,
+    reader: string,
+    state: ItemState,
+    before: Cursor | null,
+): Promise<Closed> {
     const { itemState, score, storyItem } = schema;
     const found = await shownItems(
         database,
+        reader,
         and(
             eq(itemState.state, state),
             before === null
@@ -42,6 +48,7 @@ export async function readClosed(database: Orm, state: ItemState, before: Cursor
                     JOIN story_item other_story ON other_story.item_id = other.item_id
                     JOIN score other_score ON other_score.item_id = other.item_id
                     WHERE other_story.story_id = ${storyItem.storyId}
+                    AND other.username = ${reader}
                     AND (other.updated_at, other_score.score, other.item_id)
                         > (${itemState.updatedAt}, ${score.score}, ${itemState.itemId})
                 )`,
@@ -61,7 +68,7 @@ export async function readClosed(database: Orm, state: ItemState, before: Cursor
             : await database
                   .select({ id: storyItem.itemId, storyId: storyItem.storyId })
                   .from(storyItem)
-                  .innerJoin(itemState, eq(itemState.itemId, storyItem.itemId))
+                  .innerJoin(itemState, and(eq(itemState.itemId, storyItem.itemId), eq(itemState.username, reader)))
                   .where(inArray(storyItem.storyId, stories))
                   .all();
     const byStory = Map.groupBy(versions, (version) => version.storyId);

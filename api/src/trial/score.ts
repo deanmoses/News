@@ -30,7 +30,11 @@ export async function scoreTrial(
     scoring: TrialScoring = 'batches',
 ): Promise<ScoringOutcome> {
     const { trial, trialScore } = schema;
-    const row = await database.select({ proposal: trial.proposal }).from(trial).where(eq(trial.id, trialId)).get();
+    const row = await database
+        .select({ reader: trial.username, proposal: trial.proposal })
+        .from(trial)
+        .where(eq(trial.id, trialId))
+        .get();
     if (row === undefined) {
         throw new Error('The trial is no longer there');
     }
@@ -39,7 +43,7 @@ export async function scoreTrial(
     const alone = scoring === 'single';
     const today = now.toISOString().slice(0, 10);
     const system = alone ? scoringPromptAlone(preferences, today) : scoringPrompt(preferences, today);
-    const items = await scorable(database, rescored({ readingView: true }, now));
+    const items = await scorable(database, rescored({ readingView: row.reader }, now));
     return judge(
         client,
         system,

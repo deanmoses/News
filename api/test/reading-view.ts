@@ -2,7 +2,7 @@ import { type Day, type ItemState, type Moment, momentOf, READING_VIEW, type Rea
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { orm, schema } from '../src/db';
-import { ORIGIN, callAsReader } from './helpers';
+import { ORIGIN, addUser, callAsReader } from './helpers';
 
 // What the tests of the reading view's endpoints share: the rows they start from, and the requests most of them make.
 
@@ -75,24 +75,31 @@ export async function item(
 }
 
 /** What `GET /api/reading-view` answers the reader. */
-export async function readingView(): Promise<ReadingView> {
-    const response = await callAsReader('/api/reading-view');
+export async function readingView(username?: string): Promise<ReadingView> {
+    const response = await callAsReader('/api/reading-view', {}, username);
     return valibot.parse(READING_VIEW, await response.json());
 }
 
 /** Marks or unmarks items as the reader, from the site's own origin. */
-export async function write(method: string, body: unknown): Promise<Response> {
-    return callAsReader('/api/item-state', {
-        method,
-        headers: { origin: ORIGIN, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-    });
+export async function write(method: string, body: unknown, username?: string): Promise<Response> {
+    return callAsReader(
+        '/api/item-state',
+        {
+            method,
+            headers: { origin: ORIGIN, 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+        },
+        username,
+    );
 }
 
 /** Records that `id` was closed at `second` seconds past the minute. */
 export async function close(id: string, second: number, state: ItemState = 'read'): Promise<void> {
     const at = `2026-12-10T08:00:${String(second).padStart(2, '0')}.000Z` as Moment;
-    await orm(env.DB).insert(schema.itemState).values({ itemId: id, state, createdAt: at, updatedAt: at });
+    await addUser();
+    await orm(env.DB)
+        .insert(schema.itemState)
+        .values({ username: 'ada', itemId: id, state, createdAt: at, updatedAt: at });
 }
 
 /** When an item first seen `days` days ago was first seen. */

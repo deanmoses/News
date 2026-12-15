@@ -485,17 +485,24 @@ export const storyItem = sqliteTable(
     (table) => [index('story_item_story_id').on(table.storyId), ...timestampChecks('story_item')],
 );
 
-/** What the reader did with an item, kept here so every device agrees. No row means the reader has not closed it. */
+/**
+ * What a reader did with an item, kept here so that each of their devices agrees. No row means they have done nothing
+ * with it. What one reader closes stays open for every other, so whatever reads or writes these names the reader.
+ */
 export const itemState = sqliteTable(
     'item_state',
     {
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
         itemId: text('item_id')
-            .primaryKey()
+            .notNull()
             .references(() => item.id, { onDelete: 'cascade' }),
         state: text('state', { enum: ITEM_STATE.options }).notNull(),
         ...timestamps,
     },
-    () => [
+    (table) => [
+        primaryKey({ columns: [table.username, table.itemId] }),
         check('item_state_state_check', sql.raw(`state IN (${sqlList(ITEM_STATE.options)})`)),
         ...timestampChecks('item_state'),
     ],

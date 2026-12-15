@@ -10,9 +10,9 @@ import { readHealth } from '../pipeline/runs';
 
 type ReadingViewEnv = Pick<Env, 'DB'>;
 
-export async function readingView(env: ReadingViewEnv): Promise<Response> {
+export async function readingView(env: ReadingViewEnv, reader: string): Promise<Response> {
     const database = orm(env.DB);
-    const [read, run] = await Promise.all([buildReadingView(database), readHealth(database, new Date())]);
+    const [read, run] = await Promise.all([buildReadingView(database, reader), readHealth(database, new Date())]);
     return json({ ...read, run } satisfies ReadingView);
 }
 
@@ -22,6 +22,7 @@ export async function readingView(env: ReadingViewEnv): Promise<Response> {
  */
 export async function closed(
     env: ReadingViewEnv,
+    reader: string,
     state: string | undefined,
     before: string | undefined,
 ): Promise<Response> {
@@ -33,33 +34,33 @@ export async function closed(
     if (cursor === undefined) {
         return failure(400, 'before is not a place in the list');
     }
-    return json((await readClosed(orm(env.DB), which.output, cursor)) satisfies Closed);
+    return json((await readClosed(orm(env.DB), reader, which.output, cursor)) satisfies Closed);
 }
 
 /** Every scored item that holds each word of `query`, in the reading view's sections, a hundred of each at most. */
-export async function searchItems(env: ReadingViewEnv, query = ''): Promise<Response> {
+export async function searchItems(env: ReadingViewEnv, reader: string, query = ''): Promise<Response> {
     const words = parsedQuery(query);
     if (words === undefined) {
         return failure(400, 'q needs two to a hundred characters');
     }
-    return json((await search(orm(env.DB), words, new Date())) satisfies Found);
+    return json((await search(orm(env.DB), reader, words, new Date())) satisfies Found);
 }
 
-export async function markItems(request: Request, env: ReadingViewEnv): Promise<Response> {
+export async function markItems(request: Request, env: ReadingViewEnv, reader: string): Promise<Response> {
     const body = await parsedBody(request, MARK_BODY);
     if ('response' in body) {
         return body.response;
     }
-    await mark(orm(env.DB), body.output.ids, body.output.state);
+    await mark(orm(env.DB), reader, body.output.ids, body.output.state);
     return new Response(null, { status: 204 });
 }
 
-export async function unmarkItems(request: Request, env: ReadingViewEnv): Promise<Response> {
+export async function unmarkItems(request: Request, env: ReadingViewEnv, reader: string): Promise<Response> {
     const body = await parsedBody(request, UNMARK_BODY);
     if ('response' in body) {
         return body.response;
     }
-    await unmark(orm(env.DB), body.output.ids);
+    await unmark(orm(env.DB), reader, body.output.ids);
     return new Response(null, { status: 204 });
 }
 

@@ -207,7 +207,7 @@ export async function startRun(
         cron = null,
         now = new Date(),
         rescore = {},
-    }: { cron?: string | null; now?: Date; rescore?: { rescoreSources?: string[]; rescoreReadingView?: boolean } } = {},
+    }: { cron?: string | null; now?: Date; rescore?: { rescoreSources?: string[]; rescoreReadingView?: string } } = {},
 ): Promise<string> {
     const database = orm(env.DB);
     const [latest] = await latestRuns(database, 1);

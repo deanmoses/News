@@ -82,7 +82,7 @@ npm run dev --workspace api          # the Worker and the built app on localhost
 npm run dev --workspace web          # the app with hot reload on localhost:5173, likewise
 npm run types --workspace api        # after editing api/wrangler.jsonc
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
-npm run db:rebuild --workspace api -- '<reason>'  # then, if it rebuilds a table others point at
+npm run db:rebuild --workspace api -- '<reason>'  # then, if it rebuilds a table others point at, or to add `username`
 npm run db:restore:local --workspace api -- <file> # make the local sources and preferences match a settings backup
 npm run db:copy-production --workspace api         # make the local database a copy of production's, logins aside
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
@@ -181,6 +181,8 @@ others point at, and lint refuses it:
   `npm run db:rebuild --workspace api -- '<reason>'`. It rewrites drizzle-kit's rebuild in the newest migration
   into the order D1 can run (`api/src/db/rebuild.ts` says why) and heads it with `-- non-additive: <reason>`.
   Try it on a local database with rows in every table first.
+- **A table that gains a `username`** is rebuilt too, and needs the same command: drizzle-kit copies the new column
+  from the old table, which has none, and the command gives the rows to the first user instead.
 
 No personal row is in a migration. The sources and preferences are the reader's settings, and the database is
 their only home: `shared/src/settings.ts` describes each field once, `GET /api/settings` answers them all, and
@@ -299,6 +301,10 @@ The reader likes how it behaves; change it only when he asks.
   then loses 2 points a day until it drops below 50. When in doubt about a cadence, and for evergreen
   writing, choose the slower.
 - `PUT` and `DELETE /api/item-state` mark and unmark. An item carries the ids of every version of its story.
+- What a reader closes is theirs alone: `item_state` is keyed by reader and item, and everything that reads it joins by
+  `closedBy(reader)` in `api/src/reading-view/link.ts` or names the reader itself. Test a change to it with two readers,
+  as `api/test/integration/two-readers.test.ts` does. Scores, sources and preferences are still everyone's
+  (deanmoses/News#74).
 - Under the articles tab's items are three folded sections. "Left out" holds what did not make the cut or has
   aged out and was never closed, grouped by reason: "Lower ranked" first, then "Aged out", which is what made
   the cut and faded below it, best scored first with no reason line, then the scorer's other reasons. A

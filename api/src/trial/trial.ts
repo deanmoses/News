@@ -61,7 +61,7 @@ async function report(database: Orm, row: Row, now: Date): Promise<Trial> {
         unscored: outcome?.unscored ?? null,
         scoring: outcome?.scoring ?? null,
         stopped: outcome?.stopped ?? [],
-        comparison: state === 'ready' ? await compare(database, row.id, now) : null,
+        comparison: state === 'ready' ? await compare(database, row.username, row.id, now) : null,
     };
 }
 

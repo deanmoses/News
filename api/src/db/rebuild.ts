@@ -85,6 +85,37 @@ export function rewriteRebuilds(migration: string, before: Snapshot, after: Snap
     return [header(rebuilt, pointers, reason), ...statements].join(`${BREAKPOINT}\n`);
 }
 
+/** Whose the rows are that were there before rows had readers: the first user's, who was then the only one. */
+const FIRST_USER = `(SELECT "username" FROM "user" WHERE "removed_at" IS NULL ORDER BY "created_at" LIMIT 1)`;
+
+/**
+ * The migration with the rows of each table it rebuilds to add a `username` given to the first user, headed by
+ * `-- non-additive: <reason>` unless it is already, or the migration unchanged when it adds none. drizzle-kit copies
+ * the new column from the old table, which has none, and SQLite can take the quoted name of a column that is not there
+ * for text: every row would then belong to someone called `username`. With no user to give rows to, the copy fails.
+ */
+export function fillOwners(migration: string, before: Snapshot, after: Snapshot, reason: string): string {
+    let filled = migration;
+    for (const [table, { columns }] of Object.entries(after.tables)) {
+        const old = before.tables[table];
+        if (old === undefined || !('username' in columns) || 'username' in old.columns) {
+            continue;
+        }
+        filled = filled
+            .split('\n')
+            .map((line) => {
+                const [into = '', from] = line.split(') SELECT ', 2);
+                return from !== undefined && into.startsWith(`INSERT INTO \`__new_${table}\`(`)
+                    ? `${into}) SELECT ${from.replace('"username"', () => FIRST_USER)}`
+                    : line;
+            })
+            .join('\n');
+    }
+    return filled === migration || filled.startsWith('-- non-additive: ')
+        ? filled
+        : `-- non-additive: ${reason}\n${filled}`;
+}
+
 /** Every table others point at, with the foreign keys pointing at it. */
 function pointersByTable(snapshot: Snapshot): Map<string, Snapshot['tables'][string]['foreignKeys'][string][]> {
     const pointers = new Map<string, Snapshot['tables'][string]['foreignKeys'][string][]>();

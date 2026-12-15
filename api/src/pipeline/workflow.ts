@@ -7,20 +7,21 @@ import { recordEnd, recordStart } from './runs';
 
 /**
  * What a run can be given, by `POST /api/runs` or by hand: `npx wrangler workflows trigger news-pipeline
- * '{"rescoreSources":["…"]}'`, or `'{"rescoreReadingView":true}'`, or `'{"group":true}'`.
+ * '{"rescoreSources":["…"]}'`, or `'{"rescoreReadingView":"<a reader>"}'`, or `'{"group":true}'`.
  */
 const PARAMS = valibot.nullish(
     valibot.object({
         /** The names of sources whose items are all scored again, as after a change to their stance. */
         rescoreSources: valibot.optional(valibot.array(valibot.string()), []),
         /**
-         * Whether everything the reading view could still show is scored again, as after a change to the preferences.
+         * The reader for whom everything the reading view could still show is scored again, as after a change to the
+         * preferences.
          */
-        rescoreReadingView: valibot.optional(valibot.boolean(), false),
+        rescoreReadingView: valibot.optional(valibot.string()),
         /** Whether to look for repeats even when the run scores nothing. */
         group: valibot.optional(valibot.boolean(), false),
     }),
-    { rescoreSources: [], rescoreReadingView: false, group: false },
+    { rescoreSources: [], group: false },
 );
 /**
  * The daily run, each stage a step that is tried again on its own when it fails, so a bad minute at one end does not

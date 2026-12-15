@@ -57,7 +57,7 @@ function regenerate(tags: string[]): void {
     for (const reason of reasons) {
         console.log(
             `A deleted migration was non-additive: ${reason}\n` +
-                `If it rebuilt a table others point at, run: npm run db:rebuild --workspace api -- '${reason}'\n` +
+                `If it rebuilt a table others point at, or to add a username, run: npm run db:rebuild --workspace api -- '${reason}'\n` +
                 `Otherwise head the new migration with: -- non-additive: ${reason}`,
         );
     }

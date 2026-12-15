@@ -21,10 +21,15 @@ export async function call(path: string, init: Init = {}, bindings: Partial<Env>
     return response;
 }
 
-/** Sends a request with the reader's session, making them a user first if the test has not. */
-export async function callAsReader(path: string, init: Init = {}): Promise<Response> {
-    await orm(env.DB).insert(schema.user).values({ username: 'ada' }).onConflictDoNothing();
+/** Makes `username` a user if the test has not. */
+export async function addUser(username = 'ada'): Promise<void> {
+    await orm(env.DB).insert(schema.user).values({ username }).onConflictDoNothing();
+}
+
+/** Sends a request with the session of the reader `username`, making them a user first if the test has not. */
+export async function callAsReader(path: string, init: Init = {}, username = 'ada'): Promise<Response> {
+    await addUser(username);
     const headers = new Headers(init.headers);
-    headers.set('cookie', await readerCookie());
+    headers.set('cookie', await readerCookie(username));
     return call(path, { ...init, headers });
 }
