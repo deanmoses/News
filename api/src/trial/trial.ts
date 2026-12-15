@@ -2,15 +2,14 @@ import { momentOf, TRIAL_PROPOSAL, type Trial, type TrialBody } from '@news/shar
 import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
-import { type ScoringOutcome, countRescored, judgeOf } from '../pipeline/scoring';
+import { type ScoringOutcome, countRescored } from '../pipeline/scoring';
 import { setAbout } from '../settings/about';
 import { type ReaderActor, Refused } from '../settings/changes';
 import { EXAMPLES, EXCLUSIONS, INTERESTS, STYLE_RULES, matchRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
-import { scoringPreferences } from '../settings/scoring';
 import { scoringVersion } from '../settings/version';
 import { compare } from './compare';
-import { basis, proposalOf, proposed } from './proposal';
+import { basis, proposalOf } from './proposal';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). A reader has at most one. Starting
 // one stores what it proposes and has a Workflow score it; nothing here changes a setting or a live score.
@@ -18,8 +17,8 @@ import { basis, proposalOf, proposed } from './proposal';
 /** How long a trial's scoring gets before its silence is a failure. */
 const GRACE_MS = 60 * 60 * 1000;
 
-/** What asking the scoring model about an item once costs, rounded up from what runs in December 2026 used. */
-const CENTS_PER_ASKING = 0.027;
+/** What scoring an item costs, rounded up from what runs in December 2026 used. */
+const CENTS_PER_ITEM = 0.027;
 
 type Row = typeof schema.trial.$inferSelect;
 type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
@@ -92,11 +91,9 @@ export async function estimateTrial(
     body: TrialBody,
     now: Date,
 ): Promise<{ items: number; cents: number }> {
-    const live = await readSettings(database, reader);
-    const settings = proposed(live, await proposalOf(database, live, body));
-    const { askings } = judgeOf(scoringPreferences(settings), now);
+    await proposalOf(database, await readSettings(database, reader), body);
     const items = await countRescored(database, { readingView: reader }, now);
-    return { items, cents: Math.ceil(items * askings * CENTS_PER_ASKING) };
+    return { items, cents: Math.ceil(items * CENTS_PER_ITEM) };
 }
 
 /**

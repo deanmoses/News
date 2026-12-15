@@ -2,9 +2,9 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import * as valibot from 'valibot';
 import { orm } from '../db';
 import { backUpSettings } from './backup';
-import { type RunSummary, choose, collect, group, linkToApple, picture, score } from './run';
+import { type RunSummary, collect, group, linkToApple, picture, plan, score } from './run';
 import { recordEnd, recordStart } from './runs';
-import { scoreInSteps } from './scoring';
+import { inSteps } from './scoring';
 
 /**
  * What a run can be given, by `POST /api/runs` or by hand: `npx wrangler workflows trigger news-pipeline
@@ -37,10 +37,11 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
         try {
             const collected = await step.do('fetch and store', async () => collect(this.env, new Date()));
             Object.assign(done, collected);
-            const ids = await step.do('choose what to score', async () =>
-                choose(this.env, { rescoreSources, rescoreReadingView }),
+            const planned = await step.do('choose what to score', async () =>
+                plan(this.env, { rescoreSources, rescoreReadingView }),
             );
-            const scoring = await scoreInSteps(step, ids, async (some) => score(this.env, some));
+            // Its steps are its own, one for each item.
+            const scoring = await score(this.env, planned, inSteps(step));
             Object.assign(done, scoring);
             // Grouping keeps a failed request to itself as scoring does, and is tried again as sparingly.
             const grouping = await step.do('group', { retries: { limit: 1, delay: '1 minute' } }, async () =>

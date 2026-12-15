@@ -10,7 +10,7 @@ import { type GroupingOutcome, NOT_GROUPED, groupItems } from './grouping';
 import { userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
-import { type ScoringOutcome, scoreItems, toScore } from './scoring';
+import { type Attempt, type ScoringOutcome, planScoring, scorePlanned } from './scoring';
 import { type Collected, storeFeed } from './store';
 
 /** Feeds asked at once: as many connections as a Worker may have open. */
@@ -116,21 +116,22 @@ export function model(env: Pick<Env, 'ANTHROPIC_API_KEY'>): Anthropic {
     return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
 }
 
-/** The items to score: those with no score, and whatever `rescoreSources` and `rescoreReadingView` name. */
-export async function choose(
+/** Decides what to score: what has no score, and whatever `rescoreSources` and `rescoreReadingView` name. */
+export async function plan(
     env: Env,
     { now = new Date(), rescoreSources, rescoreReadingView }: RunOptions,
-): Promise<string[]> {
-    return toScore(orm(env.DB), now, { sources: rescoreSources, readingView: rescoreReadingView });
+): ReturnType<typeof planScoring> {
+    return planScoring(orm(env.DB), now, { sources: rescoreSources, readingView: rescoreReadingView });
 }
 
-/** Scores the items of `ids`. */
+/** Scores what was planned, each item in an attempt of its own. */
 export async function score(
     env: Env,
-    ids: readonly string[],
+    planned: Awaited<ReturnType<typeof planScoring>>,
+    attempt: Attempt,
     { now = new Date(), client }: RunOptions = {},
 ): Promise<ScoringOutcome> {
-    return scoreItems(orm(env.DB), client ?? model(env), now, ids);
+    return scorePlanned(orm(env.DB), client ?? model(env), now, planned, attempt);
 }
 
 /**
@@ -159,7 +160,7 @@ export async function picture(env: Env): Promise<ImageOutcome> {
 /** One run, start to finish in one call. */
 export async function runPipeline(env: Env, options: RunOptions = {}): Promise<RunSummary> {
     const collected = await collect(env, options.now ?? new Date());
-    const scoring = await score(env, await choose(env, options), options);
+    const scoring = await score(env, await plan(env, options), async (_name, work) => work(), options);
     const grouping = await group(env, scoring, options);
     const apple = await linkToApple(env, options.now);
     return { ...collected, ...scoring, ...grouping, ...apple, ...(await picture(env)) };

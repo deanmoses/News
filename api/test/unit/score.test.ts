@@ -62,20 +62,18 @@ function client(...replies: readonly (object | Error)[]) {
     return { create, client: { messages: { create } } as unknown as Pick<Anthropic, 'messages'> };
 }
 
-/** What three answers alike make of `item`. */
+/** What an answer makes of `item`. */
 async function judged(said: object, item = ITEM): Promise<unknown> {
-    const reply = replied(JSON.stringify(said));
-    return (await scoreItem(client(reply, reply, reply).client, JUDGE, item)).judged;
+    return (await scoreItem(client(replied(JSON.stringify(said))).client, JUDGE, item)).judged;
 }
 
 describe(scoreItem, () => {
-    it('shows the model what the reader sees of the item, three times', async () => {
-        const reply = replied(JSON.stringify(answer(72)));
-        const { create, client: api } = client(reply, reply, reply);
+    it('shows the model what the reader sees of the item, once', async () => {
+        const { create, client: api } = client(replied(JSON.stringify(answer(72))));
 
         const { usage } = await scoreItem(api, JUDGE, ITEM);
 
-        expect(create.mock.calls).toHaveLength(3);
+        expect(create.mock.calls).toHaveLength(1);
         const [body] = create.mock.calls[0] ?? [];
         expect(body).toMatchObject({
             model: 'claude-haiku-5-5',
@@ -84,43 +82,23 @@ describe(scoreItem, () => {
         expect(body?.messages[0]?.content).toBe(
             'Score this item.\n\nid: a\nsource: Paper\nformat: podcast\ndate: 2001-06-01\nheadline: A bridge\nsummary: Opens.',
         );
-        expect(usage).toStrictEqual({ inputTokens: 360, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 90 });
+        expect(usage).toStrictEqual({ inputTokens: 120, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 30 });
     });
 
-    it('keeps the whole of the answer with the middle score', async () => {
-        const replies = [answer(66), answer(28, { form: 'teaser' }), answer(68)].map((said) =>
-            replied(JSON.stringify(said)),
-        );
-
-        await expect(scoreItem(client(...replies).client, JUDGE, ITEM)).resolves.toMatchObject({
-            stopped: null,
-            judged: {
-                score: 66,
-                category: 'keep',
-                topic: 'Science',
-                reason: 'Scored 66.',
-                form: 'article',
-                likes: ['Bridges'],
-                dislikes: [],
-            },
+    it('keeps the whole of the answer', async () => {
+        await expect(judged(answer(66))).resolves.toStrictEqual({
+            score: 66,
+            category: 'keep',
+            topic: 'Science',
+            reason: 'Scored 66.',
+            form: 'article',
+            likes: ['Bridges'],
+            dislikes: [],
         });
     });
 
-    it('makes do with the answers that came, taking the lower of two', async () => {
-        const [high, low] = [replied(JSON.stringify(answer(70))), replied(JSON.stringify(answer(40)))];
-
-        await expect(scoreItem(client(high, new Error('overloaded'), low).client, JUDGE, ITEM)).resolves.toMatchObject({
-            judged: { score: 40, category: 'Lower ranked' },
-        });
-        await expect(
-            scoreItem(client(replied('', 'refusal'), high, replied('Sorry.')).client, JUDGE, ITEM),
-        ).resolves.toMatchObject({ judged: { score: 70 }, stopped: null });
-    });
-
-    it('throws when a request did and none was answered well, since it may be next time', async () => {
-        const api = client(replied('', 'refusal'), new Error('overloaded'), replied('', 'refusal')).client;
-
-        await expect(scoreItem(api, JUDGE, ITEM)).rejects.toThrow('overloaded');
+    it('throws what the request did, since the item may be judged next time', async () => {
+        await expect(scoreItem(client(new Error('overloaded')).client, JUDGE, ITEM)).rejects.toThrow('overloaded');
     });
 
     it.each([
@@ -132,8 +110,8 @@ describe(scoreItem, () => {
             reply: replied(JSON.stringify(answer(60, { form: 'sonnet' }))),
             stopped: 'an answer that does not fit the schema',
         },
-    ])('judges nothing when every answer is $name', async ({ reply, stopped }) => {
-        await expect(scoreItem(client(reply, reply, reply).client, JUDGE, ITEM)).resolves.toMatchObject({
+    ])('judges nothing when the answer is $name', async ({ reply, stopped }) => {
+        await expect(scoreItem(client(reply).client, JUDGE, ITEM)).resolves.toMatchObject({
             judged: null,
             stopped,
         });
@@ -181,7 +159,7 @@ describe(judgeFor, () => {
 });
 
 describe(formerJudge, () => {
-    it('asks once, and keeps the reason of its own list', async () => {
+    it('keeps the reason of its own list', async () => {
         const said = { category: 'Opinion or column', topic: 'Science', reason: 'A column.', score: 30 };
         const { create, client: api } = client(replied(JSON.stringify(said)));
 

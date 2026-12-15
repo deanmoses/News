@@ -5,7 +5,6 @@ import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { ITEMS_PER_STEP } from '../../src/pipeline/scoring';
 import { ORIGIN, call, callAsReader } from '../helpers';
 import { close, item, readingView, sources } from '../reading-view';
 
@@ -145,7 +144,7 @@ describe('starting a trial', () => {
     it('answers a trial that is scoring, with what it proposes', async () => {
         await using scorings = await introspectWorkflow(env.TRIAL);
         await scorings.modifyAll(async (modifier) =>
-            modifier.mockStepResult({ name: 'score' }, { scored: 1, unscored: 0, stopped: [] }),
+            modifier.mockStepResult({ name: `score ${STAYS}` }, { title: 'A title', stopped: null, usage: {} }),
         );
         await item(STAYS, 1, 80);
 
@@ -193,16 +192,15 @@ describe('starting a trial', () => {
 });
 
 describe('scoring a trial', () => {
-    it('scores in steps, and pays again only for the one that failed', async () => {
-        const ids = Array.from({ length: ITEMS_PER_STEP + 2 }, (_, index) => String(index + 1).padStart(10, '0'));
-        for (const id of ids) {
+    it('scores each item in a step of its own, and tries again only the one that failed', async () => {
+        for (const id of [STAYS, LEAVES, JOINS]) {
             await item(id, 1, 80);
         }
         const asked = model();
         await using scorings = await introspectWorkflow(env.TRIAL);
         await scorings.modifyAll(async (modifier) => {
             await modifier.disableRetryDelays();
-            await modifier.mockStepError({ name: 'score', index: 2 }, new Error('internal workflows error'), 1);
+            await modifier.mockStepError({ name: `score ${LEAVES}` }, new Error('internal workflows error'), 1);
         });
 
         const response = await send('POST', '/api/trial', { note: NOTE });
@@ -210,8 +208,27 @@ describe('scoring a trial', () => {
 
         const [scoring] = await scorings.get();
         await scoring?.waitForStatus('complete');
-        await expect(trial()).resolves.toMatchObject({ state: 'ready', scored: ids.length, unscored: 0, stopped: [] });
-        expect(asked.messages).toHaveLength(ids.length);
+        await expect(trial()).resolves.toMatchObject({ state: 'ready', scored: 3, unscored: 0, stopped: [] });
+        expect(asked.messages).toHaveLength(3);
+    });
+
+    it('keeps the scores of the others when one fails for good', async () => {
+        for (const id of [STAYS, LEAVES, JOINS]) {
+            await item(id, 1, 80);
+        }
+        model();
+        await using scorings = await introspectWorkflow(env.TRIAL);
+        await scorings.modifyAll(async (modifier) => {
+            await modifier.disableRetryDelays();
+            await modifier.mockStepError({ name: `score ${STAYS}` }, new Error('a fault'));
+        });
+
+        const response = await send('POST', '/api/trial', { note: NOTE });
+        await response.body?.cancel();
+
+        const [scoring] = await scorings.get();
+        await scoring?.waitForStatus('complete');
+        await expect(trial()).resolves.toMatchObject({ state: 'ready', scored: 2, unscored: 1, stopped: ['a fault'] });
     });
 });
 
@@ -263,7 +280,7 @@ describe('a trial that has been scored', () => {
         await tried({ about: 'Reads slowly.', exclusions: [weather, DULL] });
 
         // Each of the four is asked about three times.
-        expect(asked.messages).toHaveLength(12);
+        expect(asked.messages).toHaveLength(4);
         expect(asked.prompts[0]).toContain('- **Weather**: Forecasts.\n- **Columns**: One writer on the week.');
         const database = orm(env.DB);
         const { trialScore } = schema;

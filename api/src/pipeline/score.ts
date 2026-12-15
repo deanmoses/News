@@ -4,17 +4,12 @@ import * as valibot from 'valibot';
 import { CUT } from '../reading-view/layout';
 import { FORMS, type ScoringPreferences, currentLikes, scoringPrompt, sourcesWith } from './prompt';
 
-// Scores one item against a reader's preferences: a request of its own, answered as JSON the API holds to a schema,
-// and asked more than once where one answer is not steady enough.
+// Scores one item against a reader's preferences: a request of its own, answered as JSON the API holds to a schema.
+// Asked once: the middle of three answers cost three times as much and put an item on the other side of the cut from
+// one scoring to the next about as often, 11 times in a hundred rather than 12.
 
 /** The model that scores, and the one for an occasional check against a stronger model. */
 export const SCORING_MODEL = 'claude-haiku-5-5';
-
-/**
- * How many times each item is asked about. Two askings disagree on whether about one item in twelve makes the cut, now
- * and then by forty points, and the middle of three does not follow the stray one.
- */
-const ASKINGS = 3;
 
 /** The category of an item that is shown, and of one that is only not good enough. */
 const KEEP = 'keep';
@@ -65,8 +60,6 @@ export interface Judge {
     system: string;
     /** The JSON schema the API holds the answer to. */
     schema: Record<string, unknown>;
-    /** How many times each item is asked about; the middle score's answer stands. */
-    askings: number;
     /** The judgment an answer gives of an item, or null when it does not fit the schema. */
     read: (answer: unknown, item: ScorableItem) => Judgment | null;
 }
@@ -118,7 +111,6 @@ export function judgeFor(preferences: ScoringPreferences, today: string): Judge 
             required: ['form', 'exclusions', 'interests', 'topic', 'reason', 'score'],
             additionalProperties: false,
         },
-        askings: ASKINGS,
         read: (answer, item) => {
             const said = valibot.safeParse(ANSWER, answer);
             if (!said.success) {
@@ -153,7 +145,7 @@ export interface Usage {
     outputTokens: number;
 }
 
-/** What asking about an item came to: its judgment, or why it has none, and what the requests used. */
+/** What asking about an item came to: its judgment, or why it has none, and what the request used. */
 export type Asked = { usage: Usage } & ({ judged: Judgment; stopped: null } | { judged: null; stopped: string });
 
 const FORMAT_NAMES: Record<SourceKind, string> = { read: 'article', watch: 'video', listen: 'podcast' };
@@ -173,10 +165,12 @@ export function listing(item: ScorableItem): string {
 const JSON_TEXT = valibot.pipe(valibot.string(), valibot.parseJson());
 
 /**
- * Asks about an item once. An answer that is cut short, declined, or not what the schema asks for judges nothing,
- * rather than being stored wrong.
+ * Scores one item. An answer that is cut short, declined, or not what the schema asks for judges nothing, rather than
+ * being stored wrong.
+ *
+ * @throws What the API threw, when it did not answer.
  */
-async function askOnce(client: Pick<Anthropic, 'messages'>, judge: Judge, item: ScorableItem): Promise<Asked> {
+export async function scoreItem(client: Pick<Anthropic, 'messages'>, judge: Judge, item: ScorableItem): Promise<Asked> {
     const response = await client.messages.create({
         model: SCORING_MODEL,
         max_tokens: 16_000,
@@ -212,31 +206,4 @@ export function total(usages: readonly Usage[]): Usage {
         sum.outputTokens += usage.outputTokens;
     }
     return sum;
-}
-
-/**
- * Scores one item, as often as `judge` asks, by the answer with the middle score: the lower of two when one of three
- * did not come. It is the whole of that answer, so that its reason goes with its score.
- *
- * @throws What the API threw, when no request was answered at all.
- */
-export async function scoreItem(client: Pick<Anthropic, 'messages'>, judge: Judge, item: ScorableItem): Promise<Asked> {
-    const tries = await Promise.allSettled(
-        Array.from({ length: judge.askings }, async () => askOnce(client, judge, item)),
-    );
-    const answers = tries.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : []));
-    const usage = total(answers.map((answer) => answer.usage));
-    const judgments = answers
-        .flatMap(({ judged }) => (judged === null ? [] : [judged]))
-        .toSorted((first, second) => first.score - second.score);
-    const judged = judgments[Math.floor((judgments.length - 1) / 2)];
-    if (judged !== undefined) {
-        return { judged, stopped: null, usage };
-    }
-    const failed = tries.find((one) => one.status === 'rejected');
-    // One that threw may answer next time, so the item is not taken for one the model will not judge.
-    if (failed !== undefined) {
-        throw failed.reason;
-    }
-    return { judged: null, stopped: answers[0]?.stopped ?? 'nothing was asked', usage };
 }

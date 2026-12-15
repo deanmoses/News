@@ -187,7 +187,6 @@ export function formerJudge(preferences: ScoringPreferences, today: string): Jud
     return {
         system: formerPrompt(preferences, today),
         schema: SCHEMA,
-        askings: 1,
         read: (answer) => {
             const said = valibot.safeParse(ANSWER, answer);
             return said.success ? judgment({ ...said.output, form: null, likes: null, dislikes: null }) : null;

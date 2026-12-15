@@ -52,18 +52,18 @@ Four things make the order of the reading view, each in a place of its own:
    always does (`judgeFor` in `score.ts`). Age and the mix of topics are the layout's, so neither needs a rescore. What is
    stored is the score after this step, not the model's own.
 
-Each item is asked about three times and the answer with the middle score stands. A reader with no text about them is scored
-by the former prompt (`former.ts`), asked once.
+Each item is asked about once. A reader with no text about them is scored by the former prompt (`former.ts`).
 
-**Cost: about 8 cents per hundred items,** or 3 on the former prompt. A day's items are a cent or two; everything the reading
-view can show, some 900 items, about 70 cents and a quarter of an hour. `CENTS_PER_ASKING` in `api/src/trial/trial.ts` is the
+**Cost: about 3 cents per hundred items.** A day's items are a cent or less; everything the reading
+view can show, some 900 items, about 25 cents. `CENTS_PER_ITEM` in `api/src/trial/trial.ts` is the
 figure the code goes by. This is the one place the docs give it.
 
-- Scoring is as many Workflow steps as it takes, of 90 items each (`scoreInSteps`). One step for everything was ended by
-  Cloudflare twice at about a thousand seconds, and paid for all its items again when it was retried.
+- Each item is a Workflow step of its own, from the question to the stored score (`scoreAll`), named by its id so that a
+  Workflow that resumes does not score it again. One step for everything was ended by Cloudflare twice at about a
+  thousand seconds, and paid for all its items again when it was retried.
 - Scores are everyone's, made by the first user's preferences (`scoring.ts`).
-- An item the model stops at is stored as left out, under "Could not be scored". If all of a lot of 30 stop, nothing is stored
-  and the next run tries again. A request that throws leaves its whole lot for the next run, answers already paid for included.
+- An item the model stops at is stored as left out, under "Could not be scored". If it stops at all of them, nothing is
+  stored and the next run tries again. A request that throws is tried twice more, then leaves its item for the next run.
 - A dislike that is a bare list of nouns gets pieces left out because a word comes up in them. Say what kind of coverage is meant.
 
 ## Scoring again

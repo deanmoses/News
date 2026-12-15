@@ -80,7 +80,7 @@ export async function proposalOf(database: Orm, live: Settings, body: Omit<Trial
 }
 
 /** What the scorer would be told of were `proposal` made: what it proposes, and what is live where it says nothing. */
-export function proposed(live: Settings, proposal: TrialProposal): Scorable {
+function proposed(live: Settings, proposal: TrialProposal): Scorable {
     return {
         sources: live.sources,
         about: proposal.about === undefined ? live.about : proposal.about,

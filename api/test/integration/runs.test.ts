@@ -148,7 +148,7 @@ describe('the record of runs', () => {
     it('records why a run stopped, and what it had done by then', async () => {
         world();
 
-        await scheduledRun('errored', 'score');
+        await scheduledRun('errored', 'choose what to score');
 
         expect((await listed()).runs).toMatchObject([
             { state: 'failed', error: 'the database is away', feeds: 1, newItems: 1, scored: null },
