@@ -31,9 +31,9 @@ async function trialPage(): Promise<Page> {
     return valibot.parse(PAGE, await response.json());
 }
 
-/** What the model was asked, each request's prompt, and the score it gives each item by id: 80 unless `scores` says. */
-function model(scores: Record<string, number> = {}): { prompts: string[] } {
-    const asked = { prompts: [] as string[] };
+/** What the model was asked, each request's prompt and message, and the score it gives each item by id: 80 unless `scores` says. */
+function model(scores: Record<string, number> = {}): { prompts: string[]; messages: string[] } {
+    const asked = { prompts: [] as string[], messages: [] as string[] };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
         const request = new Request(input, init);
         if (request.url !== 'https://api.anthropic.com/v1/messages') {
@@ -47,6 +47,7 @@ function model(scores: Record<string, number> = {}): { prompts: string[] } {
             await request.json(),
         );
         asked.prompts.push(sent.system[0]?.text ?? '');
+        asked.messages.push(sent.messages[0]?.content ?? '');
         const ids = [...(sent.messages[0]?.content ?? '').matchAll(/^id: (?<id>.+)$/gmv)].map(
             (match) => match.groups?.['id'] ?? '',
         );
@@ -64,7 +65,22 @@ function model(scores: Record<string, number> = {}): { prompts: string[] } {
             type: 'message',
             role: 'assistant',
             stop_reason: 'end_turn',
-            content: [{ type: 'text', text: JSON.stringify({ items }) }],
+            // An item asked about alone is answered as one judgment, with no id and the score last.
+            content: [
+                {
+                    type: 'text',
+                    text: JSON.stringify(
+                        (sent.messages[0]?.content ?? '').startsWith('Score this item.')
+                            ? {
+                                  category: items[0]?.category,
+                                  topic: 'Science',
+                                  reason: items[0]?.reason,
+                                  score: items[0]?.score,
+                              }
+                            : { items },
+                    ),
+                },
+            ],
             usage: { input_tokens: 100, output_tokens: 20 },
         });
     });
@@ -118,6 +134,7 @@ describe('starting a trial', () => {
             },
             status: 400,
         },
+        { name: 'a way of scoring it does not know', body: { scoring: 'pairs' }, status: 400 },
         { name: 'two rows by one name', body: { exclusions: [DULL, DULL] }, status: 409 },
         {
             name: 'a new example with neither a title nor an item',
@@ -209,6 +226,30 @@ describe('a trial that has been scored', () => {
         await expect(database.select().from(schema.preferencesVersion).all()).resolves.toHaveLength(1);
         const scored = await database.select({ id: schema.trialScore.itemId }).from(schema.trialScore).all();
         expect(scored.map(({ id }) => id).toSorted()).toStrictEqual([STAYS, LEAVES, JOINS, RISES]);
+    });
+
+    it('scores in batches unless asked to score each item alone', async () => {
+        const asked = model();
+
+        await tried({});
+
+        expect(asked.messages).toHaveLength(1);
+        expect(asked.messages[0]).toMatch(/^Score these 4 items\./v);
+        await expect(trial()).resolves.toMatchObject({ state: 'ready', scoring: 'batches' });
+    });
+
+    it('asks about each item in a request of its own when told to, under the prompt for that', async () => {
+        const asked = model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
+
+        await tried({ scoring: 'single' });
+
+        expect(asked.messages).toHaveLength(4);
+        expect(asked.messages.every((message) => /^Score this item\.\n{2}id: \d+\n/v.test(message))).toBe(true);
+        expect(asked.prompts.every((prompt) => prompt.includes('You will be given one item'))).toBe(true);
+        const { comparison, ...rest } = await trial();
+        expect(rest).toMatchObject({ state: 'ready', scoring: 'single', scored: 4, unscored: 0, stopped: [] });
+        expect(comparison?.joins.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[JOINS, 85]]);
+        expect(comparison?.leaves.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[LEAVES, 20]]);
     });
 
     it('says what would join the page, what would leave it and what would move', async () => {
@@ -368,6 +409,19 @@ describe('accepting a trial', () => {
         await orm(env.DB).insert(schema.trial).values({ username: 'ada', proposal: '{}', base: '{}' });
 
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(409);
+    });
+
+    it('is refused for a trial scored one item at a time, which changes nothing', async () => {
+        model({ [LEAVES]: 20 });
+        await tried({ scoring: 'single' });
+
+        const response = await send('POST', '/api/trial/accept');
+
+        expect(response.status).toBe(409);
+        await expect(response.json()).resolves.toMatchObject({ errorMessage: expect.stringContaining('comparison') });
+        await expect(trial()).resolves.toMatchObject({ state: 'ready', scoring: 'single' });
+        const live = await orm(env.DB).select({ score: schema.score.score }).from(schema.score).all();
+        expect(live).toStrictEqual([{ score: 70 }, { score: 75 }, { score: 90 }]);
     });
 
     it('is refused once the preferences are not what they were as it started', async () => {

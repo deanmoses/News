@@ -5,10 +5,20 @@ import { seenSince } from '../page/layout';
 import { scoringVersion } from '../settings/version';
 import { chunks, pooled } from './pool';
 import { scoringPrompt } from './prompt';
-import { BATCH_SIZE, type BatchResult, type ItemScore, SCORING_MODEL, type ScorableItem, scoreBatch } from './score';
+import {
+    BATCH_SIZE,
+    type BatchResult,
+    type ItemScore,
+    SCORING_MODEL,
+    type ScorableItem,
+    scoreAlone,
+    scoreBatch,
+} from './score';
 
 /** Requests to the model in flight at once. */
 const CONCURRENCY = 4;
+/** The same when each asks about one item, which answers sooner and is a small part of a batch's work. */
+const CONCURRENCY_ALONE = 8;
 /** Rows per insert. D1 takes at most 100 bound values in a statement. */
 const ROWS_PER_INSERT = 10;
 
@@ -154,42 +164,42 @@ export async function scoreItems(
 }
 
 /**
- * Asks the model about `items` in batches under the prompt `system`, and hands each batch's scores to `store`, which
+ * Asks the model about `items` under the prompt `system`, and hands their scores to `store` a batch at a time, which
  * answers how many it stored. A request that fails scores nothing and is named in what this answers.
+ *
+ * @param alone - Whether every item is asked about in a request of its own, under a prompt written for that, in
+ * place of a batch to a request. Only a trial asks for it.
  */
 export async function judge(
     client: Pick<Anthropic, 'messages'>,
     system: string,
     items: readonly ScorableItem[],
     store: (scores: readonly ItemScore[]) => Promise<number>,
+    alone = false,
 ): Promise<ScoringOutcome> {
     const outcome = nothingScored(items.length);
-    const ask = async (batch: readonly ScorableItem[]): Promise<BatchResult> => {
-        const result = await scoreBatch(client, system, batch);
+    const counted = (result: BatchResult): BatchResult => {
         outcome.inputTokens += result.inputTokens;
         outcome.cacheWriteTokens += result.cacheWriteTokens;
         outcome.cacheReadTokens += result.cacheReadTokens;
         outcome.outputTokens += result.outputTokens;
         return result;
     };
+    const askOne = async (one: ScorableItem): Promise<BatchResult> =>
+        counted(await (alone ? scoreAlone(client, system, one) : scoreBatch(client, system, [one])));
 
     /**
-     * A batch's scores. When the model stops a whole request, which one item in it can bring about, each item is asked
-     * alone, so the rest are not held back with it. An item the model stops at even alone is left out for good, as an
-     * item in doubt is. If every item stops alone as well, the trouble is not an item's: nothing is scored, and the
-     * next run tries again.
+     * The scores of a batch whose items are each asked alone. An item the model stops at alone is left out for good,
+     * as an item in doubt is. If every item stops, the trouble is not an item's: nothing is scored, `otherwise` or the
+     * first reason is given for it, and the next run tries again.
      */
-    const judged = async (batch: readonly ScorableItem[]): Promise<ItemScore[]> => {
-        const together = await ask(batch);
-        if (together.stopped === null) {
-            return together.scores;
-        }
-        const alone = batch.length > 1 ? await pooled(batch, CONCURRENCY, async (one) => ask([one])) : [];
-        if (alone.every((result) => result.stopped !== null)) {
-            outcome.stopped.push(together.stopped);
+    const judgedAlone = async (batch: readonly ScorableItem[], otherwise?: string): Promise<ItemScore[]> => {
+        const results = await pooled(batch, alone ? CONCURRENCY_ALONE : CONCURRENCY, askOne);
+        if (results.every((result) => result.stopped !== null)) {
+            outcome.stopped.push(otherwise ?? results[0]?.stopped ?? 'nothing was asked');
             return [];
         }
-        return alone.flatMap((result, index) => {
+        return results.flatMap((result, index) => {
             const stoppedAt = batch[index];
             if (result.stopped === null || stoppedAt === undefined) {
                 return result.scores;
@@ -208,6 +218,21 @@ export async function judge(
         });
     };
 
+    /**
+     * A batch's scores. When the model stops a whole request, which one item in it can bring about, each item is asked
+     * alone, so the rest are not held back with it.
+     */
+    const judged = async (batch: readonly ScorableItem[]): Promise<ItemScore[]> => {
+        if (alone) {
+            return judgedAlone(batch);
+        }
+        const together = counted(await scoreBatch(client, system, batch));
+        if (together.stopped === null) {
+            return together.scores;
+        }
+        return judgedAlone(batch.length > 1 ? batch : [], together.stopped);
+    };
+
     const scoreAndStore = async (batch: readonly ScorableItem[]): Promise<void> => {
         try {
             const stored = await store(await judged(batch));
@@ -216,11 +241,14 @@ export async function judge(
             outcome.stopped.push(error instanceof Error ? error.message : String(error));
         }
     };
-    // The first request goes alone, so that it has stored the prompt before the rest ask for it.
-    const [first, ...rest] = chunks(items, BATCH_SIZE);
-    if (first !== undefined) {
+    // The first request goes alone, so that it has stored the prompt before the rest ask for it. Items asked alone
+    // are still stored a batch at a time, one batch after another, since each batch's requests are already abreast.
+    const [first, ...rest] = alone
+        ? [items.slice(0, 1), ...chunks(items.slice(1), BATCH_SIZE)]
+        : chunks(items, BATCH_SIZE);
+    if (first !== undefined && first.length > 0) {
         await scoreAndStore(first);
     }
-    await pooled(rest, CONCURRENCY, scoreAndStore);
+    await pooled(rest, alone ? 1 : CONCURRENCY, scoreAndStore);
     return { ...outcome, unscored: items.length - outcome.scored };
 }

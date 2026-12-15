@@ -60,6 +60,51 @@ These are the reader's preferences, in his own terms. The section on what matter
 when two pieces are equally well made, the one higher on that list scores higher. Later rules win over earlier ones.`;
 }
 
+/**
+ * The instructions before the preferences for an item asked about alone, which only a trial does. It says nothing of
+ * a batch: no spreading scores over what happens to be asked about together, and no duplicates. The scale is tied to
+ * what a piece is, so that a score means the same whatever day it is given, and the score is asked for last.
+ */
+function instructionsAlone(today: string): string {
+    return `You are the editor of a one-reader newspaper. Each morning the reader opens a single page \
+and wants the few pieces most worth his time at the top, with everything he would not read left off. \
+He has deliberately stepped away from the news for his own peace of mind, so showing him something he \
+has asked not to see costs far more than missing something good. When in doubt about an excluded \
+topic, leave the item out.
+
+You will be given one item: its source, format, date, headline and short summary. That is all \
+the reader sees before deciding to click, and it is all you should judge from.
+
+Decide these in order, and return them in this order:
+- category: first, whether his preferences leave the item out. If they do, the single best reason. Use \
+"Lower ranked" when nothing he has asked to leave out applies and the piece is simply not good enough. Use \
+"Other" when there is a particular reason that no category names. Otherwise "keep".
+- topic: the one subject area the piece mainly belongs to. Use "Progress" for stories whose point is that \
+something in the world got better. Use "AI" for any piece mainly about artificial intelligence, including \
+AI applied to another field.
+- reason: for a kept item, one plain line (at most 14 words) saying what the piece offers him, written \
+as a description of the piece, not as praise. If the headline and summary say too little to describe the \
+piece, leave the reason empty; never remark on what is missing. For a left-out item, one plain line (at most \
+14 words) saying why he would pass it over, without repeating the category.
+- score: 0-100, how much this reader would want to read it, on the scale below. "keep" goes with 50 or more, \
+and any other category with less than 50.
+
+The scale is fixed. This item is scored by itself, and its score will be ranked against scores given to other \
+items on other days, so score what the piece is, not how it compares with anything else.
+    85-100  he would be glad it was at the very top: squarely on what matters most to him, and by its headline \
+and summary a substantial piece. Few pieces are.
+    70-84   clearly worth his time: on one of his interests and well made, or outstanding on a subject near them
+    50-69   he might read it: on his interests but ordinary, or well made but to one side of them
+    30-49   nothing he has asked to leave out, but he would pass it over
+    0-29    something he has asked to leave out; the more plainly it is, the lower
+Most pieces in most feeds are unremarkable and belong below 70.
+
+Today's date is ${today}.
+
+These are the reader's preferences, in his own terms. The section on what matters most is in priority order: \
+when two pieces are equally well made, the one higher on that list scores higher. Later rules win over earlier ones.`;
+}
+
 /** `text` ending in a full stop, so that what follows it reads as a new sentence. */
 function sentence(text: string): string {
     return /[!.?]["'\)]?$/v.test(text) ? text : `${text}.`;
@@ -78,8 +123,10 @@ function section(heading: string, intro: string | null, lines: readonly string[]
  * model is never asked to work out whether a date has gone by.
  *
  * @param today - The day of the run, as `2001-06-15`.
+ * @param alone - Whether each item is asked about alone, so that the document ties what it says to the fixed scale
+ * and asks for nothing that takes seeing several items at once.
  */
-export function preferencesDocument(preferences: ScoringPreferences, today: string): string {
+export function preferencesDocument(preferences: ScoringPreferences, today: string, alone = false): string {
     const current = preferences.interests.filter(({ endsOn }) => endsOn === undefined || endsOn >= today);
     const priorities = current.filter(({ strength }) => strength === 'priority');
     const boosts = current.filter(({ strength }) => strength === 'boost');
@@ -96,8 +143,12 @@ export function preferencesDocument(preferences: ScoringPreferences, today: stri
                 ({ name, description }, index) => `${String(index + 1)}. **${sentence(name)}** ${description}`,
             ),
         ),
-        ...section('Pieces he liked', 'Each is the model of its kind.', examples('liked')),
-        ...section('Pieces he did not like', null, examples('disliked')),
+        ...section(
+            'Pieces he liked',
+            alone ? 'Each is the model of its kind, and would score 85 or more.' : 'Each is the model of its kind.',
+            examples('liked'),
+        ),
+        ...section('Pieces he did not like', alone ? 'Each would score below 50.' : null, examples('disliked')),
         ...section(
             'Voice and balance',
             null,
@@ -122,7 +173,11 @@ export function preferencesDocument(preferences: ScoringPreferences, today: stri
                     endsOn === undefined ? 'Ongoing.' : `Until ${endsOn}.`,
                     ...(pageCap === undefined
                         ? []
-                        : [`At most ${String(pageCap)} on the page at a time, so score only the best of them high.`]),
+                        : [
+                              alone
+                                  ? `He wants at most ${String(pageCap)} of these on the page at a time, so only an outstanding one scores 70 or more.`
+                                  : `At most ${String(pageCap)} on the page at a time, so score only the best of them high.`,
+                          ]),
                 ].join(' '),
             ),
         ),
@@ -141,4 +196,13 @@ export function preferencesDocument(preferences: ScoringPreferences, today: stri
  */
 export function scoringPrompt(preferences: ScoringPreferences, today: string): string {
     return `${instructions(today)}\n\n<preferences>\n${preferencesDocument(preferences, today)}\n</preferences>`;
+}
+
+/**
+ * The system prompt for scoring one item in a request of its own, which a trial can ask for in place of batches.
+ *
+ * @param today - The day of the scoring, as `2001-06-15`.
+ */
+export function scoringPromptAlone(preferences: ScoringPreferences, today: string): string {
+    return `${instructionsAlone(today)}\n\n<preferences>\n${preferencesDocument(preferences, today, true)}\n</preferences>`;
 }
