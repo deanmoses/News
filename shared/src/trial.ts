@@ -1,6 +1,6 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
-import { ABOUT, COUNT, FILLED, ID } from './settings.ts';
+import { ABOUT, COUNT, KINDS, FILLED, ID } from './settings.ts';
 import { EXAMPLE_VERDICT, INTEREST_FED_BY, INTEREST_STRENGTH, INTEREST_WANTS } from './vocabulary.ts';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). The proposal is the text about
@@ -20,9 +20,15 @@ const PROPOSED_INTEREST = valibot.strictObject({
     fedBy: valibot.optional(INTEREST_FED_BY, 'feeds'),
     wants: valibot.optional(INTEREST_WANTS, 'trickle'),
     note: valibot.optional(valibot.nullable(FILLED), null),
+    kinds: valibot.optional(KINDS, null),
 });
 
-const PROPOSED_EXCLUSION = valibot.strictObject({ ...ROW, name: FILLED, description: FILLED });
+const PROPOSED_EXCLUSION = valibot.strictObject({
+    ...ROW,
+    name: FILLED,
+    description: FILLED,
+    kinds: valibot.optional(KINDS, null),
+});
 
 const PROPOSED_STYLE_RULE = valibot.strictObject({ ...ROW, body: FILLED });
 

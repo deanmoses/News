@@ -38,5 +38,7 @@ stance are theirs (`follow`). `feedsOf()` reads the two as one. The rest of the 
 - A reader without one is on the former prompt, `api/src/pipeline/former.ts`, which is not to be improved and goes once every
   reader has a text. Style rules, examples, a stance's note, and an interest's `strength` and `itemCap` reach only that one, and
   go with it.
+- An interest or an exclusion is for every kind of item (`read`, `watch`, `listen`) unless its `kinds` names some, and an item is
+  scored by those for its kind alone (`preferencesFor` in `prompt.ts`). What a reader wants of a kind is said in their text.
 - The order of the dislikes is also the order of the reasons in "Left out", so the most disliked goes last.
 - Try a change to any of it before making it: the `tune-preferences` skill.

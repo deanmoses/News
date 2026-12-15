@@ -32,8 +32,13 @@ export function scoringPreferences(settings: Scorable): ScoringPreferences {
             strength: row.strength,
             endsOn: row.endsOn ?? undefined,
             itemCap: row.itemCap ?? undefined,
+            kinds: row.kinds ?? undefined,
         })),
-        exclusions: settings.exclusions.map(({ name, description }) => ({ name, description })),
+        exclusions: settings.exclusions.map(({ name, description, kinds }) => ({
+            name,
+            description,
+            kinds: kinds ?? undefined,
+        })),
         styleRules: settings.styleRules.map(({ body }) => body),
         examples: settings.examples.map(({ title, verdict, note }) => ({ title, verdict, note: note ?? undefined })),
     };

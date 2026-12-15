@@ -1,5 +1,6 @@
 import type { WorkflowStep } from 'cloudflare:workers';
 import type Anthropic from '@anthropic-ai/sdk';
+import type { SourceKind } from '@news/shared';
 import { type SQL, and, asc, count, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { seenSince } from '../reading-view/layout';
@@ -7,7 +8,7 @@ import { readers } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
 import { pooled } from './pool';
 import { formerJudge } from './former';
-import type { ScoringPreferences } from './prompt';
+import { type ScoringPreferences, preferencesFor } from './prompt';
 import { type ItemScore, type Judge, SCORING_MODEL, type Usage, judgeFor, scoreItem, total } from './score';
 
 /** Items asked about at once. */
@@ -127,7 +128,7 @@ export function inSteps(step: WorkflowStep): Attempt {
 async function scoreOne(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
-    judge: Judge,
+    judges: Readonly<Record<SourceKind, Judge>>,
     id: string,
     store: Store,
 ): Promise<Scored> {
@@ -148,7 +149,7 @@ async function scoreOne(
     if (shown === undefined) {
         throw new Error(`There is no item ${id}`);
     }
-    const { judged, stopped, usage } = await scoreItem(client, judge, shown);
+    const { judged, stopped, usage } = await scoreItem(client, judges[shown.kind], shown);
     if (judged !== null) {
         await store({ ...judged, id });
     }
@@ -170,16 +171,18 @@ export async function scoreAll(
     store: Store,
     attempt: Attempt,
 ): Promise<ScoringOutcome> {
-    const judge = judgeOf(preferences, new Date(now));
+    const judgeOfKind = (kind: SourceKind): Judge => judgeOf(preferencesFor(preferences, kind), new Date(now));
+    const judges = { read: judgeOfKind('read'), watch: judgeOfKind('watch'), listen: judgeOfKind('listen') };
     const askOne = async (id: string): Promise<{ id: string } & (Scored | { failed: string })> => {
         try {
             // Named by its id: a Workflow that resumes finds what a step answered by its name.
-            return { id, ...(await attempt(`score ${id}`, async () => scoreOne(database, client, judge, id, store))) };
+            return { id, ...(await attempt(`score ${id}`, async () => scoreOne(database, client, judges, id, store))) };
         } catch (error) {
             return { id, failed: error instanceof Error ? error.message : String(error) };
         }
     };
-    // The first goes before the rest, so that the API has the prompt stored before the others ask for it.
+    // The first goes before the rest, so that the API has the prompt stored before the others ask for it. Where the
+    // kinds differ in their likes or dislikes so do their prompts, and the first few of the other kinds store theirs.
     const [first, ...rest] = ids;
     const all = first === undefined ? [] : [await askOne(first), ...(await pooled(rest, AT_ONCE, askOne))];
     const answered = all.flatMap((one) => ('failed' in one ? [] : [one]));

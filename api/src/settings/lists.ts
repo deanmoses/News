@@ -242,6 +242,7 @@ export const INTERESTS: List<Interest> = {
                 fedBy: row.fedBy,
                 wants: row.wants,
                 note: row.note,
+                kinds: row.kinds,
             },
         }));
     },
@@ -262,7 +263,10 @@ export const EXCLUSIONS: List<Exclusion> = {
             .where(eq(exclusion.username, reader))
             .orderBy(asc(exclusion.position), asc(exclusion.id))
             .all();
-        return rows.map(({ id, name, description, position }) => ({ position, entry: { id, name, description } }));
+        return rows.map(({ id, name, description, kinds, position }) => ({
+            position,
+            entry: { id, name, description, kinds },
+        }));
     },
     add: (database, username, fields, position) => database.insert(exclusion).values({ ...fields, username, position }),
     set: (database, id, fields) => database.update(exclusion).set(fields).where(eq(exclusion.id, id)),

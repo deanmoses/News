@@ -25,6 +25,8 @@ others point at (`api/src/db/rebuild.ts` says why). Lint refuses it:
 - **`source`, `user` and `preferences_version` can:** right after `db:generate`, run
   `npm run db:rebuild --workspace api -- '<reason>'`, which rewrites the newest migration. Try it on a local database with
   rows in every table first.
+- **A column added with a check takes two migrations:** generate once with the column alone, then again with its check. In one,
+  drizzle-kit copies the column out of the old table, which has none, and it fails on the first row. Tests have no rows then.
 - **The same command is needed** for a table that gains a `username` (give it `readerCheck()` in the schema, or drizzle-kit adds
   the column in place, which SQLite refuses) and, without a reason, for a new table that takes over columns of another for
   each reader, as `follow` did of `source`. Both give the existing rows to the first user.

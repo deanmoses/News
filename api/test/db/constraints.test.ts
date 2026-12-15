@@ -272,6 +272,7 @@ describe('a preference row', () => {
         { name: 'a cap of none', row: { itemCap: 0 }, constraint: 'interest_item_cap_check' },
         { name: 'an unknown way of being fed', row: { fedBy: 'rumour' }, constraint: 'interest_fed_by_check' },
         { name: 'an unknown want', row: { wants: 'flood' }, constraint: 'interest_wants_check' },
+        { name: 'a list of no kinds', row: { kinds: [] }, constraint: 'interest_kinds_check' },
     ])('refuses an interest with $name', async ({ row, constraint }) => {
         const insert = database()
             .insert(schema.interest)

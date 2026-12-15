@@ -275,11 +275,12 @@ describe('a trial that has been scored', () => {
 
     it('scores by the text about the reader and their own likes and dislikes once it proposes one', async () => {
         const asked = model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 49, [RISES]: 95 });
-        const weather = { name: 'Weather', description: 'Forecasts.' };
+        const weather = { name: 'Weather', description: 'Forecasts.', kinds: ['read'] };
+        // For videos alone, and every item here is an article.
+        const trailers = { name: 'Trailers', description: 'For films.', kinds: ['watch'] };
 
-        await tried({ about: 'Reads slowly.', exclusions: [weather, DULL] });
+        await tried({ about: 'Reads slowly.', exclusions: [weather, trailers, DULL] });
 
-        // Each of the four is asked about three times.
         expect(asked.messages).toHaveLength(4);
         expect(asked.prompts[0]).toContain('- **Weather**: Forecasts.\n- **Columns**: One writer on the week.');
         const database = orm(env.DB);

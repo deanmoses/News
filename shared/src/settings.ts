@@ -74,6 +74,15 @@ export type Source = valibot.InferOutput<typeof SOURCE>;
  */
 export const ABOUT = valibot.nullable(FILLED);
 
+/** The kinds of item an interest or an exclusion is for; null for every kind. A backup from before they could be for some has none. */
+export const KINDS = valibot.nullable(
+    valibot.pipe(
+        valibot.array(SOURCE_KIND),
+        valibot.minLength(1, 'Name a kind, or give null for every kind'),
+        valibot.checkItems((kind, index, kinds) => kinds.indexOf(kind) === index, 'A kind is named twice'),
+    ),
+);
+
 /** Something the reader wants to read about. */
 export const INTEREST = valibot.object({
     id: ID,
@@ -89,11 +98,17 @@ export const INTEREST = valibot.object({
     wants: INTEREST_WANTS,
     /** Anything else worth keeping about the interest, which the scorer is not told. */
     note: valibot.nullable(FILLED),
+    kinds: valibot.optional(KINDS, null),
 });
 export type Interest = valibot.InferOutput<typeof INTEREST>;
 
 /** A kind of piece the reader does not want shown. */
-export const EXCLUSION = valibot.object({ id: ID, name: FILLED, description: FILLED });
+export const EXCLUSION = valibot.object({
+    id: ID,
+    name: FILLED,
+    description: FILLED,
+    kinds: valibot.optional(KINDS, null),
+});
 export type Exclusion = valibot.InferOutput<typeof EXCLUSION>;
 
 /** A rule about voice, tone or balance. */
@@ -178,6 +193,7 @@ export const ADD_INTEREST_BODY = valibot.strictObject({
     fedBy: valibot.optional(INTEREST_FED_BY, 'feeds'),
     wants: valibot.optional(INTEREST_WANTS, 'trickle'),
     note: valibot.optional(FILLED),
+    kinds: valibot.optional(KINDS, null),
     why: WHY,
 });
 export const EDIT_INTEREST_BODY = valibot.strictObject({
@@ -189,13 +205,20 @@ export const EDIT_INTEREST_BODY = valibot.strictObject({
     fedBy: valibot.exactOptional(INTEREST_FED_BY),
     wants: valibot.exactOptional(INTEREST_WANTS),
     note: valibot.exactOptional(valibot.nullable(FILLED)),
+    kinds: valibot.exactOptional(KINDS),
     why: WHY,
 });
 
-export const ADD_EXCLUSION_BODY = valibot.strictObject({ name: FILLED, description: FILLED, why: WHY });
+export const ADD_EXCLUSION_BODY = valibot.strictObject({
+    name: FILLED,
+    description: FILLED,
+    kinds: valibot.optional(KINDS, null),
+    why: WHY,
+});
 export const EDIT_EXCLUSION_BODY = valibot.strictObject({
     name: valibot.exactOptional(FILLED),
     description: valibot.exactOptional(FILLED),
+    kinds: valibot.exactOptional(KINDS),
     why: WHY,
 });
 

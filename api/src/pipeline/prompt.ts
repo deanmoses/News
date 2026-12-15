@@ -1,4 +1,4 @@
-import type { ExampleVerdict, InterestStrength, SourceStance } from '@news/shared';
+import type { ExampleVerdict, InterestStrength, SourceKind, SourceStance } from '@news/shared';
 
 // The scoring prompt. The text here knows nothing of any reader, and names no subject of its own: who the reader is and
 // what they like and dislike are slotted in from their settings. Change the wording only with evidence.
@@ -16,8 +16,15 @@ export interface ScoringPreferences {
         /** The last day the interest counts, as `2001-06-15`. */
         endsOn?: string | undefined;
         itemCap?: number | undefined;
+        /** The kinds of item it is for; every kind when not given. */
+        kinds?: readonly SourceKind[] | undefined;
     }[];
-    exclusions: readonly { name: string; description: string }[];
+    exclusions: readonly {
+        name: string;
+        description: string;
+        /** As an interest's. */
+        kinds?: readonly SourceKind[] | undefined;
+    }[];
     styleRules: readonly string[];
     examples: readonly { title: string; verdict: ExampleVerdict; note?: string | undefined }[];
 }
@@ -59,6 +66,17 @@ export function sourcesWith({ sourceStances }: ScoringPreferences, stance: Sourc
  */
 export function currentLikes({ interests }: ScoringPreferences, today: string): ScoringPreferences['interests'] {
     return interests.filter(({ endsOn }) => endsOn === undefined || endsOn >= today);
+}
+
+/** The preferences an item of `kind` is scored by: an interest or exclusion not for that kind is not among them. */
+export function preferencesFor(preferences: ScoringPreferences, kind: SourceKind): ScoringPreferences {
+    const isFor = ({ kinds }: { kinds?: readonly SourceKind[] | undefined }): boolean =>
+        kinds === undefined || kinds.includes(kind);
+    return {
+        ...preferences,
+        interests: preferences.interests.filter(isFor),
+        exclusions: preferences.exclusions.filter(isFor),
+    };
 }
 
 /**

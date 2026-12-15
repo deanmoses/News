@@ -51,8 +51,9 @@ export async function readSettings(database: Orm, reader: string): Promise<Setti
             fedBy: row.fedBy,
             wants: row.wants,
             note: row.note,
+            kinds: row.kinds,
         })),
-        exclusions: exclusions.map(({ id, name, description }) => ({ id, name, description })),
+        exclusions: exclusions.map(({ id, name, description, kinds }) => ({ id, name, description, kinds })),
         styleRules: styleRules.map(({ id, body }) => ({ id, body })),
         examples: examples.map(({ id, title, verdict, note, itemId }) => ({ id, title, verdict, note, itemId })),
     };

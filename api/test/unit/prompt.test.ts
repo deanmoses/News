@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type ScoringPreferences, scoringPrompt } from '../../src/pipeline/prompt';
+import { type ScoringPreferences, preferencesFor, scoringPrompt } from '../../src/pipeline/prompt';
 
 const PREFERENCES: ScoringPreferences = {
     about: 'Reads slowly and dislikes alarm.',
@@ -55,6 +55,28 @@ describe(scoringPrompt, () => {
     it('keeps a like through its last day and drops it the day after', () => {
         expect(scoringPrompt(PREFERENCES, '2001-06-15')).toContain('Lighthouses');
         expect(scoringPrompt(PREFERENCES, '2001-06-16')).not.toContain('Lighthouses');
+    });
+
+    it('has only the likes and dislikes that are for the kind of item', () => {
+        const some = {
+            ...PREFERENCES,
+            interests: [
+                { name: 'Bridges', description: 'Built.', strength: 'boost' as const, kinds: ['read' as const] },
+            ],
+            exclusions: [
+                ...PREFERENCES.exclusions,
+                { name: 'Recipes', description: 'Any.', kinds: ['read', 'watch'] as const },
+            ],
+        };
+
+        const names = (kind: 'read' | 'watch' | 'listen'): string[] => {
+            const { interests, exclusions } = preferencesFor(some, kind);
+            return [...interests, ...exclusions].map(({ name }) => name);
+        };
+
+        expect(names('read')).toStrictEqual(['Bridges', 'Sport', 'Weather', 'Recipes']);
+        expect(names('watch')).toStrictEqual(['Sport', 'Weather', 'Recipes']);
+        expect(names('listen')).toStrictEqual(['Sport', 'Weather']);
     });
 
     it('asks for the score after what the piece is', () => {

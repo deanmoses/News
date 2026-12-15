@@ -14,6 +14,7 @@ personal: never paste it into anything git or GitHub keeps.
 3. **Edit that file.** Each list is the whole list as it would be: a row with an `id` is that row, one without is new, one left out is
    removed. Interests go most liked first, exclusions most disliked last.
     - Keep the reader's own words: they carry more than a polished portrait does.
+    - An interest or exclusion that is only for articles, videos or podcasts names those in `kinds`: `["read", "watch"]`.
     - Say what kind of coverage an exclusion means. A bare list of nouns gets pieces left out because a word comes up in them.
 4. **Say what the trial will cost** and get a yes. `.claude/rules/pipeline.md` has the figure, under Scoring.
 5. **Start it:** `npm run trial --workspace api -- private/proposal.json --note='<why>'`. It waits, up to a quarter of an hour, and prints

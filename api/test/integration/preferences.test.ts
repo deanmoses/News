@@ -37,7 +37,7 @@ async function changes(): Promise<SettingsChange[]> {
 }
 
 const PROGRESS = { name: 'Progress', description: 'Things that got better.', strength: 'priority' } as const;
-const DEFAULTS = { endsOn: null, itemCap: null, fedBy: 'feeds', wants: 'trickle', note: null } as const;
+const DEFAULTS = { endsOn: null, itemCap: null, fedBy: 'feeds', wants: 'trickle', note: null, kinds: null } as const;
 
 beforeEach(async () => {
     await orm(env.DB).insert(schema.user).values({ username: 'ada' });
@@ -80,6 +80,7 @@ describe('the interests', () => {
             fedBy: 'both',
             wants: 'briefing',
             note: 'Will pass.',
+            kinds: null,
         };
         expect(added).toStrictEqual(place);
         await expect(settings()).resolves.toMatchObject({ interests: [{ id: 1, ...PROGRESS, ...DEFAULTS }, place] });
@@ -221,13 +222,13 @@ describe('the exclusions', () => {
         await done('POST', 'exclusions', { name: 'Sports', description: 'Scores and teams.' }, 201);
         await done('POST', 'exclusions', { name: 'Fast news', description: 'Round-ups.' }, 201);
 
-        await done('PATCH', 'exclusions/1', { description: 'Scores, teams, leagues.' });
+        await done('PATCH', 'exclusions/1', { description: 'Scores, teams, leagues.', kinds: ['read', 'watch'] });
         await done('PUT', 'exclusions/order', { ids: [2, 1] });
 
         await expect(settings()).resolves.toMatchObject({
             exclusions: [
-                { id: 2, name: 'Fast news', description: 'Round-ups.' },
-                { id: 1, name: 'Sports', description: 'Scores, teams, leagues.' },
+                { id: 2, name: 'Fast news', description: 'Round-ups.', kinds: null },
+                { id: 1, name: 'Sports', description: 'Scores, teams, leagues.', kinds: ['read', 'watch'] },
             ],
         });
 
@@ -248,6 +249,17 @@ describe('the exclusions', () => {
         await done('POST', 'exclusions', { name: 'Sports', description: 'Scores and teams.' }, 201);
 
         await expect(refused('POST', 'exclusions', { name: 'Sports', description: 'Again.' })).resolves.toBe(409);
+    });
+
+    it.for([
+        { name: 'no kind', kinds: [] },
+        { name: 'a kind twice', kinds: ['read', 'read'] },
+        { name: 'a kind there is not', kinds: ['smell'] },
+    ])('refuse $name', async ({ kinds }) => {
+        const row = { name: 'Sports', description: 'Scores.', kinds };
+
+        await expect(refused('POST', 'exclusions', row)).resolves.toBe(400);
+        await expect(refused('POST', 'interests', { ...row, strength: 'boost' })).resolves.toBe(400);
     });
 });
 

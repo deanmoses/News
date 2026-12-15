@@ -1,4 +1,4 @@
-import type { Settings, Source } from '@news/shared';
+import type { Exclusion, Settings, Source } from '@news/shared';
 import { NOW_SQL, insert, literal } from '../seed/sql.ts';
 
 // Restoring the settings from a backup: the one change to them that no operation makes, because it has to work on a
@@ -66,6 +66,7 @@ export function restoreStatements(reader: string, settings: Settings): string[] 
                 fed_by: row.fedBy,
                 wants: row.wants,
                 note: row.note,
+                kinds: kindsOf(row),
             }),
         ),
         `DELETE FROM exclusion WHERE username = ${username}`,
@@ -75,6 +76,7 @@ export function restoreStatements(reader: string, settings: Settings): string[] 
                 username: reader,
                 name: row.name,
                 description: row.description,
+                kinds: kindsOf(row),
                 position: index,
             }),
         ),
@@ -110,6 +112,11 @@ export function restoreStatements(reader: string, settings: Settings): string[] 
  */
 function freeId(table: string, id: number): { raw: string } {
     return { raw: `(SELECT ${literal(id)} WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ${literal(id)}))` };
+}
+
+/** The kinds a row of the file is for, as the database keeps them. */
+function kindsOf({ kinds }: Pick<Exclusion, 'kinds'>): string | null {
+    return kinds === null ? null : JSON.stringify(kinds);
 }
 
 /** Whether the file says anything of the reader's about a feed, and does not only list it as one there is. */

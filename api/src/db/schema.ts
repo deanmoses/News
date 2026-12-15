@@ -12,6 +12,7 @@ import {
     SOURCE_CADENCE,
     SOURCE_KIND,
     SOURCE_STANCE,
+    type SourceKind,
     TOKEN_SCOPE,
 } from '@news/shared';
 import { sql } from 'drizzle-orm';
@@ -101,12 +102,25 @@ function timestampChecks(table: string): ReturnType<typeof check>[] {
 const position = integer('position').notNull();
 
 /**
+ * The kinds of item an interest or an exclusion is for, as a JSON list; null for every kind. Which words may be in it is
+ * held by `KINDS` in shared/src/settings.ts, since a check cannot look inside a list.
+ */
+const kinds = text('kinds', { mode: 'json' }).$type<SourceKind[]>();
+
+/**
  * The check of a `username` given to a table that had rows. The foreign key already refuses a blank one; this is what
  * has drizzle-kit rebuild the table, which `npm run db:rebuild` then fills, where it would otherwise add a column that
  * SQLite does not take.
  */
 function readerCheck(table: string): ReturnType<typeof check> {
     return check(`${table}_username_check`, sql.raw(filledSql('username')));
+}
+
+function kindsCheck(table: string): ReturnType<typeof check> {
+    return check(
+        `${table}_kinds_check`,
+        sql.raw(`kinds IS NULL OR (json_valid(kinds) AND json_type(kinds) = 'array' AND json_array_length(kinds) > 0)`),
+    );
 }
 
 function positionCheck(table: string): ReturnType<typeof check> {
@@ -611,6 +625,7 @@ export const interest = sqliteTable(
         wants: text('wants', { enum: INTEREST_WANTS.options }).notNull().default('trickle'),
         /** Anything else worth keeping about the interest that is not for the scorer. */
         note: text('note'),
+        kinds,
         ...timestamps,
     },
     (table) => [
@@ -627,6 +642,7 @@ export const interest = sqliteTable(
         check('interest_fed_by_check', sql.raw(`fed_by IN (${sqlList(INTEREST_FED_BY.options)})`)),
         check('interest_wants_check', sql.raw(`wants IN (${sqlList(INTEREST_WANTS.options)})`)),
         check('interest_note_check', sql.raw(filledOrNullSql('note'))),
+        kindsCheck('interest'),
         positionCheck('interest'),
         ...timestampChecks('interest'),
     ],
@@ -642,6 +658,7 @@ export const exclusion = sqliteTable(
             .references(() => user.username),
         name: text('name').notNull(),
         description: text('description').notNull(),
+        kinds,
         position,
         ...timestamps,
     },
@@ -650,6 +667,7 @@ export const exclusion = sqliteTable(
         readerCheck('exclusion'),
         check('exclusion_name_check', sql.raw(filledSql('name'))),
         check('exclusion_description_check', sql.raw(filledSql('description'))),
+        kindsCheck('exclusion'),
         positionCheck('exclusion'),
         ...timestampChecks('exclusion'),
     ],

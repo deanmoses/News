@@ -60,6 +60,7 @@ const SAVED: Settings = {
             fedBy: 'feeds',
             wants: 'trickle',
             note: null,
+            kinds: null,
         },
         {
             id: 3,
@@ -71,9 +72,10 @@ const SAVED: Settings = {
             fedBy: 'both',
             wants: 'briefing',
             note: 'Will get old quickly.',
+            kinds: ['watch'],
         },
     ],
-    exclusions: [{ id: 2, name: 'Sports', description: 'Scores, teams, leagues, athletes.' }],
+    exclusions: [{ id: 2, name: 'Sports', description: 'Scores, teams, leagues, athletes.', kinds: ['read', 'watch'] }],
     styleRules: [
         { id: 5, body: 'Prefer reported pieces over personal ones.' },
         { id: 4, body: 'No single topic should dominate.' },

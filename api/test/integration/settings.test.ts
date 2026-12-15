@@ -149,6 +149,7 @@ describe('reading the settings', () => {
                 fedBy: 'feeds',
                 wants: 'trickle',
                 note: null,
+                kinds: null,
             },
             {
                 id: 1,
@@ -160,9 +161,12 @@ describe('reading the settings', () => {
                 fedBy: 'feeds',
                 wants: 'trickle',
                 note: null,
+                kinds: null,
             },
         ]);
-        expect(settings.exclusions).toStrictEqual([{ id: 1, name: 'Sports', description: 'Scores and teams.' }]);
+        expect(settings.exclusions).toStrictEqual([
+            { id: 1, name: 'Sports', description: 'Scores and teams.', kinds: null },
+        ]);
         expect(settings.styleRules).toStrictEqual([
             { id: 2, body: 'Prefer reported pieces.' },
             { id: 1, body: 'No single topic should dominate.' },
