@@ -9,6 +9,7 @@
     import { longDay } from '#lib/dates.ts';
     import Icon from '#lib/Icon.svelte';
     import Logo from '#lib/Logo.svelte';
+    import Segments from '#lib/Segments.svelte';
     import { KINDS } from '#lib/kinds.ts';
 
     interface Props {
@@ -39,7 +40,7 @@
         {/if}
     </Logo>
     <div class="right">
-        <div class="tabs" role="tablist">
+        <Segments role="tablist">
             {#each KINDS as choice (choice.kind)}
                 <button
                     id="tab-{choice.kind}"
@@ -56,7 +57,7 @@
                     <Icon name={choice.kind} />
                 </button>
             {/each}
-        </div>
+        </Segments>
         <button
             class="search"
             aria-label="Search"
@@ -96,20 +97,7 @@
         align-items: center;
     }
 
-    .search[aria-pressed='true'] {
-        background: var(--tile);
-        color: var(--fg);
-    }
-
-    .tabs {
-        display: flex;
-        gap: 4px;
-        padding: 3px;
-        border-radius: var(--radius-m);
-        background: var(--tile);
-    }
-
-    button {
+    .search {
         display: flex;
         padding: 5px 14px;
         border: 0;
@@ -119,9 +107,8 @@
         cursor: pointer;
     }
 
-    [aria-selected='true'] {
-        background: var(--card);
-        box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
+    .search[aria-pressed='true'] {
+        background: var(--tile);
         color: var(--fg);
     }
 </style>

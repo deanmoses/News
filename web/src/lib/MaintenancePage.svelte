@@ -7,6 +7,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import Logo from '#lib/Logo.svelte';
+    import Segments from '#lib/Segments.svelte';
 
     const PAGES = [
         { href: '/status', label: 'Status' },
@@ -27,9 +28,11 @@
     <header>
         <Logo href="/" label="Back to the news" title="Back to the news" />
         <nav>
-            {#each PAGES as { href, label } (href)}
-                <a aria-current={href === current ? 'page' : undefined} {href}>{label}</a>
-            {/each}
+            <Segments>
+                {#each PAGES as { href, label } (href)}
+                    <a aria-current={href === current ? 'page' : undefined} {href}>{label}</a>
+                {/each}
+            </Segments>
         </nav>
     </header>
     {@render children()}
@@ -48,27 +51,5 @@
         justify-content: space-between;
         margin-bottom: 28px;
         padding: 3px 2px;
-    }
-
-    /* Drawn as the reading view's tabs are. */
-    nav {
-        display: flex;
-        gap: 4px;
-        padding: 3px;
-        border-radius: var(--radius-m);
-        background: var(--tile);
-    }
-
-    a {
-        padding: 5px 14px;
-        border-radius: var(--radius-s);
-        color: var(--mut);
-        font-size: var(--fs-text);
-    }
-
-    [aria-current='page'] {
-        background: var(--card);
-        box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
-        color: var(--fg);
     }
 </style>
