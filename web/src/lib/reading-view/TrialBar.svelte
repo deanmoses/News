@@ -2,40 +2,52 @@
   @component
 
   The bar over the reading view while it is shown under a trial of the preferences: what is being tried, and the two
-  ways out
+  ways out. Once one is chosen, what is being done takes their place until it is done, and the bar then slides away
 -->
 <script lang="ts">
+    import { slide } from 'svelte/transition';
     import Icon from '#lib/Icon.svelte';
     import { errorText } from '#lib/http.ts';
-    import { acceptTrial, rejectTrial } from './api.ts';
 
     interface Props {
         /** The trial the reading view is shown under, or `gone` when the address names one that is no longer there. */
         preview: { note: string | null; state: 'scoring' | 'ready' | 'failed' } | 'gone';
+        /** Accepts the trial, or throws why it was not. */
+        onaccept: () => Promise<void>;
+        /** Rejects the trial, or throws why it was not. */
+        onreject: () => Promise<void>;
     }
 
-    let { preview }: Props = $props();
+    let { preview, onaccept, onreject }: Props = $props();
 
     const STATES = { scoring: 'Still scoring', ready: null, failed: 'The scoring failed' } as const;
 
-    let busy = $state(false);
+    /** What the bar says while the server does what the reader chose. */
+    const DOING = { accept: 'Saving your new preferences…', reject: 'Discarding the trial…' } as const;
+    /** How long the bar takes to slide away: as long as an item does. */
+    const LEAVE_MS = 180;
+
+    let doing = $state<keyof typeof DOING | null>(null);
     let problem = $state<string | null>(null);
 
-    /** Accepts or rejects the trial, and then loads the reading view as it now is. */
-    async function leave(how: () => Promise<void>): Promise<void> {
-        busy = true;
+    /** Accepts or rejects the trial, and offers both again if it could not be done. */
+    async function leave(how: keyof typeof DOING): Promise<void> {
+        doing = how;
         problem = null;
         try {
-            await how();
-            location.assign('/');
+            await (how === 'accept' ? onaccept() : onreject());
         } catch (error) {
             problem = errorText(error);
-            busy = false;
+            doing = null;
         }
+    }
+
+    function leaveMs(): number {
+        return matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : LEAVE_MS;
     }
 </script>
 
-<aside aria-label="Trial">
+<aside aria-label="Trial" out:slide={{ duration: leaveMs() }}>
     <div class="inner">
         {#if preview === 'gone'}
             <p class="said">That trial is no longer there. This is the reading view as it is.</p>
@@ -49,19 +61,22 @@
                 {#if problem !== null}<p class="bad" role="alert">{problem}</p>{/if}
             </div>
             <div class="ways-out">
-                <button class="reject" disabled={busy} onclick={async () => leave(rejectTrial)} type="button">
-                    <Icon name="reject" size={16} />
-                    Reject
-                </button>
-                <button
-                    class="accept"
-                    disabled={busy || preview.state !== 'ready'}
-                    onclick={async () => leave(acceptTrial)}
-                    type="button"
-                >
-                    <Icon name="accept" size={16} />
-                    Accept
-                </button>
+                <p class="doing" role="status">{doing === null ? '' : DOING[doing]}</p>
+                {#if doing === null}
+                    <button class="reject" onclick={async () => leave('reject')} type="button">
+                        <Icon name="reject" size={16} />
+                        Reject
+                    </button>
+                    <button
+                        class="accept"
+                        disabled={preview.state !== 'ready'}
+                        onclick={async () => leave('accept')}
+                        type="button"
+                    >
+                        <Icon name="accept" size={16} />
+                        Accept
+                    </button>
+                {/if}
             </div>
         {/if}
     </div>
@@ -123,7 +138,19 @@
     .ways-out {
         display: flex;
         gap: 8px;
+        align-items: center;
+
+        /* A button's height, so that the bar keeps its own when the buttons give way to what is being done. */
+        min-height: calc(1lh + 16px);
         margin-left: auto;
+    }
+
+    .doing {
+        font-weight: 600;
+    }
+
+    .doing:empty {
+        display: none;
     }
 
     button,

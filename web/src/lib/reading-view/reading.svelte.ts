@@ -227,6 +227,11 @@ export class Reading {
         return true;
     };
 
+    /** Shows a note with nothing to undo. */
+    readonly say = (message: string): void => {
+        this.#show(message, null);
+    };
+
     /** Fetches a closed list when it is first opened, and again if that failed. */
     readonly openClosed = (state: ItemState): void => {
         const list = this.lists[state];

@@ -6,14 +6,13 @@
 -->
 <script lang="ts">
     import { type ItemState, type TabItem, SOURCE_KIND, type SourceKind } from '@news/shared';
-    import { untrack } from 'svelte';
     import { afterNavigate, goto } from '$app/navigation';
     import { page } from '$app/state';
     import Closed from '#lib/reading-view/Closed.svelte';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import { CLOSED } from '#lib/reading-view/closed.ts';
     import Entry from '#lib/reading-view/Entry.svelte';
-    import { loadTrialReadingView } from '#lib/reading-view/api.ts';
+    import { acceptTrial, loadTrialReadingView, rejectTrial } from '#lib/reading-view/api.ts';
     import LeftOut from '#lib/reading-view/LeftOut.svelte';
     import { type Place, hrefOf, placeOf } from '#lib/reading-view/place.ts';
     import { Reading, SERVER } from '#lib/reading-view/reading.svelte.ts';
@@ -31,16 +30,31 @@
     /** How long the reader has to stop typing before the address takes what the search box holds. */
     const ADDRESS_MS = 300;
 
-    /** Where the reader is, which the address holds: the browser's Back and a reload both go by it. */
-    let place = $derived(placeOf(page.url));
+    /** Whether the trial has been accepted or rejected here, so that the reading view is again the reader's own. */
+    let isDecided = $state(false);
+    /** Whether the trial's bar has done its work. */
+    let isBarDone = $state(false);
+
+    /**
+     * Where the reader is, which the address holds: the browser's Back and a reload both go by it. A step of the
+     * browser's history from before the trial was decided still names it, and is no longer a preview.
+     */
+    let place = $derived({ ...placeOf(page.url), ...(isDecided ? { trial: null } : {}) });
     let tab = $derived(place.tab);
     /** Whether the search shows in place of the tabs' items. */
     let searching = $derived(place.query !== null);
     const reading = new Reading({
         loaded: () => data,
         onloggedout: () => void goto('/login'),
-        // Under a trial the reading view is asked for as the trial has it, each time it is asked for again.
-        server: untrack(() => data.preview) === null ? SERVER : { ...SERVER, loadReadingView: loadTrialReadingView },
+        // Under a trial the reading view is asked for as the trial has it, each time it is asked for again, until the
+        // trial is decided.
+        server: {
+            ...SERVER,
+            loadReadingView: async () =>
+                data.preview === null || data.preview === 'gone' || isDecided
+                    ? SERVER.loadReadingView()
+                    : loadTrialReadingView(),
+        },
     });
     /**
      * Whether the reading view made this step of the browser's history on top of another of its own, which Back returns
@@ -128,6 +142,37 @@
         }, ADDRESS_MS);
     }
 
+    /**
+     * Accepts the trial. What is showing is already what the trial's scores make of it, so it stays as it is, and is
+     * only brought up to date behind the reader's back.
+     */
+    async function accept(): Promise<void> {
+        await acceptTrial();
+        isDecided = true;
+        isBarDone = true;
+        go(place, 'replace');
+        reading.say('Your new preferences are saved');
+        void reading.refresh();
+    }
+
+    /** Rejects the trial, and puts the reading view as it is in the place of the trial's. */
+    async function reject(): Promise<void> {
+        await rejectTrial();
+        isDecided = true;
+        const trials = reading.view;
+        const isChanged = await reading.refresh();
+        if (reading.view === trials) {
+            // It could not be fetched, and the trial's must not pass for it.
+            location.assign('/');
+            return;
+        }
+        isBarDone = true;
+        go(place, 'replace');
+        if (isChanged) {
+            window.scrollTo(0, 0);
+        }
+    }
+
     $effect(() => onReturn(() => void comeBack()));
 
     /** Shows the reading view as it is now, from the top if its list changed while the reader was away. */
@@ -147,8 +192,8 @@
     {/each}
 {/snippet}
 
-{#if data.preview !== null}
-    <TrialBar preview={data.preview} />
+{#if data.preview !== null && !isBarDone}
+    <TrialBar onaccept={accept} onreject={reject} preview={data.preview} />
 {/if}
 
 <main {@attach closeUp}>

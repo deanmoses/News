@@ -39,6 +39,11 @@
         transform: translateX(-50%);
     }
 
+    /* With no button at its right end, the message sits in the middle. */
+    div:not(:has(button)) {
+        padding-right: 28px;
+    }
+
     /* Undo is the reason the toast exists, so it is a button in its own right, not a link in a sentence. */
     button {
         min-width: 120px;

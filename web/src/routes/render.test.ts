@@ -13,6 +13,7 @@ import {
 import { type Component, mount, onMount, unmount } from 'svelte';
 import type { InferInput } from 'valibot';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { goto } from '$app/navigation';
 import ReadingViewPage from './+page.svelte';
 import { load as loadReadingViewPage } from './+page.ts';
 import AssistantPage from './assistant/+page.svelte';
@@ -451,8 +452,8 @@ describe('the reading view', () => {
             .toStrictEqual([]);
     });
 
-    it('shows a trial over the reading view as it would be', async () => {
-        const trial: InferInput<typeof TRIAL> = {
+    describe('under a trial', () => {
+        const TRIED: InferInput<typeof TRIAL> = {
             id: 3,
             state: 'ready',
             startedAt: '2026-12-07T12:00:00.000Z',
@@ -464,12 +465,59 @@ describe('the reading view', () => {
             stopped: [],
             comparison: null,
         };
-        visit('/?trial=3');
-        answering({ [API.trial]: trial, [API.trialReadingView]: VIEW });
+        /** The reading view as it is, which the trial's differs from. */
+        const LIVE: View = { items: [], leftOut: [], run: null };
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        /** Draws the trial's reading view, with `decide` to answer accepting or rejecting it. */
+        async function tried(decide: () => Promise<Response>): Promise<void> {
+            visit('/?trial=3');
+            answering({ [API.trial]: TRIED, [API.trialReadingView]: VIEW, [API.readingView]: LIVE });
+            const read = fetch;
+            vi.stubGlobal('fetch', async (address: string, init?: RequestInit) =>
+                init?.method === undefined ? read(address, init) : decide(),
+            );
+            await draw(ReadingViewPage, loadReadingViewPage);
+            await expect.poll(missing('Trial More canals', 'Accept', 'Title of read-0.')).toStrictEqual([]);
+        }
 
-        await expect.poll(missing('Trial More canals', 'Accept', 'Title of read-0.')).toStrictEqual([]);
+        function press(name: 'accept' | 'reject'): void {
+            document.querySelector<HTMLButtonElement>(`button.${name}`)?.click();
+        }
+
+        it('says it is saving the moment the trial is accepted, and then that it has', async () => {
+            const { promise, resolve } = Promise.withResolvers<Response>();
+            await tried(async () => promise);
+
+            press('accept');
+
+            await expect.poll(missing('Saving your new preferences…')).toStrictEqual([]);
+            expect(document.querySelector('button.accept')).toBeNull();
+
+            resolve(new Response(null, { status: 204 }));
+
+            await expect.poll(missing('Your new preferences are saved')).toStrictEqual([]);
+            await expect.poll(() => document.querySelector('aside')).toBeNull();
+            expect(goto).toHaveBeenLastCalledWith('/', expect.objectContaining({ replace: true }));
+        });
+
+        it('offers both again, and says why, when the trial could not be accepted', async () => {
+            await tried(async () => Response.json({ errorMessage: 'The preferences have changed' }, { status: 409 }));
+
+            press('accept');
+
+            await expect.poll(missing('The preferences have changed', 'Reject', 'Accept')).toStrictEqual([]);
+            expect(said()).toContain('Title of read-0.');
+        });
+
+        it('goes back to the reading view as it is when the trial is rejected', async () => {
+            await tried(async () => new Response(null, { status: 204 }));
+
+            press('reject');
+
+            await expect.poll(missing("That's everything.")).toStrictEqual([]);
+            await expect.poll(() => document.querySelector('aside')).toBeNull();
+            expect(said()).not.toContain('Title of read-0.');
+        });
     });
 
     it('says when the trial its address names is gone', async () => {

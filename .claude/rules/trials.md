@@ -25,6 +25,8 @@ score changes until it is accepted. deanmoses/News#96 is the design and holds wh
   judgment of an item where there is one and the live score otherwise.
 - **Accepting** makes the proposal the reader's through the settings' own operations, copies the trial's scores over the live
   ones and removes the trial. It is refused once the preferences differ from what they were as the trial started.
+- **Deciding in the preview loads no page again.** Accepting keeps what is on screen, since it is already the result; rejecting
+  swaps it for the live reading view. It is not done ahead of the server, which can refuse.
 
 Traps:
 
