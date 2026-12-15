@@ -1,9 +1,20 @@
-import { CLOSED, type Closed, FOUND, type Found, type ItemState } from '@news/shared';
+import {
+    CLOSED,
+    type Closed,
+    FOUND,
+    type Found,
+    type ItemState,
+    SETTINGS,
+    SETTINGS_CHANGES,
+    type Settings,
+} from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { callAsReader } from '../helpers';
+import { removal } from '../../src/auth/removal';
+import { collect } from '../../src/pipeline/run';
+import { ORIGIN, addFollows, callAsReader } from '../helpers';
 import { item, readingView, sources, write } from '../reading-view';
 
 // What one reader does is theirs alone: ada and grace use the site at once, and neither sees or changes the other's.
@@ -94,5 +105,75 @@ describe('what one reader closes', () => {
 
         await expect(count('ada')).resolves.toStrictEqual({ items: 2 });
         await expect(count('grace')).resolves.toStrictEqual({ items: 3 });
+    });
+});
+
+describe('what one reader follows', () => {
+    const FEED = 'https://paper.example/feed';
+
+    async function change(method: string, path: string, body: unknown, username: string): Promise<Response> {
+        return callAsReader(
+            `/api/settings/sources${path}`,
+            { method, headers: { origin: ORIGIN }, body: JSON.stringify(body) },
+            username,
+        );
+    }
+
+    async function settingsOf(username: string): Promise<Settings> {
+        const response = await callAsReader('/api/settings', {}, username);
+        return valibot.parse(SETTINGS, await response.json());
+    }
+
+    async function changesOf(username: string): Promise<string[]> {
+        const response = await callAsReader('/api/settings/changes', {}, username);
+        return valibot.parse(SETTINGS_CHANGES, await response.json()).changes.map(({ operation }) => operation);
+    }
+
+    it('is nothing to the other: following, the reason for stopping, the stance and the record of it', async () => {
+        await addFollows('ada', { sourceId: 1 });
+        await addFollows('grace', { sourceId: 1 });
+
+        await change('PUT', '/1/stance', { stance: 'favourite', stanceNote: 'Trusted.' }, 'ada');
+        await change('PUT', '/1/inactive', { reason: 'Dull.' }, 'grace');
+
+        const [adas, graces] = [await settingsOf('ada'), await settingsOf('grace')];
+        expect(adas.sources[0]).toMatchObject({ active: true, inactiveReason: null, stance: 'favourite' });
+        expect(graces.sources[0]).toMatchObject({ active: false, inactiveReason: 'Dull.', stance: 'normal' });
+        await expect(changesOf('ada')).resolves.toStrictEqual(['source.set_stance']);
+        await expect(changesOf('grace')).resolves.toStrictEqual(['source.turn_off']);
+    });
+
+    it('can be a feed the other added, which keeps the details it has', async () => {
+        await addFollows('ada', { sourceId: 1, stance: 'favourite' });
+        const body = { name: 'My paper', feedUrl: FEED, kind: 'watch', cadence: 'daily' };
+
+        const added = await change('POST', '', body, 'grace');
+        const again = await change('POST', '', body, 'grace');
+
+        expect([added.status, again.status]).toStrictEqual([201, 409]);
+        const { sources: graces } = await settingsOf('grace');
+        expect(graces[0]).toMatchObject({ id: 1, name: 'Paper', kind: 'read', active: true, stance: 'normal' });
+        expect(graces).toHaveLength(3);
+    });
+
+    it('shares the name, which either can change', async () => {
+        await addFollows('ada', { sourceId: 1, stance: 'favourite' });
+
+        await change('PUT', '/1/name', { name: 'The Paper' }, 'grace');
+
+        const { sources: adas } = await settingsOf('ada');
+        expect(adas[0]).toMatchObject({ name: 'The Paper', stance: 'favourite' });
+    });
+
+    it('is collected while anyone who may log in follows it', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 503 }));
+        await addFollows('ada', { sourceId: 1, active: false }, { sourceId: 2 }, { sourceId: 3 });
+        await addFollows('grace', { sourceId: 1 }, { sourceId: 2, active: false });
+        await addFollows('joan', { sourceId: 3 });
+        await env.DB.batch(removal('ada').map((statement) => env.DB.prepare(statement)));
+
+        const { failedFeeds } = await collect(env, new Date());
+
+        expect(failedFeeds.map(({ source }) => source)).toStrictEqual(['Paper', 'Show']);
     });
 });

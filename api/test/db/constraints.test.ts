@@ -200,6 +200,61 @@ describe('the rows about an item', () => {
     });
 });
 
+describe('a reader’s side of a source', () => {
+    it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
+        { name: 'a following that is neither yes nor no', row: { active: 2 }, constraint: 'follow_active_check' },
+        {
+            name: 'a blank reason for not following',
+            row: { active: false, inactiveReason: ' ' },
+            constraint: 'follow_inactive_reason_check',
+        },
+        {
+            name: 'a reason for not following one that is followed',
+            row: { inactiveReason: 'Too frequent.' },
+            constraint: 'follow_inactive_reason_needs_inactive',
+        },
+        { name: 'an unknown stance', row: { stance: 'adored' }, constraint: 'follow_stance_check' },
+        {
+            name: 'a blank stance note',
+            row: { stance: 'exempt', stanceNote: '' },
+            constraint: 'follow_stance_note_check',
+        },
+        {
+            name: 'a note on a stance of normal',
+            row: { stanceNote: 'Trusted.' },
+            constraint: 'follow_stance_note_needs_stance',
+        },
+    ])('refuses $name', async ({ row, constraint }) => {
+        const db = database();
+        await db.insert(schema.source).values(SOURCE);
+        await db.insert(schema.user).values({ username: 'ada' });
+        const values = { username: 'ada', sourceId: 1, active: true, ...row };
+
+        const {
+            username,
+            sourceId,
+            active,
+            inactiveReason = null,
+            stance = 'normal',
+            stanceNote = null,
+        } = {
+            inactiveReason: undefined,
+            stance: undefined,
+            stanceNote: undefined,
+            ...values,
+        };
+        // Past Drizzle, whose boolean column would turn a 2 into a 1.
+        const insert = env.DB.prepare(
+            `INSERT INTO follow (username, source_id, active, inactive_reason, stance, stance_note)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+            .bind(username, sourceId, Number(active), inactiveReason, stance, stanceNote)
+            .run();
+
+        await expect(insert).rejects.toThrow(`constraint failed: ${constraint}`);
+    });
+});
+
 describe('a preference row', () => {
     const INTEREST = { name: 'Bridges', description: 'How they are built.', strength: 'boost', position: 0 } as const;
 

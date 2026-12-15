@@ -1,11 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as valibot from 'valibot';
-import { fillOwners, rewriteRebuilds, SNAPSHOT, type Snapshot } from '../src/db/rebuild.ts';
+import { fillOwners, fillTakenOver, rewriteRebuilds, SNAPSHOT, type Snapshot } from '../src/db/rebuild.ts';
 
 // Rewrites the newest migration in place when drizzle-kit rebuilt a table that other tables point at, such as `source`,
-// into the order D1 can run, and when it rebuilt one to add a `username`, so that the rows there go to the first user:
-// see src/db/rebuild.ts. Run it right after `npm run db:generate`, with the reason the
+// into the order D1 can run, and when it rebuilt one to add a `username`, so that the rows there go to the first user.
+// It also fills a new table of the readers' that takes over columns of another, from that one: see src/db/rebuild.ts. Run it right after `npm run db:generate`, with the reason the
 // migration's `-- non-additive:` line gives; it leaves any other migration as it is.
 //
 // Usage, from api/: node scripts/rebuild-migration.ts '<reason>'
@@ -27,11 +27,12 @@ const reason = process.argv.slice(2).join(' ').trim();
 // The reason goes only into the header, so a stand-in shows whether there is anything to rewrite.
 const snapshots = [snapshot(previous), snapshot(newest)] as const;
 const why = reason || 'none given';
-const rewritten = fillOwners(rewriteRebuilds(migration, ...snapshots, why), ...snapshots, why);
+const filled = fillTakenOver(migration, ...snapshots);
+const rewritten = fillOwners(rewriteRebuilds(filled, ...snapshots, why), ...snapshots, why);
 
 if (rewritten === migration) {
-    console.log(`${file} has no drizzle-kit rebuild that needs rewriting; left as it is.`);
-} else if (reason === '') {
+    console.log(`${file} has nothing that needs rewriting; left as it is.`);
+} else if (reason === '' && rewritten !== filled) {
     console.error(
         `${file} rebuilds a table in a way that needs rewriting. Say why, for its \`-- non-additive:\` line:\n` +
             `  npm run db:rebuild --workspace api -- 'rebuilds \`source\` to add a column with a check constraint, ` +

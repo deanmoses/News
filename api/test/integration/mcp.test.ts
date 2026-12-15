@@ -4,7 +4,8 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { removal } from '../../src/auth/removal';
 import { orm, schema } from '../../src/db';
-import { ORIGIN, call } from '../helpers';
+import { feedsOf } from '../../src/settings/feeds';
+import { ORIGIN, addFollows, call } from '../helpers';
 import {
     ENDPOINT,
     addUsers,
@@ -27,15 +28,19 @@ beforeEach(async () => {
     publishApp();
 });
 
+/** Adds a source that ada follows, or has stopped for `inactiveReason`, and grace has said nothing of. */
 async function addSource(name: string, feedUrl: string, inactiveReason: string | null = null): Promise<void> {
-    await orm(env.DB)
+    const [row] = await orm(env.DB)
         .insert(schema.source)
-        .values({ name, feedUrl, kind: 'read', cadence: 'weekly', active: inactiveReason === null, inactiveReason });
+        .values({ name, feedUrl, kind: 'read', cadence: 'weekly' })
+        .returning({ id: schema.source.id });
+    await addFollows('ada', { sourceId: row?.id ?? 0, active: inactiveReason === null, inactiveReason });
 }
 
-async function sources(): Promise<{ feedUrl: string; active: boolean; inactiveReason: string | null }[]> {
-    const { feedUrl, active, inactiveReason } = schema.source;
-    return orm(env.DB).select({ feedUrl, active, inactiveReason }).from(schema.source).orderBy(feedUrl).all();
+/** The sources as `reader` has them. */
+async function sources(reader = 'ada'): Promise<{ feedUrl: string; active: boolean; inactiveReason: string | null }[]> {
+    const feeds = await feedsOf(orm(env.DB), reader);
+    return feeds.map(({ feedUrl, active, inactiveReason }) => ({ feedUrl, active, inactiveReason }));
 }
 
 async function connectionsOf(reader: string): Promise<valibot.InferOutput<typeof CONNECTIONS>['connections']> {
@@ -363,6 +368,21 @@ describe('following a source', () => {
                 why: 'Too much of it',
             },
         ]);
+    });
+
+    it('follows and stops for whoever signed in, and nobody else', async () => {
+        await addSource('A journal', 'https://journal.example.com/1');
+        const tokens = await connect('grace');
+        const input = { source: 'A journal', why: 'Said so' };
+
+        const followed = await useTool(tokens.access_token, TOOL, { ...input, following: true });
+        const afterFollowing = [await sources('ada'), await sources('grace')];
+        await useTool(tokens.access_token, TOOL, { ...input, following: false });
+
+        expect(followed.isError).toBe(false);
+        expect(afterFollowing).toMatchObject([[{ active: true }], [{ active: true }]]);
+        await expect(sources('ada')).resolves.toMatchObject([{ active: true }]);
+        await expect(sources('grace')).resolves.toMatchObject([{ active: false, inactiveReason: 'Said so' }]);
     });
 
     it('leaves a source that is already stopped as it is, with its reason', async () => {

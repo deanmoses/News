@@ -5,7 +5,7 @@ Built. It replaced a Python prototype: `prototype/` in the repository's history,
 A cron trigger starts a Workflow each day at 13:00 UTC: 6am in California in summer, 5am in winter. It runs
 these stages:
 
-1. **Fetch** every active source, sending back the `ETag` and `Last-Modified` of the copy last collected so
+1. **Fetch** every source that at least one reader follows, sending back the `ETag` and `Last-Modified` of the copy last collected so
    that a feed that has not changed is not sent again. Keep items from the last 60 days, at most 12 per
    source per run.
 2. **Store** new items only. Items already seen keep their score and state. An item is stored under the feed that
@@ -23,15 +23,15 @@ these stages:
    one show at a time, for its latest 200 episodes. An episode matches by its audio file, else by its title
    with punctuation and case aside, else by the one title that holds the other. One Apple does not list yet is
    asked about again next run; Apple not answering does not fail the run. The step first finds the id of each
-   active podcast that has none, so a podcast needs only its feed to be added. Apple's public search is asked
+   followed podcast that has none, so a podcast needs only its feed to be added. Apple's public search is asked
    for the podcast's name, and the id is that of the show, among the first three found, that lists the most of
    the podcast's latest ten episodes, and at least two: Apple lists only a few episodes of a show whose
    archive is paid for. The feed's address is not compared, since Apple lists some shows under another address
    and some addresses under several shows. An id that is set is never replaced, so one set by hand stands. An
    id the pipeline finds is recorded in `settings_change` as its own change, which tells it from one set by
    hand. A podcast that is not found is named on the status page and looked for again each run, at a cost of
-   four requests; one that is not in Apple Podcasts at all can never be shown, so make it inactive with that
-   as the reason.
+   four requests; one that is not in Apple Podcasts at all can never be shown, so its followers stop following it,
+   with that as the reason.
 6. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
    `twitter:image` on the article page, reading up to 1.5 MB. Resolve once. Fetch each site's favicon once.
 7. **Back up** the sources and preferences. See Backups.
@@ -94,25 +94,28 @@ D1 can restore the whole database to any minute of the last 30 days: `npx wrangl
 the one part nothing rebuilds: items come back from the feeds and scores from the model, but read marks, stories
 and older scores do not.
 
-The last step of each run, `api/src/pipeline/backup.ts`, writes them to the R2 bucket `news-backup` as one file,
-`settings.json`, when they differ from the copy there. The file is what `GET /api/settings` answers: every source,
-the inactive ones included, and each list of preferences in its order. `latest/` holds the current one and
-`history/<time>/` every one written, never deleted. Beside each is `changes.json`, the changes recorded in
-`settings_change` since the entry before, the earliest first, so the bucket holds the whole record of who changed
+The last step of each run, `api/src/pipeline/backup.ts`, writes them to the R2 bucket `news-backup`, one file a reader,
+`<reader>/settings.json`, when they differ from the copy there. The file is what `GET /api/settings` answers that reader:
+every source, whether or not they follow it, and each list of preferences in its order. `latest/` holds the current one
+and `history/<time>/` every one written, never deleted. Beside them is `changes.json`, the changes anyone made, recorded
+in `settings_change` since the entry before, the earliest first, so the bucket holds the whole record of who changed
 what; restore does not load those back. Trouble writing fails the run, which the status page shows.
 
 To load a copy back, from `api/`:
 
 ```bash
-npx wrangler r2 object get news-backup/latest/settings.json --remote --file ../private/settings.json
-npm run db:restore -- ../private/settings.json
+npx wrangler r2 object get news-backup/latest/<reader>/settings.json --remote --file ../private/settings.json
+npm run db:restore -- <reader> ../private/settings.json
 ```
 
-`db:restore:local` does the same to the local database. Sources are matched by feed, so their ids and items stay,
-and one the file does not list is turned off; the preference rows are replaced. Restore is for putting a whole
+`db:restore:local` does the same to the local database. The reader has to be a user there already. Sources are matched by
+feed, so their ids and items stay. The file sets every feed's name, kind and cadence, which are everyone's, and what that
+reader follows; they no longer follow one it does not list. What other readers follow stays. The preference rows are
+replaced. Restore is for putting a whole
 state back, not for making a change.
 
-An older copy is fetched the same way, with `history/<time>/` in place of `latest/`. Wrangler cannot list a
+An older copy is fetched the same way, with `history/<time>/` in place of `latest/`; entries from before 15 December 2026
+have no reader in the path, and load for the first. Wrangler cannot list a
 bucket: the times are in the dashboard's view of it, and each run's log line names the one it wrote as
 `settingsBackedUp`. An interest's `itemCap` is `pageCap` in entries from before 15 December 2026: rename the
 key before restoring one. Entries from before December 2026 are two files, `feeds.json` and

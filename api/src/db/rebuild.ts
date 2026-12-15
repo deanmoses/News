@@ -20,7 +20,13 @@ export const SNAPSHOT = valibot.object({
             columns: valibot.record(valibot.string(), valibot.unknown()),
             foreignKeys: valibot.record(
                 valibot.string(),
-                valibot.object({ tableFrom: valibot.string(), tableTo: valibot.string(), onDelete: valibot.string() }),
+                valibot.object({
+                    tableFrom: valibot.string(),
+                    tableTo: valibot.string(),
+                    columnsFrom: valibot.array(valibot.string()),
+                    columnsTo: valibot.array(valibot.string()),
+                    onDelete: valibot.string(),
+                }),
             ),
         }),
     ),
@@ -114,6 +120,48 @@ export function fillOwners(migration: string, before: Snapshot, after: Snapshot,
     return filled === migration || filled.startsWith('-- non-additive: ')
         ? filled
         : `-- non-additive: ${reason}\n${filled}`;
+}
+
+/** The columns every table has, which say nothing of where a new table's rows come from. */
+const TIMESTAMPS = new Set(['created_at', 'updated_at']);
+
+/**
+ * The migration with each new table that takes over columns of the table it points at filled from them, for the first
+ * user, or the migration unchanged when it makes none. Such a table has a `username`, a key to one other table, and
+ * besides those only columns that table has too, as `follow` has of `source`. With no user there is nobody's row to
+ * write, and none is. The old columns stay for the Worker that is still running, so this only adds.
+ */
+export function fillTakenOver(migration: string, before: Snapshot, after: Snapshot): string {
+    const fills: string[] = [];
+    for (const [table, { columns, foreignKeys }] of Object.entries(after.tables)) {
+        const [key, another] = Object.values(foreignKeys).filter(({ tableTo }) => tableTo !== 'user');
+        const [pointer] = key?.columnsFrom ?? [];
+        const [pointed] = key?.columnsTo ?? [];
+        if (
+            before.tables[table] !== undefined ||
+            !('username' in columns) ||
+            key === undefined ||
+            another !== undefined ||
+            pointer === undefined ||
+            pointed === undefined
+        ) {
+            continue;
+        }
+        const old = before.tables[key.tableTo]?.columns ?? {};
+        const taken = Object.keys(columns).filter(
+            (column) => column !== 'username' && column !== pointer && !TIMESTAMPS.has(column),
+        );
+        if (taken.length === 0 || taken.some((column) => old[column] === undefined)) {
+            continue;
+        }
+        const into = ['username', pointer, ...taken].map((column) => `"${column}"`).join(', ');
+        const from = [pointed, ...taken].map((column) => `"${column}"`).join(', ');
+        fills.push(
+            `INSERT INTO \`${table}\`(${into}) SELECT ${FIRST_USER}, ${from} FROM \`${key.tableTo}\` ` +
+                `WHERE ${FIRST_USER} IS NOT NULL;`,
+        );
+    }
+    return [migration, ...fills].join(`${BREAKPOINT}\n`);
 }
 
 /** Every table others point at, with the foreign keys pointing at it. */

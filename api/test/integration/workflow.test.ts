@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import worker from '../../src/index';
+import { addFollows } from '../helpers';
 
 const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title><item><title>A bridge</title>
 <link>https://paper.example/bridge</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
@@ -13,6 +14,7 @@ describe('the daily run', () => {
         await database
             .insert(schema.source)
             .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
+        await addFollows('ada', { sourceId: 1 });
         await database.insert(schema.preferencesVersion).values({ id: 1, note: 'test', snapshot: '{}' });
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
             const request = new Request(input, init);
@@ -69,7 +71,7 @@ describe('the daily run', () => {
         await expect(database.select().from(schema.run).all()).resolves.toMatchObject([
             { startedBy: 'schedule', cron: '0 13 * * *', error: null },
         ]);
-        const backup = await env.BACKUP.get('latest/settings.json');
+        const backup = await env.BACKUP.get('latest/ada/settings.json');
         await expect(backup?.json()).resolves.toMatchObject({
             sources: [{ name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read', cadence: 'weekly' }],
         });

@@ -54,8 +54,8 @@ export const API = {
      */
     settingsChanges: '/api/settings/changes',
     /**
-     * POST adds a source. Under a source's id: PUT `name`, `feed-url`, `kind` or `cadence` changes that one thing; PUT
-     * and DELETE `apple-podcasts-id`, `inactive` and `stance` set and clear each.
+     * POST adds a source. Under a source's id: PUT `name`, `kind` or `cadence` changes that one thing for everyone, as
+     * PUT and DELETE `apple-podcasts-id` set and clear it; PUT and DELETE `inactive` and `stance` are the reader's own.
      */
     settingsSources: '/api/settings/sources',
     /**

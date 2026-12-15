@@ -10,7 +10,10 @@ import violet from '../../migrations/20261214070307_violet_impossible_man.sql?ra
 import mongoose from '../../migrations/20261214202957_next_mongoose.sql?raw';
 import wiggin from '../../migrations/20261214215117_white_ender_wiggin.sql?raw';
 import ozymandias from '../../migrations/20261215050918_abandoned_ozymandias.sql?raw';
-import { fillOwners, rewriteRebuilds } from '../../src/db/rebuild';
+import tiresomeAfter from '../../migrations/meta/20261215054849_snapshot.json';
+import tiresome from '../../migrations/20261215054849_tiresome_bug.sql?raw';
+import rawTiresome from '../fixtures/drizzle/20261215054849_tiresome_bug.sql?raw';
+import { fillOwners, fillTakenOver, rewriteRebuilds } from '../../src/db/rebuild';
 import rawViolet from '../fixtures/drizzle/20261214070307_violet_impossible_man.sql?raw';
 import rawMongoose from '../fixtures/drizzle/20261214202957_next_mongoose.sql?raw';
 import rawOzymandias from '../fixtures/drizzle/20261215050918_abandoned_ozymandias.sql?raw';
@@ -86,5 +89,18 @@ describe(fillOwners, () => {
 
     it('leaves alone a migration that gives no table readers', () => {
         expect(fillOwners(rawMongoose, mongooseBefore, mongooseAfter, 'why')).toBe(rawMongoose);
+    });
+});
+
+describe(fillTakenOver, () => {
+    it('fills a new table of the readers’ from the columns it takes over, for the first user', () => {
+        const filled = fillTakenOver(rawTiresome, ozymandiasAfter, tiresomeAfter);
+        expect(filled).toBe(tiresome);
+        expect(filled).toContain('"stance", "stance_note" FROM `source` WHERE (SELECT "username" FROM "user"');
+    });
+
+    it('leaves alone a migration that makes no such table', () => {
+        expect(fillTakenOver(rawOzymandias, rictorAfter, ozymandiasAfter)).toBe(rawOzymandias);
+        expect(fillTakenOver(rawMongoose, mongooseBefore, mongooseAfter)).toBe(rawMongoose);
     });
 });

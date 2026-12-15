@@ -1,11 +1,12 @@
 import { type Day, SETTINGS, type Settings } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import example from '../../settings.example.json';
 import { orm, schema } from '../../src/db';
 import { readSettings } from '../../src/settings/read';
 import { restoreStatements } from '../../src/settings/restore';
+import { addFollows, addUser } from '../helpers';
 import { rows, run } from './run';
 
 const SOURCE = {
@@ -82,14 +83,16 @@ const SAVED: Settings = {
 };
 
 describe('restoring the settings', () => {
-    it('makes an empty database hold what the file holds, ids and order included', async () => {
-        await run(restoreStatements(SAVED));
+    beforeEach(async () => addUser());
 
-        await expect(readSettings(orm(env.DB))).resolves.toStrictEqual(SAVED);
+    it('makes an empty database hold what the file holds, ids and order included', async () => {
+        await run(restoreStatements('ada', SAVED));
+
+        await expect(readSettings(orm(env.DB), 'ada')).resolves.toStrictEqual(SAVED);
     });
 
     it('is recorded as one change, and writes no version of its own', async () => {
-        await run(restoreStatements(SAVED));
+        await run(restoreStatements('ada', SAVED));
 
         await expect(rows('SELECT username, via, operation, subject FROM settings_change')).resolves.toStrictEqual([
             { username: null, via: 'restore', operation: 'settings.restore', subject: 'settings' },
@@ -97,19 +100,22 @@ describe('restoring the settings', () => {
         await expect(rows('SELECT id FROM preferences_version')).resolves.toStrictEqual([]);
     });
 
-    it('run on a database with settings, keeps each source its id and turns off one the file lacks', async () => {
+    it('run on a database with settings, keeps each source its id and unfollows one the file lacks', async () => {
         const database = orm(env.DB);
         await database.insert(schema.source).values([
-            { id: 10, name: 'Old name', feedUrl: 'https://example.com/feed', kind: 'watch', stance: 'favourite' },
-            { id: 11, name: 'Added since', feedUrl: 'https://since.example/feed', kind: 'read', stance: 'favourite' },
+            { id: 10, name: 'Old name', feedUrl: 'https://example.com/feed', kind: 'watch' },
+            { id: 11, name: 'Added since', feedUrl: 'https://since.example/feed', kind: 'read' },
         ]);
+        const favourite = { stance: 'favourite', stanceNote: 'Trusted.' } as const;
+        await addFollows('ada', { sourceId: 10, ...favourite }, { sourceId: 11, ...favourite });
+        await addFollows('grace', { sourceId: 11, ...favourite });
         await database
             .insert(schema.interest)
             .values({ name: 'Gone', description: 'x', strength: 'boost', position: 0 });
 
-        await run(restoreStatements(SAVED));
+        await run(restoreStatements('ada', SAVED));
 
-        const { sources, interests } = await readSettings(database);
+        const { sources, interests } = await readSettings(database, 'ada');
         expect(sources.slice(0, 2)).toStrictEqual([
             { ...SAVED.sources[0], id: 10 },
             {
@@ -122,6 +128,9 @@ describe('restoring the settings', () => {
             },
         ]);
         expect(interests).toStrictEqual(SAVED.interests);
+        // What another reader follows is not this restore's to change.
+        const { sources: graces } = await readSettings(database, 'grace');
+        expect(graces.filter(({ active }) => active)).toMatchObject([{ id: 11, stance: 'favourite' }]);
     });
 
     it('keeps the item an example is only when the database holds that item', async () => {
@@ -141,7 +150,7 @@ describe('restoring the settings', () => {
             { id: 2, title: 'Gone', verdict: 'disliked', note: null, itemId: 'abcdef0123' },
         ] as const;
 
-        await run(restoreStatements({ ...SAVED, examples: [...examples] }));
+        await run(restoreStatements('ada', { ...SAVED, examples: [...examples] }));
 
         await expect(rows('SELECT title, item_id FROM example ORDER BY position')).resolves.toStrictEqual([
             { title: 'Held', item_id: '0123456789' },
@@ -149,20 +158,18 @@ describe('restoring the settings', () => {
         ]);
     });
 
-    it('refuses a file that lists a feed twice, or gives one name two stances', () => {
+    it('refuses a file that lists a feed twice', () => {
         const twice = SAVED.sources.slice(0, 1).flatMap((source) => [source, { ...source, id: 9 }]);
-        const torn = SAVED.sources.slice(0, 2).map((source) => ({ ...source, name: 'Example Comic' }));
 
-        expect(() => restoreStatements({ ...SAVED, sources: twice })).toThrow('a feed twice');
-        expect(() => restoreStatements({ ...SAVED, sources: torn })).toThrow('different stances');
+        expect(() => restoreStatements('ada', { ...SAVED, sources: twice })).toThrow('a feed twice');
     });
 
     it('loads the example file', async () => {
         const settings = valibot.parse(SETTINGS, example);
 
-        await run(restoreStatements(settings));
+        await run(restoreStatements('ada', settings));
 
-        await expect(readSettings(orm(env.DB))).resolves.toStrictEqual(settings);
+        await expect(readSettings(orm(env.DB), 'ada')).resolves.toStrictEqual(settings);
     });
 });
 

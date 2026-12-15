@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { type SQL, and, asc, count, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { seenSince } from '../reading-view/layout';
+import { readers } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
 import { chunks, pooled } from './pool';
 import { scoringPromptAlone } from './prompt';
@@ -130,7 +131,9 @@ export async function scoreItems(
     if (unscored.length === 0) {
         return nothingScored(0);
     }
-    const current = await scoringVersion(database);
+    // Scores are everyone's until they belong to each reader, and are made by the first reader's preferences.
+    const [reader] = await readers(database);
+    const current = reader === undefined ? null : await scoringVersion(database, reader);
     if (current === null) {
         return { ...nothingScored(unscored.length), stopped: ['no preferences are set'] };
     }

@@ -39,7 +39,7 @@ export async function scoreTrial(
         throw new Error('The trial is no longer there');
     }
     const proposal = valibot.parse(valibot.pipe(valibot.string(), valibot.parseJson(), TRIAL_PROPOSAL), row.proposal);
-    const preferences = scoringPreferences(proposed(await readSettings(database), proposal));
+    const preferences = scoringPreferences(proposed(await readSettings(database, row.reader), proposal));
     const alone = scoring === 'single';
     const today = now.toISOString().slice(0, 10);
     const system = alone ? scoringPromptAlone(preferences, today) : scoringPrompt(preferences, today);

@@ -1,5 +1,5 @@
 import type { ChangeSubject, SettingsChange, SettingsChanges } from '@news/shared';
-import { asc, desc, gt, lt } from 'drizzle-orm';
+import { type SQL, and, asc, desc, eq, gt, isNull, lt, or } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
 /** How many changes one request answers. */
@@ -27,15 +27,21 @@ function changeOf(row: Row): SettingsChange {
     };
 }
 
+/** The changes that are the reader's to see: their own, and those nobody logged in made, the pipeline's and restores. */
+export function changesFor(reader: string): SQL | undefined {
+    const { username } = schema.settingsChange;
+    return or(eq(username, reader), isNull(username));
+}
+
 /**
- * The record of changes to the settings, the latest first: a hundred, from the one before `before` when it is given.
+ * The reader's record of changes to the settings, the latest first: a hundred, from the one before `before` when it is given.
  */
-export async function readChanges(database: Orm, before: number | null): Promise<SettingsChanges> {
+export async function readChanges(database: Orm, reader: string, before: number | null): Promise<SettingsChanges> {
     const { settingsChange } = schema;
     const rows = await database
         .select()
         .from(settingsChange)
-        .where(before === null ? undefined : lt(settingsChange.id, before))
+        .where(and(changesFor(reader), before === null ? undefined : lt(settingsChange.id, before)))
         .orderBy(desc(settingsChange.id))
         .limit(CHANGES_MAX + 1)
         .all();
@@ -43,7 +49,7 @@ export async function readChanges(database: Orm, before: number | null): Promise
     return { changes, next: rows.length > CHANGES_MAX ? (changes.at(-1)?.id ?? null) : null };
 }
 
-/** Every change made after the one with id `after`, the earliest first, for the backup to keep. */
+/** Every change anyone made after the one with id `after`, the earliest first, for the backup to keep. */
 export async function changesAfter(database: Orm, after: number): Promise<SettingsChange[]> {
     const { settingsChange } = schema;
     const rows = await database
@@ -60,6 +66,9 @@ export type Actor =
     | { reader: string; via: 'session' }
     | { reader: string; via: 'token'; tokenName: string }
     | { reader: null; via: 'pipeline' };
+
+/** Someone changing what is theirs: any actor but the pipeline, which has no settings of its own. */
+export type ReaderActor = Exclude<Actor, { reader: null }>;
 
 /** A change to record: what was done to which row, and the row's fields on each side of it. */
 export interface Change {

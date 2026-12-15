@@ -49,7 +49,7 @@ Settled with the reader.
 5. **Nothing counts, streaks or rewards.** No unread counts or progress indicators. No "save for later".
 6. **Preferences are plain English** that the reader can read and change.
 7. **Finding sources is part of the value.**
-   A source turned down stays in the database as an inactive source with the reason why; `GET /api/settings`
+   A source a reader turned down stays in the database, inactive for them, with the reason why; `GET /api/settings`
    lists them. Read those before suggesting sources, and add one whenever a source is rejected or dropped,
    saying who decided.
 
@@ -83,7 +83,7 @@ npm run dev --workspace web          # the app with hot reload on localhost:5173
 npm run types --workspace api        # after editing api/wrangler.jsonc
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
 npm run db:rebuild --workspace api -- '<reason>'  # then, if it rebuilds a table others point at, or to add `username`
-npm run db:restore:local --workspace api -- <file> # make the local sources and preferences match a settings backup
+npm run db:restore:local --workspace api -- <name> <file>  # make a user's local settings match a settings backup
 npm run db:copy-production --workspace api         # make the local database a copy of production's, logins aside
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
 npm run token --workspace api -- <name> <purpose> --local  # print an access token for a script or session; or --remote
@@ -181,16 +181,19 @@ others point at, and lint refuses it:
   `npm run db:rebuild --workspace api -- '<reason>'`. It rewrites drizzle-kit's rebuild in the newest migration
   into the order D1 can run (`api/src/db/rebuild.ts` says why) and heads it with `-- non-additive: <reason>`.
   Try it on a local database with rows in every table first.
+- **A new table that takes over columns of another for each reader,** as `follow` did of `source`, needs the command
+  too, without a reason: it fills the table from those columns for the first user.
 - **A table that gains a `username`** is rebuilt too, and needs the same command: drizzle-kit copies the new column
   from the old table, which has none, and the command gives the rows to the first user instead.
 
 No personal row is in a migration. The sources and preferences are the reader's settings, and the database is
 their only home: `shared/src/settings.ts` describes each field once, `GET /api/settings` answers them all, and
 everything that reads or changes them is in `api/src/settings/` (deanmoses/News#82 is the design). The daily
-run backs them up as one file (`docs/pipeline.md`), and `npm run db:restore --workspace api -- <file>` makes
-the database match such a file: the way back from a loss, never the way to make a change.
+run backs them up as one file a reader (`docs/pipeline.md`), and `npm run db:restore --workspace api -- <name> <file>`
+makes that reader's settings match such a file: the way back from a loss, never the way to make a change.
 `api/settings.example.json` shows the file. Preferences are rows (interest, exclusion, style rule, example),
-and each change to a setting is a row in `settings_change`, which `GET /api/settings/changes` lists. A
+and each change to a setting is a row in `settings_change`; `GET /api/settings/changes` lists a reader's own, with the
+pipeline's and restores. A
 `preferences_version` is written only by scoring, when what it is about to tell the scorer differs from the
 latest version (`api/src/settings/version.ts`), so scores know what produced them and a sitting's edits are
 one version.
@@ -204,11 +207,15 @@ with its `settings_change` row in one batch. Paths are in `shared/src/api.ts`, b
 functions that take who is acting, so that another way in calls the same ones. Add an operation there, never
 a write to these tables anywhere else.
 
-- **Sources** (`sources.ts`): `POST /api/settings/sources` adds one, asking its feed once and refusing what
-  is not a feed; with `inactiveReason` it is added turned off, unasked, which is how a source that was
-  turned down is recorded. Under `/api/settings/sources/:id`, PUT `name`, `feed-url`, `kind` or `cadence`
-  changes that one thing; PUT and DELETE `apple-podcasts-id`, `inactive` (PUT needs `reason`) and `stance`
-  set and clear each. Nothing deletes a source. Every feed of a name carries the same stance.
+- **Sources** (`sources.ts`): a feed is everyone's, in `source`; whether a reader follows it, why not, and their stance
+  on it are theirs, in `follow`. `feedsOf()` in `feeds.ts` reads the two as one `Source`, the feed as that reader has it.
+    - `POST /api/settings/sources` adds one, which the reader then follows, asking its feed once and refusing what is not a
+      feed; with `inactiveReason` it is recorded as turned down, unasked. A feed another reader added is followed as it is.
+    - Under `/api/settings/sources/:id`, PUT `name`, `kind` or `cadence` changes that one thing for everyone, as PUT and
+      DELETE `apple-podcasts-id` do; PUT and DELETE `inactive` (PUT needs `reason`) and `stance` are the reader's own.
+    - A feed's address never changes, for anyone: one that has moved is added as a new source. Nothing deletes a source.
+    - The pipeline collects a feed while any reader follows it, removed users aside.
+    - Setting a stance sets it on every feed the reader has of that name. Renaming a feed changes nobody's stance.
 - **Preferences** (`lists.ts`): `interests`, `exclusions`, `style-rules` and `examples` each have POST to
   add a row at the end, PATCH `/:id` to edit the fields given (null clears one), DELETE `/:id`, and PUT
   `order` with every id of the list, each once.
@@ -303,7 +310,8 @@ The reader likes how it behaves; change it only when he asks.
 - `PUT` and `DELETE /api/item-state` mark and unmark. An item carries the ids of every version of its story.
 - What a reader closes is theirs alone: `item_state` is keyed by reader and item, and everything that reads it joins by
   `closedBy(reader)` in `api/src/reading-view/link.ts` or names the reader itself. Test a change to it with two readers,
-  as `api/test/integration/two-readers.test.ts` does. Scores, sources and preferences are still everyone's
+  as `api/test/integration/two-readers.test.ts` does. Scores and preferences are still everyone's, the first user's
+  stances deciding what the scorer is told
   (deanmoses/News#74).
 - Under the articles tab's items are three folded sections. "Left out" holds what did not make the cut or has
   aged out and was never closed, grouped by reason: "Lower ranked" first, then "Aged out", which is what made

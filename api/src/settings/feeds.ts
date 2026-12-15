@@ -1,0 +1,60 @@
+import type { Source } from '@news/shared';
+import { type SQL, and, asc, eq, exists, isNull, sql } from 'drizzle-orm';
+import { type Orm, schema } from '../db';
+
+// The feeds are everyone's; whether one is followed, and its stance, are each reader's own. A `Source` is the two
+// together: a feed as one reader has it.
+
+/**
+ * The feeds `where` picks, every one without it, as `reader` has them, in the order they were added. One the reader has
+ * no row for is one they do not follow and have said nothing of, as every feed is to nobody in particular (null).
+ */
+export async function feedsOf(database: Orm, reader: string | null, where?: SQL): Promise<Source[]> {
+    const { follow, source } = schema;
+    const rows = await database
+        .select({
+            id: source.id,
+            name: source.name,
+            feedUrl: source.feedUrl,
+            kind: source.kind,
+            cadence: source.cadence,
+            active: follow.active,
+            inactiveReason: follow.inactiveReason,
+            stance: follow.stance,
+            stanceNote: follow.stanceNote,
+            applePodcastsId: source.applePodcastsId,
+        })
+        .from(source)
+        .leftJoin(
+            follow,
+            and(eq(follow.sourceId, source.id), reader === null ? sql`FALSE` : eq(follow.username, reader)),
+        )
+        .where(where)
+        .orderBy(asc(source.id))
+        .all();
+    return rows.map((row) => ({ ...row, active: row.active ?? false, stance: row.stance ?? 'normal' }));
+}
+
+/** Whether anyone follows the source a query is at, which is what keeps it collected. One who was removed does not count. */
+export function isFollowed(database: Orm): SQL {
+    const { follow, source, user } = schema;
+    return exists(
+        database
+            .select({ username: follow.username })
+            .from(follow)
+            .innerJoin(user, eq(user.username, follow.username))
+            .where(and(eq(follow.sourceId, source.id), eq(follow.active, true), isNull(user.removedAt))),
+    );
+}
+
+/** Everyone who may log in, the first user first. */
+export async function readers(database: Orm): Promise<string[]> {
+    const { user } = schema;
+    const rows = await database
+        .select({ username: user.username })
+        .from(user)
+        .where(isNull(user.removedAt))
+        .orderBy(asc(user.createdAt), asc(user.username))
+        .all();
+    return rows.map(({ username }) => username);
+}

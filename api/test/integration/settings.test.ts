@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { call, callAsReader } from '../helpers';
+import { addFollows, call, callAsReader } from '../helpers';
 
 async function read(): Promise<Settings> {
     const response = await callAsReader('/api/settings');
@@ -36,8 +36,6 @@ describe('reading the settings', () => {
                     feedUrl: 'https://comic.example/rss',
                     kind: 'read',
                     cadence: 'daily',
-                    stance: 'exempt',
-                    stanceNote: 'Never fluff.',
                 },
                 {
                     name: 'Example Podcast',
@@ -51,10 +49,14 @@ describe('reading the settings', () => {
                     feedUrl: 'https://digest.example/feed',
                     kind: 'read',
                     cadence: 'weekly',
-                    active: false,
-                    inactiveReason: 'Shorter versions of the magazine.',
                 },
             ]);
+        await addFollows(
+            'ada',
+            { sourceId: 1, stance: 'exempt', stanceNote: 'Never fluff.' },
+            { sourceId: 2 },
+            { sourceId: 3, active: false, inactiveReason: 'Shorter versions of the magazine.' },
+        );
 
         const { sources } = await read();
 

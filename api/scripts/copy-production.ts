@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { getTableName, is } from 'drizzle-orm';
+import { getTableColumns, getTableName, is } from 'drizzle-orm';
 import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import * as schema from '../src/db/schema.ts';
 import { withScratch, wrangler } from './d1.ts';
@@ -10,7 +10,8 @@ import { withScratch, wrangler } from './d1.ts';
 // tables. Nothing is written to production, and no model is asked anything.
 //
 // The login tables are left as they are on both sides. A passkey is bound to the site's address, so production's
-// would not work here: `npm run session:local` or `npm run invite -- <name> --local` is the way in.
+// would not work here. A reader whose rows are copied becomes a user here if they are
+// not one, with no login: `npm run session:local` or `npm run invite -- <name> --local` is the way in.
 //
 // Wrangler reaches production as whoever it is logged in as, or with CLOUDFLARE_API_TOKEN where there is no login.
 // This checkout must hold every migration production has, or a row will not fit: merge main in first.
@@ -24,10 +25,12 @@ if (process.argv.length > 2) {
 /** The tables that say who may log in. */
 const LOGIN = new Set(['user', 'passkey', 'invite', 'spent_challenge', 'access_token']);
 
-const tables = Object.values(schema)
+const copied = Object.values(schema)
     .filter((value) => is(value, SQLiteTable))
-    .map((table) => getTableName(table))
-    .filter((name) => !LOGIN.has(name));
+    .filter((table) => !LOGIN.has(getTableName(table)));
+const tables = copied.map((table) => getTableName(table));
+/** The tables whose rows belong to a reader, each of whom has to be a user here too for the rows to be let in. */
+const owned = copied.filter((table) => 'username' in getTableColumns(table)).map((table) => getTableName(table));
 
 // The dev server applies migrations as it starts, and a checkout that has never run it has no tables yet.
 wrangler(['d1', 'migrations', 'apply', 'DB', '--local']);
@@ -50,7 +53,15 @@ withScratch((scratch) => {
     const load = path.join(scratch, 'load.sql');
     writeFileSync(
         load,
-        ['PRAGMA defer_foreign_keys = on;', ...tables.map((name) => `DELETE FROM "${name}";`), rows].join('\n'),
+        [
+            'PRAGMA defer_foreign_keys = on;',
+            ...tables.map((name) => `DELETE FROM "${name}";`),
+            rows,
+            ...owned.map(
+                (name) =>
+                    `INSERT OR IGNORE INTO "user" ("username") SELECT DISTINCT "username" FROM "${name}" WHERE "username" IS NOT NULL;`,
+            ),
+        ].join('\n'),
     );
     wrangler(['d1', 'execute', 'DB', '--local', '--yes', `--file=${load}`]);
 

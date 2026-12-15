@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { lookUpAppleLinks } from '../../src/pipeline/apple';
+import { addFollows } from '../helpers';
 
 const NOW = new Date('2001-07-01T12:00:00Z');
 const AGENT = 'NewsReader/1.0 (a personal feed reader; +https://news.deanmoses.com)';
@@ -41,8 +42,9 @@ async function seed(): Promise<void> {
                 applePodcastsId: 1_000_000_001,
             },
             // No longer collected, so it is not looked for in Apple Podcasts.
-            { id: 2, name: 'Other show', feedUrl: 'https://other.example/feed', kind: 'listen', active: false },
+            { id: 2, name: 'Other show', feedUrl: 'https://other.example/feed', kind: 'listen' },
         ]);
+    await addFollows('ada', { sourceId: 1 }, { sourceId: 2, active: false });
     const item = (
         id: string,
         sourceId: number,
@@ -194,6 +196,7 @@ describe('finding a podcast in Apple Podcasts', () => {
                 { id: 4, name: 'Empty show', feedUrl: 'https://empty.example/feed', kind: 'listen' },
                 { id: 5, name: 'magazine', feedUrl: 'https://magazine.example/feed', kind: 'read' },
             ]);
+        await addFollows('ada', { sourceId: 3 }, { sourceId: 4 }, { sourceId: 5 });
         await orm(env.DB)
             .insert(schema.item)
             .values(

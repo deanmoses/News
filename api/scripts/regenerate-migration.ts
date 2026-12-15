@@ -39,10 +39,13 @@ if (own.length === 0) {
 function regenerate(tags: string[]): void {
     const nonAdditive = /^--\s*non-additive:\s*(\S.*)$/imv;
     const reasons: string[] = [];
+    let filled = false;
     for (const tag of tags) {
         const file = path.join(MIGRATIONS, `${tag}.sql`);
-        const reason = nonAdditive.exec(readFileSync(file, 'utf8'))?.[1];
+        const sql = readFileSync(file, 'utf8');
+        const reason = nonAdditive.exec(sql)?.[1];
         if (reason !== undefined) reasons.push(reason.trim());
+        else if (/^INSERT INTO /mv.test(sql)) filled = true;
         rmSync(file);
         rmSync(path.join(MIGRATIONS, `meta/${tag.split('_', 1)[0] ?? ''}_snapshot.json`), { force: true });
         console.log(`Deleted ${tag}.`);
@@ -54,6 +57,9 @@ function regenerate(tags: string[]): void {
         stdio: 'inherit',
     });
 
+    if (filled) {
+        console.log('A deleted migration filled a new table. Run: npm run db:rebuild --workspace api');
+    }
     for (const reason of reasons) {
         console.log(
             `A deleted migration was non-additive: ${reason}\n` +

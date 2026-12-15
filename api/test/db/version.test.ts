@@ -3,6 +3,7 @@ import type { Day } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { scoringVersion } from '../../src/settings/version';
+import { addFollows } from '../helpers';
 import { rows, run } from './run';
 
 async function preferences(): Promise<void> {
@@ -12,18 +13,18 @@ async function preferences(): Promise<void> {
             name: 'Paper',
             feedUrl: 'https://paper.example/feed',
             kind: 'read',
-            stance: 'favourite',
-            stanceNote: 'Trusted.',
         },
         {
             name: 'Paper',
             feedUrl: 'https://paper.example/science',
             kind: 'read',
-            stance: 'favourite',
-            stanceNote: 'Trusted.',
         },
-        { name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read', active: false },
+        { name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read' },
     ]);
+    const trusted = { stance: 'favourite', stanceNote: 'Trusted.' } as const;
+    await addFollows('ada', { sourceId: 1, ...trusted }, { sourceId: 2, ...trusted }, { sourceId: 3, active: false });
+    // Another reader's stance is nothing to ada's scorer.
+    await addFollows('grace', { sourceId: 3, stance: 'exempt' });
     await database.insert(schema.interest).values([
         {
             name: 'Canals',
@@ -46,14 +47,14 @@ async function versions(): Promise<{ id: number; note: string }[]> {
 
 describe(scoringVersion, () => {
     it('answers null, and writes nothing, before anything is set', async () => {
-        await expect(scoringVersion(orm(env.DB))).resolves.toBeNull();
+        await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toBeNull();
         await expect(versions()).resolves.toStrictEqual([]);
     });
 
     it('reads the rows in their order, each stance once, and writes the first version', async () => {
         await preferences();
 
-        await expect(scoringVersion(orm(env.DB))).resolves.toStrictEqual({
+        await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toStrictEqual({
             versionId: 1,
             preferences: {
                 sourceStances: [{ source: 'Paper', stance: 'favourite', note: 'Trusted.' }],
@@ -79,21 +80,22 @@ describe(scoringVersion, () => {
     it('answers the same version while nothing the scorer is told changes', async () => {
         await preferences();
         const database = orm(env.DB);
-        await scoringVersion(database);
+        await scoringVersion(database, 'ada');
 
         await run([
-            "UPDATE source SET cadence = 'monthly', active = 0",
+            "UPDATE source SET cadence = 'monthly'",
+            'UPDATE follow SET active = 0',
             "UPDATE interest SET note = 'Still mine.' WHERE name = 'Bridges'",
         ]);
 
-        await expect(scoringVersion(database)).resolves.toMatchObject({ versionId: 1 });
+        await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({ versionId: 1 });
         await expect(versions()).resolves.toHaveLength(1);
     });
 
     it('writes one version for several changes, noted with the operations recorded since the last', async () => {
         await preferences();
         const database = orm(env.DB);
-        await scoringVersion(database);
+        await scoringVersion(database, 'ada');
         await run([
             "UPDATE preferences_version SET created_at = '2001-06-15T12:00:00.000Z', updated_at = '2001-06-15T12:00:00.000Z'",
             "UPDATE style_rule SET body = 'Calmer.'",
@@ -105,11 +107,11 @@ describe(scoringVersion, () => {
             { via: 'restore', operation: 'style_rule.edit', subject: 'style_rule', subjectId: 1 },
         ]);
 
-        await expect(scoringVersion(database)).resolves.toMatchObject({
+        await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({
             versionId: 2,
             preferences: { styleRules: ['Calmer.'], exclusions: [] },
         });
-        await expect(scoringVersion(database)).resolves.toMatchObject({ versionId: 2 });
+        await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({ versionId: 2 });
         await expect(versions()).resolves.toStrictEqual([
             { id: 1, note: 'Changed outside the app' },
             { id: 2, note: 'style_rule.edit, exclusion.remove' },

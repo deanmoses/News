@@ -5,7 +5,7 @@ tools to use. It is part of the Worker, at `https://news.deanmoses.com/mcp`. The
 `api/src/routes/mcp.ts`.
 
 It is a foundation, with two tools that prove it: `get_status`, which only reads, and `set_source_following`, which
-follows one feed of a source or stops. More wait for the data to belong to each reader
+has whoever is asking follow one feed of a source or stop. More wait for the preferences to belong to each reader
 ([#74](https://github.com/deanmoses/News/issues/74)), since a tool for preferences written before that would be written
 twice.
 

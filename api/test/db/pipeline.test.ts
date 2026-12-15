@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { runPipeline } from '../../src/pipeline/run';
 import { itemId, storeItems } from '../../src/pipeline/store';
+import { addFollows, addUser } from '../helpers';
 
 const NOW = new Date('2001-07-01T12:00:00Z');
 const AGENT = 'NewsReader/1.0 (a personal feed reader; +https://news.deanmoses.com)';
@@ -91,10 +92,16 @@ const FEED = { name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read
 async function seed(): Promise<void> {
     const database = orm(env.DB);
     await database.insert(schema.source).values([
-        { id: 1, ...FEED, stance: 'favourite', stanceNote: 'Trusted.' },
-        { id: 2, name: 'Paper', feedUrl: 'https://paper.example/science/feed', kind: 'read', stance: 'favourite' },
-        { id: 3, name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read', active: false },
+        { id: 1, ...FEED },
+        { id: 2, name: 'Paper', feedUrl: 'https://paper.example/science/feed', kind: 'read' },
+        { id: 3, name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read' },
     ]);
+    await addFollows(
+        'ada',
+        { sourceId: 1, stance: 'favourite', stanceNote: 'Trusted.' },
+        { sourceId: 2, stance: 'favourite' },
+        { sourceId: 3, active: false },
+    );
     await database.insert(schema.interest).values([
         {
             name: 'Canals',
@@ -425,7 +432,7 @@ describe(runPipeline, () => {
         await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55, 'An old piece': 70 }).client });
         const canal = await database.select().from(schema.item).where(eq(schema.item.title, 'A canal')).get();
         const match = await database.select().from(schema.item).where(eq(schema.item.title, 'A match')).get();
-        await database.insert(schema.user).values([{ username: 'ada' }, { username: 'grace' }]);
+        await addUser('grace');
         await database.insert(schema.itemState).values([
             { username: 'ada', itemId: canal?.id ?? '', state: 'read' },
             // What another reader closed is still open for this one.

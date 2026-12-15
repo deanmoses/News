@@ -5,7 +5,7 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import worker from '../../src/index';
-import { call, callAsReader } from '../helpers';
+import { addFollows, call, callAsReader } from '../helpers';
 
 const CRON = '0 13 * * *';
 
@@ -94,6 +94,7 @@ beforeEach(async () => {
     await database
         .insert(schema.source)
         .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
+    await addFollows('ada', { sourceId: 1 });
     await database.insert(schema.preferencesVersion).values({ id: 1, note: 'test', snapshot: '{}' });
 });
 

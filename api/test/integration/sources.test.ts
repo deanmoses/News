@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { call, callAsReader } from '../helpers';
+import { addFollows, call, callAsReader } from '../helpers';
 
 const FEED = 'https://paper.example/feed';
 const NEW = { name: 'Paper', feedUrl: FEED, kind: 'read', cadence: 'weekly' } as const;
@@ -54,9 +54,10 @@ async function changes(): Promise<SettingsChange[]> {
     return valibot.parse(SETTINGS_CHANGES, await response.json()).changes;
 }
 
-/** Stores sources as they are given, without going through an operation. */
+/** Stores sources as they are given, which ada then follows, without going through an operation. */
 async function stored(...rows: (typeof schema.source.$inferInsert)[]): Promise<void> {
-    await orm(env.DB).insert(schema.source).values(rows);
+    const added = await orm(env.DB).insert(schema.source).values(rows).returning({ id: schema.source.id });
+    await addFollows('ada', ...added.map(({ id }) => ({ sourceId: id })));
 }
 
 beforeEach(async () => {
@@ -132,7 +133,8 @@ describe('adding a source', () => {
 
     it('gives a new feed of a name the stance the name has', async () => {
         world('https://paper.example/science');
-        await stored({ ...NEW, stance: 'favourite', stanceNote: 'Trusted.' });
+        await stored(NEW);
+        await done('PUT', '/1/stance', { stance: 'favourite', stanceNote: 'Trusted.' });
 
         const added = await done('POST', '', { ...NEW, feedUrl: 'https://paper.example/science' }, 201);
 
@@ -140,7 +142,7 @@ describe('adding a source', () => {
     });
 
     it.for([
-        { name: 'a feed another source has', body: NEW, status: 409 },
+        { name: 'a feed the reader has', body: NEW, status: 409 },
         {
             name: 'no cadence',
             body: { name: 'Paper', feedUrl: 'https://other.example/feed', kind: 'read' },
@@ -209,28 +211,10 @@ describe('changing a source', () => {
         await expect(changes()).resolves.toStrictEqual([]);
     });
 
-    it('moves its feed after asking the new address, and forgets what the last fetch learned', async () => {
-        world('https://paper.example/rss');
+    it('has no operation that changes its address', async () => {
+        const response = await send('PUT', '/1/feed-url', { feedUrl: 'https://paper.example/rss' });
 
-        await expect(done('PUT', '/1/feed-url', { feedUrl: 'https://paper.example/rss' })).resolves.toMatchObject({
-            feedUrl: 'https://paper.example/rss',
-        });
-
-        const [row] = await orm(env.DB).select().from(schema.source).limit(1).all();
-        expect(row).toMatchObject({ feedEtag: null, feedParser: null, feedCollectedAt: '2026-12-01T13:00:00.000Z' });
-    });
-
-    it('refuses to move its feed to one another source has, or to what is not a feed', async () => {
-        world();
-
-        await expect(refusal('PUT', '/1/feed-url', { feedUrl: 'https://show.example/feed' })).resolves.toStrictEqual([
-            409,
-            expect.any(String),
-        ]);
-        await expect(refusal('PUT', '/1/feed-url', { feedUrl: 'https://paper.example/about' })).resolves.toStrictEqual([
-            400,
-            expect.any(String),
-        ]);
+        expect(response.status).toBe(404);
     });
 
     it('changes its cadence and its kind, and a podcast that stops being one loses its Apple Podcasts id', async () => {
@@ -304,10 +288,11 @@ describe('changing a source', () => {
         ]);
     });
 
-    it('gives a source renamed to a name other feeds have the stance they carry', async () => {
+    it('keeps the stance its reader gave it when it is renamed, whatever other feeds of the name have', async () => {
         await done('PUT', '/1/stance', { stance: 'favourite' });
 
-        await expect(done('PUT', '/2/name', { name: 'Paper' })).resolves.toMatchObject({ stance: 'favourite' });
+        await expect(done('PUT', '/2/name', { name: 'Paper' })).resolves.toMatchObject({ stance: 'normal' });
+        await expect(done('PUT', '/1/name', { name: 'Gazette' })).resolves.toMatchObject({ stance: 'favourite' });
     });
 
     it.for(['/9/name', '/x/name', '/1/colour'])('answers 404 for %s', async (path) => {

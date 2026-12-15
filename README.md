@@ -26,9 +26,9 @@ Then:
 ```bash
 npm install
 npm run dev --workspace api                       # migrates the local database; serves localhost:8787
-npm run db:restore:local --workspace api -- api/settings.example.json  # in a second terminal
+npm run invite --workspace api -- <name> --local  # in a second terminal; prints a link that creates a passkey
+npm run db:restore:local --workspace api -- <name> api/settings.example.json  # gives that reader sources to follow
 npm run pipeline:local --workspace api            # fetch and score; a first run of 80 feeds costs about 10 cents
-npm run invite --workspace api -- <name> --local  # prints a link that creates a passkey
 ```
 
 Once a deployment of your own has run, `npm run db:copy-production --workspace api` makes the local database a

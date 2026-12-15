@@ -1,4 +1,4 @@
-import type { Settings } from '@news/shared';
+import type { Settings, Source } from '@news/shared';
 import { NOW_SQL, insert, literal } from '../seed/sql.ts';
 
 // Restoring the settings from a backup: the one change to them that no operation makes, because it has to work on a
@@ -7,29 +7,20 @@ import { NOW_SQL, insert, literal } from '../seed/sql.ts';
 // shows one.
 
 /**
- * The statements that make the database's sources and preferences match `settings`, in the order to run them. Sources
- * are matched by feed, so their ids and items stay, and one the file does not list is turned off. The preference rows
- * are replaced, with the ids the file gives. An example keeps its item only if the database holds that item. The
- * restore is recorded as one change.
+ * The statements that make the database's feeds, and `reader`'s settings, match `settings`, in the order to run them.
+ * Feeds are matched by address, so their ids and items stay, and one the file does not list is one the reader no longer
+ * follows; what other readers follow is left alone. The preference rows are replaced, with the ids the file gives. An
+ * example keeps its item only if the database holds that item. The restore is recorded as one change.
  *
- * Throws when the file lists a feed twice, or gives two feeds of one name different stances.
+ * Throws when the file lists a feed twice. `reader` has to be a user already.
  */
-export function restoreStatements(settings: Settings): string[] {
+export function restoreStatements(reader: string, settings: Settings): string[] {
     const { sources, interests, exclusions, styleRules, examples } = settings;
     if (new Set(sources.map(({ feedUrl }) => feedUrl)).size < sources.length) {
         throw new Error('The file lists a feed twice');
     }
-    const stances = new Map<string, string>();
-    for (const { name, stance, stanceNote } of sources) {
-        const said = JSON.stringify([stance, stanceNote]);
-        if ((stances.get(name) ?? said) !== said) {
-            throw new Error(`The file gives the feeds of one name different stances: ${name}`);
-        }
-        stances.set(name, said);
-    }
 
-    const listed = sources.map(({ feedUrl }) => literal(feedUrl)).join(', ');
-    const kept = ['name', 'kind', 'cadence', 'active', 'inactive_reason', 'stance', 'stance_note', 'apple_podcasts_id'];
+    const username = literal(reader);
     return [
         ...sources.map((row) =>
             insert(
@@ -39,16 +30,26 @@ export function restoreStatements(settings: Settings): string[] {
                     feed_url: row.feedUrl,
                     kind: row.kind,
                     cadence: row.cadence,
+                    apple_podcasts_id: row.applePodcastsId,
+                },
+                replacing('feed_url', ['name', 'kind', 'cadence', 'apple_podcasts_id']),
+            ),
+        ),
+        `UPDATE follow SET active = 0, inactive_reason = NULL, stance = 'normal', stance_note = NULL, updated_at = ${NOW_SQL.raw} WHERE username = ${username}`,
+        ...sources.filter(isSaid).map((row) =>
+            insert(
+                'follow',
+                {
+                    username: reader,
+                    source_id: { raw: `(SELECT id FROM source WHERE feed_url = ${literal(row.feedUrl)})` },
                     active: row.active,
                     inactive_reason: row.inactiveReason,
                     stance: row.stance,
                     stance_note: row.stanceNote,
-                    apple_podcasts_id: row.applePodcastsId,
                 },
-                `ON CONFLICT (feed_url) DO UPDATE SET ${kept.map((column) => `${column} = excluded.${column}`).join(', ')}, updated_at = ${NOW_SQL.raw}`,
+                replacing('username, source_id', ['active', 'inactive_reason', 'stance', 'stance_note']),
             ),
         ),
-        `UPDATE source SET active = 0, stance = 'normal', stance_note = NULL, updated_at = ${NOW_SQL.raw} WHERE (active = 1 OR stance <> 'normal') AND feed_url NOT IN (${listed || 'NULL'})`,
         'DELETE FROM interest',
         ...interests.map((row, index) =>
             insert('interest', {
@@ -84,4 +85,15 @@ export function restoreStatements(settings: Settings): string[] {
         ),
         insert('settings_change', { via: 'restore', operation: 'settings.restore', subject: 'settings' }),
     ];
+}
+
+/** Whether the file says anything of the reader's about a feed, and does not only list it as one there is. */
+function isSaid({ active, inactiveReason, stance }: Source): boolean {
+    return active || inactiveReason !== null || stance !== 'normal';
+}
+
+/** The conflict clause that has a row already there, by `key`, take the new values of `columns`. */
+function replacing(key: string, columns: readonly string[]): string {
+    const set = columns.map((column) => `${column} = excluded.${column}`).join(', ');
+    return `ON CONFLICT (${key}) DO UPDATE SET ${set}, updated_at = ${NOW_SQL.raw}`;
 }

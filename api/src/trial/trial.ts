@@ -11,7 +11,7 @@ import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
 import type { ScoringOutcome } from '../pipeline/scoring';
-import { type Actor, Refused } from '../settings/changes';
+import { type ReaderActor, Refused } from '../settings/changes';
 import { EXAMPLES, EXCLUSIONS, INTERESTS, STYLE_RULES, matchRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
 import { scoringVersion } from '../settings/version';
@@ -97,7 +97,7 @@ export async function startTrial(env: TrialEnv, reader: string, body: TrialBody,
     const database = orm(env.DB);
     const { trial } = schema;
     const { note, scoring = DAILY_SCORING, ...lists } = body;
-    const live = await readSettings(database);
+    const live = await readSettings(database, reader);
     const proposal = await proposalOf(database, live, lists);
     const earlier = await rowOf(database, reader);
     if (earlier !== undefined && stateOf(earlier, now) === 'scoring') {
@@ -154,7 +154,7 @@ export async function rejectTrial(env: TrialEnv, reader: string): Promise<boolea
  * longer what they were as it started: the proposal would undo whatever changed them, and its scores would not be
  * those of the result.
  */
-export async function acceptTrial(database: Orm, actor: Actor & { reader: string }, now = new Date()): Promise<void> {
+export async function acceptTrial(database: Orm, actor: ReaderActor, now = new Date()): Promise<void> {
     const { score, trial, trialScore } = schema;
     const row = await rowOf(database, actor.reader);
     if (row === undefined) {
@@ -166,7 +166,7 @@ export async function acceptTrial(database: Orm, actor: Actor & { reader: string
     if (row.outcome !== null && parsed(OUTCOME, row.outcome).scoring !== DAILY_SCORING) {
         throw new Refused(409, 'A trial scored in batches is a comparison, and cannot be accepted');
     }
-    if (basis(await readSettings(database)) !== row.base) {
+    if (basis(await readSettings(database, actor.reader)) !== row.base) {
         throw new Refused(409, 'The preferences have changed since the trial started. Start it again.');
     }
     const { interests, exclusions, styleRules, examples } = parsed(TRIAL_PROPOSAL, row.proposal);
@@ -208,7 +208,7 @@ export async function acceptTrial(database: Orm, actor: Actor & { reader: string
         );
     }
     // The version the trial's scores are of: the preferences as they now are, which scoring alone records.
-    const version = await scoringVersion(database);
+    const version = await scoringVersion(database, actor.reader);
     if (version === null) {
         throw new Refused(409, 'No preferences are set');
     }

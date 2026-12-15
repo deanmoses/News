@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, isNotNull, isNull } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { seenSince } from '../reading-view/layout';
+import { isFollowed } from '../settings/feeds';
 import { setApplePodcastsId } from '../settings/sources';
 import { readBody } from './http';
 
@@ -215,7 +216,7 @@ export interface AppleOutcome {
 }
 
 /**
- * Gives each active podcast that has no Apple id the id of the show that lists its latest episodes, and answers the
+ * Gives each followed podcast that has no Apple id the id of the show that lists its latest episodes, and answers the
  * shows found with their episodes. An id that is set is never replaced, so one set by hand stands. The id is set by
  * the operation the reader's own change goes through, so it is recorded as a change the pipeline made. A podcast with
  * no episodes yet waits for a run after its feed answers.
@@ -226,7 +227,7 @@ async function findAppleIds(database: Orm, agent: string, outcome: AppleOutcome)
     const unfound = await database
         .select({ id: source.id, name: source.name })
         .from(source)
-        .where(and(eq(source.kind, 'listen'), eq(source.active, true), isNull(source.applePodcastsId)))
+        .where(and(eq(source.kind, 'listen'), isFollowed(database), isNull(source.applePodcastsId)))
         .orderBy(asc(source.id))
         .all();
     for (const { id, name } of unfound) {

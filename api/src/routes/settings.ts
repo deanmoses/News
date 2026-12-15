@@ -10,7 +10,6 @@ import {
     ORDER_BODY,
     SOURCE_APPLE_BODY,
     SOURCE_CADENCE_BODY,
-    SOURCE_FEED_URL_BODY,
     SOURCE_INACTIVE_BODY,
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
@@ -25,7 +24,7 @@ import { type Orm, orm } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { userAgent } from '../pipeline/http';
-import { type Actor, Refused, readChanges } from '../settings/changes';
+import { type ReaderActor, Refused, readChanges } from '../settings/changes';
 import {
     EXAMPLES,
     EXCLUSIONS,
@@ -43,7 +42,6 @@ import {
     renameSource,
     setApplePodcastsId,
     setCadence,
-    setFeedUrl,
     setKind,
     setStance,
     turnOffSource,
@@ -53,19 +51,19 @@ import {
 type SettingsEnv = Pick<Env, 'DB' | 'SITE_ORIGIN'>;
 
 /** Everything the reader has set. */
-export async function settings(env: SettingsEnv): Promise<Response> {
-    return json((await readSettings(orm(env.DB))) satisfies Settings);
+export async function settings(env: SettingsEnv, reader: string): Promise<Response> {
+    return json((await readSettings(orm(env.DB), reader)) satisfies Settings);
 }
 
 /**
- * The record of changes to the settings, latest first: the hundred before `before`, or the latest hundred without it.
+ * The reader's record of changes to the settings, latest first: the hundred before `before`, or the latest hundred without it.
  */
-export async function settingsChanges(env: SettingsEnv, before: string | undefined): Promise<Response> {
+export async function settingsChanges(env: SettingsEnv, reader: string, before: string | undefined): Promise<Response> {
     if (before !== undefined && !/^[1-9]\d{0,14}$/v.test(before)) {
         return failure(400, 'before is not a place in the list');
     }
     const cursor = before === undefined ? null : Number(before);
-    return json((await readChanges(orm(env.DB), cursor)) satisfies SettingsChanges);
+    return json((await readChanges(orm(env.DB), reader, cursor)) satisfies SettingsChanges);
 }
 
 /**
@@ -74,7 +72,7 @@ export async function settingsChanges(env: SettingsEnv, before: string | undefin
  */
 interface Call<Body> {
     database: Orm;
-    actor: Actor;
+    actor: ReaderActor;
     id: number;
     body: Body;
     agent: string;
@@ -84,7 +82,7 @@ interface Call<Body> {
 interface Route {
     method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     path: string;
-    handle: (request: Request, env: SettingsEnv, actor: Actor, id: string | undefined) => Promise<Response>;
+    handle: (request: Request, env: SettingsEnv, actor: ReaderActor, id: string | undefined) => Promise<Response>;
 }
 
 /**
@@ -142,9 +140,6 @@ function sourceRoutes(): Route[] {
         ),
         route('PUT', `${sources}/:id/name`, SOURCE_NAME_BODY, async ({ database, actor, id, body }) =>
             renameSource(database, actor, id, body.name, body.why),
-        ),
-        route('PUT', `${sources}/:id/feed-url`, SOURCE_FEED_URL_BODY, async ({ database, actor, id, body, agent }) =>
-            setFeedUrl(database, actor, id, body.feedUrl, agent, body.why),
         ),
         route('PUT', `${sources}/:id/kind`, SOURCE_KIND_BODY, async ({ database, actor, id, body }) =>
             setKind(database, actor, id, body.kind, body.why),

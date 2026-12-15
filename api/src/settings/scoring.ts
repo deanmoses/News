@@ -11,15 +11,16 @@ export interface Scorable {
 }
 
 /**
- * The part of the settings the scorer is told, as the scoring prompt takes it. A stance is the same on every feed of a
- * name, and the prompt says it once.
+ * The part of the settings the scorer is told, as the scoring prompt takes it. The prompt says a stance once per
+ * name; should a rename have left two on one name, the feed added first has it.
  */
 export function scoringPreferences(settings: Scorable): ScoringPreferences {
-    const stances = new Map(
-        settings.sources
-            .filter(({ stance }) => stance !== 'normal')
-            .map(({ name, stance, stanceNote }) => [name, { source: name, stance, note: stanceNote ?? undefined }]),
-    );
+    const stances = new Map<string, ScoringPreferences['sourceStances'][number]>();
+    for (const { name, stance, stanceNote } of settings.sources) {
+        if (stance !== 'normal' && !stances.has(name)) {
+            stances.set(name, { source: name, stance, note: stanceNote ?? undefined });
+        }
+    }
     return {
         sourceStances: [...stances.values()],
         interests: settings.interests.map((row) => ({

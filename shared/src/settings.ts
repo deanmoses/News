@@ -29,8 +29,9 @@ export const FEED_URL = valibot.pipe(valibot.string(), valibot.url(), valibot.re
 export const ID = valibot.pipe(valibot.number(), valibot.integer());
 
 /**
- * A feed the pipeline collects from, or one that was turned down and is kept so that it is not suggested again. The
- * rules that span its fields are the database's own checks on a source.
+ * A feed as one reader has it: one they follow, one they turned down, kept so that it is not suggested again, or one
+ * only other readers follow. Its name, address, kind, cadence and Apple Podcasts id are everyone's, the rest is the
+ * reader's own. The rules that span its fields are the database's own checks.
  */
 export const SOURCE = valibot.pipe(
     valibot.object({
@@ -41,11 +42,11 @@ export const SOURCE = valibot.pipe(
         kind: SOURCE_KIND,
         /** How often it publishes; when in doubt, the slower. */
         cadence: SOURCE_CADENCE,
-        /** Whether the pipeline collects it. */
+        /** Whether the reader follows it. The pipeline collects what anyone follows. */
         active: valibot.boolean(),
-        /** Why it is not collected; null for one that is. */
+        /** Why the reader does not follow it; null for one they do, and for one they have said nothing of. */
         inactiveReason: valibot.nullable(FILLED),
-        /** The same on every feed of a name, since the scorer is told it once per name. */
+        /** Set on every feed the reader has of a name at once, since the scorer is told it once per name. */
         stance: SOURCE_STANCE,
         /** Why the stance, in the reader's words, which the scorer reads; null for a `normal` source. */
         stanceNote: valibot.nullable(FILLED),
@@ -54,7 +55,7 @@ export const SOURCE = valibot.pipe(
     }),
     valibot.check(
         ({ active, inactiveReason }) => inactiveReason === null || !active,
-        'Only an inactive source has a reason for being inactive',
+        'Only a source that is not followed has a reason for it',
     ),
     valibot.check(
         ({ stance, stanceNote }) => stanceNote === null || stance !== 'normal',
@@ -106,8 +107,8 @@ export const EXAMPLE = valibot.object({
 export type Example = valibot.InferOutput<typeof EXAMPLE>;
 
 /**
- * Everything a reader has set: every source, the inactive ones included, in the order they were added, and each list
- * of preferences in the order the scorer is given it.
+ * Everything a reader has set: every source, the ones they do not follow included, in the order they were added, and
+ * each list of preferences in the order the scorer is given it.
  */
 export const SETTINGS = valibot.object({
     sources: valibot.array(SOURCE),
@@ -124,7 +125,10 @@ const WHY = valibot.optional(FILLED);
 // What each operation on a source takes. An operation does one thing, so that each can say what it refuses, and a key
 // it does not know is refused instead of dropped.
 
-/** Adds a source. With `inactiveReason` it is added turned off: one considered and turned down. */
+/**
+ * Adds a source, which the reader then follows; with `inactiveReason`, one they considered and turned down. A feed
+ * another reader added already keeps the name, kind and cadence it has.
+ */
 export const ADD_SOURCE_BODY = valibot.strictObject({
     name: FILLED,
     feedUrl: FEED_URL,
@@ -137,11 +141,10 @@ export const ADD_SOURCE_BODY = valibot.strictObject({
 export type AddSourceBody = valibot.InferOutput<typeof ADD_SOURCE_BODY>;
 
 export const SOURCE_NAME_BODY = valibot.strictObject({ name: FILLED, why: WHY });
-export const SOURCE_FEED_URL_BODY = valibot.strictObject({ feedUrl: FEED_URL, why: WHY });
 export const SOURCE_KIND_BODY = valibot.strictObject({ kind: SOURCE_KIND, why: WHY });
 export const SOURCE_CADENCE_BODY = valibot.strictObject({ cadence: SOURCE_CADENCE, why: WHY });
 export const SOURCE_APPLE_BODY = valibot.strictObject({ applePodcastsId: COUNT, why: WHY });
-/** Turns a source off. The reason is kept on the source, so that it is not suggested again. */
+/** Stops following a source, or turns it down. The reason is kept on the source, so that it is not suggested again. */
 export const SOURCE_INACTIVE_BODY = valibot.strictObject({ reason: FILLED });
 /** Sets a stance that is not `normal`; deleting the stance is how a source goes back to normal. */
 export const SOURCE_STANCE_BODY = valibot.strictObject({

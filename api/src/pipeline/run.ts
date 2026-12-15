@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { type Day, dayOf } from '@news/shared';
-import { asc, eq } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import { orm, schema } from '../db';
+import { isFollowed } from '../settings/feeds';
 import { type AppleOutcome, lookUpAppleLinks } from './apple';
 import { PARSER_VERSION, parseFeed } from './feed';
 import { type Validators, fetchFeed } from './fetch';
@@ -62,8 +63,8 @@ async function pull(feedUrl: string, agent: string, known: Validators | undefine
 }
 
 /**
- * Fetches every active source and stores the items not seen before. A feed is asked for only if it has changed since
- * the copy whose items were last stored, unless the parser has.
+ * Fetches every source that anyone follows and stores the items not seen before. A feed is asked for only if it has
+ * changed since the copy whose items were last stored, unless the parser has.
  */
 export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
     const database = orm(env.DB);
@@ -72,7 +73,7 @@ export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
     const sources = await database
         .select({ id, name, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt })
         .from(schema.source)
-        .where(eq(schema.source.active, true))
+        .where(isFollowed(database))
         .orderBy(asc(id))
         .all();
 

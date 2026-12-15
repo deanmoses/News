@@ -27,8 +27,8 @@ import { check, index, integer, primaryKey, sqliteTable, text, unique } from 'dr
 // that copies the rows into a new table, drops the old and renames the new. That is safe only for a table nothing
 // points at, and lint refuses it for any other; see "Database" in CLAUDE.md before changing a check on such a table.
 //
-// The reader's preferences are rows, not a document: `interest`, `exclusion`, `style_rule` and `example`, plus each
-// source's stance. The scoring prompt is assembled from them, and `preferences_version` records each state they have
+// The reader's preferences are rows, not a document: `interest`, `exclusion`, `style_rule` and `example`, plus the
+// stance each `follow` gives a source. The scoring prompt is assembled from them, and `preferences_version` records each state they have
 // been in. The rows themselves are personal and are never in a migration; api/src/settings/ reads and changes them.
 
 function sqlList(values: readonly string[]): string {
@@ -104,7 +104,10 @@ function positionCheck(table: string): ReturnType<typeof check> {
     return check(`${table}_position_check`, sql.raw(wholeSql('position', 0)));
 }
 
-/** A feed the pipeline collects from. */
+/**
+ * A feed, as it is for everyone. Who follows it, and what each reader thinks of it, is in `follow`; the pipeline
+ * collects from a feed while anyone does. Its address never changes: a feed that has moved is a new row.
+ */
 export const source = sqliteTable(
     'source',
     {
@@ -121,19 +124,13 @@ export const source = sqliteTable(
          * filled the rows that existed when the column was added; whatever adds a source says its cadence.
          */
         cadence: text('cadence', { enum: SOURCE_CADENCE.options }).notNull().default('weekly'),
+        /**
+         * These four moved to `follow` and nothing reads or writes them. They are here for the Worker that was running
+         * as that landed, and a later release removes them.
+         */
         stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
-        /**
-         * Why the stance, in the reader's words; part of the scoring prompt. Only a stance that is not `normal` has
-         * one.
-         */
         stanceNote: text('stance_note'),
-        /** An inactive source is no longer fetched; its items stay. */
         active: integer('active', { mode: 'boolean' }).notNull().default(true),
-        /**
-         * Why an inactive source is not collected, in the reader's words: what was wrong with it when it was tried or
-         * considered, so that it is not suggested again. Null for an active source, and for one turned off before
-         * reasons were kept or by a restore whose file did not list it.
-         */
         inactiveReason: text('inactive_reason'),
         /**
          * The `ETag` and `Last-Modified` the site gave the copy of the feed last collected. A run sends them back, so a
@@ -154,7 +151,7 @@ export const source = sqliteTable(
         feedCollectedAt: text('feed_collected_at').$type<Moment>(),
         /**
          * A podcast's id in Apple Podcasts, the number after `id` in its address there. A run asks Apple for its latest
-         * episodes, so an episode opens in the Podcasts app. A run finds the id of an active podcast that
+         * episodes, so an episode opens in the Podcasts app. A run finds the id of a followed podcast that
          * has none (api/src/pipeline/apple.ts) and never replaces one that is set. Null for anything else.
          */
         applePodcastsId: integer('apple_podcasts_id'),
@@ -508,6 +505,50 @@ export const itemState = sqliteTable(
     ],
 );
 
+/**
+ * A reader's side of a feed: whether they follow it, and what they think of it. A reader with no row for a feed has
+ * never followed it or turned it down.
+ */
+export const follow = sqliteTable(
+    'follow',
+    {
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        /** No delete rule, since nothing deletes a feed, and with one `source` could not be rebuilt. */
+        sourceId: integer('source_id')
+            .notNull()
+            .references(() => source.id),
+        /** Whether the reader follows the feed. One nobody follows is no longer fetched; its items stay. */
+        active: integer('active', { mode: 'boolean' }).notNull(),
+        /**
+         * Why the reader does not follow it, in their words: what was wrong with it when it was tried or considered, so
+         * that it is not suggested again. Null for a feed they follow, and for one turned off before reasons were kept
+         * or by a restore whose file did not list it.
+         */
+        inactiveReason: text('inactive_reason'),
+        stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
+        /**
+         * Why the stance, in the reader's words; part of the scoring prompt. Only a stance that is not `normal` has
+         * one.
+         */
+        stanceNote: text('stance_note'),
+        ...timestamps,
+    },
+    (table) => [
+        primaryKey({ columns: [table.username, table.sourceId] }),
+        // The key finds a reader's feeds; this finds a feed's readers.
+        index('follow_source_id').on(table.sourceId),
+        check('follow_active_check', sql.raw('active IN (0, 1)')),
+        check('follow_inactive_reason_check', sql.raw(filledOrNullSql('inactive_reason'))),
+        check('follow_inactive_reason_needs_inactive', sql.raw('inactive_reason IS NULL OR active = 0')),
+        check('follow_stance_check', sql.raw(`stance IN (${sqlList(SOURCE_STANCE.options)})`)),
+        check('follow_stance_note_check', sql.raw(filledOrNullSql('stance_note'))),
+        check('follow_stance_note_needs_stance', sql.raw(`stance_note IS NULL OR stance <> 'normal'`)),
+        ...timestampChecks('follow'),
+    ],
+);
+
 /** Something the reader wants to read about. Interests come and go, some within weeks. */
 export const interest = sqliteTable(
     'interest',
@@ -743,6 +784,7 @@ export const accessToken = sqliteTable(
 
 export type NewSource = typeof source.$inferInsert;
 export type NewItem = typeof item.$inferInsert;
+export type NewFollow = typeof follow.$inferInsert;
 export type NewItemState = typeof itemState.$inferInsert;
 export type NewInterest = typeof interest.$inferInsert;
 

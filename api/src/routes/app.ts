@@ -18,12 +18,9 @@ import { failure, json } from '../http/responses';
 import { connections, disconnect, mcpRoutes } from './mcp';
 import { closed, icon, markItems, readingView, searchItems, unmarkItems } from './reading-view';
 import { rescoreCount, runNow, runs } from './runs';
-import type { Actor } from '../settings/changes';
+import type { ReaderActor } from '../settings/changes';
 import { settings, settingsChanges, settingsRoutes } from './settings';
 import { accept, reject, start, trial, trialReadingView } from './trial';
-
-/** Who a request past login acts for: a reader, as a browser with a session or as something else with a token. */
-type Reader = Exclude<Actor, { reader: null }>;
 
 /**
  * The bindings, the session a request under /api/ carries, the site a passkey request comes from, which the origin
@@ -31,7 +28,7 @@ type Reader = Exclude<Actor, { reader: null }>;
  */
 interface App {
     Bindings: Env;
-    Variables: { session: Awaited<ReturnType<typeof readerSession>>; site: URL; actor: Reader };
+    Variables: { session: Awaited<ReturnType<typeof readerSession>>; site: URL; actor: ReaderActor };
 }
 
 /**
@@ -160,8 +157,10 @@ export function createApp(): Hono<App> {
             context.req.query('sources'),
         ),
     );
-    app.get(API.settings, async (context) => settings(context.env));
-    app.get(API.settingsChanges, async (context) => settingsChanges(context.env, context.req.query('before')));
+    app.get(API.settings, async (context) => settings(context.env, context.get('actor').reader));
+    app.get(API.settingsChanges, async (context) =>
+        settingsChanges(context.env, context.get('actor').reader, context.req.query('before')),
+    );
     for (const { method, path, handle } of settingsRoutes()) {
         app.on(method, path, async (context) =>
             handle(context.req.raw, context.env, context.get('actor'), context.req.param('id')),
