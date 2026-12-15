@@ -157,6 +157,25 @@ and each change to a setting is a row in `settings_change`, which `GET /api/sett
 latest version (`api/src/settings/version.ts`), so scores know what produced them and a sitting's edits are
 one version.
 
+## Settings
+
+The reader's sources and preferences change only through operations under `/api/settings/`, each of which
+does one thing, refuses a body with a key it does not know, takes an optional `why`, and stores the change
+with its `settings_change` row in one batch. Paths are in `shared/src/api.ts`, bodies in
+`shared/src/settings.ts`, routes in `api/src/routes/settings.ts`, and the logic in `api/src/settings/`, as
+functions that take who is acting, so that another way in calls the same ones. Add an operation there, never
+a write to these tables anywhere else.
+
+- **Sources** (`sources.ts`): `POST /api/settings/sources` adds one, asking its feed once and refusing what
+  is not a feed; with `inactiveReason` it is added turned off, unasked, which is how a source that was
+  turned down is recorded. Under `/api/settings/sources/:id`, PUT `name`, `feed-url`, `kind` or `cadence`
+  changes that one thing; PUT and DELETE `apple-podcasts-id`, `inactive` (PUT needs `reason`) and `stance`
+  set and clear each. Nothing deletes a source. Every feed of a name carries the same stance.
+- **Preferences** (`lists.ts`): `interests`, `exclusions`, `style-rules` and `examples` each have POST to
+  add a row at the end, PATCH `/:id` to edit the fields given (null clears one), DELETE `/:id`, and PUT
+  `order` with every id of the list, each once.
+- No operation rescores: a change bears on what is scored after it.
+
 ## Login
 
 Passkeys and a signed, stateless session cookie, ported from the gallery's `api/src/auth/`.

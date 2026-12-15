@@ -154,6 +154,59 @@ export const SOURCE_STANCE_BODY = valibot.strictObject({
 /** What an operation that only undoes takes: turning a source back on, or clearing a stance or an Apple Podcasts id. */
 export const WHY_BODY = valibot.strictObject({ why: WHY });
 
+// What each operation on a list of preferences takes. An edit takes any of the row's fields and leaves the rest as they
+// are; null clears a field that can be empty.
+
+export const ADD_INTEREST_BODY = valibot.strictObject({
+    name: FILLED,
+    description: FILLED,
+    strength: INTEREST_STRENGTH,
+    endsOn: valibot.optional(DAY),
+    pageCap: valibot.optional(COUNT),
+    fedBy: valibot.optional(INTEREST_FED_BY, 'feeds'),
+    wants: valibot.optional(INTEREST_WANTS, 'trickle'),
+    note: valibot.optional(FILLED),
+    why: WHY,
+});
+export const EDIT_INTEREST_BODY = valibot.strictObject({
+    name: valibot.exactOptional(FILLED),
+    description: valibot.exactOptional(FILLED),
+    strength: valibot.exactOptional(INTEREST_STRENGTH),
+    endsOn: valibot.exactOptional(valibot.nullable(DAY)),
+    pageCap: valibot.exactOptional(valibot.nullable(COUNT)),
+    fedBy: valibot.exactOptional(INTEREST_FED_BY),
+    wants: valibot.exactOptional(INTEREST_WANTS),
+    note: valibot.exactOptional(valibot.nullable(FILLED)),
+    why: WHY,
+});
+
+export const ADD_EXCLUSION_BODY = valibot.strictObject({ name: FILLED, description: FILLED, why: WHY });
+export const EDIT_EXCLUSION_BODY = valibot.strictObject({
+    name: valibot.exactOptional(FILLED),
+    description: valibot.exactOptional(FILLED),
+    why: WHY,
+});
+
+export const STYLE_RULE_BODY = valibot.strictObject({ body: FILLED, why: WHY });
+
+/** Adds an example. One that is a collected item names it as `itemId`, and may leave its title to be the item's. */
+export const ADD_EXAMPLE_BODY = valibot.strictObject({
+    title: valibot.optional(FILLED),
+    verdict: EXAMPLE_VERDICT,
+    note: valibot.optional(FILLED),
+    itemId: valibot.optional(valibot.string()),
+    why: WHY,
+});
+export const EDIT_EXAMPLE_BODY = valibot.strictObject({
+    title: valibot.exactOptional(FILLED),
+    verdict: valibot.exactOptional(EXAMPLE_VERDICT),
+    note: valibot.exactOptional(valibot.nullable(FILLED)),
+    why: WHY,
+});
+
+/** Puts a list in a new order: the id of every row of the list, each once. */
+export const ORDER_BODY = valibot.strictObject({ ids: valibot.array(ID), why: WHY });
+
 /** One change to the settings: what changed, who was acting and why. */
 export const SETTINGS_CHANGE = valibot.object({
     id: ID,

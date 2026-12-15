@@ -1,5 +1,13 @@
 import {
+    ADD_EXAMPLE_BODY,
+    ADD_EXCLUSION_BODY,
+    ADD_INTEREST_BODY,
     ADD_SOURCE_BODY,
+    API,
+    EDIT_EXAMPLE_BODY,
+    EDIT_EXCLUSION_BODY,
+    EDIT_INTEREST_BODY,
+    ORDER_BODY,
     SOURCE_APPLE_BODY,
     SOURCE_CADENCE_BODY,
     SOURCE_FEED_URL_BODY,
@@ -7,6 +15,7 @@ import {
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
     SOURCE_STANCE_BODY,
+    STYLE_RULE_BODY,
     type Settings,
     type SettingsChanges,
     WHY_BODY,
@@ -17,6 +26,17 @@ import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { userAgent } from '../pipeline/http';
 import { type Actor, Refused, readChanges } from '../settings/changes';
+import {
+    EXAMPLES,
+    EXCLUSIONS,
+    INTERESTS,
+    STYLE_RULES,
+    addRow,
+    editRow,
+    exampleOf,
+    removeRow,
+    reorderRows,
+} from '../settings/lists';
 import { readSettings } from '../settings/read';
 import {
     addSource,
@@ -57,14 +77,14 @@ interface Call<Body> {
 
 /** One operation as a route: its method and path, and what answers a request to it. */
 interface Route {
-    method: 'POST' | 'PUT' | 'DELETE';
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     path: string;
     handle: (request: Request, env: SettingsEnv, actor: Actor, id: string | undefined) => Promise<Response>;
 }
 
 /**
- * A route that parses its body as `shape`, does `operate` and answers what it answers. A body that is not `shape` is a
- * 400, an id that is not one is a 404, and what the operation refuses is answered with the status it gave.
+ * A route that parses its body as `shape`, does `operate` and answers what it answers, or 204 when that is nothing. A
+ * body that is not `shape` is a 400, an id that is not one is a 404, and what the operation refuses is answered with the status it gave.
  */
 function route<Shape extends valibot.GenericSchema>(
     method: Route['method'],
@@ -92,7 +112,7 @@ function route<Shape extends valibot.GenericSchema>(
                     body: body.output,
                     agent: userAgent(env.SITE_ORIGIN),
                 });
-                return json(answer, status);
+                return answer === undefined ? new Response(null, { status: 204 }) : json(answer, status);
             } catch (error) {
                 if (error instanceof Refused) {
                     return failure(error.status, error.message);
@@ -103,8 +123,9 @@ function route<Shape extends valibot.GenericSchema>(
     };
 }
 
-/** The operations on a source, each under `API.settingsSources`. Each answers the source as it now is. */
-export function sourceRoutes(): Route[] {
+/** The operations on a source. Each answers the source as it now is. */
+function sourceRoutes(): Route[] {
+    const sources = API.settingsSources;
     return [
         route(
             'POST',
@@ -113,35 +134,134 @@ export function sourceRoutes(): Route[] {
             async ({ database, actor, body, agent }) => addSource(database, actor, body, agent),
             201,
         ),
-        route('PUT', '/:id/name', SOURCE_NAME_BODY, async ({ database, actor, id, body }) =>
+        route('PUT', `${sources}/:id/name`, SOURCE_NAME_BODY, async ({ database, actor, id, body }) =>
             renameSource(database, actor, id, body.name, body.why),
         ),
-        route('PUT', '/:id/feed-url', SOURCE_FEED_URL_BODY, async ({ database, actor, id, body, agent }) =>
+        route('PUT', `${sources}/:id/feed-url`, SOURCE_FEED_URL_BODY, async ({ database, actor, id, body, agent }) =>
             setFeedUrl(database, actor, id, body.feedUrl, agent, body.why),
         ),
-        route('PUT', '/:id/kind', SOURCE_KIND_BODY, async ({ database, actor, id, body }) =>
+        route('PUT', `${sources}/:id/kind`, SOURCE_KIND_BODY, async ({ database, actor, id, body }) =>
             setKind(database, actor, id, body.kind, body.why),
         ),
-        route('PUT', '/:id/cadence', SOURCE_CADENCE_BODY, async ({ database, actor, id, body }) =>
+        route('PUT', `${sources}/:id/cadence`, SOURCE_CADENCE_BODY, async ({ database, actor, id, body }) =>
             setCadence(database, actor, id, body.cadence, body.why),
         ),
-        route('PUT', '/:id/apple-podcasts-id', SOURCE_APPLE_BODY, async ({ database, actor, id, body }) =>
+        route('PUT', `${sources}/:id/apple-podcasts-id`, SOURCE_APPLE_BODY, async ({ database, actor, id, body }) =>
             setApplePodcastsId(database, actor, id, body.applePodcastsId, body.why),
         ),
-        route('DELETE', '/:id/apple-podcasts-id', WHY_BODY, async ({ database, actor, id, body }) =>
+        route('DELETE', `${sources}/:id/apple-podcasts-id`, WHY_BODY, async ({ database, actor, id, body }) =>
             setApplePodcastsId(database, actor, id, null, body.why),
         ),
-        route('PUT', '/:id/inactive', SOURCE_INACTIVE_BODY, async ({ database, actor, id, body }) =>
+        route('PUT', `${sources}/:id/inactive`, SOURCE_INACTIVE_BODY, async ({ database, actor, id, body }) =>
             turnOffSource(database, actor, id, body.reason),
         ),
-        route('DELETE', '/:id/inactive', WHY_BODY, async ({ database, actor, id, body }) =>
+        route('DELETE', `${sources}/:id/inactive`, WHY_BODY, async ({ database, actor, id, body }) =>
             turnOnSource(database, actor, id, body.why),
         ),
-        route('PUT', '/:id/stance', SOURCE_STANCE_BODY, async ({ database, actor, id, body }) =>
+        route('PUT', `${sources}/:id/stance`, SOURCE_STANCE_BODY, async ({ database, actor, id, body }) =>
             setStance(database, actor, id, body.stance, body.stanceNote ?? null, body.why),
         ),
-        route('DELETE', '/:id/stance', WHY_BODY, async ({ database, actor, id, body }) =>
+        route('DELETE', `${sources}/:id/stance`, WHY_BODY, async ({ database, actor, id, body }) =>
             setStance(database, actor, id, 'normal', null, body.why),
         ),
     ];
+}
+
+/**
+ * The operations on the lists of preferences: the same four for each list. Adding and editing answer the row, a new
+ * order answers the list, and removing answers nothing.
+ */
+function preferenceRoutes(): Route[] {
+    const interests = API.settingsInterests;
+    const exclusions = API.settingsExclusions;
+    const styleRules = API.settingsStyleRules;
+    const examples = API.settingsExamples;
+    return [
+        route(
+            'POST',
+            interests,
+            ADD_INTEREST_BODY,
+            async ({ database, actor, body: { why, endsOn = null, pageCap = null, note = null, ...fields } }) =>
+                addRow(INTERESTS, database, actor, { ...fields, endsOn, pageCap, note }, why),
+            201,
+        ),
+        route(
+            'PATCH',
+            `${interests}/:id`,
+            EDIT_INTEREST_BODY,
+            async ({ database, actor, id, body: { why, ...fields } }) =>
+                editRow(INTERESTS, database, actor, id, fields, why),
+        ),
+        route('DELETE', `${interests}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
+            removeRow(INTERESTS, database, actor, id, body.why),
+        ),
+        route('PUT', `${interests}/order`, ORDER_BODY, async ({ database, actor, body }) =>
+            reorderRows(INTERESTS, database, actor, body.ids, body.why),
+        ),
+
+        route(
+            'POST',
+            exclusions,
+            ADD_EXCLUSION_BODY,
+            async ({ database, actor, body: { why, ...fields } }) => addRow(EXCLUSIONS, database, actor, fields, why),
+            201,
+        ),
+        route(
+            'PATCH',
+            `${exclusions}/:id`,
+            EDIT_EXCLUSION_BODY,
+            async ({ database, actor, id, body: { why, ...fields } }) =>
+                editRow(EXCLUSIONS, database, actor, id, fields, why),
+        ),
+        route('DELETE', `${exclusions}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
+            removeRow(EXCLUSIONS, database, actor, id, body.why),
+        ),
+        route('PUT', `${exclusions}/order`, ORDER_BODY, async ({ database, actor, body }) =>
+            reorderRows(EXCLUSIONS, database, actor, body.ids, body.why),
+        ),
+
+        route(
+            'POST',
+            styleRules,
+            STYLE_RULE_BODY,
+            async ({ database, actor, body }) => addRow(STYLE_RULES, database, actor, { body: body.body }, body.why),
+            201,
+        ),
+        route('PATCH', `${styleRules}/:id`, STYLE_RULE_BODY, async ({ database, actor, id, body }) =>
+            editRow(STYLE_RULES, database, actor, id, { body: body.body }, body.why),
+        ),
+        route('DELETE', `${styleRules}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
+            removeRow(STYLE_RULES, database, actor, id, body.why),
+        ),
+        route('PUT', `${styleRules}/order`, ORDER_BODY, async ({ database, actor, body }) =>
+            reorderRows(STYLE_RULES, database, actor, body.ids, body.why),
+        ),
+
+        route(
+            'POST',
+            examples,
+            ADD_EXAMPLE_BODY,
+            async ({ database, actor, body: { why, verdict, note = null, ...given } }) =>
+                addRow(EXAMPLES, database, actor, { ...(await exampleOf(database, given)), verdict, note }, why),
+            201,
+        ),
+        route(
+            'PATCH',
+            `${examples}/:id`,
+            EDIT_EXAMPLE_BODY,
+            async ({ database, actor, id, body: { why, ...fields } }) =>
+                editRow(EXAMPLES, database, actor, id, fields, why),
+        ),
+        route('DELETE', `${examples}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
+            removeRow(EXAMPLES, database, actor, id, body.why),
+        ),
+        route('PUT', `${examples}/order`, ORDER_BODY, async ({ database, actor, body }) =>
+            reorderRows(EXAMPLES, database, actor, body.ids, body.why),
+        ),
+    ];
+}
+
+/** Every operation that changes a setting, as a route. */
+export function settingsRoutes(): Route[] {
+    return [...sourceRoutes(), ...preferenceRoutes()];
 }
