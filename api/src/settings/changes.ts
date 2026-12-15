@@ -1,5 +1,5 @@
-import type { ChangeSubject, SettingsChanges } from '@news/shared';
-import { desc, lt } from 'drizzle-orm';
+import type { ChangeSubject, SettingsChange, SettingsChanges } from '@news/shared';
+import { asc, desc, gt, lt } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
 /** How many changes one request answers. */
@@ -7,6 +7,24 @@ const CHANGES_PAGE = 100;
 
 function parsed(json: string | null): unknown {
     return json === null ? null : JSON.parse(json);
+}
+
+type Row = typeof schema.settingsChange.$inferSelect;
+
+function changeOf(row: Row): SettingsChange {
+    return {
+        id: row.id,
+        at: row.createdAt,
+        reader: row.username,
+        via: row.via,
+        tokenName: row.tokenName,
+        operation: row.operation,
+        subject: row.subject,
+        subjectId: row.subjectId,
+        before: parsed(row.before),
+        after: parsed(row.after),
+        why: row.why,
+    };
 }
 
 /** The record of changes to the settings, the latest first: a hundred, from the one before `before` when it is given. */
@@ -19,20 +37,20 @@ export async function readChanges(database: Orm, before: number | null): Promise
         .orderBy(desc(settingsChange.id))
         .limit(CHANGES_PAGE + 1)
         .all();
-    const changes = rows.slice(0, CHANGES_PAGE).map((row) => ({
-        id: row.id,
-        at: row.createdAt,
-        reader: row.username,
-        via: row.via,
-        tokenName: row.tokenName,
-        operation: row.operation,
-        subject: row.subject,
-        subjectId: row.subjectId,
-        before: parsed(row.before),
-        after: parsed(row.after),
-        why: row.why,
-    }));
+    const changes = rows.slice(0, CHANGES_PAGE).map((row) => changeOf(row));
     return { changes, next: rows.length > CHANGES_PAGE ? (changes.at(-1)?.id ?? null) : null };
+}
+
+/** Every change made after the one with id `after`, the earliest first, for the backup to keep. */
+export async function changesAfter(database: Orm, after: number): Promise<SettingsChange[]> {
+    const { settingsChange } = schema;
+    const rows = await database
+        .select()
+        .from(settingsChange)
+        .where(gt(settingsChange.id, after))
+        .orderBy(asc(settingsChange.id))
+        .all();
+    return rows.map((row) => changeOf(row));
 }
 
 /** Who is changing a setting: the reader it is changed for, and how the change came in. */

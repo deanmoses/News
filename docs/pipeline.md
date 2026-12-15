@@ -94,7 +94,9 @@ and older scores do not.
 The last step of each run, `api/src/pipeline/backup.ts`, writes them to the R2 bucket `news-backup` as one file,
 `settings.json`, when they differ from the copy there. The file is what `GET /api/settings` answers: every source,
 the inactive ones included, and each list of preferences in its order. `latest/` holds the current one and
-`history/<time>/` every one written, never deleted. Trouble writing fails the run, which the status page shows.
+`history/<time>/` every one written, never deleted. Beside each is `changes.json`, the changes recorded in
+`settings_change` since the entry before, the earliest first, so the bucket holds the whole record of who changed
+what; restore does not load those back. Trouble writing fails the run, which the status page shows.
 
 To load a copy back, from `api/`:
 
