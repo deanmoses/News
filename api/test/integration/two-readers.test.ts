@@ -206,7 +206,7 @@ describe('what one reader prefers', () => {
         async ({ list, row, edit }) => {
             await change('POST', list, row, 'ada');
             const before = await settingsOf('ada');
-            const proposal = { [list === 'style-rules' ? 'styleRules' : list]: [{ ...row, id: 1 }] };
+            const proposal = { note: 'Not mine', [list === 'style-rules' ? 'styleRules' : list]: [{ ...row, id: 1 }] };
 
             const answers = [
                 await change('PATCH', `${list}/1`, edit, 'grace'),

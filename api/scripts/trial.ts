@@ -16,7 +16,7 @@ import { LOCAL_WORKER } from './local.ts';
 //
 // Usage: node scripts/trial.ts settings <file>   write the preferences as they are, to edit into a
 // proposal
-//        node scripts/trial.ts <file> [--note=<why>] start a trial of the proposal in <file>, wait, and print what it would change
+//        node scripts/trial.ts <file> --note=<why>   start a trial of the proposal in <file>, wait, and print what it would change
 //        node scripts/trial.ts show              print the trial as it stands
 //        node scripts/trial.ts accept            make its proposal the preferences and its scores the live ones
 //        node scripts/trial.ts reject            remove it
@@ -24,10 +24,10 @@ import { LOCAL_WORKER } from './local.ts';
 //
 // A proposal is a JSON object with any of `about`, the text about the reader, and `interests`, `exclusions`,
 // `styleRules` and `examples`, each the whole list
-// as it would be: a row with an `id` is that row, one without is new, one left out is removed. It may hold a `note`.
+// as it would be: a row with an `id` is that row, one without is new, one left out is removed. It may hold the `note`, which a trial needs, in place of --note.
 
 const USAGE = `Usage: node scripts/trial.ts settings <file under private/>
-       node scripts/trial.ts <file> [--note=<why>]
+       node scripts/trial.ts <file> --note=<why>
        node scripts/trial.ts show | accept | reject
 Add --local for this checkout's local Worker.`;
 
@@ -163,16 +163,14 @@ if (first === 'settings' && second !== undefined && rest.length === 0) {
     console.log('Rejected: the trial is gone and nothing changed');
 } else if (first !== '' && second === undefined) {
     const proposal = valibot.parse(
-        valibot.record(valibot.string(), valibot.unknown()),
+        valibot.looseObject({ note: valibot.optional(valibot.string()) }),
         JSON.parse(readFileSync(named(first), 'utf8')),
     );
-    let trial = valibot.parse(
-        TRIAL,
-        await ask('POST', API.trial, {
-            ...proposal,
-            ...(values.note === undefined ? {} : { note: values.note }),
-        }),
-    );
+    const note = values.note ?? proposal.note ?? '';
+    if (note.trim() === '') {
+        throw new Error("Say what is being tried, in a few words, with --note='<why>': the preview shows it");
+    }
+    let trial = valibot.parse(TRIAL, await ask('POST', API.trial, { ...proposal, note }));
     console.log(`Trial ${String(trial.id)} is scoring. This takes up to a quarter of an hour.`);
     const started = Date.now();
     while (trial.state === 'scoring' && Date.now() - started < GIVE_UP_MS) {

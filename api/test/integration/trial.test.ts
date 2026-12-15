@@ -70,11 +70,14 @@ function model(scores: Record<string, number> = {}): { prompts: string[]; messag
     return asked;
 }
 
+/** Why each trial here is tried, unless it says. */
+const NOTE = 'A try.';
+
 /** Starts a trial of `body` and waits for its scoring to end. */
-async function tried(body: unknown): Promise<void> {
+async function tried(body: object): Promise<void> {
     await using scorings = await introspectWorkflow(env.TRIAL);
     await scorings.modifyAll(async (modifier) => modifier.disableRetryDelays());
-    const response = await send('POST', '/api/trial', body);
+    const response = await send('POST', '/api/trial', { note: NOTE, ...body });
     await response.body?.cancel();
     expect(response.status).toBe(202);
     const [scoring] = await scorings.get();
@@ -106,6 +109,8 @@ describe('starting a trial', () => {
     });
 
     it.each([
+        { name: 'no note', body: { note: undefined }, status: 400 },
+        { name: 'a blank note', body: { note: ' ' }, status: 400 },
         { name: 'a key it does not know', body: { exclusion: [] }, status: 400 },
         { name: 'a row with a key it does not know', body: { exclusions: [{ ...DULL, rank: 1 }] }, status: 400 },
         { name: 'a row the list does not have', body: { exclusions: [{ id: 7, ...DULL }] }, status: 400 },
@@ -132,7 +137,7 @@ describe('starting a trial', () => {
             status: 400,
         },
     ])('refuses $name', async ({ body, status }) => {
-        await expect(refused('POST', '/api/trial', body)).resolves.toBe(status);
+        await expect(refused('POST', '/api/trial', { note: NOTE, ...body })).resolves.toBe(status);
         await expect(orm(env.DB).select().from(schema.trial).all()).resolves.toStrictEqual([]);
     });
 
@@ -165,7 +170,7 @@ describe('starting a trial', () => {
         const database = orm(env.DB);
         await database.insert(schema.trial).values({ id: 1, username: 'ada', proposal: '{}', base: '{}' });
 
-        await expect(refused('POST', '/api/trial', {})).resolves.toBe(409);
+        await expect(refused('POST', '/api/trial', { note: NOTE })).resolves.toBe(409);
 
         await database.update(schema.trial).set({ finishedAt: '2026-12-07T08:00:00.000Z' as Moment, outcome: '{}' });
         await database.insert(schema.trialScore).values({

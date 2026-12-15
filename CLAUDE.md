@@ -97,7 +97,7 @@ npm run db:generate --workspace api         # write a migration after changing a
 npm run db:copy-production --workspace api  # make the local database a copy of production's, logins aside
 npm run session:local --workspace api -- <name>  # print a cookie that logs a browser in to the local Worker
 npm run pipeline:local --workspace api      # one pipeline run on the local database; needs the dev server, costs money
-npm run trial --workspace api -- <file>     # try a proposal for the preferences
+npm run trial --workspace api -- <file> --note="<why>"  # try a proposal for the preferences
 npm run invite --workspace api -- <name> --local             # a link that creates a passkey; or --remote
 npm run token --workspace api -- <name> <purpose> --local    # an access token for a script; or --remote
 npm run remove-user --workspace api -- <name> --local        # take a login away for good; or --remote

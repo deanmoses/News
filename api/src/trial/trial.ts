@@ -120,7 +120,7 @@ export async function startTrial(env: TrialEnv, reader: string, body: TrialBody,
         database.delete(trial).where(eq(trial.username, reader)),
         database
             .insert(trial)
-            .values({ username: reader, note: note ?? null, proposal: JSON.stringify(proposal), base: basis(live) })
+            .values({ username: reader, note, proposal: JSON.stringify(proposal), base: basis(live) })
             .returning(),
     ]);
     if (row === undefined) {

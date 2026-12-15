@@ -53,7 +53,8 @@ const PROPOSAL = {
  */
 export const TRIAL_BODY = valibot.strictObject({
     ...PROPOSAL,
-    note: valibot.optional(FILLED),
+    /** What is being tried, in a few words: the preview shows it, and accepting makes it the changes' `why`. */
+    note: FILLED,
 });
 export type TrialBody = valibot.InferOutput<typeof TRIAL_BODY>;
 
@@ -106,6 +107,7 @@ export const TRIAL = valibot.object({
     /** `scoring` until every item has been asked about; `failed` when that stopped, or scored nothing. */
     state: valibot.picklist(['scoring', 'ready', 'failed']),
     startedAt: MOMENT,
+    /** Null only for a trial from before a note was needed. */
     note: valibot.nullable(valibot.string()),
     proposal: TRIAL_PROPOSAL,
     /** Why it failed, when it did. */
