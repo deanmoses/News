@@ -37,10 +37,9 @@ gh api --silent -X PUT "repos/$REPO/automated-security-fixes"
 # main is guarded by two rulesets rather than branch protection, which cannot let admins push while holding everyone
 # else to a pull request. Admins, the sessions included, push to main directly: the pre-push hook has run the checks,
 # and the push deploys. Anyone else's change, Dependabot's included, comes by a pull request whose `merge-ok` check
-# passed; no approvals, since one person maintains this. The branch need not hold main to merge: CI tests a pull
-# request merged with main as it was at its last push, and making every open one catch up after each merge cost far
-# more than the rare pair that passes alone and breaks together, which CI on main reports. No one, admins included,
-# can force-push or delete main.
+# passed on a branch up to date with main; no approvals, since one person maintains this. A direct push needs no such
+# rule: git takes only a push that holds main, and the pre-push hook has checked that very commit. No one, admins
+# included, can force-push or delete main.
 
 # Creates the ruleset of that name, or replaces it: `ruleset <name>` with its JSON on stdin.
 ruleset() {
@@ -87,7 +86,7 @@ ruleset "main: pull requests" <<'JSON'
         {
             "type": "required_status_checks",
             "parameters": {
-                "strict_required_status_checks_policy": false,
+                "strict_required_status_checks_policy": true,
                 "required_status_checks": [{ "context": "merge-ok", "integration_id": 15368 }]
             }
         }

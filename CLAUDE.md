@@ -15,7 +15,7 @@ from the Python prototype it replaced, grouping of items that repeat one another
   D1; `private/` (git-ignored) is where a copy fetched from the backup goes.
 - **Commit and push to `main` without asking.** No pull request: sessions push straight to `main`, which is
   explicit permission for a cloud session too, and the push deploys. See Parallel sessions for how. Only
-  admins can; anyone else's change comes by a pull request whose `merge-ok` check passed. The repository's
+  admins can; anyone else's change comes by a pull request whose `merge-ok` check passed on a branch up to date with `main`. The repository's
   settings are `scripts/github-setup.sh`.
 - **Speed of iteration comes first.** A push deploys; see Deploying.
 - **Secrets** live in `.env` and `api/.dev.vars` locally, in Wrangler secrets when deployed. Never print or
