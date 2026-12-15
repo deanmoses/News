@@ -13,7 +13,7 @@ import {
     TOKEN_SCOPE,
 } from '@news/shared';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, primaryKey, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
 
 // Every rule about a single row is a constraint here, so that no code path can write a row the rules forbid. A check
 // whose expression comes out NULL passes, so every rule below says what it needs to be non-null.
@@ -345,6 +345,84 @@ export const score = sqliteTable(
         check('score_topic_check', sql.raw(filledSql('topic'))),
         check('score_model_check', sql.raw(filledSql('model'))),
         ...timestampChecks('score'),
+    ],
+);
+
+/**
+ * A change to the preferences being tried before it is made (deanmoses/News#96): what is proposed, and how the items
+ * the page could show score under it. A reader has at most one, and it changes no setting and no live score until it
+ * is accepted, which removes it, as rejecting it does. The row is personal.
+ */
+export const trial = sqliteTable(
+    'trial',
+    {
+        /** Never used twice, so an address that names a trial since replaced names nothing. */
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        username: text('username')
+            .notNull()
+            .unique()
+            .references(() => user.username),
+        /** Why it is being tried, in the words of whoever started it. */
+        note: text('note'),
+        /** The lists of preferences as they would be, as JSON: only the lists the trial changes. */
+        proposal: text('proposal').notNull(),
+        /**
+         * What the preferences were when it started, as JSON. Accepting is refused once they differ, since the proposal
+         * would undo whatever changed them and the trial's scores would not be those of the result.
+         */
+        base: text('base').notNull(),
+        /** When scoring ended, well or badly, as `2001-06-15T12:34:56.789Z`. Null while it scores, and if it never said. */
+        finishedAt: text('finished_at'),
+        /** What scoring did, as the ScoringOutcome of api/src/pipeline/scoring.ts. */
+        outcome: text('outcome'),
+        /** Why scoring stopped, when it did. */
+        error: text('error'),
+        ...timestamps,
+    },
+    () => [
+        check('trial_note_check', sql.raw(filledOrNullSql('note'))),
+        check('trial_proposal_check', sql.raw(`json_valid(proposal) AND json_type(proposal) = 'object'`)),
+        check('trial_base_check', sql.raw(`json_valid(base) AND json_type(base) = 'object'`)),
+        check('trial_finished_at_format', sql.raw(timestampOrNullSql('finished_at'))),
+        // A trial says what its scoring did and why it stopped only as that ends.
+        check('trial_ending_needs_finished', sql.raw('finished_at IS NOT NULL OR (outcome IS NULL AND error IS NULL)')),
+        check(
+            'trial_outcome_check',
+            sql.raw(`outcome IS NULL OR (json_valid(outcome) AND json_type(outcome) = 'object')`),
+        ),
+        check('trial_error_check', sql.raw(filledOrNullSql('error'))),
+        ...timestampChecks('trial'),
+    ],
+);
+
+/**
+ * A trial's judgment of an item, with the columns of `score` that a judgment is. An item the trial has no row for keeps
+ * its live score wherever the trial is read. Accepting the trial copies these over the live scores.
+ */
+export const trialScore = sqliteTable(
+    'trial_score',
+    {
+        trialId: integer('trial_id')
+            .notNull()
+            .references(() => trial.id, { onDelete: 'cascade' }),
+        itemId: text('item_id')
+            .notNull()
+            .references(() => item.id, { onDelete: 'cascade' }),
+        score: integer('score').notNull(),
+        category: text('category').notNull(),
+        topic: text('topic').notNull(),
+        reason: text('reason').notNull(),
+        duplicateOf: text('duplicate_of'),
+        model: text('model').notNull(),
+        ...timestamps,
+    },
+    (table) => [
+        primaryKey({ columns: [table.trialId, table.itemId] }),
+        check('trial_score_score_range', sql.raw(`typeof(score) = 'integer' AND score BETWEEN 0 AND 100`)),
+        check('trial_score_category_check', sql.raw(filledSql('category'))),
+        check('trial_score_topic_check', sql.raw(filledSql('topic'))),
+        check('trial_score_model_check', sql.raw(filledSql('model'))),
+        ...timestampChecks('trial_score'),
     ],
 );
 

@@ -107,7 +107,7 @@ export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
 }
 
 /** The real model. A request that hangs is given up on well inside a step's ten minutes, and tried once more. */
-function model(env: Env): Anthropic {
+export function model(env: Pick<Env, 'ANTHROPIC_API_KEY'>): Anthropic {
     return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
 }
 

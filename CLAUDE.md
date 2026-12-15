@@ -5,7 +5,8 @@ sources, has a model score each against his stated preferences, and serves a pag
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
 Built: the page, login, deploy, the daily pipeline, which runs at 13:00 UTC and adds to the items imported
-from the Python prototype it replaced, grouping of items that repeat one another, and a status page of its runs. Not built: what is under Later.
+from the Python prototype it replaced, grouping of items that repeat one another, a status page of its runs, and
+trials of a change to the preferences. Not built: what is under Later.
 `docs/pipeline.md` covers the pipeline and scoring; `README.md` covers setting up a checkout.
 
 ## Standing rules
@@ -184,6 +185,24 @@ a write to these tables anywhere else.
 - No operation rescores: a change bears on what is scored after it. `POST /api/runs` takes `rescore`, the ids
   of sources or `page`, to score again what a change bears on, and `GET /api/runs/rescore` counts it first
   (`docs/pipeline.md`).
+
+## Trials
+
+A change to the preferences is tried before it is made (deanmoses/News#96 is the design). A trial is a proposal, the
+scores it gives what the page could show, and nothing else: no setting and no live score changes until it is accepted.
+The code is `api/src/trial/`, the shapes `shared/src/trial.ts`.
+
+- `POST /api/trial` takes any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list as it would
+  be, in the shape `GET /api/settings` answers: a row with an `id` is that row, one without is new, one left out is
+  removed. It replaces a trial that has finished and is refused while one is scoring. A reader has at most one.
+- A Workflow of its own, `news-trial`, scores what a rescore of the page would, into `trial_score`. It is not a run:
+  it is not on the status page. About a cent per hundred items.
+- `GET /api/trial` answers how it stands and, once scored, what would join the page, leave it and move, with both
+  scores of each. Scores are in that answer for whoever is tuning; the reading page still shows none.
+- `GET /api/trial/page` is `GET /api/page` under the trial. Every read of the page goes through `scoredRows()` in
+  `api/src/page/read.ts`, which takes a trial's judgment of an item where it has one and the live score where it has
+  not, as for an item the reader closed or one collected since.
+- `DELETE /api/trial` rejects it. Accepting, the command for a session and the preview are not built yet.
 
 ## Login
 

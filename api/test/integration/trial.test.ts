@@ -1,0 +1,306 @@
+import { PAGE, type Page, TRIAL, type Trial } from '@news/shared';
+import { introspectWorkflow } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import * as valibot from 'valibot';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { orm, schema } from '../../src/db';
+import { ORIGIN, call, callAsReader } from '../helpers';
+import { close, item, page, sources } from '../page';
+
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
+    return callAsReader(path, {
+        method,
+        headers: { 'content-type': 'application/json', origin: ORIGIN },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+}
+
+async function refused(method: string, path: string, body?: unknown): Promise<number> {
+    const response = await send(method, path, body);
+    await response.body?.cancel();
+    return response.status;
+}
+
+async function trial(): Promise<Trial> {
+    const response = await callAsReader('/api/trial');
+    return valibot.parse(TRIAL, await response.json());
+}
+
+async function trialPage(): Promise<Page> {
+    const response = await callAsReader('/api/trial/page');
+    return valibot.parse(PAGE, await response.json());
+}
+
+/** What the model was asked, each request's prompt, and the score it gives each item by id: 80 unless `scores` says. */
+function model(scores: Record<string, number> = {}): { prompts: string[] } {
+    const asked = { prompts: [] as string[] };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        if (request.url !== 'https://api.anthropic.com/v1/messages') {
+            return new Response('', { status: 404 });
+        }
+        const sent = valibot.parse(
+            valibot.object({
+                system: valibot.array(valibot.object({ text: valibot.string() })),
+                messages: valibot.array(valibot.object({ content: valibot.string() })),
+            }),
+            await request.json(),
+        );
+        asked.prompts.push(sent.system[0]?.text ?? '');
+        const ids = [...(sent.messages[0]?.content ?? '').matchAll(/^id: (?<id>.+)$/gmv)].map(
+            (match) => match.groups?.['id'] ?? '',
+        );
+        const items = ids.map((id) => {
+            const score = scores[id] ?? 80;
+            return {
+                id,
+                score,
+                category: score >= 50 ? 'keep' : 'Opinion or column',
+                topic: 'Science',
+                reason: `Tried ${id}.`,
+            };
+        });
+        return Response.json({
+            type: 'message',
+            role: 'assistant',
+            stop_reason: 'end_turn',
+            content: [{ type: 'text', text: JSON.stringify({ items }) }],
+            usage: { input_tokens: 100, output_tokens: 20 },
+        });
+    });
+    return asked;
+}
+
+/** Starts a trial of `body` and waits for its scoring to end. */
+async function tried(body: unknown): Promise<void> {
+    await using scorings = await introspectWorkflow(env.TRIAL);
+    await scorings.modifyAll(async (modifier) => modifier.disableRetryDelays());
+    const response = await send('POST', '/api/trial', body);
+    await response.body?.cancel();
+    expect(response.status).toBe(202);
+    const [scoring] = await scorings.get();
+    await scoring?.waitForStatus('complete');
+}
+
+const STAYS = '0000000001';
+const LEAVES = '0000000002';
+const JOINS = '0000000003';
+const RISES = '0000000004';
+const CLOSED = '0000000005';
+
+const DULL = { name: 'Columns', description: 'One writer on the week.' };
+
+beforeEach(async () => {
+    const database = orm(env.DB);
+    await database.insert(schema.user).values({ username: 'ada' });
+    await sources();
+    await database.insert(schema.exclusion).values({ id: 1, name: 'Sport', description: 'Any of it.', position: 0 });
+});
+
+describe('starting a trial', () => {
+    it('needs the reader', async () => {
+        const response = await call('/api/trial', { method: 'POST', body: '{}' });
+
+        expect(response.status).toBe(401);
+    });
+
+    it.each([
+        { name: 'a key it does not know', body: { exclusion: [] }, status: 400 },
+        { name: 'a row with a key it does not know', body: { exclusions: [{ ...DULL, rank: 1 }] }, status: 400 },
+        { name: 'a row the list does not have', body: { exclusions: [{ id: 7, ...DULL }] }, status: 400 },
+        {
+            name: 'a row named twice',
+            body: {
+                exclusions: [
+                    { id: 1, ...DULL },
+                    { id: 1, name: 'Sport', description: 'x' },
+                ],
+            },
+            status: 400,
+        },
+        { name: 'two rows by one name', body: { exclusions: [DULL, DULL] }, status: 409 },
+        {
+            name: 'a new example with neither a title nor an item',
+            body: { examples: [{ verdict: 'liked' }] },
+            status: 400,
+        },
+        {
+            name: 'a new example that is no item',
+            body: { examples: [{ verdict: 'liked', itemId: 'none' }] },
+            status: 400,
+        },
+    ])('refuses $name', async ({ body, status }) => {
+        await expect(refused('POST', '/api/trial', body)).resolves.toBe(status);
+        await expect(orm(env.DB).select().from(schema.trial).all()).resolves.toStrictEqual([]);
+    });
+
+    it('answers a trial that is scoring, with what it proposes', async () => {
+        await using scorings = await introspectWorkflow(env.TRIAL);
+        await scorings.modifyAll(async (modifier) =>
+            modifier.mockStepResult({ name: 'score' }, { scored: 1, unscored: 0, stopped: [] }),
+        );
+        await item(STAYS, 1, 80);
+
+        const response = await send('POST', '/api/trial', {
+            note: 'Fewer columns.',
+            examples: [{ verdict: 'liked', itemId: STAYS }],
+        });
+
+        expect(response.status).toBe(202);
+        expect(valibot.parse(TRIAL, await response.json())).toMatchObject({
+            state: 'scoring',
+            note: 'Fewer columns.',
+            proposal: { examples: [{ title: `Title of ${STAYS}`, verdict: 'liked', note: null, itemId: STAYS }] },
+            comparison: null,
+        });
+        const [scoring] = await scorings.get();
+        await scoring?.waitForStatus('complete');
+    });
+
+    it('is refused while one is scoring, and replaces one that has finished', async () => {
+        model();
+        await item(STAYS, 1, 80);
+        const database = orm(env.DB);
+        await database.insert(schema.trial).values({ id: 1, username: 'ada', proposal: '{}', base: '{}' });
+
+        await expect(refused('POST', '/api/trial', {})).resolves.toBe(409);
+
+        await database.update(schema.trial).set({ finishedAt: '2026-12-07T08:00:00.000Z', outcome: '{}' });
+        await database.insert(schema.trialScore).values({
+            trialId: 1,
+            itemId: STAYS,
+            score: 10,
+            category: 'Other',
+            topic: 'Other',
+            reason: '',
+            model: 'm',
+        });
+        await tried({});
+
+        await expect(trial()).resolves.toMatchObject({ id: 2, state: 'ready', scored: 1 });
+        await expect(
+            database.select({ score: schema.trialScore.score }).from(schema.trialScore).all(),
+        ).resolves.toStrictEqual([{ score: 80 }]);
+    });
+});
+
+describe('a trial that has been scored', () => {
+    beforeEach(async () => {
+        await item(STAYS, 1, 70);
+        await item(LEAVES, 1, 75);
+        await item(JOINS, 1, 30);
+        await item(RISES, 1, 60);
+        await item(CLOSED, 1, 90);
+        await close(CLOSED, 1);
+    });
+
+    it('scored what the page could show under the proposal, and changed nothing live', async () => {
+        const asked = model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
+        const before = await page();
+
+        await tried({ exclusions: [{ id: 1, name: 'Sport', description: 'Any of it.' }, DULL] });
+
+        expect(asked.prompts).toHaveLength(1);
+        expect(asked.prompts[0]).toContain('**Columns.** One writer on the week.');
+        await expect(page()).resolves.toStrictEqual(before);
+        const database = orm(env.DB);
+        await expect(database.select().from(schema.exclusion).all()).resolves.toHaveLength(1);
+        await expect(database.select().from(schema.settingsChange).all()).resolves.toStrictEqual([]);
+        await expect(database.select().from(schema.preferencesVersion).all()).resolves.toHaveLength(1);
+        const scored = await database.select({ id: schema.trialScore.itemId }).from(schema.trialScore).all();
+        expect(scored.map(({ id }) => id).toSorted()).toStrictEqual([STAYS, LEAVES, JOINS, RISES]);
+    });
+
+    it('says what would join the page, what would leave it and what would move', async () => {
+        model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
+
+        await tried({ exclusions: [DULL] });
+
+        const { comparison, ...rest } = await trial();
+        expect(rest).toMatchObject({ state: 'ready', error: null, scored: 4, unscored: 0, stopped: [] });
+        expect(comparison).toStrictEqual({
+            onPage: { now: 3, trial: 3 },
+            joins: [
+                {
+                    id: JOINS,
+                    title: `Title of ${JOINS}`,
+                    source: 'Paper',
+                    publishedOn: '2026-12-07',
+                    now: { score: 30, category: 'Other', reason: `Reason for ${JOINS}` },
+                    trial: { score: 85, category: 'keep', reason: `Tried ${JOINS}.` },
+                },
+            ],
+            leaves: [
+                {
+                    id: LEAVES,
+                    title: `Title of ${LEAVES}`,
+                    source: 'Paper',
+                    publishedOn: '2026-12-07',
+                    now: { score: 75, category: 'keep', reason: `Reason for ${LEAVES}` },
+                    trial: { score: 20, category: 'Opinion or column', reason: `Tried ${LEAVES}.` },
+                },
+            ],
+            moved: [
+                {
+                    id: RISES,
+                    title: `Title of ${RISES}`,
+                    source: 'Paper',
+                    publishedOn: '2026-12-07',
+                    now: { score: 60, category: 'keep', reason: `Reason for ${RISES}` },
+                    trial: { score: 95, category: 'keep', reason: `Tried ${RISES}.` },
+                },
+            ],
+        });
+    });
+
+    it('shows the page as it would be', async () => {
+        model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
+
+        await tried({ exclusions: [DULL] });
+
+        const under = await trialPage();
+        expect(under.items.map(({ id, why }) => [id, why])).toStrictEqual([
+            [RISES, `Tried ${RISES}.`],
+            [JOINS, `Tried ${JOINS}.`],
+            [STAYS, `Tried ${STAYS}.`],
+        ]);
+        expect(under.leftOut).toMatchObject([
+            { reason: 'Opinion or column', items: [{ id: LEAVES, why: `Tried ${LEAVES}.` }] },
+        ]);
+    });
+
+    it('fails when nothing could be scored', async () => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+            const error = { type: 'authentication_error', message: 'invalid x-api-key' };
+            return Response.json({ type: 'error', error }, { status: 401 });
+        });
+
+        await tried({ exclusions: [DULL] });
+
+        await expect(trial()).resolves.toMatchObject({ state: 'failed', scored: 0, unscored: 4, comparison: null });
+        expect((await trial()).error).toContain('invalid x-api-key');
+    });
+
+    it('is removed with its scores when it is rejected', async () => {
+        model();
+        await tried({ exclusions: [DULL] });
+
+        await expect(refused('DELETE', '/api/trial')).resolves.toBe(204);
+
+        await expect(refused('GET', '/api/trial')).resolves.toBe(404);
+        await expect(refused('GET', '/api/trial/page')).resolves.toBe(404);
+        await expect(refused('DELETE', '/api/trial')).resolves.toBe(404);
+        await expect(orm(env.DB).select().from(schema.trialScore).all()).resolves.toStrictEqual([]);
+    });
+});
+
+describe('a trial that never said how its scoring ended', () => {
+    it('has failed once it has been silent for a quarter of an hour', async () => {
+        const at = new Date(Date.now() - 16 * 60 * 1000).toISOString();
+        await orm(env.DB)
+            .insert(schema.trial)
+            .values({ username: 'ada', proposal: '{}', base: '{}', createdAt: at, updatedAt: at });
+
+        await expect(trial()).resolves.toMatchObject({ state: 'failed', error: 'The trial did not finish scoring' });
+    });
+});

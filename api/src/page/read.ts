@@ -1,5 +1,5 @@
 import { API, type ItemState, type LeftOut, type Page } from '@news/shared';
-import { eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
+import { type AnyColumn, type SQL, and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
 import { type Scored, layOut, seenSince } from './layout';
@@ -17,52 +17,76 @@ function withoutPostFooter(summary: string): string {
     return start !== -1 && summary.length - start <= POST_FOOTER_MAX ? summary.slice(0, start).trimEnd() : summary;
 }
 
+/** What a trial made of an item where it judged it, and what the live score holds where it did not. */
+function either<Value>(ofTrial: AnyColumn, live: AnyColumn): SQL<Value> {
+    return sql<Value>`CASE WHEN ${schema.trialScore.itemId} IS NULL THEN ${live} ELSE ${ofTrial} END`;
+}
+
+/**
+ * Every scored item young enough to reach the page, with what the page and where it stands need of it. Under a trial
+ * its judgment is the trial's where the trial has one, and `live` is what the live score holds either way.
+ *
+ * @param trialId - The trial to read the scores of; null for the live scores alone.
+ */
+export async function scoredRows(database: Orm, now: Date, trialId: number | null) {
+    const { item, itemState, score, source, storyItem, trialScore } = schema;
+    const found = await database
+        .select({
+            id: item.id,
+            tab: source.kind,
+            link: item.link,
+            opens: opensAt,
+            canOpen: canOpen.mapWith(Boolean),
+            title: item.title,
+            summary: item.summary,
+            why: either<string>(trialScore.reason, score.reason),
+            source: source.name,
+            publishedOn: item.publishedOn,
+            image: item.imageUrl,
+            score: either<number>(trialScore.score, score.score),
+            category: either<string>(trialScore.category, score.category),
+            duplicateOf: either<string | null>(trialScore.duplicateOf, score.duplicateOf),
+            topic: either<string>(trialScore.topic, score.topic),
+            cadence: source.cadence,
+            seenAt: item.createdAt,
+            storyId: storyItem.storyId,
+            state: itemState.state,
+            closedAt: itemState.updatedAt,
+            live: { score: score.score, category: score.category, reason: score.reason },
+        })
+        .from(item)
+        .innerJoin(score, eq(score.itemId, item.id))
+        .innerJoin(source, eq(source.id, item.sourceId))
+        .leftJoin(storyItem, eq(storyItem.itemId, item.id))
+        .leftJoin(itemState, eq(itemState.itemId, item.id))
+        // No trial has the id 0, so without one every judgment is the live score's.
+        .leftJoin(trialScore, and(eq(trialScore.itemId, item.id), eq(trialScore.trialId, trialId ?? 0)))
+        .where(gte(item.createdAt, seenSince(now)))
+        .all();
+    // Shorts collected before the pipeline began leaving them out. The icon is the item's own site's, wherever it opens.
+    return found
+        .filter((row) => !isShort(row.link))
+        .map(({ link, opens, ...row }) => ({ ...row, link: opens, host: new URL(link).host }));
+}
+
 /**
  * The page: every item still to show, in the page's order, and what was left out or has aged out and was not closed
  * since. The order is worked out over everything eligible and what the reader has cleared is dropped afterwards, so
  * clearing an item never reshuffles the ones that remain. Only items young enough to reach the page are read, so the
  * left-out list covers the same days.
+ *
+ * @param trialId - A trial to show the page under; null for the page as it is.
  */
-export async function readPage(database: Orm): Promise<Omit<Page, 'run'>> {
-    const { item, itemState, score, siteIcon, source, storyItem } = schema;
+export async function readPage(database: Orm, trialId: number | null = null): Promise<Omit<Page, 'run'>> {
     const now = new Date();
-    const [found, icons] = await Promise.all([
+    const [rows, icons] = await Promise.all([
+        scoredRows(database, now, trialId),
         database
-            .select({
-                id: item.id,
-                tab: source.kind,
-                link: item.link,
-                opens: opensAt,
-                canOpen: canOpen.mapWith(Boolean),
-                title: item.title,
-                summary: item.summary,
-                why: score.reason,
-                source: source.name,
-                publishedOn: item.publishedOn,
-                image: item.imageUrl,
-                score: score.score,
-                category: score.category,
-                duplicateOf: score.duplicateOf,
-                topic: score.topic,
-                cadence: source.cadence,
-                seenAt: item.createdAt,
-                storyId: storyItem.storyId,
-                state: itemState.state,
-                closedAt: itemState.updatedAt,
-            })
-            .from(item)
-            .innerJoin(score, eq(score.itemId, item.id))
-            .innerJoin(source, eq(source.id, item.sourceId))
-            .leftJoin(storyItem, eq(storyItem.itemId, item.id))
-            .leftJoin(itemState, eq(itemState.itemId, item.id))
-            .where(gte(item.createdAt, seenSince(now)))
+            .select({ host: schema.siteIcon.host })
+            .from(schema.siteIcon)
+            .where(isNotNull(schema.siteIcon.dataUrl))
             .all(),
-        database.select({ host: siteIcon.host }).from(siteIcon).where(isNotNull(siteIcon.dataUrl)).all(),
     ]);
-    // Shorts collected before the pipeline began leaving them out. The icon is the item's own site's, wherever it opens.
-    const rows = found
-        .filter((row) => !isShort(row.link))
-        .map(({ link, opens, ...row }) => ({ ...row, link: opens, host: new URL(link).host }));
     const withIcon = new Set(icons.map((icon) => icon.host));
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;

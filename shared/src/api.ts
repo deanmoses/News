@@ -29,6 +29,13 @@ export const API = {
     runs: '/api/runs',
     /** GET, with `scope=page` or `sources` as ids between commas: how many items that rescore would score again. */
     rescore: '/api/runs/rescore',
+    /**
+     * A change to the preferences tried before it is made. POST starts one from the lists as they would be and scores it
+     * in the background; GET answers how it stands and what it would change of the page; DELETE rejects it.
+     */
+    trial: '/api/trial',
+    /** GET: what `page` answers, under the trial's scores. */
+    trialPage: '/api/trial/page',
     /** GET: every source and preference the reader has set. */
     settings: '/api/settings',
     /** GET: the record of changes to the settings, latest first, a hundred at a time; `before` asks for the next hundred. */

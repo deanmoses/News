@@ -2,6 +2,7 @@ import { startRun } from './pipeline/runs';
 import { createApp } from './routes/app';
 
 export { PipelineWorkflow } from './pipeline/workflow';
+export { TrialWorkflow } from './trial/workflow';
 
 const app = createApp();
 

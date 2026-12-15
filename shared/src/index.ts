@@ -58,6 +58,7 @@ export {
     FEED_URL,
     FILLED,
     INTEREST,
+    ID,
     type Interest,
     ORDER_BODY,
     SETTINGS,
@@ -80,6 +81,17 @@ export {
     type StyleRule,
     WHY_BODY,
 } from './settings.ts';
+export {
+    COMPARISON,
+    type Compared,
+    type Comparison,
+    TRIAL,
+    type Trial,
+    TRIAL_BODY,
+    type TrialBody,
+    TRIAL_PROPOSAL,
+    type TrialProposal,
+} from './trial.ts';
 export {
     CHANGE_SUBJECT,
     type ChangeSubject,
