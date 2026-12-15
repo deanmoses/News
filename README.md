@@ -6,7 +6,7 @@ than date.
 
 One Cloudflare Worker (Hono, D1, a Workflow on a cron trigger) that also serves a SvelteKit single-page app.
 `CLAUDE.md` describes the product, the stack and the rules for changing it; `docs/pipeline.md` the daily run
-and scoring; `docs/ideas.md` what is deferred.
+and scoring. Deferred work is in GitHub issues.
 
 ## Setting up a checkout
 
