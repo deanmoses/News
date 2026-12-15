@@ -1,4 +1,4 @@
-import { PAGE, RUNS, type Runs } from '@news/shared';
+import { READING_VIEW, RUNS, type Runs } from '@news/shared';
 import { createScheduledController, introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
@@ -66,9 +66,9 @@ async function listed(): Promise<Runs> {
     return valibot.parse(RUNS, await response.json());
 }
 
-async function health(): Promise<valibot.InferOutput<typeof PAGE>['run']> {
-    const response = await callAsReader('/api/page');
-    return valibot.parse(PAGE, await response.json()).run;
+async function health(): Promise<valibot.InferOutput<typeof READING_VIEW>['run']> {
+    const response = await callAsReader('/api/reading-view');
+    return valibot.parse(READING_VIEW, await response.json()).run;
 }
 
 /** A run's row as it would be after starting `minutesAgo`, finished or not. */
@@ -263,7 +263,7 @@ describe('Run now', () => {
         await started();
         await started();
         await started({ rescore: { sources: [1] } });
-        await started({ rescore: 'page' });
+        await started({ rescore: 'readingView' });
 
         const { runs } = await listed();
         expect(runs.map(({ scored }) => scored)).toStrictEqual([1, 1, 0, 1]);
@@ -289,7 +289,7 @@ describe('Run now', () => {
             return response.status === 200 ? response.json() : response.status;
         };
 
-        await expect(count('?scope=page')).resolves.toStrictEqual({ items: 1 });
+        await expect(count('?scope=readingView')).resolves.toStrictEqual({ items: 1 });
         await expect(count('?sources=1')).resolves.toStrictEqual({ items: 1 });
         await expect(count('?sources=9')).resolves.toBe(400);
         await expect(count('?scope=all')).resolves.toBe(400);
@@ -300,7 +300,7 @@ describe('Run now', () => {
             .insert(schema.itemState)
             .values({ itemId: item?.id ?? '', state: 'skipped' });
 
-        await expect(count('?scope=page')).resolves.toStrictEqual({ items: 0 });
+        await expect(count('?scope=readingView')).resolves.toStrictEqual({ items: 0 });
         await expect(count('?sources=1')).resolves.toStrictEqual({ items: 1 });
     });
 

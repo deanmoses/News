@@ -14,7 +14,7 @@
     let working = $state(false);
     let message = $state('');
 
-    /** Loads the front page afresh once the passkey exists and has logged the reader in. */
+    /** Loads the reading view afresh once the passkey exists and has logged the reader in. */
     async function create(): Promise<void> {
         working = true;
         message = '';

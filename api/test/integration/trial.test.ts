@@ -1,11 +1,11 @@
-import { PAGE, type Page, TRIAL, type Trial } from '@news/shared';
+import { READING_VIEW, type ReadingView, TRIAL, type Trial } from '@news/shared';
 import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { ORIGIN, call, callAsReader } from '../helpers';
-import { close, item, page, sources } from '../page';
+import { close, item, readingView, sources } from '../reading-view';
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
     return callAsReader(path, {
@@ -26,12 +26,15 @@ async function trial(): Promise<Trial> {
     return valibot.parse(TRIAL, await response.json());
 }
 
-async function trialPage(): Promise<Page> {
-    const response = await callAsReader('/api/trial/page');
-    return valibot.parse(PAGE, await response.json());
+async function trialReadingView(): Promise<ReadingView> {
+    const response = await callAsReader('/api/trial/reading-view');
+    return valibot.parse(READING_VIEW, await response.json());
 }
 
-/** What the model was asked, each request's prompt and message, and the score it gives each item by id: 80 unless `scores` says. */
+/**
+ * What the model was asked, each request's prompt and message, and the score it gives each item by id: 80 unless
+ * `scores` says.
+ */
 function model(scores: Record<string, number> = {}): { prompts: string[]; messages: string[] } {
     const asked = { prompts: [] as string[], messages: [] as string[] };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -211,15 +214,15 @@ describe('a trial that has been scored', () => {
         await close(CLOSED, 1);
     });
 
-    it('scored what the page could show under the proposal, and changed nothing live', async () => {
+    it('scored what the reading view could show under the proposal, and changed nothing live', async () => {
         const asked = model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
-        const before = await page();
+        const before = await readingView();
 
         await tried({ exclusions: [{ id: 1, name: 'Sport', description: 'Any of it.' }, DULL] });
 
         expect(asked.prompts).toHaveLength(1);
         expect(asked.prompts[0]).toContain('**Columns.** One writer on the week.');
-        await expect(page()).resolves.toStrictEqual(before);
+        await expect(readingView()).resolves.toStrictEqual(before);
         const database = orm(env.DB);
         await expect(database.select().from(schema.exclusion).all()).resolves.toHaveLength(1);
         await expect(database.select().from(schema.settingsChange).all()).resolves.toStrictEqual([]);
@@ -252,7 +255,7 @@ describe('a trial that has been scored', () => {
         expect(comparison?.leaves.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[LEAVES, 20]]);
     });
 
-    it('says what would join the page, what would leave it and what would move', async () => {
+    it('says what would now make the cut, what no longer would and what would move', async () => {
         model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
 
         await tried({ exclusions: [DULL] });
@@ -260,7 +263,7 @@ describe('a trial that has been scored', () => {
         const { comparison, ...rest } = await trial();
         expect(rest).toMatchObject({ state: 'ready', error: null, scored: 4, unscored: 0, stopped: [] });
         expect(comparison).toStrictEqual({
-            onPage: { now: 3, trial: 3 },
+            madeCut: { now: 3, trial: 3 },
             joins: [
                 {
                     id: JOINS,
@@ -294,12 +297,12 @@ describe('a trial that has been scored', () => {
         });
     });
 
-    it('shows the page as it would be', async () => {
+    it('shows the reading view as it would be', async () => {
         model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
 
         await tried({ exclusions: [DULL] });
 
-        const under = await trialPage();
+        const under = await trialReadingView();
         expect(under.items.map(({ id, why }) => [id, why])).toStrictEqual([
             [RISES, `Tried ${RISES}.`],
             [JOINS, `Tried ${JOINS}.`],
@@ -329,7 +332,7 @@ describe('a trial that has been scored', () => {
         await expect(refused('DELETE', '/api/trial')).resolves.toBe(204);
 
         await expect(refused('GET', '/api/trial')).resolves.toBe(404);
-        await expect(refused('GET', '/api/trial/page')).resolves.toBe(404);
+        await expect(refused('GET', '/api/trial/reading-view')).resolves.toBe(404);
         await expect(refused('DELETE', '/api/trial')).resolves.toBe(404);
         await expect(orm(env.DB).select().from(schema.trialScore).all()).resolves.toStrictEqual([]);
     });
@@ -354,17 +357,17 @@ describe('accepting a trial', () => {
         await close(CLOSED, 1);
     });
 
-    it('makes the proposal the preferences and the page the one the trial showed', async () => {
+    it('makes the proposal the preferences and the reading view the one the trial showed', async () => {
         model({ [STAYS]: 72, [LEAVES]: 20 });
         await tried({
             note: 'Fewer columns.',
             exclusions: [DULL, { id: 1, name: 'Sport', description: 'All of it.' }],
         });
-        const shown = await trialPage();
+        const shown = await trialReadingView();
 
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
 
-        await expect(page()).resolves.toStrictEqual(shown);
+        await expect(readingView()).resolves.toStrictEqual(shown);
         await expect(refused('GET', '/api/trial')).resolves.toBe(404);
         const database = orm(env.DB);
         const exclusions = await database.select().from(schema.exclusion).orderBy(schema.exclusion.position).all();

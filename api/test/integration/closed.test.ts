@@ -4,7 +4,7 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { call, callAsReader } from '../helpers';
-import { APPLE_SHOW, close, item, sources } from '../page';
+import { APPLE_SHOW, close, item, sources } from '../reading-view';
 
 async function closed(state: ItemState = 'read', before?: string): Promise<Closed> {
     const query = new URLSearchParams(before === undefined ? { state } : { state, before });
@@ -61,7 +61,7 @@ describe('GET /api/closed', () => {
         expect(next).toBeNull();
     });
 
-    it('still answers an item too old to reach the page', async () => {
+    it('still answers an item too old to make the cut', async () => {
         await item('aaaaaaaaa1', 1, 90, { seenAt: '2020-01-01T00:00:00.000Z' });
         await close('aaaaaaaaa1', 1);
         const { items } = await closed();

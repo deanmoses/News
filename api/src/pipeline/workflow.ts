@@ -7,18 +7,20 @@ import { recordEnd, recordStart } from './runs';
 
 /**
  * What a run can be given, by `POST /api/runs` or by hand: `npx wrangler workflows trigger news-pipeline
- * '{"rescoreSources":["…"]}'`, or `'{"rescorePage":true}'`, or `'{"group":true}'`.
+ * '{"rescoreSources":["…"]}'`, or `'{"rescoreReadingView":true}'`, or `'{"group":true}'`.
  */
 const PARAMS = valibot.nullish(
     valibot.object({
         /** The names of sources whose items are all scored again, as after a change to their stance. */
         rescoreSources: valibot.optional(valibot.array(valibot.string()), []),
-        /** Whether everything the page could still show is scored again, as after a change to the preferences. */
-        rescorePage: valibot.optional(valibot.boolean(), false),
+        /**
+         * Whether everything the reading view could still show is scored again, as after a change to the preferences.
+         */
+        rescoreReadingView: valibot.optional(valibot.boolean(), false),
         /** Whether to look for repeats even when the run scores nothing. */
         group: valibot.optional(valibot.boolean(), false),
     }),
-    { rescoreSources: [], rescorePage: false, group: false },
+    { rescoreSources: [], rescoreReadingView: false, group: false },
 );
 /**
  * The daily run, each stage a step that is tried again on its own when it fails, so a bad minute at one end does not
@@ -27,7 +29,7 @@ const PARAMS = valibot.nullish(
  */
 export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
     override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<RunSummary> {
-        const { rescoreSources, rescorePage, group: isGroupAsked } = valibot.parse(PARAMS, event.payload);
+        const { rescoreSources, rescoreReadingView, group: isGroupAsked } = valibot.parse(PARAMS, event.payload);
         await step.do('record the start', async () => recordStart(this.env, event.instanceId, new Date()));
         const done: Partial<RunSummary> = {};
         try {
@@ -36,7 +38,7 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
             // Scoring catches a failed request itself and leaves its items for tomorrow. Whatever else goes wrong is
             // tried once more and no further, since every try can spend money.
             const scoring = await step.do('score', { retries: { limit: 1, delay: '1 minute' } }, async () =>
-                score(this.env, { rescoreSources, rescorePage }),
+                score(this.env, { rescoreSources, rescoreReadingView }),
             );
             Object.assign(done, scoring);
             // Grouping keeps a failed request to itself as scoring does, and is tried again as sparingly.

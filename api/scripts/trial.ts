@@ -5,15 +5,16 @@ import { parseArgs } from 'node:util';
 import { API, type Compared, FAILURE, SETTINGS, TRIAL, type Trial } from '@news/shared';
 import * as valibot from 'valibot';
 
-// Tries a change to the preferences before it is made (deanmoses/News#96), from a terminal or a coding session. It talks
-// to the deployed site, or with --local to the Worker on localhost:8787, as `Authorization: Bearer $NEWS_TOKEN`: an access
-// token that scripts/token.ts makes, in the environment or in the root's .env. A session whose network adds the token
-// itself needs none.
+// Tries a change to the preferences before it is made (deanmoses/News#96), from a terminal or a coding session. It
+// talks to the deployed site, or with --local to the Worker on localhost:8787, as `Authorization: Bearer $NEWS_TOKEN`:
+// an access token that scripts/token.ts makes, in the environment or in the root's .env. A session whose network adds
+// the token itself needs none.
 //
 // What it prints holds the reader's items and preferences. Leave it in the terminal: the one file it writes is the
 // settings, and only under private/, which git ignores.
 //
-// Usage: node scripts/trial.ts settings <file>   write the four lists of preferences as they are, to edit into a proposal
+// Usage: node scripts/trial.ts settings <file>   write the four lists of preferences as they are, to edit into a
+// proposal
 //        node scripts/trial.ts <file> [--note=<why>] [--single]   start a trial of the proposal in <file>, wait, and print what it would change
 //        node scripts/trial.ts show              print the trial as it stands
 //        node scripts/trial.ts accept            make its proposal the preferences and its scores the live ones
@@ -21,8 +22,8 @@ import * as valibot from 'valibot';
 //   --local   the Worker on localhost:8787, in place of the deployed site.
 //   --single  score each item in a request of its own, to compare with scoring in batches. Such a trial cannot be accepted.
 //
-// A proposal is a JSON object with any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list as
-// it would be: a row with an `id` is that row, one without is new, one left out is removed. It may hold a `note`.
+// A proposal is a JSON object with any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list
+// as it would be: a row with an `id` is that row, one without is new, one left out is removed. It may hold a `note`.
 
 const USAGE = `Usage: node scripts/trial.ts settings <file under private/>
        node scripts/trial.ts <file> [--note=<why>] [--single]
@@ -57,7 +58,10 @@ function token(): string | undefined {
     return process.env['NEWS_TOKEN'] ?? held;
 }
 
-/** Asks the site, and answers what it said as JSON, or null for an answer with no body. A refusal is thrown as its message. */
+/**
+ * Asks the site, and answers what it said as JSON, or null for an answer with no body. A refusal is thrown as its
+ * message.
+ */
 async function ask(method: string, at: string, body?: unknown): Promise<unknown> {
     const bearer = token();
     const response = await fetch(new URL(at, origin), {
@@ -78,7 +82,7 @@ async function ask(method: string, at: string, body?: unknown): Promise<unknown>
     return text === '' ? null : JSON.parse(text);
 }
 
-/** A day as the page writes it: "Dec 7". */
+/** A day as the reading view writes it: "Dec 7". */
 function day(isoDay: string): string {
     return new Date(`${isoDay}T00:00:00Z`).toLocaleDateString('en-US', {
         month: 'short',
@@ -101,7 +105,7 @@ function lines(heading: string, items: readonly Compared[], why: (item: Compared
     ];
 }
 
-/** The trial as text: how it stands and, once scored, what it would change of the page, with each item's score now and under it. */
+/** The trial as text: how it stands and, once scored, what it would change, with each item's score now and under it. */
 function described(trial: Trial): string {
     const head = [
         `Trial ${String(trial.id)}: ${trial.state}${trial.note === null ? '' : `. ${trial.note}`}`,
@@ -115,14 +119,14 @@ function described(trial: Trial): string {
     if (trial.comparison === null) {
         return head.join('\n');
     }
-    const { onPage, joins, leaves, moved } = trial.comparison;
+    const { madeCut, joins, leaves, moved } = trial.comparison;
     const left = (item: Compared): string =>
         [item.trial.category, item.trial.reason].filter((part) => part !== '').join(': ');
     return [
         ...head,
-        `On the page: ${String(onPage.now)} now, ${String(onPage.trial)} under the trial.`,
-        ...lines('Would join the page', joins, (item) => item.trial.reason),
-        ...lines('Would leave the page', leaves, left),
+        `Made the cut: ${String(madeCut.now)} now, ${String(madeCut.trial)} under the trial.`,
+        ...lines('Would now make the cut', joins, (item) => item.trial.reason),
+        ...lines('Would no longer make the cut', leaves, left),
         ...lines('Would move', moved, (item) => item.trial.reason),
         '',
         `See it: ${origin}/?trial=${String(trial.id)}`,
@@ -147,7 +151,7 @@ if (first === 'settings' && second !== undefined && rest.length === 0) {
     console.log(described(await current()));
 } else if (first === 'accept' && second === undefined) {
     await ask('POST', API.trialAccept);
-    console.log('Accepted: the proposal is now the preferences, and the page is the one the trial showed');
+    console.log('Accepted: the proposal is now the preferences, and the reading view is the one the trial showed');
 } else if (first === 'reject' && second === undefined) {
     await ask('DELETE', API.trial);
     console.log('Rejected: the trial is gone and nothing changed');

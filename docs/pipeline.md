@@ -13,23 +13,24 @@ these stages:
    a one-line reason: what a kept item offers, or why one was left out. "Duplicate" marks the weaker of two
    items in a batch that cover one story and names the other, which the left-out list links to; "Lower ranked"
    is an item with nothing against it but its quality; "Other" is a reason no category names.
-4. **Group** items that repeat one another into stories, which the page shows as one. See Grouping.
-5. **Apple Podcasts**: give each podcast episode young enough to reach the page its page in Apple Podcasts, the
-   only place the page links one, so that an iPad or iPhone opens it in the Podcasts app. An episode without one is
-   not shown anywhere until it has one (`api/src/page/link.ts`). Feeds do not carry it: Apple's directory reads the
-   feeds, and they never learn its ids. A podcast with an id there (the number after `id` in its address, in
-   `source.apple_podcasts_id`) is asked of Apple's public lookup once per run, one show at a time, for its latest 200 episodes. An episode matches
-   by its audio file, else by its title with punctuation and case aside, else by the one title that holds the other.
-   One Apple does not list yet is asked about again next run; Apple not answering does not fail the run.
-   The step first finds the id of each active podcast that has none, so a podcast needs only its feed to be added.
-   Apple's public search is asked for the podcast's name, and the id is that of the show, among the first three
-   found, that lists the most of the podcast's latest ten episodes, and at least two: Apple lists only a few
-   episodes of a show whose archive is paid for. The feed's address is not compared, since Apple lists some shows
-   under another address and some addresses under several shows. An id that is set is never replaced, so one set by
-   hand stands. An id the pipeline finds is recorded in `settings_change` as its own change, which tells it from one
-   set by hand. A podcast that is not found is named on the status
-   page and looked for again each run, at a cost of four requests; one that is not in Apple Podcasts at all can
-   never be shown, so make it inactive with that as the reason.
+4. **Group** items that repeat one another into stories, which the reading view shows as one. See Grouping.
+5. **Apple Podcasts**: give each podcast episode young enough to make the cut its page in Apple Podcasts, the
+   only place the reading view links one, so that an iPad or iPhone opens it in the Podcasts app. An episode
+   without one is not shown anywhere until it has one (`api/src/reading-view/link.ts`). Feeds do not carry it:
+   Apple's directory reads the feeds, and they never learn its ids. A podcast with an id there (the number
+   after `id` in its address, in `source.apple_podcasts_id`) is asked of Apple's public lookup once per run,
+   one show at a time, for its latest 200 episodes. An episode matches by its audio file, else by its title
+   with punctuation and case aside, else by the one title that holds the other. One Apple does not list yet is
+   asked about again next run; Apple not answering does not fail the run. The step first finds the id of each
+   active podcast that has none, so a podcast needs only its feed to be added. Apple's public search is asked
+   for the podcast's name, and the id is that of the show, among the first three found, that lists the most of
+   the podcast's latest ten episodes, and at least two: Apple lists only a few episodes of a show whose
+   archive is paid for. The feed's address is not compared, since Apple lists some shows under another address
+   and some addresses under several shows. An id that is set is never replaced, so one set by hand stands. An
+   id the pipeline finds is recorded in `settings_change` as its own change, which tells it from one set by
+   hand. A podcast that is not found is named on the status page and looked for again each run, at a cost of
+   four requests; one that is not in Apple Podcasts at all can never be shown, so make it inactive with that
+   as the reason.
 6. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
    `twitter:image` on the article page, reading up to 1.5 MB. Resolve once. Fetch each site's favicon once.
 7. **Back up** the sources and preferences. See Backups.
@@ -63,22 +64,23 @@ run is 10 minutes overdue and none has started. The header's warning is amber wh
 some part missing, and red when it did not finish or a run is overdue. The schedule is written only in `api/wrangler.jsonc`: each firing
 hands the Worker its cron expression, which is kept on the run's row and read from there.
 
-`GET /api/page` carries the latest run's time and health for the page's header. `GET /api/runs` lists the last 30
-runs for the status page, and `POST /api/runs` starts a plain run, refused while one is going.
+`GET /api/reading-view` carries the latest run's time and health for the reading view's header. `GET
+/api/runs` lists the last 30 runs for the status page, and `POST /api/runs` starts a plain run, refused while
+one is going.
 
 A daily run never recomputes a stored score, and no change to a setting does either: a change bears on what is
 scored after it. Scoring again is asked for, of the run that `POST /api/runs` starts:
 
 - `{"rescore": {"sources": [3, 12]}}` scores every item of those sources again, by id. Right after a change to a
   source's stance.
-- `{"rescore": "page"}` scores again everything the page could still show: every item young enough to reach it that
-  the reader has not closed, the ones left out included. Right after a change to an interest, an exclusion or a
-  style rule.
+- `{"rescore": "readingView"}` scores again everything the reading view could still show: every item young
+  enough to make the cut that the reader has not closed, the ones left out included. Right after a change to
+  an interest, an exclusion or a style rule.
 
-`GET /api/runs/rescore?sources=3,12`, or `?scope=page`, answers how many items that would be, so the cost can be
-said first: about a cent per hundred items (see Scoring). By hand, the same two are `npx wrangler workflows trigger
-news-pipeline '{"rescoreSources":["A Source"]}'`, which names sources, and `'{"rescorePage":true}'`, with `--local`
-for the local database.
+`GET /api/runs/rescore?sources=3,12`, or `?scope=readingView`, answers how many items that would be, so the
+cost can be said first: about a cent per hundred items (see Scoring). By hand, the same two are `npx wrangler
+workflows trigger news-pipeline '{"rescoreSources":["A Source"]}'`, which names sources, and
+`'{"rescoreReadingView":true}'`, with `--local` for the local database.
 
 Feed parsing and the prompt were checked against the prototype and matched it. The script that measured it,
 and the one that loaded the prototype's items, are in the repository's history, removed in December 2026:
@@ -111,8 +113,10 @@ state back, not for making a change.
 
 An older copy is fetched the same way, with `history/<time>/` in place of `latest/`. Wrangler cannot list a
 bucket: the times are in the dashboard's view of it, and each run's log line names the one it wrote as
-`settingsBackedUp`. Entries from before December 2026 are two files, `feeds.json` and `preferences.json`, in the
-formats of the seed that restore replaced; the seed that loads them is in the repository's history.
+`settingsBackedUp`. An interest's `itemCap` is `pageCap` in entries from before 15 December 2026: rename the
+key before restoring one. Entries from before December 2026 are two files, `feeds.json` and
+`preferences.json`, in the formats of the seed that restore replaced; the seed that loads them is in the
+repository's history.
 
 ## What the platform needs
 
@@ -131,14 +135,14 @@ formats of the seed that restore replaced; the seed that loads them is in the re
 - YouTube feeds (`/feeds/videos.xml?channel_id=...`) carry the thumbnail in `media:thumbnail`;
   `media:content` is the player. Take the channel id from the channel page's canonical link.
 - YouTube feeds mix Shorts in with full videos, linked under `/shorts/`. Leave them out: they are made to
-  grab attention. The page hides any collected before.
+  grab attention. The reading view hides any collected before.
 - YouTube descriptions are mostly standing links. Cut at the first URL or promo line; if under 40 characters
   remain, show no summary.
 - Some feeds have whitespace before the XML declaration. Trim before parsing.
 - Some sites return 403 to automated requests. Show a plain tile; do not work around it.
 - Several feeds can share a source name, as a magazine's sections do.
 - WordPress ends a summary with "The post … appeared first on …" or "first appeared on". Cut it before
-  shortening the summary. The page cuts it too, for items stored earlier.
+  shortening the summary. The reading view cuts it too, for items stored earlier.
 - WordPress writes `&#038;` into links and the XML parser leaves it, so the feed code decodes entities.
 - A feed may bind `media:` to a namespace of its own. Match tags by their usual prefix.
 - A feed's address can start answering with a web page: the feed moved, or the site wants a browser. Anything
@@ -159,10 +163,10 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
 
 - Haiku 5.5 agreed closely with Opus 5.5 on 819 items: the same top ten, the same show-or-hide decision on
   87%. A full rescore costs about 8 cents on Haiku and $1.60 on Opus; a daily run is a fraction of a cent.
-- Two runs of one prompt disagree on about one item in five, nearly all near 50. Stored scores keep the page
-  from flickering, but a rescore will move borderline items.
-- The real test is Moses's reaction to the page. The prototype also had an answer key for 217 items, scored by
-  Claude, not Moses, and older than several preference changes. Nothing read it, and it is gone.
+- Two runs of one prompt disagree on about one item in five, nearly all near 50. Stored scores keep the
+  reading view from flickering, but a rescore will move borderline items.
+- The real test is Moses's reaction to the reading view. The prototype also had an answer key for 217 items,
+  scored by Claude, not Moses, and older than several preference changes. Nothing read it, and it is gone.
 - The prototype's runs on Opus asked the API to retry a declined batch on a fallback model (the beta
   `server-side-fallback-2026-07-01`), which Haiku does not offer. When the model stops a whole batch (it
   declines, runs out of room, or answers in the wrong shape), the pipeline asks each of its items alone in the
@@ -176,12 +180,13 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
   further off (a mean gap of 9 points against 6) and it showed one politics item the batches hid. It cost twice
   as much, 4 cents against 2. Close enough to be the fallback for a stopped batch, not better enough to replace
   batches.
-- A trial can score each item alone, under a prompt written for that: `scoring: "single"`, or `--single` from the
-  command. The earlier test above asked the batch prompt about one item at a time, though it tells the model to
-  spread its scores over a batch and to mark duplicates; this one's prompt, `scoringPromptAlone`, ties the scale to
-  what a piece is, asks for the score last, after the category and reason, and says what the examples would score.
-  It is there to compare the two ways on what the page could show, each against a second run of itself. Until that
-  shows it is better, the daily run stays in batches, and a trial scored this way cannot be accepted.
+- A trial can score each item alone, under a prompt written for that: `scoring: "single"`, or `--single` from
+  the command. The earlier test above asked the batch prompt about one item at a time, though it tells the
+  model to spread its scores over a batch and to mark duplicates; this one's prompt, `scoringPromptAlone`,
+  ties the scale to what a piece is, asks for the score last, after the category and reason, and says what the
+  examples would score. It is there to compare the two ways on what the reading view could show, each against
+  a second run of itself. Until that shows it is better, the daily run stays in batches, and a trial scored
+  this way cannot be accepted.
 - Effort stays at medium. On the same 210 items in December 2026, low effort cut output tokens by 60% but
   saved only 2 cents. Two runs of the prototype's prompt agreed on the show-or-hide decision for 73% at low,
   against 85% at medium (rank correlation 0.68 against 0.84), and low hid twice as many items the prototype
@@ -189,28 +194,28 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
 
 ## Grouping
 
-The page shows a story's versions as one item per tab, led by the best-scored, with the others in its "Also:"
-line (`api/src/page/layout.ts`). The group stage finds the stories: `group.ts` is the request and
-`grouping.ts` what is done with its answer.
+The reading view shows a story's versions as one item per tab, led by the best-scored, with the others in its
+"Also:" line (`api/src/reading-view/layout.ts`). The group stage finds the stories: `group.ts` is the request
+and `grouping.ts` what is done with its answer.
 
-Two kinds of repeat reach the page, and the prompt names both. One piece can appear twice, as when a
+Two kinds of repeat make the cut, and the prompt names both. One piece can appear twice, as when a
 publisher carries an essay in its magazine's feed and its newsletter's under different headlines, or posts an
-episode and its transcript. And several outlets cover one event. In December 2026, among 462 items the page
-could show, there were seven pairs of the first kind and three groups of the second, of 5, 4 and 2 items.
+episode and its transcript. And several outlets cover one event. In December 2026, among 462 items that
+made the cut, there were seven pairs of the first kind and three groups of the second, of 5, 4 and 2 items.
 That is 17 items too many, but five of the ten best-scored articles.
 
-- **One request for everything the page could show**, read or not, each listed as id, source, format, date,
+- **One request for everything that makes the cut**, read or not, each listed as id, source, format, date,
   headline and the first 200 characters of its summary. About 50,000 tokens in and 3,500 out: 0.7 cents.
 - **Only on a run that scored something.** A run started with `'{"group":true}'` asks regardless:
   `npx wrangler workflows trigger news-pipeline '{"group":true}'`.
 - **The answer only adds.** An item with no story joins the one story the rest of its group is in, or a
   group with no story starts one. An item never leaves a story or moves to another, and two stories are never
-  joined, so the page holds still when the model's answers differ from day to day.
+  joined, so the reading view holds still when the model's answers differ from day to day.
 - **A wild answer is not used.** One that holds a group of fewer than two items, or would start more than 12
   stories at once, changes nothing. The run then counts as finished with a part missing, the status page says
   why, and the next run that scores something asks again.
-- **A story any version of which the reader closed stays closed.** A piece that joins it later never reaches
-  the page; the search still finds it.
+- **A story any version of which the reader closed stays closed.** A piece that joins it later is closed with
+  it, whatever it scores; the search still finds it.
 - **To undo a wrong story,** delete its row; its items go back to standing alone, and the model may group
   them again: `npx wrangler d1 execute news --remote --command "DELETE FROM story WHERE id = 7"`.
 

@@ -24,7 +24,7 @@ async function store(scope: TokenScope = 'full', expiresAt: Date | null = null, 
 }
 
 /** Sends a request as a script would: no cookie and no Origin, with `authorization` as given. */
-async function callWith(authorization: string, path = '/api/page', method = 'GET'): Promise<Response> {
+async function callWith(authorization: string, path = '/api/reading-view', method = 'GET'): Promise<Response> {
     const body = method === 'GET' ? {} : { body: JSON.stringify({ ids: ['0123456789'] }) };
     return call(path, { method, headers: { authorization, 'content-type': 'application/json' }, ...body });
 }

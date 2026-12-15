@@ -12,7 +12,7 @@
     import Logo from '#lib/Logo.svelte';
     import { count, markOf, went } from '#lib/runs.ts';
     import { dayAndTime, displayDate } from '#lib/dates.ts';
-    import { startRun } from '#lib/page/api.ts';
+    import { startRun } from '#lib/reading-view/api.ts';
     import type { PageProps } from './$types';
 
     /** How often the list is read again while a run is going. */

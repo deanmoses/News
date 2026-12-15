@@ -3,7 +3,7 @@ import { asc, desc, gt, lt } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
 /** How many changes one request answers. */
-const CHANGES_PAGE = 100;
+const CHANGES_MAX = 100;
 
 function parsed(json: string | null): unknown {
     return json === null ? null : JSON.parse(json);
@@ -27,7 +27,9 @@ function changeOf(row: Row): SettingsChange {
     };
 }
 
-/** The record of changes to the settings, the latest first: a hundred, from the one before `before` when it is given. */
+/**
+ * The record of changes to the settings, the latest first: a hundred, from the one before `before` when it is given.
+ */
 export async function readChanges(database: Orm, before: number | null): Promise<SettingsChanges> {
     const { settingsChange } = schema;
     const rows = await database
@@ -35,10 +37,10 @@ export async function readChanges(database: Orm, before: number | null): Promise
         .from(settingsChange)
         .where(before === null ? undefined : lt(settingsChange.id, before))
         .orderBy(desc(settingsChange.id))
-        .limit(CHANGES_PAGE + 1)
+        .limit(CHANGES_MAX + 1)
         .all();
-    const changes = rows.slice(0, CHANGES_PAGE).map((row) => changeOf(row));
-    return { changes, next: rows.length > CHANGES_PAGE ? (changes.at(-1)?.id ?? null) : null };
+    const changes = rows.slice(0, CHANGES_MAX).map((row) => changeOf(row));
+    return { changes, next: rows.length > CHANGES_MAX ? (changes.at(-1)?.id ?? null) : null };
 }
 
 /** Every change made after the one with id `after`, the earliest first, for the backup to keep. */

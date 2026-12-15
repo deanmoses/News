@@ -58,7 +58,7 @@ export function restoreStatements(settings: Settings): string[] {
                 strength: row.strength,
                 position: index,
                 ends_on: row.endsOn,
-                page_cap: row.pageCap,
+                item_cap: row.itemCap,
                 fed_by: row.fedBy,
                 wants: row.wants,
                 note: row.note,

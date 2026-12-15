@@ -65,13 +65,15 @@ async function report(database: Orm, row: Row, now: Date): Promise<Trial> {
     };
 }
 
-/** The reader's trial, with what it would change of the page once it has been scored; null when they have none. */
+/**
+ * The reader's trial, with what it would change of the reading view once it has been scored; null when they have none.
+ */
 export async function readTrial(database: Orm, reader: string, now: Date): Promise<Trial | null> {
     const row = await rowOf(database, reader);
     return row === undefined ? null : report(database, row, now);
 }
 
-/** The id of the reader's trial, for reading the page under it; null when they have none. */
+/** The id of the reader's trial, to show the reading view under it; null when they have none. */
 export async function trialId(database: Orm, reader: string): Promise<number | null> {
     return (await rowOf(database, reader))?.id ?? null;
 }
@@ -136,8 +138,8 @@ export async function rejectTrial(env: TrialEnv, reader: string): Promise<boolea
 
 /**
  * Accepts the reader's trial: makes each list it proposes the list, by the settings' own operations with the trial's
- * note as their why, makes its scores the live ones, and removes it. So the page is the one the trial showed, and
- * nothing is scored a second time.
+ * note as their why, makes its scores the live ones, and removes it. So the reading view is the one the trial showed,
+ * and nothing is scored a second time.
  *
  * @throws Refused when there is no trial, when it has not been scored, when it was scored one item at a time, which the
  * daily run does not do, so its scores would not be those of what is scored next, and when the preferences are no

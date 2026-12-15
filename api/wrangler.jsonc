@@ -48,7 +48,7 @@
     // SESSION_SECRET signs the session cookie; rotating it logs the reader out everywhere. ANTHROPIC_API_KEY pays for
     // scoring. scripts/cloudflare-setup.sh sets both, and a deploy fails while either is missing.
     "secrets": { "required": ["SESSION_SECRET", "ANTHROPIC_API_KEY"] },
-    // The daily run, at 13:00 UTC: 6am in California in summer and 5am in winter, so the page is ready by 6 all year.
+    // The daily run, at 13:00 UTC: 6am in California in summer and 5am in winter, so the reading view is ready by 6 all year.
     // Cron has no time zones. The handler starts the Workflow, whose steps are the pipeline's stages.
     "triggers": { "crons": ["0 13 * * *"] },
     "workflows": [

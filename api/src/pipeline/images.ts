@@ -1,11 +1,11 @@
 import { and, eq, gte, isNull } from 'drizzle-orm';
 import { decodeHTML } from 'entities';
 import { type Orm, schema } from '../db';
-import { KEEP } from '../page/layout';
+import { CUT } from '../reading-view/layout';
 import { readBody } from './http';
 import { pooled } from './pool';
 
-// Pictures for the items the page can show, as the Python prototype found them: an article's own image from its page
+// Pictures for the items that made the cut, as the Python prototype found them: an article's own image from its page
 // when its feed gave none, and each site's icon. Every page and site is asked once, whatever it answers, and always
 // under the pipeline's own name: a site that refuses automated requests gets a plain tile.
 
@@ -103,7 +103,7 @@ export interface ImageOutcome {
 }
 
 /**
- * Asks the article page of each item the page can show, whose feed gave no image, for one. Each page is asked once:
+ * Asks the article page of each item that made the cut, whose feed gave no image, for one. Each page is asked once:
  * the item is marked as looked up whatever came back.
  */
 async function lookUpImages(database: Orm, agent: string): Promise<{ pagesAsked: number; imagesFound: number }> {
@@ -112,7 +112,7 @@ async function lookUpImages(database: Orm, agent: string): Promise<{ pagesAsked:
         .select({ id: item.id, link: item.link })
         .from(item)
         .innerJoin(score, eq(score.itemId, item.id))
-        .where(and(gte(score.score, KEEP), isNull(item.imageUrl), eq(item.imageLookedUp, false)))
+        .where(and(gte(score.score, CUT), isNull(item.imageUrl), eq(item.imageLookedUp, false)))
         .all();
     const found = await pooled(wanting, CONCURRENCY, async ({ id, link }) => {
         const page = await ask(link, agent, PAGE_BYTES, 'text/html, application/xhtml+xml');
@@ -139,7 +139,7 @@ async function siteIcon(host: string, agent: string): Promise<string | null> {
     return null;
 }
 
-/** Fetches the icon of each site the page can show an item from, once per site, and records a site that has none. */
+/** Fetches the icon of each site with an item that made the cut, once per site, and records a site that has none. */
 async function lookUpIcons(database: Orm, agent: string): Promise<{ sitesAsked: number; iconsFound: number }> {
     const { item, score, siteIcon: icons } = schema;
     const [shown, known] = await Promise.all([
@@ -147,7 +147,7 @@ async function lookUpIcons(database: Orm, agent: string): Promise<{ sitesAsked: 
             .select({ link: item.link })
             .from(item)
             .innerJoin(score, eq(score.itemId, item.id))
-            .where(gte(score.score, KEEP))
+            .where(gte(score.score, CUT))
             .all(),
         database.select({ host: icons.host }).from(icons).all(),
     ]);
@@ -162,7 +162,7 @@ async function lookUpIcons(database: Orm, agent: string): Promise<{ sitesAsked: 
 }
 
 /**
- * Finds the pictures the page still lacks: article images, then site icons.
+ * Finds the pictures the reading view still lacks: article images, then site icons.
  *
  * @param agent - What the pipeline calls itself, from userAgent().
  */

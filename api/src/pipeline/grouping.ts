@@ -1,7 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { asc, eq, gte } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { KEEP, faded, seenSince } from '../page/layout';
+import { CUT, faded, seenSince } from '../reading-view/layout';
 import { isShort } from './feed';
 import { askGroups } from './group';
 import { chunks } from './pool';
@@ -9,7 +9,7 @@ import { chunks } from './pool';
 /** Rows per insert. D1 takes at most 100 bound values in a statement. */
 const ROWS_PER_INSERT = 10;
 /**
- * The most new stories one answer may start. A day brings one or two; the first run, over a page never grouped, found
+ * The most new stories one answer may start. A day brings one or two; the first run, over items never grouped, found
  * eight. An answer with more is the model gone wrong, and none of it is applied.
  */
 const MOST_NEW_STORIES = 12;
@@ -38,13 +38,13 @@ export const NOT_GROUPED: GroupingOutcome = {
 };
 
 /**
- * Finds the items that repeat one another among everything the page could show at `now`, read or not, and stores them
+ * Finds the items that repeat one another among everything that makes the cut at `now`, read or not, and stores them
  * as stories. The model is asked about the whole list each time, which found more than asking about the day's items
  * alone and gives a repeat it missed another chance.
  *
  * Its answer only ever adds: an item with no story joins the one story the rest of its group is in, or a group with no
- * story starts one. An item never leaves a story or changes to another, and two stories are never joined, so the page
- * holds still however the model's answers differ from day to day.
+ * story starts one. An item never leaves a story or changes to another, and two stories are never joined, so the
+ * reading view holds still however the model's answers differ from day to day.
  */
 export async function groupItems(
     database: Orm,
@@ -73,15 +73,15 @@ export async function groupItems(
         .where(gte(item.createdAt, seenSince(now)))
         .orderBy(asc(item.publishedOn), asc(item.id))
         .all();
-    const eligible = scored.filter((row) => faded(row, now) >= KEEP && !isShort(row.link));
-    if (eligible.length < 2) {
+    const madeCut = scored.filter((row) => faded(row, now) >= CUT && !isShort(row.link));
+    if (madeCut.length < 2) {
         return NOT_GROUPED;
     }
 
-    const outcome = { ...NOT_GROUPED, groupingAsked: eligible.length };
+    const outcome = { ...NOT_GROUPED, groupingAsked: madeCut.length };
     let groups;
     try {
-        const answer = await askGroups(client, eligible);
+        const answer = await askGroups(client, madeCut);
         outcome.groupingInputTokens = answer.inputTokens;
         outcome.groupingOutputTokens = answer.outputTokens;
         if (answer.stopped !== null) {
@@ -92,7 +92,7 @@ export async function groupItems(
         return { ...outcome, groupingStopped: error instanceof Error ? error.message : String(error) };
     }
 
-    const storyOf = new Map(eligible.map((row) => [row.id, row.storyId]));
+    const storyOf = new Map(madeCut.map((row) => [row.id, row.storyId]));
     const additions = groups.flatMap(({ label, ids }) => {
         const stories = new Set(ids.map((id) => storyOf.get(id) ?? null).filter((id) => id !== null));
         const [storyId = null] = stories;

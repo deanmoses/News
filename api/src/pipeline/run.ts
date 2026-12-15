@@ -37,8 +37,8 @@ export interface RunOptions {
     client?: Pick<Anthropic, 'messages'>;
     /** The names of sources whose items are all scored again, as after a change to their stance. */
     rescoreSources?: readonly string[];
-    /** Whether everything the page could still show is scored again, as after a change to the preferences. */
-    rescorePage?: boolean;
+    /** Whether everything the reading view could still show is scored again, as after a change to the preferences. */
+    rescoreReadingView?: boolean;
     /** Whether to look for repeats even when the run scores nothing, as after a change to the grouping. */
     group?: boolean;
 }
@@ -111,12 +111,15 @@ export function model(env: Pick<Env, 'ANTHROPIC_API_KEY'>): Anthropic {
     return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
 }
 
-/** Scores what has no score, and again whatever `rescoreSources` and `rescorePage` name. */
+/** Scores what has no score, and again whatever `rescoreSources` and `rescoreReadingView` name. */
 export async function score(
     env: Env,
-    { now = new Date(), client, rescoreSources, rescorePage }: RunOptions,
+    { now = new Date(), client, rescoreSources, rescoreReadingView }: RunOptions,
 ): Promise<ScoringOutcome> {
-    return scoreItems(orm(env.DB), client ?? model(env), now, { sources: rescoreSources, page: rescorePage });
+    return scoreItems(orm(env.DB), client ?? model(env), now, {
+        sources: rescoreSources,
+        readingView: rescoreReadingView,
+    });
 }
 
 /**
@@ -132,12 +135,12 @@ export async function group(
     return scoring.scored > 0 || isAsked ? groupItems(orm(env.DB), client ?? model(env), now) : NOT_GROUPED;
 }
 
-/** Links each podcast episode that could reach the page to its page in Apple Podcasts, when Apple lists it. */
+/** Links each podcast episode that could make the cut to its page in Apple Podcasts, when Apple lists it. */
 export async function linkToApple(env: Env, now = new Date()): Promise<AppleOutcome> {
     return lookUpAppleLinks(orm(env.DB), userAgent(env.SITE_ORIGIN), now);
 }
 
-/** Finds an image and a site icon for what the page can show and has none. */
+/** Finds an image and a site icon for what made the cut and has none. */
 export async function picture(env: Env): Promise<ImageOutcome> {
     return lookUpPictures(orm(env.DB), userAgent(env.SITE_ORIGIN));
 }

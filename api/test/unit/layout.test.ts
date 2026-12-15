@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Scored, layOut, seenSince } from '../../src/page/layout';
+import { type Scored, layOut, seenSince } from '../../src/reading-view/layout';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
 
@@ -36,16 +36,16 @@ function ids(items: readonly { id: string }[]): string[] {
 
 describe(layOut, () => {
     it('keeps what scored 50 or more, best first', () => {
-        const page = layOut(
+        const placed = layOut(
             [scored({ id: 'low', score: 49 }), scored({ id: 'edge', score: 50 }), scored({ id: 'high', score: 90 })],
             NOW,
         );
 
-        expect(ids(page)).toStrictEqual(['high', 'edge']);
+        expect(ids(placed)).toStrictEqual(['high', 'edge']);
     });
 
     it('moves an item down 5 points for each of the last six in its tab on its topic', () => {
-        const page = layOut(
+        const placed = layOut(
             [
                 scored({ id: 'a1', score: 90, topic: 'A' }),
                 scored({ id: 'a2', score: 88, topic: 'A' }),
@@ -55,11 +55,11 @@ describe(layOut, () => {
         );
 
         // a2 is worth 83 once a1 is placed, so b1 goes first.
-        expect(ids(page)).toStrictEqual(['a1', 'b1', 'a2']);
+        expect(ids(placed)).toStrictEqual(['a1', 'b1', 'a2']);
     });
 
     it('moves an item down 4 points for each of the last four in its tab from its source', () => {
-        const page = layOut(
+        const placed = layOut(
             [
                 scored({ id: 'a1', score: 90, source: 'A' }),
                 scored({ id: 'a2', score: 88, source: 'A' }),
@@ -68,11 +68,11 @@ describe(layOut, () => {
             NOW,
         );
 
-        expect(ids(page)).toStrictEqual(['a1', 'b1', 'a2']);
+        expect(ids(placed)).toStrictEqual(['a1', 'b1', 'a2']);
     });
 
     it('counts only its own tab when keeping a mix', () => {
-        const page = layOut(
+        const placed = layOut(
             [
                 scored({ id: 'video', score: 90, topic: 'A', tab: 'watch' }),
                 scored({ id: 'article', score: 88, topic: 'A' }),
@@ -81,14 +81,14 @@ describe(layOut, () => {
             NOW,
         );
 
-        expect(ids(page)).toStrictEqual(['video', 'article', 'other']);
+        expect(ids(placed)).toStrictEqual(['video', 'article', 'other']);
     });
 
     it('forgets a topic once six other items in the tab have gone by', () => {
         const others = Array.from({ length: 6 }, (_unused, index) =>
             scored({ id: `other-${String(index)}`, score: 80 }),
         );
-        const page = layOut(
+        const placed = layOut(
             [
                 scored({ id: 'a1', score: 90, topic: 'A' }),
                 ...others,
@@ -98,11 +98,11 @@ describe(layOut, () => {
             NOW,
         );
 
-        expect(ids(page).slice(-2)).toStrictEqual(['a2', 'last']);
+        expect(ids(placed).slice(-2)).toStrictEqual(['a2', 'last']);
     });
 
     it('shows a story once per tab, led by its best version there, with the others in its Also line', () => {
-        const page = layOut(
+        const placed = layOut(
             [
                 scored({ id: 'best', score: 90, storyId: 1, source: 'Paper' }),
                 scored({ id: 'second', score: 80, storyId: 1, source: 'Magazine' }),
@@ -110,9 +110,9 @@ describe(layOut, () => {
             ],
             NOW,
         );
-        const [best, video] = page;
+        const [best, video] = placed;
 
-        expect(ids(page)).toStrictEqual(['best', 'video']);
+        expect(ids(placed)).toStrictEqual(['best', 'video']);
         expect(best?.also).toStrictEqual([
             { source: 'Magazine', link: 'https://example.com/second', tab: 'read' },
             { source: 'Channel', link: 'https://example.com/video', tab: 'watch' },
@@ -122,13 +122,13 @@ describe(layOut, () => {
     });
 
     it('treats a story with one version good enough to show as an item on its own', () => {
-        const page = layOut([scored({ id: 'kept', storyId: 1 }), scored({ id: 'low', score: 30, storyId: 1 })], NOW);
+        const placed = layOut([scored({ id: 'kept', storyId: 1 }), scored({ id: 'low', score: 30, storyId: 1 })], NOW);
 
-        expect(page).toMatchObject([{ id: 'kept', ids: ['kept'], also: [] }]);
+        expect(placed).toMatchObject([{ id: 'kept', ids: ['kept', 'low'], also: [] }]);
     });
 
     it("fades a score by 2 points a day once its source cadence's days at full score are over", () => {
-        const page = layOut(
+        const placed = layOut(
             [
                 scored({ id: 'daily-fresh', score: 70, cadence: 'daily', seenAt: daysAgo(10) }),
                 scored({ id: 'daily-faded', score: 70, cadence: 'daily', seenAt: daysAgo(15) }),
@@ -139,11 +139,11 @@ describe(layOut, () => {
         );
 
         // daily-faded is 5 days past its 10, so 60.
-        expect(ids(page)).toStrictEqual(['daily-fresh', 'weekly', 'monthly', 'daily-faded']);
+        expect(ids(placed)).toStrictEqual(['daily-fresh', 'weekly', 'monthly', 'daily-faded']);
     });
 
-    it('takes an item off the page once its faded score is below 50', () => {
-        const page = layOut(
+    it('drops an item once its faded score is below the cut', () => {
+        const placed = layOut(
             [
                 scored({ id: 'kept', score: 90, cadence: 'weekly', seenAt: daysAgo(41) }),
                 scored({ id: 'gone', score: 90, cadence: 'weekly', seenAt: daysAgo(42) }),
@@ -151,7 +151,7 @@ describe(layOut, () => {
             NOW,
         );
 
-        expect(ids(page)).toStrictEqual(['kept']);
+        expect(ids(placed)).toStrictEqual(['kept']);
     });
 
     it('reads back far enough for a top-scored item from the slowest source, and no further', () => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { callAsReader } from '../helpers';
-import { sources } from '../page';
+import { sources } from '../reading-view';
 
 describe('GET /api/icon/:host', () => {
     beforeEach(sources);

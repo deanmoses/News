@@ -57,7 +57,9 @@ export async function settings(env: SettingsEnv): Promise<Response> {
     return json((await readSettings(orm(env.DB))) satisfies Settings);
 }
 
-/** The record of changes to the settings, latest first: the hundred before `before`, or the latest hundred without it. */
+/**
+ * The record of changes to the settings, latest first: the hundred before `before`, or the latest hundred without it.
+ */
 export async function settingsChanges(env: SettingsEnv, before: string | undefined): Promise<Response> {
     if (before !== undefined && !/^[1-9]\d{0,14}$/v.test(before)) {
         return failure(400, 'before is not a place in the list');
@@ -66,7 +68,10 @@ export async function settingsChanges(env: SettingsEnv, before: string | undefin
     return json((await readChanges(orm(env.DB), cursor)) satisfies SettingsChanges);
 }
 
-/** What an operation is given: the database, who is acting, the row's id when the path has one, and the site's name to others. */
+/**
+ * What an operation is given: the database, who is acting, the row's id when the path has one, and the site's name to
+ * others.
+ */
 interface Call<Body> {
     database: Orm;
     actor: Actor;
@@ -84,7 +89,8 @@ interface Route {
 
 /**
  * A route that parses its body as `shape`, does `operate` and answers what it answers, or 204 when that is nothing. A
- * body that is not `shape` is a 400, an id that is not one is a 404, and what the operation refuses is answered with the status it gave.
+ * body that is not `shape` is a 400, an id that is not one is a 404, and what the operation refuses is answered with
+ * the status it gave.
  */
 function route<Shape extends valibot.GenericSchema>(
     method: Route['method'],
@@ -181,8 +187,8 @@ function preferenceRoutes(): Route[] {
             'POST',
             interests,
             ADD_INTEREST_BODY,
-            async ({ database, actor, body: { why, endsOn = null, pageCap = null, note = null, ...fields } }) =>
-                addRow(INTERESTS, database, actor, { ...fields, endsOn, pageCap, note }, why),
+            async ({ database, actor, body: { why, endsOn = null, itemCap = null, note = null, ...fields } }) =>
+                addRow(INTERESTS, database, actor, { ...fields, endsOn, itemCap, note }, why),
             201,
         ),
         route(

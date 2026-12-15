@@ -2,9 +2,9 @@ import * as valibot from 'valibot';
 import { RUN_STARTER } from './vocabulary.ts';
 
 /**
- * What the page's header needs of the pipeline: when its latest run started, and how well all is. It is a `warning`
- * when that run finished with some part missing, as a feed that did not answer, and `failed` when the run did not
- * finish or a scheduled run is overdue: the two the status page tells apart in the same way.
+ * What the reading view's header needs of the pipeline: when its latest run started, and how well all is. It is a
+ * `warning` when that run finished with some part missing, as a feed that did not answer, and `failed` when the run did
+ * not finish or a scheduled run is overdue: the two the status page tells apart in the same way.
  */
 export const RUN_HEALTH = valibot.object({
     /** As `2001-06-15T12:34:56.789Z`. */
@@ -58,14 +58,14 @@ export const RUNS = valibot.object({
 export type Runs = valibot.InferOutput<typeof RUNS>;
 
 /**
- * What `POST /api/runs` may be given, to have the run score again what it names: the sources with these ids, as after
- * a change to their stance, or `page`, everything the page could still show, as after a change to an interest, an
- * exclusion or a style rule. Without it the run scores only what is new.
+ * What `POST /api/runs` may be given, to have the run score again what it names: the sources with these ids, as after a
+ * change to their stance, or `readingView`, everything the reading view could still show, as after a change to an
+ * interest, an exclusion or a style rule. Without it the run scores only what is new.
  */
 export const RUN_BODY = valibot.strictObject({
     rescore: valibot.optional(
         valibot.union([
-            valibot.literal('page'),
+            valibot.literal('readingView'),
             valibot.strictObject({
                 sources: valibot.pipe(
                     valibot.array(valibot.pipe(valibot.number(), valibot.integer())),

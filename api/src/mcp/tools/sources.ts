@@ -11,7 +11,7 @@ export const followSource = tool({
         'Stops following a source, so that nothing new is collected from it, or follows again one that was stopped. Items already collected stay, and either can be undone by doing the other. Takes the name of a source that is already known; it cannot add a new one.',
     access: 'full',
     input: valibot.strictObject({
-        source: valibot.pipe(FILLED, valibot.description('The name of the source, as the page shows it.')),
+        source: valibot.pipe(FILLED, valibot.description('The name of the source, as the reading view shows it.')),
         following: valibot.pipe(valibot.boolean(), valibot.description('True to follow it, false to stop.')),
         why: valibot.pipe(
             FILLED,

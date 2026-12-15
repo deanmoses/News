@@ -7,7 +7,7 @@ const WITH_YEAR = new Intl.DateTimeFormat('en-US', {
 });
 
 /**
- * An item's date as the page shows it: "Dec 7", with the year added when it is not this year's.
+ * An item's date as the reading view shows it: "Dec 7", with the year added when it is not this year's.
  *
  * @param day a calendar date, as `2026-12-07`
  * @param thisYear the year the reader is in, which a test sets
@@ -20,7 +20,7 @@ export function displayDate(day: string, thisYear = new Date().getFullYear()): s
 const LONG_DAY = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const SHORT_DAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-/** A moment's day where the reader is, as the page's header shows it: "Sunday, December 13". */
+/** A moment's day where the reader is, as the reading view's header shows it: "Sunday, December 13". */
 export function longDay(moment: Date): string {
     return LONG_DAY.format(moment);
 }

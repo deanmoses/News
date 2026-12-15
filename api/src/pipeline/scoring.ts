@@ -1,7 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { type SQL, and, asc, count, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { seenSince } from '../page/layout';
+import { seenSince } from '../reading-view/layout';
 import { scoringVersion } from '../settings/version';
 import { chunks, pooled } from './pool';
 import { scoringPrompt } from './prompt';
@@ -44,19 +44,19 @@ export interface Rescore {
     /** The names of sources whose items are all scored again, as after a change to their stance. */
     sources?: readonly string[] | undefined;
     /**
-     * Whether everything the page could still show is scored again, as after a change to an interest, an exclusion or a
-     * style rule: every item young enough to reach the page that the reader has not closed, the ones left out included,
-     * since the change may bring one in.
+     * Whether everything the reading view could still show is scored again, as after a change to an interest, an
+     * exclusion or a style rule: every item young enough to make the cut that the reader has not closed, the ones left
+     * out included, since the change may bring one in.
      */
-    page?: boolean | undefined;
+    readingView?: boolean | undefined;
 }
 
 /** The items `rescore` names, as a condition on `item` joined to `source` and to the item's state. */
-export function rescored({ sources = [], page = false }: Rescore, now: Date): SQL | undefined {
+export function rescored({ sources = [], readingView = false }: Rescore, now: Date): SQL | undefined {
     const { item, itemState, source } = schema;
     return or(
         inArray(source.name, [...sources]),
-        page ? and(gte(item.createdAt, seenSince(now)), isNull(itemState.itemId)) : undefined,
+        readingView ? and(gte(item.createdAt, seenSince(now)), isNull(itemState.itemId)) : undefined,
     );
 }
 
@@ -86,7 +86,10 @@ function nothingScored(unscored: number): ScoringOutcome {
     };
 }
 
-/** The items `condition` picks, as the scorer is shown them. The condition is on `item` joined to its source, score and state. */
+/**
+ * The items `condition` picks, as the scorer is shown them. The condition is on `item` joined to its source, score and
+ * state.
+ */
 export async function scorable(database: Orm, condition: SQL | undefined): Promise<ScorableItem[]> {
     const { item, itemState, score, source } = schema;
     return database
@@ -110,7 +113,7 @@ export async function scorable(database: Orm, condition: SQL | undefined): Promi
 /**
  * Scores every item that has no score against the preferences as they are now, and stores the scores. An item with a
  * score is scored again only when `rescore` names it, as after a change to the preferences that bears on it; otherwise
- * what the page shows holds still. A request that fails leaves its items as they were for the next run.
+ * what the reading view shows holds still. A request that fails leaves its items as they were for the next run.
  *
  * @param now - The moment of the run.
  */

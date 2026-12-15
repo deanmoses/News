@@ -107,19 +107,22 @@ export const source = sqliteTable(
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
         /**
-         * The name shown beside each item. Several feeds can share one, as the sections of one magazine do; the page
-         * treats them as one source. The feed is what identifies the row.
+         * The name shown beside each item. Several feeds can share one, as the sections of one magazine do; the reading
+         * view treats them as one source. The feed is what identifies the row.
          */
         name: text('name').notNull(),
         feedUrl: text('feed_url').notNull().unique(),
         kind: text('kind', { enum: SOURCE_KIND.options }).notNull(),
         /**
-         * How often it publishes, which sets how long its items keep their full score on the page. The default only
+         * How often it publishes, which sets how long its items keep their full score. The default only
          * filled the rows that existed when the column was added; whatever adds a source says its cadence.
          */
         cadence: text('cadence', { enum: SOURCE_CADENCE.options }).notNull().default('weekly'),
         stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
-        /** Why the stance, in the reader's words; part of the scoring prompt. Only a stance that is not `normal` has one. */
+        /**
+         * Why the stance, in the reader's words; part of the scoring prompt. Only a stance that is not `normal` has
+         * one.
+         */
         stanceNote: text('stance_note'),
         /** An inactive source is no longer fetched; its items stay. */
         active: integer('active', { mode: 'boolean' }).notNull().default(true),
@@ -148,7 +151,7 @@ export const source = sqliteTable(
         feedCollectedAt: text('feed_collected_at'),
         /**
          * A podcast's id in Apple Podcasts, the number after `id` in its address there. A run asks Apple for its latest
-         * episodes, so an episode on the page opens in the Podcasts app. A run finds the id of an active podcast that
+         * episodes, so an episode opens in the Podcasts app. A run finds the id of an active podcast that
          * has none (api/src/pipeline/apple.ts) and never replaces one that is set. Null for anything else.
          */
         applePodcastsId: integer('apple_podcasts_id'),
@@ -181,8 +184,8 @@ export const source = sqliteTable(
 );
 
 /**
- * Each site's favicon as a data URL, fetched once so the page never waits on one. A null `data_url` records that the
- * site was asked and had none, so it is not asked again.
+ * Each site's favicon as a data URL, fetched once so the reading view never waits on one. A null `data_url` records
+ * that the site was asked and had none, so it is not asked again.
  */
 export const siteIcon = sqliteTable(
     'site_icon',
@@ -213,22 +216,23 @@ export const item = sqliteTable(
         link: text('link').notNull().unique(),
         /** Empty when the feed gave nothing worth showing. */
         summary: text('summary').notNull().default(''),
-        /** The day the source published it. Shown on the page, never sorted by. */
+        /** The day the source published it. Shown in the reading view, never sorted by. */
         publishedOn: text('published_on').notNull(),
         imageUrl: text('image_url'),
         /** Whether the article page has been asked for an image, which happens at most once. */
         imageLookedUp: integer('image_looked_up', { mode: 'boolean' }).notNull().default(false),
         /**
-         * The episode in Apple Podcasts, which the page links in place of `link` so that it opens in the Podcasts app.
-         * Null until Apple's directory lists it, and for anything not a podcast. Its rule, an `https://podcasts.apple.com/`
-         * address, is kept by api/src/pipeline/apple.ts, which alone writes it: `item` cannot be rebuilt to check it.
+         * The episode in Apple Podcasts, which the reading view links in place of `link` so that it opens in the
+         * Podcasts app. Null until Apple's directory lists it, and for anything not a podcast. Its rule, an
+         * `https://podcasts.apple.com/` address, is kept by api/src/pipeline/apple.ts, which alone writes it: `item`
+         * cannot be rebuilt to check it.
          */
         appleLink: text('apple_link'),
         ...timestamps,
     },
     (table) => [
         index('item_source_id').on(table.sourceId),
-        // The page reads only items young enough to reach it.
+        // The reading view reads only items young enough to make the cut.
         index('item_created_at').on(table.createdAt),
         check('item_id_format', sql.raw(`length(id) = 10 AND id NOT GLOB '*[^0-9a-f]*'`)),
         check('item_title_check', sql.raw(filledSql('title'))),
@@ -286,7 +290,9 @@ export const settingsChange = sqliteTable(
         subject: text('subject', { enum: CHANGE_SUBJECT.options }).notNull(),
         /** Which row. Not a foreign key, since the row may be removed later. Null for a whole list or everything. */
         subjectId: integer('subject_id'),
-        /** The row's fields as JSON on each side of the change: no `before` for an addition, no `after` for a removal. */
+        /**
+         * The row's fields as JSON on each side of the change: no `before` for an addition, no `after` for a removal.
+         */
         before: text('before'),
         after: text('after'),
         /** Why, in the words of whoever made the change. */
@@ -315,7 +321,7 @@ export const score = sqliteTable(
         itemId: text('item_id')
             .primaryKey()
             .references(() => item.id, { onDelete: 'cascade' }),
-        /** 0 to 100; 50 or more is eligible for the page. */
+        /** 0 to 100; 50 or more makes the cut. */
         score: integer('score').notNull(),
         /** `keep`, or the reason the item is left out. The list belongs to the scoring prompt, so it is not checked. */
         category: text('category').notNull(),
@@ -350,8 +356,8 @@ export const score = sqliteTable(
 
 /**
  * A change to the preferences being tried before it is made (deanmoses/News#96): what is proposed, and how the items
- * the page could show score under it. A reader has at most one, and it changes no setting and no live score until it
- * is accepted, which removes it, as rejecting it does. The row is personal.
+ * the reading view could show score under it. A reader has at most one, and it changes no setting and no live score
+ * until it is accepted, which removes it, as rejecting it does. The row is personal.
  */
 export const trial = sqliteTable(
     'trial',
@@ -371,7 +377,9 @@ export const trial = sqliteTable(
          * would undo whatever changed them and the trial's scores would not be those of the result.
          */
         base: text('base').notNull(),
-        /** When scoring ended, well or badly, as `2001-06-15T12:34:56.789Z`. Null while it scores, and if it never said. */
+        /**
+         * When scoring ended, well or badly, as `2001-06-15T12:34:56.789Z`. Null while it scores, and if it never said.
+         */
         finishedAt: text('finished_at'),
         /** What scoring did, as the ScoringOutcome of api/src/pipeline/scoring.ts. */
         outcome: text('outcome'),
@@ -453,7 +461,7 @@ export const storyItem = sqliteTable(
     (table) => [index('story_item_story_id').on(table.storyId), ...timestampChecks('story_item')],
 );
 
-/** What the reader did with an item, kept here so every device agrees. No row means it is still on the page. */
+/** What the reader did with an item, kept here so every device agrees. No row means the reader has not closed it. */
 export const itemState = sqliteTable(
     'item_state',
     {
@@ -481,8 +489,8 @@ export const interest = sqliteTable(
         position,
         /** The last day the interest counts; null for one with no end. */
         endsOn: text('ends_on'),
-        /** At most this many of its items on the page at once; null for no limit. */
-        pageCap: integer('page_cap'),
+        /** At most this many of its items are to make the cut at once; null for no limit. */
+        itemCap: integer('item_cap'),
         fedBy: text('fed_by', { enum: INTEREST_FED_BY.options }).notNull().default('feeds'),
         wants: text('wants', { enum: INTEREST_WANTS.options }).notNull().default('trickle'),
         /** Anything else worth keeping about the interest that is not for the scorer. */
@@ -495,8 +503,8 @@ export const interest = sqliteTable(
         check('interest_strength_check', sql.raw(`strength IN (${sqlList(INTEREST_STRENGTH.options)})`)),
         check('interest_ends_on_format', sql.raw(daySql('ends_on', { nullable: true }))),
         check(
-            'interest_page_cap_check',
-            sql.raw(`page_cap IS NULL OR (typeof(page_cap) = 'integer' AND page_cap > 0)`),
+            'interest_item_cap_check',
+            sql.raw(`item_cap IS NULL OR (typeof(item_cap) = 'integer' AND item_cap > 0)`),
         ),
         check('interest_fed_by_check', sql.raw(`fed_by IN (${sqlList(INTEREST_FED_BY.options)})`)),
         check('interest_wants_check', sql.raw(`wants IN (${sqlList(INTEREST_WANTS.options)})`)),
@@ -593,7 +601,9 @@ export const passkey = sqliteTable(
         publicKey: text('public_key').notNull(),
         /** The authenticator's sign count, which only rises, so a lower one gives away a cloned key. */
         counter: integer('counter').notNull().default(0),
-        /** Where the browser can reach the passkey (internal, usb, nfc, hybrid…), passed back so it looks there first. */
+        /**
+         * Where the browser can reach the passkey (internal, usb, nfc, hybrid…), passed back so it looks there first.
+         */
         transports: text('transports', { mode: 'json' }).$type<string[]>(),
         lastUsedAt: text('last_used_at'),
         ...timestamps,

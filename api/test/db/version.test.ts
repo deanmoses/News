@@ -24,7 +24,7 @@ async function preferences(): Promise<void> {
         { name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read', active: false },
     ]);
     await database.insert(schema.interest).values([
-        { name: 'Canals', description: 'Any canal.', strength: 'boost', position: 1, endsOn: '2001-08-01', pageCap: 2 },
+        { name: 'Canals', description: 'Any canal.', strength: 'boost', position: 1, endsOn: '2001-08-01', itemCap: 2 },
         { name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0, note: 'Mine alone.' },
     ]);
     await database.insert(schema.exclusion).values({ name: 'Sport', description: 'All of it.', position: 0 });
@@ -55,9 +55,9 @@ describe(scoringVersion, () => {
                         description: 'How they stand.',
                         strength: 'priority',
                         endsOn: undefined,
-                        pageCap: undefined,
+                        itemCap: undefined,
                     },
-                    { name: 'Canals', description: 'Any canal.', strength: 'boost', endsOn: '2001-08-01', pageCap: 2 },
+                    { name: 'Canals', description: 'Any canal.', strength: 'boost', endsOn: '2001-08-01', itemCap: 2 },
                 ],
                 exclusions: [{ name: 'Sport', description: 'All of it.' }],
                 styleRules: ['Calm.'],

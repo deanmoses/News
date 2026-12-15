@@ -200,7 +200,9 @@ describe('the endpoint', () => {
     it('gives tokens that work nowhere else', async () => {
         const tokens = await connect('ada');
 
-        const response = await call('/api/page', { headers: { authorization: `Bearer ${tokens.access_token}` } });
+        const response = await call('/api/reading-view', {
+            headers: { authorization: `Bearer ${tokens.access_token}` },
+        });
 
         expect(response.status).toBe(401);
     });

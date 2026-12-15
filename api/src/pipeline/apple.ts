@@ -1,14 +1,15 @@
 import { and, asc, desc, eq, gte, isNotNull, isNull } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
-import { seenSince } from '../page/layout';
+import { seenSince } from '../reading-view/layout';
 import { setApplePodcastsId } from '../settings/sources';
 import { readBody } from './http';
 
 // Each podcast episode's page in Apple Podcasts, which the reader's iPad and iPhone open in the Podcasts app. Apple's
-// public lookup lists a show's latest episodes; an episode is matched to an item by its audio file or its title. An item
-// Apple does not list yet is asked about again next run, for as long as it could reach the page. A podcast's id there
-// is found the same way: Apple's public search finds shows by its name, and the show is the one that lists its episodes.
+// public lookup lists a show's latest episodes; an episode is matched to an item by its audio file or its title. An
+// item Apple does not list yet is asked about again next run, for as long as it could make the cut. A podcast's id
+// there is found the same way: Apple's public search finds shows by its name, and the show is the one that lists its
+// episodes.
 
 const LOOKUP = 'https://itunes.apple.com/lookup';
 const SEARCH = 'https://itunes.apple.com/search';
@@ -16,7 +17,10 @@ const SEARCH = 'https://itunes.apple.com/search';
 const CANDIDATES = 3;
 /** How many of a podcast's latest episodes are looked for in a show. */
 const COMPARED = 10;
-/** How many of them a show must list to be the podcast. Apple lists only a few episodes of a show whose archive is paid for. */
+/**
+ * How many of them a show must list to be the podcast. Apple lists only a few episodes of a show whose archive is paid
+ * for.
+ */
 const ENOUGH = 2;
 /** The most episodes Apple's lookup lists. */
 const EPISODES = 200;
@@ -57,7 +61,10 @@ function titleKey(title: string): string {
         .replaceAll(/[^\p{L}\p{N}]/gv, '');
 }
 
-/** An episode's address in Apple Podcasts without what Apple adds to count where it was linked from, or null if it is not one. */
+/**
+ * An episode's address in Apple Podcasts without what Apple adds to count where it was linked from, or null if it is
+ * not one.
+ */
 export function appleLink(address: string): string | null {
     const url = URL.parse(address);
     if (url?.href.startsWith(APPLE_PODCASTS) !== true) {
@@ -247,7 +254,7 @@ async function findAppleIds(database: Orm, agent: string, outcome: AppleOutcome)
 
 /**
  * Finds each podcast that has no Apple id its show in Apple Podcasts, then gives each podcast episode young enough to
- * reach the page, whose show has an id, its link there. Apple is asked once per show with such an episode, one show at
+ * make the cut, whose show has an id, its link there. Apple is asked once per show with such an episode, one show at
  * a time, since it limits how often it is asked. A podcast that is not found, and a show Apple does not answer for, is
  * left for the next run, and named in what the run did.
  *

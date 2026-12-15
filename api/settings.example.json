@@ -68,7 +68,7 @@
             "description": "Well-grounded good news told as one story.",
             "strength": "priority",
             "endsOn": null,
-            "pageCap": null,
+            "itemCap": null,
             "fedBy": "feeds",
             "wants": "trickle",
             "note": null
@@ -79,7 +79,7 @@
             "description": "How something works, why it matters, where it's going.",
             "strength": "priority",
             "endsOn": null,
-            "pageCap": null,
+            "itemCap": null,
             "fedBy": "feeds",
             "wants": "trickle",
             "note": null
@@ -90,7 +90,7 @@
             "description": "Anything substantive about it, ahead of a trip.",
             "strength": "boost",
             "endsOn": "2027-06-30",
-            "pageCap": null,
+            "itemCap": null,
             "fedBy": "feeds",
             "wants": "trickle",
             "note": null
@@ -101,7 +101,7 @@
             "description": "Thoughtful analysis only.",
             "strength": "boost",
             "endsOn": null,
-            "pageCap": 1,
+            "itemCap": 1,
             "fedBy": "both",
             "wants": "briefing",
             "note": "Will get old quickly."

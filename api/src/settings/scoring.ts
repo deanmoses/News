@@ -27,7 +27,7 @@ export function scoringPreferences(settings: Scorable): ScoringPreferences {
             description: row.description,
             strength: row.strength,
             endsOn: row.endsOn ?? undefined,
-            pageCap: row.pageCap ?? undefined,
+            itemCap: row.itemCap ?? undefined,
         })),
         exclusions: settings.exclusions.map(({ name, description }) => ({ name, description })),
         styleRules: settings.styleRules.map(({ body }) => body),

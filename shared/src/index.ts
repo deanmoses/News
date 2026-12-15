@@ -22,13 +22,13 @@ export {
     type LeftOut,
     MARK_BODY,
     type MarkBody,
-    PAGE,
-    type Page,
-    PAGE_ITEM,
-    type PageItem,
+    READING_VIEW,
+    type ReadingView,
+    TAB_ITEM,
+    type TabItem,
     UNMARK_BODY,
     type UnmarkBody,
-} from './page.ts';
+} from './reading-view.ts';
 export {
     RESCORE_COUNT,
     type RescoreCount,

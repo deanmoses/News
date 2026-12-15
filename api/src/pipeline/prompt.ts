@@ -13,14 +13,17 @@ export interface ScoringPreferences {
         strength: InterestStrength;
         /** The last day the interest counts, as `2001-06-15`. */
         endsOn?: string | undefined;
-        pageCap?: number | undefined;
+        itemCap?: number | undefined;
     }[];
     exclusions: readonly { name: string; description: string }[];
     styleRules: readonly string[];
     examples: readonly { title: string; verdict: ExampleVerdict; note?: string | undefined }[];
 }
 
-/** The instructions before the preferences. */
+/**
+ * The instructions before the preferences. The prompt says "page" where the rest of the project says reading view, since
+ * changing what the model is told can move scores.
+ */
 function instructions(today: string): string {
     return `You are the editor of a one-reader newspaper. Each morning the reader opens a single page \
 and wants the few pieces most worth his time at the top, with everything he would not read left off. \
@@ -167,16 +170,16 @@ export function preferencesDocument(preferences: ScoringPreferences, today: stri
         ...section(
             'Current interests',
             'Narrower or passing interests, each a boost on top of the list above.',
-            boosts.map(({ name, description, endsOn, pageCap }) =>
+            boosts.map(({ name, description, endsOn, itemCap }) =>
                 [
                     `- **${sentence(name)}** ${sentence(description)}`,
                     endsOn === undefined ? 'Ongoing.' : `Until ${endsOn}.`,
-                    ...(pageCap === undefined
+                    ...(itemCap === undefined
                         ? []
                         : [
                               alone
-                                  ? `He wants at most ${String(pageCap)} of these on the page at a time, so only an outstanding one scores 70 or more.`
-                                  : `At most ${String(pageCap)} on the page at a time, so score only the best of them high.`,
+                                  ? `He wants at most ${String(itemCap)} of these on the page at a time, so only an outstanding one scores 70 or more.`
+                                  : `At most ${String(itemCap)} on the page at a time, so score only the best of them high.`,
                           ]),
                 ].join(' '),
             ),

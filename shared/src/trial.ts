@@ -3,7 +3,7 @@ import { COUNT, DAY, FILLED, ID } from './settings.ts';
 import { EXAMPLE_VERDICT, INTEREST_FED_BY, INTEREST_STRENGTH, INTEREST_WANTS } from './vocabulary.ts';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). The proposal is each list as it
-// would be, and the trial scores what the page could show under it without touching a setting or a live score.
+// would be, and the trial scores what the reading view could show under it without touching a setting or a live score.
 
 /** A row of a proposed list names the row it is with `id`; one without is new. */
 const ROW = { id: valibot.optional(ID) };
@@ -15,7 +15,7 @@ const PROPOSED_INTEREST = valibot.strictObject({
     description: FILLED,
     strength: INTEREST_STRENGTH,
     endsOn: valibot.optional(valibot.nullable(DAY), null),
-    pageCap: valibot.optional(valibot.nullable(COUNT), null),
+    itemCap: valibot.optional(valibot.nullable(COUNT), null),
     fedBy: valibot.optional(INTEREST_FED_BY, 'feeds'),
     wants: valibot.optional(INTEREST_WANTS, 'trickle'),
     note: valibot.optional(valibot.nullable(FILLED), null),
@@ -93,17 +93,17 @@ const COMPARED = valibot.object({
 export type Compared = valibot.InferOutput<typeof COMPARED>;
 
 /**
- * What a trial would change of the page. Scoring one prompt twice already moves about one item in five of those near
- * the line, so a few of `joins` and `leaves` are not the proposal's doing.
+ * What a trial would change of the reading view. Scoring one prompt twice already moves about one item in five of those
+ * near the cut, so a few of `joins` and `leaves` are not the proposal's doing.
  */
 export const COMPARISON = valibot.object({
-    /** How many items are on the page now, and how many would be. */
-    onPage: valibot.object({ now: valibot.number(), trial: valibot.number() }),
-    /** On the page under the trial and not now, the best scored first. */
+    /** How many items make the cut now, and how many would. */
+    madeCut: valibot.object({ now: valibot.number(), trial: valibot.number() }),
+    /** What makes the cut under the trial and not now, the best scored first. */
     joins: valibot.array(COMPARED),
-    /** On the page now and not under the trial, the best scored now first. */
+    /** What makes the cut now and not under the trial, the best scored now first. */
     leaves: valibot.array(COMPARED),
-    /** On the page both ways with scores at least ten apart, the largest change first. */
+    /** What makes the cut both ways with scores at least ten apart, the largest change first. */
     moved: valibot.array(COMPARED),
 });
 export type Comparison = valibot.InferOutput<typeof COMPARISON>;

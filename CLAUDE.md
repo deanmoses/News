@@ -1,10 +1,10 @@
 # News
 
 A personal news reader for one person, Moses. Once a day it collects items from about 80 slow, analytical
-sources, has a model score each against his stated preferences, and serves a page ranked by how much he would
-want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
+sources, has a model score each against his stated preferences, and serves a reading view ranked by how much
+he would want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
-Built: the page, login, deploy, the daily pipeline, which runs at 13:00 UTC and adds to the items imported
+Built: the reading view, login, deploy, the daily pipeline, which runs at 13:00 UTC and adds to the items imported
 from the Python prototype it replaced, grouping of items that repeat one another, a status page of its runs,
 trials of a change to the preferences, and the foundation of an MCP server. Not built: what is under Later.
 `docs/pipeline.md` covers the pipeline and scoring; `docs/mcp.md` the MCP server; `README.md` covers setting up a checkout.
@@ -23,6 +23,20 @@ trials of a change to the preferences, and the foundation of an MCP server. Not 
   commit them.
 - **Keep model spend low.** Score only what is new. Say what a run will cost before a large one.
 - **No dashboard clicking.** Everything about the deployment is in config or a script in the repo.
+
+## Words
+
+Use these everywhere: code, API, docs and what the reader sees.
+
+- **The reading view** is the screen he reads on: the three tabs, the sections folded under the articles, and
+  the search. It is never "the page". A page is a web page: an article's, the status page, the login page.
+- **The cut** is a score of 50 (`CUT`). An item that **made the cut** is in a tab until he closes it or it
+  ages out.
+- **Left out** is what did not make the cut. **Aged out** is what made it and has since faded below it; the
+  reading view lists both under "Left out".
+- **Closing** an item is saying "I've read it" or "I won't read it".
+
+The scoring prompt (`api/src/pipeline/prompt.ts`) has wording of its own, since changing it can move scores.
 
 ## What the product is
 
@@ -73,7 +87,7 @@ npm run invite --workspace api -- <name> --local   # print a one-time link that 
 npm run token --workspace api -- <name> <purpose> --local  # print an access token for a script or session; or --remote
 npm run session:local --workspace api -- <name>    # print a cookie that logs a browser in to the local Worker for a day
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
-npm run trial --workspace api -- <file>            # try a proposal for the preferences against the page; see Trials
+npm run trial --workspace api -- <file>            # try a proposal for the preferences; see Trials
 ```
 
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
@@ -184,42 +198,46 @@ a write to these tables anywhere else.
   add a row at the end, PATCH `/:id` to edit the fields given (null clears one), DELETE `/:id`, and PUT
   `order` with every id of the list, each once.
 - No operation rescores: a change bears on what is scored after it. `POST /api/runs` takes `rescore`, the ids
-  of sources or `page`, to score again what a change bears on, and `GET /api/runs/rescore` counts it first
-  (`docs/pipeline.md`).
+  of sources or `readingView`, to score again what a change bears on, and `GET /api/runs/rescore` counts it
+  first (`docs/pipeline.md`).
 
 ## Trials
 
-A change to the preferences is tried before it is made (deanmoses/News#96 is the design). A trial is a proposal, the
-scores it gives what the page could show, and nothing else: no setting and no live score changes until it is accepted.
-The code is `api/src/trial/`, the shapes `shared/src/trial.ts`.
+A change to the preferences is tried before it is made (deanmoses/News#96 is the design). A trial is a
+proposal, the scores it gives what the reading view could show, and nothing else: no setting and no live score
+changes until it is accepted. The code is `api/src/trial/`, the shapes `shared/src/trial.ts`.
 
 - `POST /api/trial` takes any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list as it would
   be, in the shape `GET /api/settings` answers: a row with an `id` is that row, one without is new, one left out is
   removed. It replaces a trial that has finished and is refused while one is scoring. A reader has at most one.
-- A Workflow of its own, `news-trial`, scores what a rescore of the page would, into `trial_score`. It is not a run:
-  it is not on the status page. About a cent per hundred items.
-- `GET /api/trial` answers how it stands and, once scored, what would join the page, leave it and move, with both
-  scores of each. Scores are in that answer for whoever is tuning; the reading page still shows none.
-- `GET /api/trial/page` is `GET /api/page` under the trial. Every read of the page goes through `scoredRows()` in
-  `api/src/page/read.ts`, which takes a trial's judgment of an item where it has one and the live score where it has
-  not, as for an item the reader closed or one collected since.
+- A Workflow of its own, `news-trial`, scores what a rescore of the reading view would, into `trial_score`. It
+  is not a run: it is not on the status page. About a cent per hundred items.
+- `GET /api/trial` answers how it stands and, once scored, what would now make the cut, no longer make it and
+  move, with both scores of each. Scores are in that answer for whoever is tuning; the reading view still
+  shows none.
+- `GET /api/trial/reading-view` is `GET /api/reading-view` under the trial. Every read of the reading view
+  goes through `scoredRows()` in `api/src/reading-view/read.ts`, which takes a trial's judgment of an item
+  where it has one and the live score where it has not, as for an item the reader closed or one collected
+  since.
 - `scoring: "single"` in the body, or `--single` from the command, scores each item in a request of its own under a
   prompt written for that (`scoringPromptAlone` in `api/src/pipeline/prompt.ts`), to compare with scoring in batches.
   Such a trial cannot be accepted: the daily run scores in batches. About twice a batch trial's cost.
-- `POST /api/trial/accept` makes each proposed list the list, through the settings' own operations with the trial's
-  note as their `why` (`matchRows` in `api/src/settings/lists.ts`), copies the trial's scores over the live ones and
-  removes the trial, so the page is the one the trial showed and nothing is scored twice. It is refused once the
-  preferences differ from what they were as the trial started. `DELETE /api/trial` rejects it.
+- `POST /api/trial/accept` makes each proposed list the list, through the settings' own operations with the
+  trial's note as their `why` (`matchRows` in `api/src/settings/lists.ts`), copies the trial's scores over the
+  live ones and removes the trial, so the reading view is the one the trial showed and nothing is scored
+  twice. It is refused once the preferences differ from what they were as the trial started. `DELETE
+/api/trial` rejects it.
 - **From a session:** `npm run trial --workspace api -- settings private/proposal.json` writes the lists as they are;
   edit that file, then `npm run trial --workspace api -- private/proposal.json --note='<why>'` starts a trial, waits
   and prints what it would change, each item with its score now and under the trial. `-- show`, `-- accept` and
   `-- reject` do those; `--local` talks to the local Worker. It sends `NEWS_TOKEN`, an access token, from the
   environment or `.env`. What it prints is personal: never paste it into anything git or GitHub keeps.
 - **Say what a trial costs before starting one,** and never accept one the reader has not seen: accepting is his.
-- **The preview:** `/?trial=<id>` is the reading page under the trial, with a bar over it that names the trial and has
-  Accept and Reject (`web/src/lib/page/TrialBar.svelte`); either loads the page afresh as it then is. The route's
-  loader reads `trial` from the address without depending on it, and every place in the page keeps it
-  (`web/src/lib/page/place.ts`). Without it the page says nothing of a trial; an address naming one that is gone says so.
+- **The preview:** `/?trial=<id>` is the reading view under the trial, with a bar over it that names the trial
+  and has Accept and Reject (`web/src/lib/reading-view/TrialBar.svelte`); either loads the reading view afresh
+  as it then is. The route's loader reads `trial` from the address without depending on it, and every place in
+  the reading view keeps it (`web/src/lib/reading-view/place.ts`). Without it the reading view says nothing of
+  a trial; an address naming one that is gone says so.
 
 ## Login
 
@@ -244,64 +262,69 @@ given tools (`api/src/mcp/`). Read `docs/mcp.md` before touching it or adding a 
 readers. A connection is a user's, reads or also changes, and is ended from the status page
 (`GET` and `DELETE /api/connections`).
 
-## The page
+## The reading view
 
 The reader likes how it behaves; change it only when he asks.
 
-- `GET /api/page` answers every eligible item in order, all three tabs, plus what was left out, reading
-  only items young enough to reach the page. The browser
-  shows the top of each tab (`web/src/lib/page/sections.ts`) and brings the next in as items are cleared.
-- Ordering is `api/src/page/layout.ts`: items scoring 50 or more, with a penalty for repeating a topic or
-  source, one item per story per tab. It is worked out before cleared items are dropped, so clearing never
+- `GET /api/reading-view` answers every item that made the cut in order, all three tabs, plus what was left
+  out, reading only items young enough to make the cut. The browser shows the top of each tab
+  (`web/src/lib/reading-view/sections.ts`) and brings the next in as items are cleared.
+- Ordering is `api/src/reading-view/layout.ts`: items that made the cut, with a penalty for repeating a topic
+  or source, one item per story per tab. It is worked out before cleared items are dropped, so clearing never
   reshuffles the rest.
-- Where an item stands (on the page, left out, aged out, read or not) is `api/src/page/standing.ts`, which the
-  page and the search both ask. A story closes as one: closing a version good enough for the page closes every
-  such version, including one that joins later. Add no second answer elsewhere.
+- Where an item stands (made the cut, left out, aged out, read or not) is `api/src/reading-view/standing.ts`,
+  which the reading view and the search both ask. A story closes as one: closing any version closes every
+  version, whether or not it made the cut, including one that joins later, and restoring one restores them
+  all. Add no second answer elsewhere.
 - Nothing expires outright: a score fades with age instead. An item keeps its full score for 10, 21 or 90
   days from when it was first seen, by its source's cadence (daily, weekly or monthly),
   then loses 2 points a day until it drops below 50. When in doubt about a cadence, and for evergreen
   writing, choose the slower.
 - `PUT` and `DELETE /api/item-state` mark and unmark. An item carries the ids of every version of its story.
-- Under the articles tab's items are three folded sections. "Left out" holds what is not on the page and was never
-  closed, grouped by reason: "Lower ranked" first, then "Aged out", which is what made the page and faded off it,
-  best scored first with no reason line, then the scorer's other reasons. A left-out item swipes away as one on the
-  page does.
-- "I've read" and "I won't read" follow it: what the reader closed each way, latest first, with a quiet heading per
-  day. A swipe either way restores an item, as does the ↩ a mouse's hover shows, to wherever it now belongs: the
-  page, or "Left out" if it scored too low or has aged out. `GET /api/closed` answers either list a hundred at a
-  time, one row per story, when its section is first opened. Neither shows a count, and no row carries a ✓ or ✕.
-- The magnifier at the header's far right, after the tabs, opens a search over every scored item, whatever became of
-  it. `GET /api/search` matches each word in a title, summary or source name, and what it finds is laid out as the
-  page is, by the page's own components: what is on the page, then "Left out" with its reasons, "I've read" and
-  "I won't read" with their days, at most a hundred in each. A section with nothing found is not shown, the rest
-  start open, and the search does not remember what was folded. A found item swipes as it would where it lives.
-- The page's compact list, Left out, the two closed lists and the search all draw their rows with `web/src/lib/page/Line.svelte`, so each
-  swipes, shows its buttons on hover and opens on a click the same way. Keep it so.
+- Under the articles tab's items are three folded sections. "Left out" holds what did not make the cut or has
+  aged out and was never closed, grouped by reason: "Lower ranked" first, then "Aged out", which is what made
+  the cut and faded below it, best scored first with no reason line, then the scorer's other reasons. A
+  left-out item swipes away as one in the tabs does.
+- "I've read" and "I won't read" follow it: what the reader closed each way, latest first, with a quiet
+  heading per day. A swipe either way restores an item, as does the ↩ a mouse's hover shows, to wherever it
+  now belongs: the tabs, or "Left out" if it did not make the cut or has aged out. `GET /api/closed` answers
+  either list a hundred at a time, one row per story, when its section is first opened. Neither shows a count,
+  and no row carries a ✓ or ✕.
+- The magnifier at the header's far right, after the tabs, opens a search over every scored item, whatever
+  became of it. `GET /api/search` matches each word in a title, summary or source name, and what it finds is
+  laid out as the reading view is, by the reading view's own components: what made the cut, then "Left out"
+  with its reasons, "I've read" and "I won't read" with their days, at most a hundred in each. A section with
+  nothing found is not shown, the rest start open, and the search does not remember what was folded. A found
+  item swipes as it would where it lives.
+- The tabs' compact list, Left out, the two closed lists and the search all draw their rows with
+  `web/src/lib/reading-view/Line.svelte`, so each swipes, shows its buttons on hover and opens on a click the
+  same way. Keep it so.
 - Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it": say it that way wherever the
-  reader sees it, and "Restore" for undoing either. `web/src/lib/page/Swipe.svelte` makes the element
+  reader sees it, and "Restore" for undoing either. `web/src/lib/reading-view/Swipe.svelte` makes the element
   it is put in swipeable and draws the overlay and buttons; `swipe.ts` is the gesture alone.
-- `web/src/lib/page/reading.svelte.ts`, which has tests, alone holds what the server answered: the page, the two
-  closed lists and what a search found. It closes an item, undoes that and restores one, and every list is the
-  server's answer with what the reader has done since laid over it, so a move shows at once in every section. The
-  route and the components only draw it: give none a copy of its own to keep in step.
+- `web/src/lib/reading-view/reading.svelte.ts`, which has tests, alone holds what the server answered: the
+  reading view, the two closed lists and what a search found. It closes an item, undoes that and restores one,
+  and every list is the server's answer with what the reader has done since laid over it, so a move shows at
+  once in every section. The route and the components only draw it: give none a copy of its own to keep in
+  step.
 - When an item leaves a list or comes back to one, what is under it slides into place over 180 ms:
-  `web/src/lib/page/closeUp.ts`, attached to each list's container. Cards and the lines of the two-column list
-  do not, and nothing moves for a reader who asked their device for less motion.
-- The address holds the tab and the search (`/?tab=watch`, `/?q=tea`; `web/src/lib/page/place.ts`), and the route
-  reads both from it. The articles are where the page starts: leaving them for another tab, and opening the
-  search, are each a step the browser's Back undoes, so Back from either other tab is the articles. Going between
-  the other two tabs, and typing, replace the current step. Keep neither in state of its own.
-- A podcast episode opens only in Apple Podcasts, and one the pipeline has not found there is not shown anywhere.
-  The pipeline finds each podcast's show there itself, by its name and latest episodes, so adding a podcast takes
-  only its feed; one it cannot find is named on the status page (`docs/pipeline.md`).
-  Every list reads its items through `shownItems()` in `api/src/page/link.ts`, which holds that rule; the page alone
-  reads every version, for where a story stands, and drops what `canOpen` says it cannot show. On a Mac the browser
-  follows the episode's `podcasts://` address so the Podcasts app opens it (`web/src/lib/page/opening.ts`); every
-  link and click goes through that file.
+  `web/src/lib/reading-view/closeUp.ts`, attached to each list's container. Cards and the lines of the
+  two-column list do not, and nothing moves for a reader who asked their device for less motion.
+- The address holds the tab and the search (`/?tab=watch`, `/?q=tea`; `web/src/lib/reading-view/place.ts`),
+  and the route reads both from it. The articles are where the reading view starts: leaving them for another
+  tab, and opening the search, are each a step the browser's Back undoes, so Back from either other tab is the
+  articles. Going between the other two tabs, and typing, replace the current step. Keep neither in state of
+  its own.
+- A podcast episode opens only in Apple Podcasts, and one the pipeline has not found there is not shown
+  anywhere. The pipeline finds each podcast's show there itself, by its name and latest episodes, so adding a
+  podcast takes only its feed; one it cannot find is named on the status page (`docs/pipeline.md`). Every list
+  reads its items through `shownItems()` in `api/src/reading-view/link.ts`, which holds that rule; the reading view alone reads every version, for where a story stands, and drops what `canOpen` says it cannot show.
+  On a Mac the browser follows the episode's `podcasts://` address so the Podcasts app opens it
+  (`web/src/lib/reading-view/opening.ts`); every link and click goes through that file.
 - No scores shown, no section labels, no site name in an image's place. Dates read "Dec 7".
 - The M at the top left has a warning beside it when all is not well, and no date: its tooltip names the day of
   the pipeline's latest run. It links to `/status`, which lists the latest runs with what went wrong in each and has a "Run now" button. Errors
-  show there, never on the reading page. `docs/pipeline.md` says what counts as well.
+  show there, never in the reading view. `docs/pipeline.md` says what counts as well.
 
 ## Later
 
@@ -314,7 +337,8 @@ order. Today's:
   preference changes in plain English for the reader to accept.
 - [#76](https://github.com/deanmoses/News/issues/76) Search-fed interests: a periodic web search for interests no
   feed covers, scored like feed items.
-- [#77](https://github.com/deanmoses/News/issues/77) Edit interests from the page, each change a preferences version.
+- [#77](https://github.com/deanmoses/News/issues/77) Edit interests from the app, each change a preferences
+  version.
 - [#78](https://github.com/deanmoses/News/issues/78) A "one dry line" channel for practical rule changes the
   reader may have to act on.
 - [#79](https://github.com/deanmoses/News/issues/79) Tools for tuning preferences by conversation, on the MCP server,

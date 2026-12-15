@@ -1,26 +1,27 @@
 <!--
   @component
 
-  The page: three tabs of what is most worth the reader's time, best first, each showing only the top of its list
+  The reading view: three tabs of what is most worth the reader's time, best first, each showing only the top of its
+  list
 -->
 <script lang="ts">
-    import { type ItemState, type PageItem, SOURCE_KIND, type SourceKind } from '@news/shared';
+    import { type ItemState, type TabItem, SOURCE_KIND, type SourceKind } from '@news/shared';
     import { untrack } from 'svelte';
     import { afterNavigate, goto } from '$app/navigation';
     import { page } from '$app/state';
-    import Closed from '#lib/page/Closed.svelte';
-    import { closeUp } from '#lib/page/closeUp.ts';
-    import { CLOSED } from '#lib/page/closed.ts';
-    import Entry from '#lib/page/Entry.svelte';
-    import { loadTrialPage } from '#lib/page/api.ts';
-    import LeftOut from '#lib/page/LeftOut.svelte';
-    import { type Place, hrefOf, placeOf } from '#lib/page/place.ts';
-    import { Reading, SERVER } from '#lib/page/reading.svelte.ts';
-    import { onReturn } from '#lib/page/return.ts';
-    import Search from '#lib/page/Search.svelte';
-    import Header from '#lib/page/Header.svelte';
-    import Toast from '#lib/page/Toast.svelte';
-    import TrialBar from '#lib/page/TrialBar.svelte';
+    import Closed from '#lib/reading-view/Closed.svelte';
+    import { closeUp } from '#lib/reading-view/closeUp.ts';
+    import { CLOSED } from '#lib/reading-view/closed.ts';
+    import Entry from '#lib/reading-view/Entry.svelte';
+    import { loadTrialReadingView } from '#lib/reading-view/api.ts';
+    import LeftOut from '#lib/reading-view/LeftOut.svelte';
+    import { type Place, hrefOf, placeOf } from '#lib/reading-view/place.ts';
+    import { Reading, SERVER } from '#lib/reading-view/reading.svelte.ts';
+    import { onReturn } from '#lib/reading-view/return.ts';
+    import Search from '#lib/reading-view/Search.svelte';
+    import Header from '#lib/reading-view/Header.svelte';
+    import Toast from '#lib/reading-view/Toast.svelte';
+    import TrialBar from '#lib/reading-view/TrialBar.svelte';
     import type { PageProps } from './$types';
 
     /** What a tab says once nothing is left in it. */
@@ -38,10 +39,13 @@
     const reading = new Reading({
         loaded: () => data,
         onloggedout: () => void goto('/login'),
-        // Under a trial the page is asked for as the trial has it, each time it is asked for again.
-        server: untrack(() => data.preview) === null ? SERVER : { ...SERVER, loadPage: loadTrialPage },
+        // Under a trial the reading view is asked for as the trial has it, each time it is asked for again.
+        server: untrack(() => data.preview) === null ? SERVER : { ...SERVER, loadReadingView: loadTrialReadingView },
     });
-    /** Whether the page made this step of the browser's history on top of another of its own, which Back returns to. */
+    /**
+     * Whether the reading view made this step of the browser's history on top of another of its own, which Back returns
+     * to.
+     */
     let isStep = $derived(page.state.isStep === true);
     /** The tab to show once the browser has gone back out of the search. */
     let tabAfterBack: SourceKind | null = null;
@@ -64,8 +68,8 @@
     });
 
     /**
-     * Goes to a place on the page, without moving what is on screen: as a new step of the browser's history, which
-     * Back undoes, or in place of the current one, which stays the step or not that it was.
+     * Goes to a place in the reading view, without moving what is on screen: as a new step of the browser's history,
+     * which Back undoes, or in place of the current one, which stays the step or not that it was.
      */
     function go(to: Place, how: 'step' | 'replace'): void {
         clearTimeout(addressTimer);
@@ -78,9 +82,9 @@
     }
 
     /**
-     * Shows a tab, which leaves the search. The articles are where the page starts, so leaving them for another tab is
-     * a step that Back undoes, and choosing them again goes back. Going between the other two is no step: Back from
-     * either is the articles.
+     * Shows a tab, which leaves the search. The articles are where the reading view starts, so leaving them for another
+     * tab is a step that Back undoes, and choosing them again goes back. Going between the other two is no step: Back
+     * from either is the articles.
      */
     function showTab(next: SourceKind): void {
         if (searching && isStep) {
@@ -126,7 +130,7 @@
 
     $effect(() => onReturn(() => void comeBack()));
 
-    /** Shows the page as it is now, from the top if its list changed while the reader was away. */
+    /** Shows the reading view as it is now, from the top if its list changed while the reader was away. */
     async function comeBack(): Promise<void> {
         if (await reading.refresh()) {
             window.scrollTo(0, 0);
@@ -137,7 +141,7 @@
 <!-- Every page names itself: a title stays in the browser after its page is left, until another is set. -->
 <svelte:head><title>Mo News</title></svelte:head>
 
-{#snippet entries(items: PageItem[], shape: 'card' | 'row' | 'line')}
+{#snippet entries(items: TabItem[], shape: 'card' | 'row' | 'line')}
     {#each items as item (item.id)}
         <Entry {item} onclear={async (state: ItemState) => reading.clear(item, state)} {shape} />
     {/each}
@@ -148,7 +152,7 @@
 {/if}
 
 <main {@attach closeUp}>
-    <Header onsearch={searching ? leaveSearch : openSearch} ontab={showTab} run={reading.page.run} {searching} {tab} />
+    <Header onsearch={searching ? leaveSearch : openSearch} ontab={showTab} run={reading.view.run} {searching} {tab} />
 
     {#if searching}
         <Search onclose={leaveSearch} ontype={typed} {reading} />

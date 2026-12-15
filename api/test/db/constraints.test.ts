@@ -200,7 +200,7 @@ describe('a preference row', () => {
     it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
         { name: 'an unknown strength', row: { strength: 'mild' }, constraint: 'interest_strength_check' },
         { name: 'an end that is not a day', row: { endsOn: 'next spring' }, constraint: 'interest_ends_on_format' },
-        { name: 'a cap of none', row: { pageCap: 0 }, constraint: 'interest_page_cap_check' },
+        { name: 'a cap of none', row: { itemCap: 0 }, constraint: 'interest_item_cap_check' },
         { name: 'an unknown way of being fed', row: { fedBy: 'rumour' }, constraint: 'interest_fed_by_check' },
         { name: 'an unknown want', row: { wants: 'flood' }, constraint: 'interest_wants_check' },
     ])('refuses an interest with $name', async ({ row, constraint }) => {

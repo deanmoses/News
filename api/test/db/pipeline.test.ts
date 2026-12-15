@@ -87,7 +87,7 @@ async function seed(): Promise<void> {
         { id: 3, name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read', active: false },
     ]);
     await database.insert(schema.interest).values([
-        { name: 'Canals', description: 'Any canal.', strength: 'boost', position: 1, endsOn: '2001-08-01', pageCap: 2 },
+        { name: 'Canals', description: 'Any canal.', strength: 'boost', position: 1, endsOn: '2001-08-01', itemCap: 2 },
         { name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0 },
     ]);
     await database.insert(schema.exclusion).values({ name: 'Sport', description: 'All of it.', position: 0 });
@@ -361,7 +361,7 @@ describe(runPipeline, () => {
         ]);
     });
 
-    it('scores again what the page could still show, and not what the reader closed or what has aged off it', async () => {
+    it('scores again what the reading view could still show, and not what the reader closed or what has aged out', async () => {
         site({
             'https://paper.example/feed': PAGES['https://paper.example/feed'],
             'https://gone.example/old': { type: 'text/html', body: '' },
@@ -381,7 +381,7 @@ describe(runPipeline, () => {
         await database.insert(schema.itemState).values({ itemId: canal?.id ?? '', state: 'read' });
         const { client } = model({ 'A bridge': 90, 'A canal': 99, 'A match': 60, 'An old piece': 5 });
 
-        const summary = await runPipeline(env, { now: NOW, client, rescorePage: true });
+        const summary = await runPipeline(env, { now: NOW, client, rescoreReadingView: true });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 2, unscored: 0 });
         const scores = await database

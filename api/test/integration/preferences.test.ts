@@ -37,7 +37,7 @@ async function changes(): Promise<SettingsChange[]> {
 }
 
 const PROGRESS = { name: 'Progress', description: 'Things that got better.', strength: 'priority' } as const;
-const DEFAULTS = { endsOn: null, pageCap: null, fedBy: 'feeds', wants: 'trickle', note: null } as const;
+const DEFAULTS = { endsOn: null, itemCap: null, fedBy: 'feeds', wants: 'trickle', note: null } as const;
 
 beforeEach(async () => {
     await orm(env.DB).insert(schema.user).values({ username: 'ada' });
@@ -61,7 +61,7 @@ describe('the interests', () => {
                 description: 'Ahead of a trip.',
                 strength: 'boost',
                 endsOn: '2027-06-30',
-                pageCap: 1,
+                itemCap: 1,
                 fedBy: 'both',
                 wants: 'briefing',
                 note: 'Will pass.',
@@ -76,7 +76,7 @@ describe('the interests', () => {
             description: 'Ahead of a trip.',
             strength: 'boost',
             endsOn: '2027-06-30',
-            pageCap: 1,
+            itemCap: 1,
             fedBy: 'both',
             wants: 'briefing',
             note: 'Will pass.',
@@ -133,7 +133,7 @@ describe('the interests', () => {
             body: { endsOn: 'June' },
             status: 400,
         },
-        { name: 'a page cap of none', method: 'PATCH', path: 'interests/1', body: { pageCap: 0 }, status: 400 },
+        { name: 'an item cap of none', method: 'PATCH', path: 'interests/1', body: { itemCap: 0 }, status: 400 },
         { name: 'a blank name', method: 'PATCH', path: 'interests/1', body: { name: ' ' }, status: 400 },
         {
             name: 'a rename to a name another has',

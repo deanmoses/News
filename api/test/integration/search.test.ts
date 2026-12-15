@@ -4,7 +4,7 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { call, callAsReader } from '../helpers';
-import { APPLE_SHOW, close, item, sources } from '../page';
+import { APPLE_SHOW, close, item, sources } from '../reading-view';
 
 async function find(query: string): Promise<Found> {
     const response = await callAsReader(`/api/search?${new URLSearchParams({ q: query }).toString()}`);
@@ -34,7 +34,7 @@ describe('GET /api/search', () => {
         expect(channel.items.map(({ id }) => id)).toStrictEqual(['aaaaaaaaa3']);
     });
 
-    it("answers in the page's sections: on the page by score, left out by reason, and what was closed latest first", async () => {
+    it("answers in the reading view's sections: what made the cut by score, left out by reason, and what was closed latest first", async () => {
         await item('aaaaaaaaa1', 1, 60, { title: 'Canal open, lower' });
         await item('aaaaaaaaa2', 1, 95, { title: 'Canal skipped' });
         await item('aaaaaaaaa3', 1, 55, { title: 'Canal read' });
@@ -123,7 +123,7 @@ describe('GET /api/search', () => {
         ]);
     });
 
-    it('answers an open version of a story the reader closed with that story, not as on the page', async () => {
+    it('answers an open version of a story the reader closed with that story, not as one that made the cut', async () => {
         await item('aaaaaaaaa1', 1, 90, { title: 'Viaduct, the first telling' });
         await item('aaaaaaaaa2', 2, 80, { title: 'Viaduct, told again later' });
         const database = orm(env.DB);

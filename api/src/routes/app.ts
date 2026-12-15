@@ -15,12 +15,12 @@ import {
 import { tokenAccess } from '../auth/tokens';
 import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
-import { closed, icon, markItems, page, searchItems, unmarkItems } from './page';
 import { connections, disconnect, mcpRoutes } from './mcp';
+import { closed, icon, markItems, readingView, searchItems, unmarkItems } from './reading-view';
 import { rescoreCount, runNow, runs } from './runs';
 import type { Actor } from '../settings/changes';
 import { settings, settingsChanges, settingsRoutes } from './settings';
-import { accept, reject, start, trial, trialPage } from './trial';
+import { accept, reject, start, trial, trialReadingView } from './trial';
 
 /**
  * The bindings, the site a passkey request comes from, which the origin check below leaves for its handlers, and who
@@ -139,7 +139,7 @@ export function createApp(): Hono<App> {
         return isWrite && token.scope !== 'full' ? failure(403, 'This token only reads') : next();
     });
 
-    app.get(API.page, async (context) => page(context.env));
+    app.get(API.readingView, async (context) => readingView(context.env));
     app.get(API.closed, async (context) =>
         closed(context.env, context.req.query('state'), context.req.query('before')),
     );
@@ -162,7 +162,7 @@ export function createApp(): Hono<App> {
 
     app.post(API.trial, async (context) => start(context.req.raw, context.env, context.get('actor').reader));
     app.get(API.trial, async (context) => trial(context.env, context.get('actor').reader));
-    app.get(API.trialPage, async (context) => trialPage(context.env, context.get('actor').reader));
+    app.get(API.trialReadingView, async (context) => trialReadingView(context.env, context.get('actor').reader));
     app.post(API.trialAccept, async (context) => accept(context.env, context.get('actor')));
     app.delete(API.trial, async (context) => reject(context.env, context.get('actor').reader));
 
@@ -175,7 +175,7 @@ export function createApp(): Hono<App> {
     // Apps such as Claude, which sign in on a page of their own (docs/mcp.md).
     app.route('/', mcpRoutes());
     // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the reader's:
-    // the page loads everything it shows from the API. A response from a binding has headers that cannot be changed,
+    // the app loads everything it shows from the API. A response from a binding has headers that cannot be changed,
     // so it is copied for the site's headers to go on.
     app.all('*', async (context) => {
         const response = await context.env.ASSETS.fetch(context.req.raw);

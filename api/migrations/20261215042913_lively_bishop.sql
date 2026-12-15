@@ -1,0 +1,2 @@
+-- non-additive: renames the interest column `page_cap` to `item_cap`. Every row is kept. A Worker still running as this applies cannot read the interests until the new one replaces it.
+ALTER TABLE `interest` RENAME COLUMN "page_cap" TO "item_cap";

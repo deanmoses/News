@@ -1,15 +1,15 @@
 import type { Compared, Comparison } from '@news/shared';
 import type { Orm } from '../db';
-import { scoredRows } from '../page/read';
-import { standings } from '../page/standing';
+import { scoredRows } from '../reading-view/read';
+import { standings } from '../reading-view/standing';
 
 /** How far apart an item's two scores must be for it to count as moved. Scoring one prompt twice moves many by less. */
 const MOVED = 10;
 
 /**
- * What the trial would change of the page: which items would join it, which would leave it and which would move, by
- * where each stands under the live scores and under the trial's. Only what the reader can open is counted, as on the
- * page.
+ * What the trial would change of the reading view: which items would join those that made the cut, which would leave
+ * them and which would move, by where each stands under the live scores and under the trial's. Only what the reader can
+ * open is counted, as in the reading view itself.
  */
 export async function compare(database: Orm, trialId: number, now: Date): Promise<Comparison> {
     const rows = await scoredRows(database, now, trialId);
@@ -18,12 +18,12 @@ export async function compare(database: Orm, trialId: number, now: Date): Promis
         rows.map((row) => ({ ...row, score: row.live.score })),
         now,
     );
-    const comparison: Comparison = { onPage: { now: 0, trial: 0 }, joins: [], leaves: [], moved: [] };
+    const comparison: Comparison = { madeCut: { now: 0, trial: 0 }, joins: [], leaves: [], moved: [] };
     for (const row of rows.filter(({ canOpen }) => canOpen)) {
-        const isOnNow = live.get(row.id)?.is === 'page';
-        const isOnUnder = under.get(row.id)?.is === 'page';
-        comparison.onPage.now += isOnNow ? 1 : 0;
-        comparison.onPage.trial += isOnUnder ? 1 : 0;
+        const isInNow = live.get(row.id)?.is === 'madeCut';
+        const isInUnder = under.get(row.id)?.is === 'madeCut';
+        comparison.madeCut.now += isInNow ? 1 : 0;
+        comparison.madeCut.trial += isInUnder ? 1 : 0;
         const compared: Compared = {
             id: row.id,
             title: row.title,
@@ -32,11 +32,11 @@ export async function compare(database: Orm, trialId: number, now: Date): Promis
             now: row.live,
             trial: { score: row.score, category: row.category, reason: row.why },
         };
-        if (isOnUnder && !isOnNow) {
+        if (isInUnder && !isInNow) {
             comparison.joins.push(compared);
-        } else if (isOnNow && !isOnUnder) {
+        } else if (isInNow && !isInUnder) {
             comparison.leaves.push(compared);
-        } else if (isOnNow && Math.abs(row.score - row.live.score) >= MOVED) {
+        } else if (isInNow && Math.abs(row.score - row.live.score) >= MOVED) {
             comparison.moved.push(compared);
         }
     }

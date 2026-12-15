@@ -25,7 +25,7 @@
     }
 
     /**
-     * Loads the front page afresh once the session has changed, or the page the reader was on the way to; stays, saying
+     * Loads the reading view afresh once the session has changed, or the page the reader was on the way to; stays, saying
      * why, when it could not.
      */
     async function changeSession(change: () => Promise<void>): Promise<void> {

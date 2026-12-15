@@ -2,8 +2,8 @@ import type Anthropic from '@anthropic-ai/sdk';
 import * as valibot from 'valibot';
 import { type ScorableItem, SCORING_MODEL, listing } from './score';
 
-// Asks the model which of the page's items repeat one another: one request for the whole list, answered as JSON the API
-// holds to a schema. docs/pipeline.md says what was tried before this prompt and this shape were chosen.
+// Asks the model which of the items that made the cut repeat one another: one request for the whole list, answered as
+// JSON the API holds to a schema. docs/pipeline.md says what was tried before this prompt and this shape were chosen.
 
 /** How much of a summary the model is shown: enough to tell what a piece is about. */
 const SUMMARY_SHOWN = 200;

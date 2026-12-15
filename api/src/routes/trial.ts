@@ -1,8 +1,8 @@
-import { type Page, TRIAL_BODY, type Trial } from '@news/shared';
+import { type ReadingView, TRIAL_BODY, type Trial } from '@news/shared';
 import { orm } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
-import { readPage } from '../page/read';
+import { buildReadingView } from '../reading-view/read';
 import { readHealth } from '../pipeline/runs';
 import { type Actor, Refused } from '../settings/changes';
 import { acceptTrial, readTrial, rejectTrial, startTrial, trialId } from '../trial/trial';
@@ -27,21 +27,21 @@ export async function start(request: Request, env: TrialEnv, reader: string): Pr
     }
 }
 
-/** The reader's trial: how it stands and, once scored, what it would change of the page. */
+/** The reader's trial: how it stands and, once scored, what it would change of the reading view. */
 export async function trial(env: TrialEnv, reader: string): Promise<Response> {
     const found = await readTrial(orm(env.DB), reader, new Date());
     return found === null ? failure(404, NO_TRIAL) : json(found satisfies Trial);
 }
 
-/** The page as it would be under the reader's trial, in the shape of the page itself. */
-export async function trialPage(env: TrialEnv, reader: string): Promise<Response> {
+/** The reading view as it would be under the reader's trial, in the shape of the reading view itself. */
+export async function trialReadingView(env: TrialEnv, reader: string): Promise<Response> {
     const database = orm(env.DB);
     const id = await trialId(database, reader);
     if (id === null) {
         return failure(404, NO_TRIAL);
     }
-    const [read, run] = await Promise.all([readPage(database, id), readHealth(database, new Date())]);
-    return json({ ...read, run } satisfies Page);
+    const [read, run] = await Promise.all([buildReadingView(database, id), readHealth(database, new Date())]);
+    return json({ ...read, run } satisfies ReadingView);
 }
 
 /** Rejects the reader's trial, which removes it. */

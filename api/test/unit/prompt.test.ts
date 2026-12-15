@@ -15,7 +15,7 @@ const PREFERENCES: ScoringPreferences = {
         { name: 'Bridges', description: 'How they are built.', strength: 'priority' },
         { name: 'Lighthouses', description: 'Their keepers', strength: 'boost', endsOn: '2001-06-15' },
         { name: 'Canals', description: 'Old and new.', strength: 'priority' },
-        { name: 'A game', description: 'Analysis only.', strength: 'boost', pageCap: 1 },
+        { name: 'A game', description: 'Analysis only.', strength: 'boost', itemCap: 1 },
     ],
     exclusions: [{ name: 'Sport', description: 'Scores and transfers.' }],
     styleRules: ['Prefer reporting to opinion.'],

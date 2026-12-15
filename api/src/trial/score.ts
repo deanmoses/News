@@ -15,8 +15,9 @@ import { proposed } from './proposal';
 const ROWS_PER_INSERT = 10;
 
 /**
- * Scores what the page could show under a trial's proposal: every item young enough to reach it that the reader has
- * not closed, which is what a rescore of the page scores. The scores are the trial's own and change no live one.
+ * Scores what the reading view could show under a trial's proposal: every item young enough to make the cut that the
+ * reader has not closed, which is what a rescore of the reading view scores. The scores are the trial's own and change
+ * no live one.
  *
  * @param now - The moment of the scoring.
  * @param scoring - In batches under the daily run's prompt, or each item alone under the prompt for that.
@@ -38,7 +39,7 @@ export async function scoreTrial(
     const alone = scoring === 'single';
     const today = now.toISOString().slice(0, 10);
     const system = alone ? scoringPromptAlone(preferences, today) : scoringPrompt(preferences, today);
-    const items = await scorable(database, rescored({ page: true }, now));
+    const items = await scorable(database, rescored({ readingView: true }, now));
     return judge(
         client,
         system,

@@ -1,7 +1,7 @@
 # News
 
 A news reader for one person. Once a day it collects items from slow, analytical feeds, has a model score
-each against the reader's preferences, written in plain English, and serves a page ranked by interest rather
+each against the reader's preferences, written in plain English, and serves a reading view ranked by interest rather
 than date.
 
 One Cloudflare Worker (Hono, D1, a Workflow on a cron trigger) that also serves a SvelteKit single-page app.

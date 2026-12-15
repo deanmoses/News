@@ -78,8 +78,8 @@ export const INTEREST = valibot.object({
     strength: INTEREST_STRENGTH,
     /** The last day the interest counts; null for one with no end. */
     endsOn: valibot.nullable(DAY),
-    /** At most this many of its items on the page at once; null for no limit. */
-    pageCap: valibot.nullable(COUNT),
+    /** At most this many of its items are to make the cut at once; null for no limit. */
+    itemCap: valibot.nullable(COUNT),
     fedBy: INTEREST_FED_BY,
     wants: INTEREST_WANTS,
     /** Anything else worth keeping about the interest, which the scorer is not told. */
@@ -162,7 +162,7 @@ export const ADD_INTEREST_BODY = valibot.strictObject({
     description: FILLED,
     strength: INTEREST_STRENGTH,
     endsOn: valibot.optional(DAY),
-    pageCap: valibot.optional(COUNT),
+    itemCap: valibot.optional(COUNT),
     fedBy: valibot.optional(INTEREST_FED_BY, 'feeds'),
     wants: valibot.optional(INTEREST_WANTS, 'trickle'),
     note: valibot.optional(FILLED),
@@ -173,7 +173,7 @@ export const EDIT_INTEREST_BODY = valibot.strictObject({
     description: valibot.exactOptional(FILLED),
     strength: valibot.exactOptional(INTEREST_STRENGTH),
     endsOn: valibot.exactOptional(valibot.nullable(DAY)),
-    pageCap: valibot.exactOptional(valibot.nullable(COUNT)),
+    itemCap: valibot.exactOptional(valibot.nullable(COUNT)),
     fedBy: valibot.exactOptional(INTEREST_FED_BY),
     wants: valibot.exactOptional(INTEREST_WANTS),
     note: valibot.exactOptional(valibot.nullable(FILLED)),
@@ -230,7 +230,9 @@ export const SETTINGS_CHANGE = valibot.object({
 });
 export type SettingsChange = valibot.InferOutput<typeof SETTINGS_CHANGE>;
 
-/** What `GET /api/settings/changes` answers: changes, the latest first, and the `before` that asks for the ones earlier. */
+/**
+ * What `GET /api/settings/changes` answers: changes, the latest first, and the `before` that asks for the ones earlier.
+ */
 export const SETTINGS_CHANGES = valibot.object({
     changes: valibot.array(SETTINGS_CHANGE),
     next: valibot.nullable(ID),

@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { iconLinks, pageImage } from '../../src/pipeline/images';
 import { chunks, pooled } from '../../src/pipeline/pool';
 
-const PAGE = 'https://paper.example/stories/a';
+const READING_VIEW = 'https://paper.example/stories/a';
 
 describe(pageImage, () => {
     it('reads og:image, with its entities decoded', () => {
         const html = '<head><meta property="og:image" content="https://cdn.example/a.jpg?w=1&amp;h=2"></head>';
 
-        expect(pageImage(html, PAGE)).toBe('https://cdn.example/a.jpg?w=1&h=2');
+        expect(pageImage(html, READING_VIEW)).toBe('https://cdn.example/a.jpg?w=1&h=2');
     });
 
     it('reads twitter:image, whichever order the attributes come in', () => {
         const html = `<meta content='/images/a.png' name='twitter:image' />`;
 
-        expect(pageImage(html, PAGE)).toBe('https://paper.example/images/a.png');
+        expect(pageImage(html, READING_VIEW)).toBe('https://paper.example/images/a.png');
     });
 
     it('takes the first of the two that names a web address', () => {
@@ -23,11 +23,11 @@ describe(pageImage, () => {
             '<meta name="twitter:image" content="https://cdn.example/b.jpg">' +
             '<meta property="og:image" content="https://cdn.example/c.jpg">';
 
-        expect(pageImage(html, PAGE)).toBe('https://cdn.example/b.jpg');
+        expect(pageImage(html, READING_VIEW)).toBe('https://cdn.example/b.jpg');
     });
 
     it('answers null for a page that names none', () => {
-        expect(pageImage('<meta property="og:title" content="https://cdn.example/a.jpg">', PAGE)).toBeNull();
+        expect(pageImage('<meta property="og:title" content="https://cdn.example/a.jpg">', READING_VIEW)).toBeNull();
     });
 });
 

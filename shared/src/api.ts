@@ -15,11 +15,14 @@ export const API = {
     loginOptions: `${AUTH_PREFIX}/login/options`,
     loginVerify: `${AUTH_PREFIX}/login/verify`,
     logout: `${AUTH_PREFIX}/logout`,
-    /** GET: the page's items and what was left out. */
-    page: '/api/page',
+    /** GET: the reading view: what made the cut, and what was left out. */
+    readingView: '/api/reading-view',
     /** PUT marks items read or skipped; DELETE undoes it. */
     itemState: '/api/item-state',
-    /** GET, with `state`: what the reader read, or would not, latest first, a hundred at a time; `before` asks for the next hundred. */
+    /**
+     * GET, with `state`: what the reader read, or would not, latest first, a hundred at a time; `before` asks for the
+     * next hundred.
+     */
     closed: '/api/closed',
     /** GET, with `q`: every scored item whose title, summary or source holds each word of it. */
     search: '/api/search',
@@ -27,22 +30,28 @@ export const API = {
     icon: '/api/icon',
     /** GET: the pipeline's latest runs. POST: start one now, which may be told what to score again. */
     runs: '/api/runs',
-    /** GET, with `scope=page` or `sources` as ids between commas: how many items that rescore would score again. */
+    /**
+     * GET, with `scope=readingView` or `sources` as ids between commas: how many items that rescore would score again.
+     */
     rescore: '/api/runs/rescore',
     /**
-     * A change to the preferences tried before it is made. POST starts one from the lists as they would be and scores it
-     * in the background; GET answers how it stands and what it would change of the page; DELETE rejects it, and `trialAccept` accepts it.
+     * A change to the preferences tried before it is made. POST starts one from the lists as they would be and scores
+     * it in the background; GET answers how it stands and what it would change of the reading view; DELETE rejects it,
+     * and `trialAccept` accepts it.
      */
     trial: '/api/trial',
     /** POST: makes the trial's proposal the preferences and its scores the live ones, and removes the trial. */
     trialAccept: '/api/trial/accept',
-    /** GET: what `page` answers, under the trial's scores. */
-    trialPage: '/api/trial/page',
+    /** GET: what `readingView` answers, under the trial's scores. */
+    trialReadingView: '/api/trial/reading-view',
     /** GET: the apps the reader has connected through MCP. DELETE, with one's id after it, disconnects it. */
     connections: '/api/connections',
     /** GET: every source and preference the reader has set. */
     settings: '/api/settings',
-    /** GET: the record of changes to the settings, latest first, a hundred at a time; `before` asks for the next hundred. */
+    /**
+     * GET: the record of changes to the settings, latest first, a hundred at a time; `before` asks for the next
+     * hundred.
+     */
     settingsChanges: '/api/settings/changes',
     /**
      * POST adds a source. Under a source's id: PUT `name`, `feed-url`, `kind` or `cadence` changes that one thing; PUT

@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { ORIGIN, call } from '../helpers';
-import { item, page, sources, write } from '../page';
+import { item, readingView, sources, write } from '../reading-view';
 
 describe('PUT and DELETE /api/item-state', () => {
     beforeEach(async () => {
@@ -12,9 +12,9 @@ describe('PUT and DELETE /api/item-state', () => {
         await item('aaaaaaaaa3', 2, 70);
     });
 
-    it.each(['read', 'skipped'] as const)('takes an item marked %s off the page, on every device', async (state) => {
+    it.each(['read', 'skipped'] as const)('takes an item marked %s out of the tabs, on every device', async (state) => {
         const response = await write('PUT', { ids: ['aaaaaaaaa1'], state });
-        const { items } = await page();
+        const { items } = await readingView();
         const stored = await orm(env.DB).select().from(schema.itemState).all();
 
         expect(response.status).toBe(204);
@@ -22,7 +22,7 @@ describe('PUT and DELETE /api/item-state', () => {
         expect(stored).toMatchObject([{ itemId: 'aaaaaaaaa1', state }]);
     });
 
-    it('takes every version of a story off the page when one is marked', async () => {
+    it('takes every version of a story out of the tabs when one is marked', async () => {
         await orm(env.DB).insert(schema.story).values({ id: 1, label: 'A story' });
         await orm(env.DB)
             .insert(schema.storyItem)
@@ -30,19 +30,41 @@ describe('PUT and DELETE /api/item-state', () => {
                 { itemId: 'aaaaaaaaa1', storyId: 1 },
                 { itemId: 'aaaaaaaaa3', storyId: 1 },
             ]);
-        const before = await page();
+        const before = await readingView();
         const [leader] = before.items;
         await write('PUT', { ids: leader?.ids, state: 'read' });
-        const after = await page();
+        const after = await readingView();
 
         expect(before.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa1', 'aaaaaaaaa2', 'aaaaaaaaa3']);
         expect(after.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2']);
     });
 
+    it.each(['tabs', 'left out'])('closes a whole story from the %s, and restores it whole', async (from) => {
+        await item('aaaaaaaaa4', 1, 20);
+        await orm(env.DB).insert(schema.story).values({ id: 1, label: 'A story' });
+        await orm(env.DB)
+            .insert(schema.storyItem)
+            .values([
+                { itemId: 'aaaaaaaaa1', storyId: 1 },
+                { itemId: 'aaaaaaaaa4', storyId: 1 },
+            ]);
+        const before = await readingView();
+        const row = from === 'tabs' ? before.items[0] : before.leftOut[0]?.items[0];
+        await write('PUT', { ids: row?.ids, state: 'read' });
+        const closed = await readingView();
+        await write('DELETE', { ids: row?.ids });
+        const restored = await readingView();
+
+        expect(row?.ids).toStrictEqual(['aaaaaaaaa1', 'aaaaaaaaa4']);
+        expect(closed.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2', 'aaaaaaaaa3']);
+        expect(closed.leftOut).toStrictEqual([]);
+        expect(restored).toStrictEqual(before);
+    });
+
     it('restores an item when the mark is undone', async () => {
         await write('PUT', { ids: ['aaaaaaaaa1', 'aaaaaaaaa2'], state: 'skipped' });
         const response = await write('DELETE', { ids: ['aaaaaaaaa1'] });
-        const { items } = await page();
+        const { items } = await readingView();
 
         expect(response.status).toBe(204);
         expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa1', 'aaaaaaaaa3']);
@@ -80,7 +102,7 @@ describe('PUT and DELETE /api/item-state', () => {
             headers: { origin: ORIGIN, 'content-type': 'application/json' },
             body: JSON.stringify({ ids: ['aaaaaaaaa1'], state: 'read' }),
         });
-        const { items } = await page();
+        const { items } = await readingView();
 
         expect(response.status).toBe(401);
         expect(items).toHaveLength(3);

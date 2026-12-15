@@ -38,7 +38,9 @@ export async function runNow(request: Request, env: RunsEnv): Promise<Response> 
         return failure(400, 'No such source');
     }
     try {
-        await startRun(env, 'reader', { rescore: { rescoreSources: names, rescorePage: rescore === 'page' } });
+        await startRun(env, 'reader', {
+            rescore: { rescoreSources: names, rescoreReadingView: rescore === 'readingView' },
+        });
     } catch (error) {
         if (error instanceof AlreadyRunning) {
             return failure(409, error.message);
@@ -49,8 +51,8 @@ export async function runNow(request: Request, env: RunsEnv): Promise<Response> 
 }
 
 /**
- * How many items a rescore would score again: of the whole page with `scope=page`, or of the sources whose ids
- * `sources` lists between commas. Scoring costs about a cent per hundred items (docs/pipeline.md).
+ * How many items a rescore would score again: of the whole reading view with `scope=readingView`, or of the sources
+ * whose ids `sources` lists between commas. Scoring costs about a cent per hundred items (docs/pipeline.md).
  */
 export async function rescoreCount(
     env: RunsEnv,
@@ -58,11 +60,11 @@ export async function rescoreCount(
     sources: string | undefined,
 ): Promise<Response> {
     const database = orm(env.DB);
-    if (scope === 'page' && sources === undefined) {
-        return json({ items: await countRescored(database, { page: true }, new Date()) } satisfies RescoreCount);
+    if (scope === 'readingView' && sources === undefined) {
+        return json({ items: await countRescored(database, { readingView: true }, new Date()) } satisfies RescoreCount);
     }
     if (scope !== undefined || sources === undefined || !/^\d{1,15}(?:,\d{1,15})*$/v.test(sources)) {
-        return failure(400, 'Give scope=page, or sources as ids between commas');
+        return failure(400, 'Give scope=readingView, or sources as ids between commas');
     }
     const names = await sourceNames(database, sources.split(',').map(Number));
     if (names === null) {

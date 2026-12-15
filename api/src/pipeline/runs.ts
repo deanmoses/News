@@ -119,7 +119,7 @@ function healthOf(latest: Row, isMissed: boolean, now: Date): RunHealth['health'
     return latest.finishedAt !== null && latest.error === null ? 'warning' : 'failed';
 }
 
-/** The latest run and how well all is, for the page's header. Null before there has been a run. */
+/** The latest run and how well all is, for the reading view's header. Null before there has been a run. */
 export async function readHealth(database: Orm, now: Date): Promise<RunHealth | null> {
     const [latest] = await latestRuns(database, 1);
     if (latest === undefined) {
@@ -207,7 +207,7 @@ export async function startRun(
         cron = null,
         now = new Date(),
         rescore = {},
-    }: { cron?: string | null; now?: Date; rescore?: { rescoreSources?: string[]; rescorePage?: boolean } } = {},
+    }: { cron?: string | null; now?: Date; rescore?: { rescoreSources?: string[]; rescoreReadingView?: boolean } } = {},
 ): Promise<string> {
     const database = orm(env.DB);
     const [latest] = await latestRuns(database, 1);

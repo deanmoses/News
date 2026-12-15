@@ -1,0 +1,65 @@
+import type { ItemState, SourceCadence } from '@news/shared';
+import { CUT, faded } from './layout';
+
+/** What deciding where a scored item stands needs to know of it. */
+export interface Stood {
+    id: string;
+    score: number;
+    cadence: SourceCadence;
+    /** When the pipeline first saw it, as an ISO timestamp. */
+    seenAt: string;
+    /** The story it is a version of, when it shares one with other items. */
+    storyId: number | null;
+    /** What the reader did with it; null when they did nothing. */
+    state: ItemState | null;
+    /** When they did, as an ISO timestamp; null when they did nothing. */
+    closedAt: string | null;
+}
+
+/**
+ * Where an item is, which the tabs, the sections under them and the search all show it by:
+ * - `read` or `skipped`: the reader closed it, or closed another version of its story;
+ * - `leftOut`: it never made the cut;
+ * - `madeCut`: it made the cut and its score has not faded below it;
+ * - `agedOut`: it made the cut, and its score has.
+ */
+export type Standing = ItemState | 'leftOut' | 'madeCut' | 'agedOut';
+
+/** Where an item stands, and when it was closed if it was: for one closed with its story, when that version was. */
+export interface Stand {
+    is: Standing;
+    closedAt: string | null;
+}
+
+/**
+ * Where each of `rows` stands at `now`, by id. A story closes as one: closing any version closes every
+ * version, whatever each scored and those that join it later too, as the one closed last was closed. So `rows` must
+ * hold every version of a story for its items to be placed rightly.
+ */
+export function standings(rows: readonly Stood[], now: Date): Map<string, Stand> {
+    const closed = new Map<number, { is: ItemState; closedAt: string }>();
+    for (const { storyId, state, closedAt } of rows) {
+        if (storyId === null || state === null || closedAt === null) {
+            continue;
+        }
+        const latest = closed.get(storyId);
+        if (latest === undefined || closedAt > latest.closedAt) {
+            closed.set(storyId, { is: state, closedAt });
+        }
+    }
+    return new Map(
+        rows.map((row): [string, Stand] => {
+            if (row.state !== null) {
+                return [row.id, { is: row.state, closedAt: row.closedAt }];
+            }
+            const story = row.storyId === null ? undefined : closed.get(row.storyId);
+            if (story !== undefined) {
+                return [row.id, story];
+            }
+            if (row.score < CUT) {
+                return [row.id, { is: 'leftOut', closedAt: null }];
+            }
+            return [row.id, { is: faded(row, now) >= CUT ? 'madeCut' : 'agedOut', closedAt: null }];
+        }),
+    );
+}

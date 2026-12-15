@@ -35,7 +35,7 @@ const CATEGORIES = [
 /** The category of an item that covers the same story as a better one in its batch. */
 const DUPLICATE = 'Duplicate';
 
-/** The subject areas, which the page's layout uses to keep a mix. */
+/** The subject areas, which the reading view's layout uses to keep a mix. */
 const TOPICS = [
     'AI',
     'Science',
@@ -126,7 +126,7 @@ export interface ScorableItem {
 /** The scorer's judgment of one item. */
 export interface ItemScore {
     id: string;
-    /** 0 to 100; 50 or more is eligible for the page. */
+    /** 0 to 100; 50 or more makes the cut. */
     score: number;
     category: string;
     topic: string;

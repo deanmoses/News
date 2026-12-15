@@ -72,7 +72,7 @@ beforeEach(async () => {
 });
 
 describe(groupItems, () => {
-    it('asks about everything the page could show, read or not, and stores the groups as stories', async () => {
+    it('asks about everything that made the cut, read or not, and stores the groups as stories', async () => {
         await items('abcd');
         await items('e', 40);
         await items('f', 70, () => 'https://www.youtube.com/shorts/f');
