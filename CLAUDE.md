@@ -13,9 +13,10 @@ from the Python prototype it replaced, grouping of items that repeat one another
 - **The repo is public, so no personal details in git:** not in code, example data, fixtures, docs, tests,
   commit messages, pull requests or CI logs. The reader's preferences, interests and source list live only in
   D1; `private/` (git-ignored) is where a copy fetched from the backup goes.
-- **Commit, open pull requests and merge them without asking.** `main` is protected: every change lands
-  through a pull request whose `merge-ok` check passed. The repository's settings are
-  `scripts/github-setup.sh`.
+- **Commit and push to `main` without asking.** No pull request: sessions push straight to `main`, which is
+  explicit permission for a cloud session too, and the push deploys. See Parallel sessions for how. Only
+  admins can; anyone else's change comes by a pull request whose `merge-ok` check passed. The repository's
+  settings are `scripts/github-setup.sh`.
 - **Speed of iteration comes first.** A push deploys; see Deploying.
 - **Secrets** live in `.env` and `api/.dev.vars` locally, in Wrangler secrets when deployed. Never print or
   commit them.
@@ -75,29 +76,29 @@ npm run pipeline:local --workspace api             # one pipeline run against th
 
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
   asking; say so. Ask before turning off one that catches bugs.
-- The pre-commit hook formats and lints staged files. The type check and tests run in CI.
+- The pre-commit hook formats and lints staged files. The pre-push hook runs the lint, type check and tests
+  that CI runs, since a push to `main` deploys before CI finishes; never skip it with `--no-verify`.
 - New checks go in `scripts/lint.sh` or `scripts/test.sh`, never only in a hook or workflow.
 - Commit subjects are Conventional Commits; the commit-msg hook refuses anything else.
 - Lint's system tools: `brew install actionlint gitleaks shellcheck shfmt`.
 
 ## Deploying
 
-A push deploys to production: `.github/workflows/deploy.yml` builds the app, applies new migrations and
-deploys the Worker, when a pull request's branch is pushed and again when it merges. It runs beside CI, not
-after it. A push that changes only markdown does not deploy. Never deploy by hand.
+A push to `main` deploys to production: `.github/workflows/deploy.yml` builds the app, applies new migrations
+and deploys the Worker. It runs beside CI, not after it; the pre-push hook has run the same checks. A push that
+changes only markdown does not deploy. Never deploy by hand, and nothing else deploys: not a branch, not a pull
+request before it merges.
 
-- A branch's migration reaches the real database when the branch is pushed, before it merges.
-- Sessions work in parallel, so `scripts/deploy-gate.sh` decides what each run deploys. A branch goes out only
-  if it holds main and whatever production runs; otherwise production gets main if it lacks it. A branch
-  that is not deployed passes with a warning naming why: merge main in and push, after the other branch
-  merges if production runs one. Closing a pull request unmerged puts production back on main.
-- Each deploy tags its Worker version with its commit; the gate reads that tag. Production can briefly run
-  main without your branch when another session's change lands: merge main and push to bring yours back.
+- One deploy runs at a time. A push that lands during one waits, and replaces any older one still waiting:
+  the newest commit on `main` holds every older one, so production is never more than a deploy behind.
+- A migration reaches the real database when it is pushed to `main`, a moment before the Worker that uses
+  it. Migrations only add, so the Worker still running then is unharmed.
+- Each deploy tags its Worker version with its commit.
 - The workflow uses the repository secret `CLOUDFLARE_API_TOKEN`: an account token from the "Edit Cloudflare
   Workers" template plus D1 Edit. Making it is the one dashboard step.
 - Dependabot's weekly pull requests merge themselves when `merge-ok` passes, majors included
-  (`.github/workflows/dependabot-auto-merge.yml`). They are not deployed from their branch or by their merge: an
-  update goes out with the next deploy. One whose check fails waits for a session to fix it.
+  (`.github/workflows/dependabot-auto-merge.yml`). Their merge does not deploy: an update goes out with the
+  next push to `main`. One whose check fails waits for a session to fix it.
 - Restoring the settings and making invites and tokens run from Moses's Mac, under his `wrangler login`:
   `db:restore` without `:local`, and `invite` and `token` with `--remote`.
 - `scripts/cloudflare-setup.sh` makes what a deploy does not (the database, the session secret,
@@ -117,14 +118,20 @@ checkout stays on `main` with no changes of its own.
   `.claude/launch.json` starts the main checkout's server whichever worktree asks. Only one checkout serves at a
   time. `npm run session:local --workspace api -- <name>` prints a cookie that logs a browser without a passkey in.
 - Never switch branches, stash or commit in another checkout.
-- Keep pull requests small and merge them as soon as `merge-ok` passes: an open branch blocks other
-  branches' deploys while it is live, and its migration numbers collide with theirs.
-- **After your pull request merges,** run `git pull --ff-only` in the main checkout. A session the desktop
-  app did not start then removes its worktree and local branch from there:
-  `git worktree remove .claude/worktrees/<name>` and `git branch -D <branch>` (`-D`, since a squash merge
-  leaves the branch looking unmerged). GitHub has already deleted the remote branch. A desktop-app
-  session leaves its worktree alone: the app locks it while the session is open and removes it when the
-  session is archived.
+- **To land a change,** make it one Conventional Commit on top of the latest `main` and push it there:
+  `git fetch origin main && git rebase origin/main`, then `git push origin HEAD:main`. The pre-push hook runs
+  the checks first, about a minute. A push refused because another session pushed meanwhile: rebase again
+  and push. Push each change as soon as it works rather than holding several: what waits only collides more.
+- **When the rebase stops on `api/migrations/meta/_journal.json`,** another session pushed a migration
+  first. Settle `api/src/db/schema.ts` to hold both changes, then `npm run db:regenerate --workspace api`
+  makes this change's migration again on top of the other's; `git add api && git rebase --continue`. It
+  says what to do about a `-- non-additive:` line and the local database.
+- **After pushing,** look at CI's run for the commit on `main`. If it fails, fix it forward at once: the
+  change is already in production.
+- **Then** run `git pull --ff-only` in the main checkout. A session the desktop app did not start removes its
+  worktree and local branch from there: `git worktree remove .claude/worktrees/<name>` and
+  `git branch -D <branch>`. A desktop-app session leaves its worktree alone: the app locks it while the
+  session is open and removes it when the session is archived.
 - `scripts/clean-worktrees.sh` removes any worktree and local branch whose work has reached main, unless
   locked, changed or in use. A hook runs it as every session starts.
 

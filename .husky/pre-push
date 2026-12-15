@@ -1,0 +1,62 @@
+# shellcheck shell=sh
+set -e
+
+# The checks CI runs, before a push leaves the machine. A push to main deploys at once, with CI beside it rather than
+# before it, so this is the check that comes before production. A change to markdown alone gets the markdown checks
+# alone, as in CI. Run it by hand with `.husky/pre-push origin < /dev/null`.
+#
+# The checks read the working tree, so it must hold exactly what is pushed: no uncommitted changes, and the commit
+# pushed is the one checked out.
+
+if ! git diff --quiet HEAD --; then
+    echo "pre-push: commit or discard the uncommitted changes first; the checks read the working tree." >&2
+    exit 1
+fi
+
+HEAD_SHA=$(git rev-parse HEAD)
+while read -r _ local_sha _ _; do
+    case "$local_sha" in
+    *[!0]*) ;;
+    *) continue ;; # a branch being deleted
+    esac
+    if [ "$local_sha" != "$HEAD_SHA" ]; then
+        echo "pre-push: push the commit that is checked out (git push origin HEAD:main), so the checks see it." >&2
+        exit 1
+    fi
+done
+
+# What main on the remote holds as far as this checkout knows, for the migration checks and the markdown-only shortcut.
+# Without it, everything is checked.
+BASE=""
+if git rev-parse --verify --quiet "refs/remotes/$1/main" >/dev/null; then
+    BASE=$(git merge-base HEAD "refs/remotes/$1/main")
+    export LINT_BASE_REF="refs/remotes/$1/main"
+fi
+
+if [ -n "$BASE" ] && [ -z "$(git diff --name-only "$BASE" HEAD -- . ':!*.md')" ]; then
+    scripts/lint.sh --docs
+    exit 0
+fi
+
+# Lint, type check and tests at once, as CI runs them on separate runners; each one's output is shown when it fails.
+LOGS=$(mktemp -d)
+trap 'rm -rf "$LOGS"' EXIT
+echo "pre-push: lint, type check and tests; about a minute"
+scripts/lint.sh >"$LOGS/lint" 2>&1 &
+LINT=$!
+npm run --silent check >"$LOGS/check" 2>&1 &
+CHECK=$!
+npm test >"$LOGS/test" 2>&1 &
+TEST=$!
+
+FAILED=0
+for job in "lint:$LINT" "check:$CHECK" "test:$TEST"; do
+    name=${job%%:*}
+    if ! wait "${job#*:}"; then
+        echo "pre-push: $name failed" >&2
+        cat "$LOGS/$name" >&2
+        FAILED=1
+    fi
+done
+[ "$FAILED" = 0 ] && echo "pre-push: lint, type check and tests passed"
+exit "$FAILED"

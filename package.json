@@ -14,7 +14,7 @@
         "check": "tsc -p . && npm run --silent check --workspaces",
         "lint": "scripts/lint.sh",
         "lint:fix": "eslint . --fix",
-        "format": "prettier --write --log-level warn . && shfmt --write scripts .husky/pre-commit .husky/commit-msg",
+        "format": "prettier --write --log-level warn . && shfmt --write scripts .husky/pre-commit .husky/pre-push .husky/commit-msg",
         "icons": "node scripts/icons.ts",
         "quality": "npm run format && npm run lint && npm run check && npm test",
         "prepare": "husky"
