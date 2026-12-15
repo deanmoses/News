@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { CONNECTIONS } from '@news/shared';
+import { CONNECTIONS, momentOf } from '@news/shared';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { removal } from '../../src/auth/removal';
@@ -233,6 +233,21 @@ describe('the endpoint', () => {
         expect(shown.map(({ name }) => name)).toStrictEqual(reads.map(({ name }) => name));
         expect(shown.map(({ name }) => name)).not.toContain('set_source_following');
         await expect(sources()).resolves.toMatchObject([{ active: true }]);
+    });
+
+    it('tells a run that finished with a part missing from one that did not finish', async () => {
+        const tokens = await connect('ada');
+        const finishedAt = momentOf(new Date());
+        await orm(env.DB)
+            .insert(schema.run)
+            .values([
+                { instanceId: 'stopped', startedBy: 'hand', finishedAt, error: 'the database is away' },
+                { instanceId: 'partial', startedBy: 'hand', finishedAt, summary: '{"unscored":1}' },
+            ]);
+
+        const { text } = await useTool(tokens.access_token, 'get_status');
+
+        expect(JSON.parse(text)).toMatchObject({ latestRuns: [{ state: 'warning' }, { state: 'failed' }] });
     });
 
     it('keeps to itself what went wrong when the fault is its own', async () => {

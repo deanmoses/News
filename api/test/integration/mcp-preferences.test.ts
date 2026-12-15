@@ -77,7 +77,15 @@ describe('trying a change to the preferences', () => {
         await scoring?.waitForStatus('complete');
         const [row] = await orm(env.DB).select().from(schema.trial).all();
         const preview = `${env.SITE_ORIGIN}/?trial=${String(row?.id)}`;
-        expect(started).toStrictEqual({ items: 2, costInCents: 1, preview });
+        expect(started).toStrictEqual({
+            changes: {
+                about: 'added',
+                exclusions: { added: [DULL.name], removed: [], changed: [], reordered: false },
+            },
+            items: 2,
+            costInCents: 1,
+            preview,
+        });
         expect(row).toMatchObject({ username: 'ada', note: 'Fewer columns' });
         await expect(ask(ada, 'get_trial')).resolves.toMatchObject({
             state: 'ready',
@@ -91,6 +99,81 @@ describe('trying a change to the preferences', () => {
             isError: true,
         });
         await expect(orm(env.DB).select().from(schema.exclusion).all()).resolves.toStrictEqual([]);
+    });
+
+    it('answers one group of items alone, with the reasons, from where it is asked to', async () => {
+        await using scorings = await introspectWorkflow(env.TRIAL);
+        await ask(ada, 'try_preferences', { ...PROPOSAL, agreedCents: 1 });
+        const [scoring] = await scorings.get();
+        await scoring?.waitForStatus('complete');
+
+        const brief = await useTool(ada, 'get_trial');
+        const rest = await ask(ada, 'get_trial', { group: 'wouldGo', after: 1 });
+
+        expect(brief.text).not.toContain('Dull.');
+        expect(rest).toMatchObject({
+            group: 'wouldGo',
+            count: 2,
+            items: [{ now: { score: 70 }, trial: { score: 20, reason: 'Dull.' } }],
+        });
+        expect(rest).toHaveProperty('items.length', 1);
+    });
+
+    it('keeps a trial that waits to be decided on until told to replace it', async () => {
+        await using scorings = await introspectWorkflow(env.TRIAL);
+        await ask(ada, 'try_preferences', { ...PROPOSAL, agreedCents: 1 });
+        const [scoring] = await scorings.get();
+        await scoring?.waitForStatus('complete');
+        const again = { about: 'Reads fast.', note: 'Faster', agreedCents: 1 };
+
+        const refused = await useTool(ada, 'try_preferences', again);
+        const waiting = await ask(ada, 'get_preferences');
+        const replaced = await useTool(ada, 'try_preferences', { ...again, replacesWaiting: true });
+
+        expect(refused).toStrictEqual({
+            text: 'An earlier trial, "Fewer columns", is ready and not yet accepted or rejected. This would remove it.',
+            isError: true,
+        });
+        expect(waiting).toMatchObject({ waitingTrial: { note: 'Fewer columns' } });
+        expect(replaced.isError).toBe(false);
+        await expect(orm(env.DB).select().from(schema.trial).all()).resolves.toMatchObject([{ note: 'Faster' }]);
+    });
+
+    it('says which rows a change would add, remove, change and reorder', async () => {
+        await using scorings = await introspectWorkflow(env.TRIAL);
+        const row = (id: number, name: string): typeof schema.exclusion.$inferInsert => ({
+            id,
+            username: 'ada',
+            name,
+            description: `About ${name}`,
+            position: id,
+        });
+        await orm(env.DB)
+            .insert(schema.exclusion)
+            .values([row(1, 'Sport'), row(2, 'Crime'), row(3, 'Weather')]);
+
+        const started = await ask(ada, 'try_preferences', {
+            exclusions: [
+                { id: 3, name: 'Weather', description: 'Forecasts' },
+                { id: 1, name: 'Sport', description: 'About Sport' },
+                DULL,
+            ],
+            note: 'Tidied',
+            agreedCents: 1,
+        });
+        const [scoring] = await scorings.get();
+        await scoring?.waitForStatus('complete');
+
+        expect(started).toMatchObject({
+            changes: {
+                exclusions: {
+                    added: ['Columns'],
+                    removed: ['Crime'],
+                    changed: [{ row: 'Weather', fields: ['description'] }],
+                    reordered: true,
+                },
+            },
+        });
     });
 
     it('refuses a row that is not the reader’s', async () => {
@@ -120,6 +203,7 @@ describe('looking up the preferences', () => {
             styleRules: [],
             examples: [],
             trialCostInCents: 1,
+            waitingTrial: null,
         });
     });
 });

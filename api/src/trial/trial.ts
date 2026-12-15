@@ -75,6 +75,18 @@ export async function readTrial(database: Orm, reader: string, now: Date): Promi
     return row === undefined ? null : report(database, row, now);
 }
 
+/** The reader's trial that is ready and that they have neither accepted nor rejected; null when there is none. */
+export async function waitingTrial(
+    database: Orm,
+    reader: string,
+    now: Date,
+): Promise<Pick<Trial, 'id' | 'note' | 'startedAt'> | null> {
+    const row = await rowOf(database, reader);
+    return row === undefined || stateOf(row, now) !== 'ready'
+        ? null
+        : { id: row.id, note: row.note, startedAt: row.createdAt };
+}
+
 /** The id of the reader's trial, to show the reading view under it; null when they have none. */
 export async function trialId(database: Orm, reader: string): Promise<number | null> {
     return (await rowOf(database, reader))?.id ?? null;
@@ -93,10 +105,16 @@ export async function trialCost(database: Orm, reader: string, now: Date): Promi
  * Starts a trial of `body` for the reader, in place of one that has finished, and answers it. The scoring is a
  * Workflow's, which outlives this call.
  *
+ * @param options.replacesWaiting - Whether it may take the place of one that is ready and not yet decided on.
  * @throws Refused when the proposal names what is not there, and while the reader's trial is still scoring, since each
  * costs money.
  */
-export async function startTrial(env: TrialEnv, reader: string, body: TrialBody, now = new Date()): Promise<Trial> {
+export async function startTrial(
+    env: TrialEnv,
+    reader: string,
+    body: TrialBody,
+    { now = new Date(), replacesWaiting = true }: { now?: Date; replacesWaiting?: boolean } = {},
+): Promise<Trial> {
     const database = orm(env.DB);
     const { trial } = schema;
     const { note, ...lists } = body;
@@ -105,6 +123,13 @@ export async function startTrial(env: TrialEnv, reader: string, body: TrialBody,
     const earlier = await rowOf(database, reader);
     if (earlier !== undefined && stateOf(earlier, now) === 'scoring') {
         throw new Refused(409, 'A trial is still scoring');
+    }
+    if (earlier !== undefined && stateOf(earlier, now) === 'ready' && !replacesWaiting) {
+        const named = earlier.note === null ? '' : `, "${earlier.note}",`;
+        throw new Refused(
+            409,
+            `An earlier trial${named} is ready and not yet accepted or rejected. This would remove it.`,
+        );
     }
     const [, [row]] = await database.batch([
         database.delete(trial).where(eq(trial.username, reader)),

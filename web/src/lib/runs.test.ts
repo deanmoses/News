@@ -1,6 +1,6 @@
-import type { Moment, Run } from '@news/shared';
+import { markOf, type Moment, type Run } from '@news/shared';
 import { describe, expect, it } from 'vitest';
-import { markOf, went } from './runs.ts';
+import { went } from './runs.ts';
 
 function run(changes: Partial<Run>): Run {
     return {

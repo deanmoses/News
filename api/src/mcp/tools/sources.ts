@@ -72,7 +72,7 @@ export const addSource = tool({
     name: 'add_source',
     title: 'Add a source',
     description:
-        "Adds a feed the news does not know yet and has the person follow it, from the next daily run on. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. With following false it is not asked for or followed, only kept as one the person considered and turned down, so that it is not suggested again. Call list_sources first. Tell the person the name, kind and cadence you mean to give it, since every reader shares those. A feed another reader already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following.",
+        "Adds a feed the news does not know yet and has the person follow it, from the next daily run on. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Call list_sources first. Tell the person the name, kind and cadence you mean to give it, since every reader shares those. A feed another reader already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one they do not want, turn_down_source.",
     access: 'full',
     asksOutside: true,
     onlyAdds: true,
@@ -99,21 +99,50 @@ export const addSource = tool({
                 'How often it publishes, which sets how long its items stay near the top. When in doubt, and for writing that does not date, choose the slower.',
             ),
         ),
-        following: valibot.pipe(
-            valibot.boolean(),
-            valibot.description('True to follow it, false to record that the person turned it down.'),
+        why: valibot.pipe(
+            FILLED,
+            valibot.description("The person's reason, in their own words. It is kept with the source. Ask if unsaid."),
+        ),
+    }),
+    run: async ({ source, ...feed }, { env, actor }) =>
+        changed(await operations.addSource(orm(env.DB), actor, { ...feed, name: source }, userAgent(env.SITE_ORIGIN))),
+});
+
+export const turnDownSource = tool({
+    name: 'turn_down_source',
+    title: 'Turn down a source',
+    description:
+        'Records that the person considered a feed the news does not know yet and does not want it, so that it is not suggested again. Nothing is followed, and the site is not asked for anything. Use it when they say no to a source you suggested. To stop one they follow, or turn down one that list_sources already lists, use set_source_following.',
+    access: 'full',
+    onlyAdds: true,
+    input: valibot.strictObject({
+        source: valibot.pipe(FILLED, valibot.description('The name of the source.')),
+        feedUrl: valibot.pipe(
+            FEED_URL,
+            valibot.description("The address of its feed or, when it has none that works, of the site's own page."),
+        ),
+        kind: valibot.pipe(
+            SOURCE_KIND,
+            valibot.description('read for articles, watch for videos, listen for a podcast.'),
+        ),
+        cadence: valibot.optional(
+            valibot.pipe(
+                SOURCE_CADENCE,
+                valibot.description('How often it publishes, if you know, for anyone who comes to follow it.'),
+            ),
+            'weekly',
         ),
         why: valibot.pipe(
             FILLED,
             valibot.description("The person's reason, in their own words. It is kept with the source. Ask if unsaid."),
         ),
     }),
-    run: async ({ source, following, why, ...feed }, { env, actor }) =>
+    run: async ({ source, why, ...feed }, { env, actor }) =>
         changed(
             await operations.addSource(
                 orm(env.DB),
                 actor,
-                { ...feed, name: source, ...(following ? { why } : { inactiveReason: why }) },
+                { ...feed, name: source, inactiveReason: why },
                 userAgent(env.SITE_ORIGIN),
             ),
         ),

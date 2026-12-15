@@ -49,6 +49,16 @@ export const RUN = valibot.object({
 });
 export type Run = valibot.InferOutput<typeof RUN>;
 
+/** How a run is marked for a person: one that did not finish is worse than one that finished with something missing. */
+export type RunMark = 'good' | 'warning' | 'failed' | 'running';
+
+export function markOf({ state, error }: Pick<Run, 'state' | 'error'>): RunMark {
+    if (state !== 'failed') {
+        return state;
+    }
+    return error === null ? 'warning' : 'failed';
+}
+
 /** What `GET /api/runs` answers: the latest runs, newest first. */
 export const RUNS = valibot.object({
     runs: valibot.array(RUN),

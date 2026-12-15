@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { closedBy, shownItems } from './link';
 import { isShort } from '../pipeline/feed';
-import { CUT } from './layout';
+import { CUT, faded } from './layout';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { type Stand, type Standing, standings } from './standing';
 import { versionIds } from './versions';
@@ -37,13 +37,10 @@ function anywhere(word: string): string {
 }
 
 /**
- * Every scored item whose title, summary or source's name holds each of `words`, whatever became of it, in the reading
- * view's sections and each in the reading view's order: what made the cut, best scored first; what was left out or has
- * aged out, by reason and then score; what the reader read and what they would not, each latest first. Letters match
- * whatever their case. Unlike the reading view it reaches back past the days that one reads, and an open story's
- * versions are each listed.
+ * Every scored item the reader can be shown whose title, summary or source's name holds each of `words`, whatever
+ * became of it, best scored first, with where each stands at `now`. Letters match whatever their case.
  */
-export async function search(database: Orm, reader: string, words: readonly string[], now: Date): Promise<Found> {
+async function matching(database: Orm, reader: string, words: readonly string[], now: Date) {
     const { item, itemState, score, source, storyItem } = schema;
     const holds = and(
         ...words.map((word) => {
@@ -83,6 +80,92 @@ export async function search(database: Orm, reader: string, words: readonly stri
               .all()
         : [];
     const stands = standings([...matches.filter((row) => row.storyId === null), ...versions], now);
+    return { matches, versions, stands, isCapped: rows.length === READ_MAX };
+}
+
+type Match = Awaited<ReturnType<typeof matching>>['matches'][number];
+
+/** The items that `rows` were left out as repeating, by id, as far as the reader can open them. */
+async function repeated(
+    database: Orm,
+    reader: string,
+    rows: readonly Match[],
+): Promise<Map<string, { link: string; title: string; source: string }>> {
+    const ids = [...new Set(rows.map((row) => row.duplicateOf).filter((id) => id !== null))];
+    const others = ids.length === 0 ? [] : await shownItems(database, reader, inArray(schema.item.id, ids)).all();
+    return new Map(others.map((other) => [other.id, { link: other.link, title: other.title, source: other.source }]));
+}
+
+/** A found item with what decided its place. */
+export interface Explained {
+    title: string;
+    source: string;
+    link: string;
+    publishedOn: Day;
+    is: Standing;
+    /** What the scorer gave it, and what is left of that now that it has aged. */
+    score: number;
+    fadedScore: number;
+    category: string;
+    why: string;
+    /** The names of the reader's likes and dislikes it matched; null from a prompt that does not ask. */
+    likes: string[] | null;
+    dislikes: string[] | null;
+    /** The better item it was left out as repeating. */
+    repeats: { title: string; source: string } | null;
+}
+
+/**
+ * The best scored `limit` of what a search for `words` finds, each with where it stands and what put it there, and
+ * whether there are more.
+ */
+export async function explain(
+    database: Orm,
+    reader: string,
+    words: readonly string[],
+    now: Date,
+    limit: number,
+): Promise<{ items: Explained[]; more: boolean }> {
+    const { matches, stands } = await matching(database, reader, words, now);
+    const first = matches.slice(0, limit);
+    const better = await repeated(database, reader, first);
+    return {
+        items: first.flatMap((row): Explained[] => {
+            const stand = stands.get(row.id);
+            if (stand === undefined) {
+                return [];
+            }
+            const other = row.duplicateOf === null ? undefined : better.get(row.duplicateOf);
+            return [
+                {
+                    title: row.title,
+                    source: row.source,
+                    link: row.link,
+                    publishedOn: row.publishedOn,
+                    is: stand.is,
+                    score: row.score,
+                    fadedScore: faded(row, now),
+                    category: row.category,
+                    why: row.why,
+                    likes: row.likes,
+                    dislikes: row.dislikes,
+                    repeats: other === undefined ? null : { title: other.title, source: other.source },
+                },
+            ];
+        }),
+        more: matches.length > limit,
+    };
+}
+
+/**
+ * Every scored item whose title, summary or source's name holds each of `words`, whatever became of it, in the reading
+ * view's sections and each in the reading view's order: what made the cut, best scored first; what was left out or has
+ * aged out, by reason and then score; what the reader read and what they would not, each latest first. Letters match
+ * whatever their case. Unlike the reading view it reaches back past the days that one reads, and an open story's
+ * versions are each listed.
+ */
+export async function search(database: Orm, reader: string, words: readonly string[], now: Date): Promise<Found> {
+    const { matches, versions, stands, isCapped } = await matching(database, reader, words, now);
     const at = (where: Standing): typeof matches => matches.filter((row) => stands.get(row.id)?.is === where);
     const all = {
         madeCut: at('madeCut'),
@@ -95,11 +178,7 @@ export async function search(database: Orm, reader: string, words: readonly stri
     const read = all.read.slice(0, SECTION_MAX);
     const skipped = all.skipped.slice(0, SECTION_MAX);
 
-    const better = [...new Set(out.map((row) => row.duplicateOf).filter((id) => id !== null))];
-    const others = better.length === 0 ? [] : await shownItems(database, reader, inArray(item.id, better)).all();
-    const byId = new Map(
-        others.map((other) => [other.id, { link: other.link, title: other.title, source: other.source }]),
-    );
+    const byId = await repeated(database, reader, out);
     const idsOf = versionIds(versions);
     const closed = (found: readonly Shut[]): ClosedItem[] =>
         found.map((row) => ({
@@ -141,7 +220,7 @@ export async function search(database: Orm, reader: string, words: readonly stri
         ),
         read: closed(read),
         skipped: closed(skipped),
-        more: rows.length === READ_MAX || Object.values(all).some((section) => section.length > SECTION_MAX),
+        more: isCapped || Object.values(all).some((section) => section.length > SECTION_MAX),
     };
 }
 

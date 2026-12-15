@@ -17,8 +17,8 @@ score changes until it is accepted. deanmoses/News#96 is the design and holds wh
 
 - **Accepting is the reader's.** Never accept a trial they have not seen. No MCP tool accepts or rejects one, since the server
   cannot tell a person's yes from Claude's.
-- **A reader has at most one.** A new one replaces one that has finished, and is refused while one is scoring. One silent for
-  an hour counts as failed.
+- **A reader has at most one.** A new one replaces one that has finished, and is refused while one is scoring. Over MCP it is also
+  refused while one waits to be accepted or rejected, until the reader agrees to lose it. One silent for an hour counts as failed.
 - **It scores as the daily run does, by the same code** (`scoreAll` in `api/src/pipeline/scoring.ts`), in a
   Workflow of its own, `news-trial`. It is not a run, and not on the status page.
 - **Every read of the reading view goes through `scoredRows()`** in `api/src/reading-view/read.ts`, which takes the trial's

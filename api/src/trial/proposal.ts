@@ -92,6 +92,77 @@ export async function proposalOf(database: Orm, live: Settings, body: Omit<Trial
     });
 }
 
+/** What a proposed list would change of the live one, each row by what it is called. */
+interface ListChanges {
+    added: string[];
+    removed: string[];
+    /** The rows that stay and would differ, each with the fields that would. */
+    changed: { row: string; fields: string[] }[];
+    /** Whether the rows that stay would be in another order. */
+    reordered: boolean;
+}
+
+/** What `rows` would change of `live`, a row being called what `nameOf` says; null when it would change nothing. */
+function listChanges<Row extends { id?: number | undefined }>(
+    rows: readonly Row[],
+    live: readonly (Row & { id: number })[],
+    nameOf: (row: Row) => string,
+): ListChanges | null {
+    const kept = new Map(rows.flatMap((row) => (row.id === undefined ? [] : [[row.id, row] as const])));
+    const stays = live.filter(({ id }) => kept.has(id));
+    const changed = stays.flatMap((was) => {
+        const before = new Map(Object.entries(was));
+        const fields = Object.entries(kept.get(was.id) ?? {})
+            .filter(([field, value]) => JSON.stringify(value) !== JSON.stringify(before.get(field)))
+            .map(([field]) => field);
+        return fields.length === 0 ? [] : [{ row: nameOf(was), fields }];
+    });
+    const changes = {
+        added: rows.filter(({ id }) => id === undefined).map(nameOf),
+        removed: live.filter(({ id }) => !kept.has(id)).map(nameOf),
+        changed,
+        reordered: kept.keys().some((id, place) => id !== stays[place]?.id),
+    };
+    const isSame = changes.added.length + changes.removed.length + changes.changed.length === 0 && !changes.reordered;
+    return isSame ? null : changes;
+}
+
+/** What a proposal would change of the preferences: the text about the reader, and each list it changes. */
+export interface ProposalChanges {
+    about?: 'added' | 'changed' | 'removed';
+    interests?: ListChanges;
+    exclusions?: ListChanges;
+    styleRules?: ListChanges;
+    examples?: ListChanges;
+}
+
+/** What a proposed text about the reader does to the live one; undefined is a proposal that says nothing of it. */
+function aboutChange(live: string | null, about: string | null | undefined): Pick<ProposalChanges, 'about'> {
+    if (about === undefined || about === live) {
+        return {};
+    }
+    if (about === null) {
+        return { about: 'removed' };
+    }
+    return { about: live === null ? 'added' : 'changed' };
+}
+
+/** What `proposal` would change of `live`, and nothing of what it leaves as it is. */
+export function changesOf(live: Settings, proposal: TrialProposal): ProposalChanges {
+    const named = ({ name }: { name: string }): string => name;
+    const interests = listChanges(proposal.interests ?? live.interests, live.interests, named);
+    const exclusions = listChanges(proposal.exclusions ?? live.exclusions, live.exclusions, named);
+    const styleRules = listChanges(proposal.styleRules ?? live.styleRules, live.styleRules, ({ body }) => body);
+    const examples = listChanges(proposal.examples ?? live.examples, live.examples, ({ title }) => title);
+    return {
+        ...aboutChange(live.about, proposal.about),
+        ...(interests === null ? {} : { interests }),
+        ...(exclusions === null ? {} : { exclusions }),
+        ...(styleRules === null ? {} : { styleRules }),
+        ...(examples === null ? {} : { examples }),
+    };
+}
+
 /** What the scorer would be told of were `proposal` made: what it proposes, and what is live where it says nothing. */
 function proposed(live: Settings, proposal: TrialProposal): Scorable {
     return {

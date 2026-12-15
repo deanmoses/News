@@ -270,7 +270,6 @@ describe('adding a source', () => {
         feedUrl: FEED,
         kind: 'read',
         cadence: 'monthly',
-        following: true,
         why: 'Slow',
     };
     const XML = '<rss version="2.0"><channel><title>A journal</title></channel></rss>';
@@ -282,7 +281,7 @@ describe('adding a source', () => {
         const { text, isError } = await useTool(tokens.access_token, 'add_source', INPUT);
 
         expect(isError).toBe(false);
-        expect({ ...JSON.parse(text), why: 'Slow' }).toStrictEqual({ ...INPUT, stoppedBecause: null });
+        expect({ ...JSON.parse(text), why: 'Slow' }).toStrictEqual({ ...INPUT, following: true, stoppedBecause: null });
         await expect(sources('grace')).resolves.toMatchObject([{ feedUrl: FEED, active: true }]);
         await expect(sources('ada')).resolves.toMatchObject([{ feedUrl: FEED, active: false, inactiveReason: null }]);
         await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
@@ -293,9 +292,15 @@ describe('adding a source', () => {
     it('keeps one that was turned down, without asking its site', async () => {
         const tokens = await connect('ada');
 
-        const { isError } = await useTool(tokens.access_token, 'add_source', { ...INPUT, following: false });
+        const { text, isError } = await useTool(tokens.access_token, 'turn_down_source', {
+            source: 'A journal',
+            feedUrl: FEED,
+            kind: 'read',
+            why: 'Slow',
+        });
 
         expect(isError).toBe(false);
+        expect(JSON.parse(text)).toMatchObject({ source: 'A journal', following: false, stoppedBecause: 'Slow' });
         await expect(sources()).resolves.toStrictEqual([{ feedUrl: FEED, active: false, inactiveReason: 'Slow' }]);
     });
 

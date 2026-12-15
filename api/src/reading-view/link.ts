@@ -34,6 +34,8 @@ export function shownItems(database: Orm, reader: string, where?: SQL) {
             score: score.score,
             category: score.category,
             why: score.reason,
+            likes: score.likes,
+            dislikes: score.dislikes,
             duplicateOf: score.duplicateOf,
             cadence: source.cadence,
             seenAt: item.createdAt,

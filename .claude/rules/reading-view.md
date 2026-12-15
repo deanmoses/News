@@ -40,7 +40,8 @@ The reader likes how it behaves; change it only when he asks.
   reading view alone reads every version, for where a story stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
   that rule: `read.ts` and `search.ts` each drop them with `isShort`.
 - **The search** shares the reading view's sections and components, not its order: what made the cut is by stored score, each version
-  of a story listed apart.
+  of a story listed apart. `explain()` beside it finds the same items for the MCP tool `find_items`, with the scores the reader is
+  not shown.
 
 ## App
 

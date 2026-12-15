@@ -31,6 +31,7 @@ export {
     type UnmarkBody,
 } from './reading-view.ts';
 export {
+    markOf,
     RESCORE_COUNT,
     type RescoreCount,
     RUN,
@@ -39,6 +40,7 @@ export {
     type RunBody,
     RUN_HEALTH,
     type RunHealth,
+    type RunMark,
     RUNS,
     type Runs,
 } from './runs.ts';

@@ -6,12 +6,12 @@
   one now. The reader is told of a run as a check for new articles
 -->
 <script lang="ts">
-    import { momentOf } from '@news/shared';
+    import { markOf, momentOf } from '@news/shared';
     import { refreshAll } from '$app/navigation';
     import { errorText } from '#lib/http.ts';
     import Icon from '#lib/Icon.svelte';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
-    import { count, markOf, went } from '#lib/runs.ts';
+    import { count, went } from '#lib/runs.ts';
     import { dayAndTime, displayDate, localDay, timeOfDay } from '#lib/dates.ts';
     import { startRun } from '#lib/reading-view/api.ts';
     import type { PageProps } from './$types';

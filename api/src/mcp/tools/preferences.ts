@@ -3,37 +3,54 @@ import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { Refused } from '../../settings/changes';
 import { readSettings } from '../../settings/read';
-import { readTrial, startTrial, trialCost } from '../../trial/trial';
+import { type ProposalChanges, changesOf } from '../../trial/proposal';
+import { readTrial, startTrial, trialCost, waitingTrial } from '../../trial/trial';
 import { tool } from '../tool';
 
-/** How many items it names of those that would come in, go or move. */
-const NAMED_MAX = 40;
+/** How many items get_trial names of each of its three groups, and of one when asked for that group alone. */
+const NAMED = 15;
+const NAMED_OF_ONE = 40;
+/** How many of the scoring's problems it names. */
+const PROBLEMS = 10;
+
+/** The groups of items a trial changes, by what get_trial calls each. */
+const GROUPS = { wouldComeIn: 'joins', wouldGo: 'leaves', wouldMove: 'moved' } as const;
 
 /** Where the person sees the reading view under a trial, and accepts or rejects it. */
 function previewOf(env: Env, id: number): string {
     return `${env.SITE_ORIGIN}/?trial=${String(id)}`;
 }
 
-/** Some of the items a trial changes, with how many there are. */
+/** The first items of a group a trial changes, with how many there are. */
 function named(items: readonly Compared[]): { count: number; items: object[] } {
+    const brief = ({ score, category }: Compared['now']): object => ({ score, category });
     return {
         count: items.length,
-        items: items.slice(0, NAMED_MAX).map(({ title, source, now, trial }) => ({ title, source, now, trial })),
+        items: items
+            .slice(0, NAMED)
+            .map(({ title, source, now, trial }) => ({ title, source, now: brief(now), trial: brief(trial) })),
     };
+}
+
+interface PreferencesAnswer extends Omit<Settings, 'sources'> {
+    trialCostInCents: number;
+    waitingTrial: { note: string | null; startedAt: string; preview: string } | null;
 }
 
 export const getPreferences = tool({
     name: 'get_preferences',
     title: 'Look up your preferences',
     description:
-        'What the news is told about the person to rank by: the text about them, then their interests, what they want left out, their style rules and examples, each list in its order. Use it when asked why something is shown or hidden, and always before try_preferences, whose lists are written from these. trialCostInCents is what trying a change would cost now. When there is a text about them, the interests and what they want left out are all it goes by besides, and style rules and examples are not used.',
+        'What the news is told about the person to rank by: the text about them, then their interests, what they want left out, their style rules and examples, each list in its order. Use it when asked what they have said they like or do not, with find_items when asked why something is shown or hidden, and always before try_preferences, whose lists are written from these. trialCostInCents is what trying a change would cost now. waitingTrial is one that is ready and that they have not yet accepted or rejected, which trying another would remove. When there is a text about them, the interests and what they want left out are all it goes by besides, and style rules and examples are not used.',
     access: 'read',
     input: valibot.strictObject({}),
-    run: async (_input, { env, actor }): Promise<Omit<Settings, 'sources'> & { trialCostInCents: number }> => {
+    run: async (_input, { env, actor }): Promise<PreferencesAnswer> => {
         const database = orm(env.DB);
-        const [live, { cents }] = await Promise.all([
+        const now = new Date();
+        const [live, { cents }, waiting] = await Promise.all([
             readSettings(database, actor.reader),
-            trialCost(database, actor.reader, new Date()),
+            trialCost(database, actor.reader, now),
+            waitingTrial(database, actor.reader, now),
         ]);
         return {
             about: live.about,
@@ -42,6 +59,10 @@ export const getPreferences = tool({
             styleRules: live.styleRules,
             examples: live.examples,
             trialCostInCents: cents,
+            waitingTrial:
+                waiting === null
+                    ? null
+                    : { note: waiting.note, startedAt: waiting.startedAt, preview: previewOf(env, waiting.id) },
         };
     },
 });
@@ -50,15 +71,46 @@ export const getTrial = tool({
     name: 'get_trial',
     title: 'See how a trial turned out',
     description:
-        "How the person's trial of a change to their preferences stands: scoring, ready or failed and, once ready, which items it would bring in, drop or move, each with its score now and under the trial, and the address where they can see it and accept or reject it. A few items change whenever anything is scored again, so not every one is the change's doing. Accepting is the person's to do there; no tool does it.",
+        "How the person's trial of a change to their preferences stands: scoring, ready or failed and, once ready, which items it would bring in, drop or move, each with its score now and under the trial, and the address where they can see it and accept or reject it. It names the first of each group, those that matter most, with how many there are: give a group to have more of that one, with the reason for each score. A few items change whenever anything is scored again, so not every one is the change's doing. Accepting is the person's to do there; no tool does it.",
     access: 'read',
-    input: valibot.strictObject({}),
-    run: async (_input, { env, actor }) => {
+    input: valibot.strictObject({
+        group: valibot.optional(
+            valibot.pipe(
+                valibot.picklist(['wouldComeIn', 'wouldGo', 'wouldMove']),
+                valibot.description(
+                    'The one group to have more of. Leave it out for how the trial stands and the first of each.',
+                ),
+            ),
+        ),
+        after: valibot.optional(
+            valibot.pipe(
+                valibot.number(),
+                valibot.integer(),
+                valibot.minValue(0),
+                valibot.description('How many of the group to pass over, to read on from an earlier answer.'),
+            ),
+            0,
+        ),
+    }),
+    run: async ({ group, after }, { env, actor }) => {
         const trial = await readTrial(orm(env.DB), actor.reader, new Date());
         if (trial === null) {
             throw new Refused(404, 'There is no trial. try_preferences starts one.');
         }
         const { id, state, startedAt, note, error, scored, unscored, stopped, comparison } = trial;
+        if (group !== undefined) {
+            if (comparison === null) {
+                throw new Refused(409, `The trial is not ready: it is ${state}`);
+            }
+            const items = comparison[GROUPS[group]];
+            return {
+                group,
+                count: items.length,
+                items: items
+                    .slice(after, after + NAMED_OF_ONE)
+                    .map(({ title, source, now, trial: under }) => ({ title, source, now, trial: under })),
+            };
+        }
         return {
             state,
             startedAt,
@@ -66,7 +118,7 @@ export const getTrial = tool({
             error,
             scored,
             unscored,
-            problems: stopped.slice(0, NAMED_MAX),
+            problems: stopped.slice(0, PROBLEMS),
             preview: previewOf(env, id),
             madeTheCut: comparison?.madeCut ?? null,
             wouldComeIn: comparison === null ? null : named(comparison.joins),
@@ -76,11 +128,18 @@ export const getTrial = tool({
     },
 });
 
+interface StartedAnswer {
+    changes: ProposalChanges;
+    items: number;
+    costInCents: number;
+    preview: string;
+}
+
 export const tryPreferences = tool({
     name: 'try_preferences',
     title: 'Try a change to your preferences',
     description:
-        'Tries a change to what the news is told about the person, without making it: everything they could still be shown is scored under the change, and they see the result and accept or reject it at the address this answers. It costs money. Call get_preferences first, which says how much as trialCostInCents: tell the person the change and the cost, and call this only once they agree to both. A list given is the whole list as it would be, in its order: keep the id of each row that stays, leave the id out of a new one, and leave a row out to remove it. A row that stays keeps what it has of any field left out. A list not given stays as it is. It replaces an earlier trial that has finished. Scoring takes up to a quarter of an hour; get_trial says when it is ready.',
+        'Tries a change to what the news is told about the person, without making it: everything they could still be shown is scored under the change, and they see the result and accept or reject it at the address this answers. It costs money. Call get_preferences first, which says how much as trialCostInCents: tell the person the change and the cost, and call this only once they agree to both. A list given is the whole list as it would be, in its order: keep the id of each row that stays, leave the id out of a new one, and leave a row out to remove it. A row that stays keeps what it has of any field left out. A list not given stays as it is. It answers what the change would add, remove, change and reorder: tell the person, and if that is not what was meant, say so before they accept. They have one trial at a time. When get_preferences says one is waiting, ask whether to lose it. Scoring takes up to a quarter of an hour; get_trial says when it is ready.',
     access: 'full',
     input: valibot.strictObject({
         ...TRIAL_BODY.entries,
@@ -88,14 +147,27 @@ export const tryPreferences = tool({
             valibot.number(),
             valibot.description('The cost in US cents the person agreed to. It is refused if it would now cost more.'),
         ),
+        replacesWaiting: valibot.optional(
+            valibot.pipe(
+                valibot.boolean(),
+                valibot.description(
+                    'True only once the person has agreed to lose a trial that is ready and not yet accepted or rejected. Without it nothing starts while there is one.',
+                ),
+            ),
+            false,
+        ),
     }),
-    run: async ({ agreedCents, ...body }, { env, actor }) => {
+    run: async ({ agreedCents, replacesWaiting, ...body }, { env, actor }): Promise<StartedAnswer> => {
+        const database = orm(env.DB);
         const now = new Date();
-        const { items, cents } = await trialCost(orm(env.DB), actor.reader, now);
+        const [{ items, cents }, live] = await Promise.all([
+            trialCost(database, actor.reader, now),
+            readSettings(database, actor.reader),
+        ]);
         if (agreedCents < cents) {
             throw new Refused(409, `It would cost ${String(cents)} cents. Ask the person whether to go ahead at that.`);
         }
-        const { id } = await startTrial(env, actor.reader, body, now);
-        return { items, costInCents: cents, preview: previewOf(env, id) };
+        const { id, proposal } = await startTrial(env, actor.reader, body, { now, replacesWaiting });
+        return { changes: changesOf(live, proposal), items, costInCents: cents, preview: previewOf(env, id) };
     },
 });
