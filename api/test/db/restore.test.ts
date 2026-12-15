@@ -88,19 +88,13 @@ describe('restoring the settings', () => {
         await expect(readSettings(orm(env.DB))).resolves.toStrictEqual(SAVED);
     });
 
-    it('records a version holding what the scorer is told', async () => {
+    it('is recorded as one change, and writes no version of its own', async () => {
         await run(restoreStatements(SAVED));
 
-        const [version] = await rows<{ note: string; snapshot: string }>(
-            'SELECT note, snapshot FROM preferences_version',
-        );
-
-        expect(version?.note).toBe('Restored from a backup');
-        expect(JSON.parse(version?.snapshot ?? '')).toMatchObject({
-            sourceStances: [{ source: 'Example Comic', stance: 'exempt', note: "Always show; it's never fluff." }],
-            interests: [{ name: 'Progress' }, { name: 'Example game', endsOn: '2027-06-30', pageCap: 1 }],
-            styleRules: ['Prefer reported pieces over personal ones.', 'No single topic should dominate.'],
-        });
+        await expect(rows('SELECT username, via, operation, subject FROM settings_change')).resolves.toStrictEqual([
+            { username: null, via: 'restore', operation: 'settings.restore', subject: 'settings' },
+        ]);
+        await expect(rows('SELECT id FROM preferences_version')).resolves.toStrictEqual([]);
     });
 
     it('run on a database with settings, keeps each source its id and turns off one the file lacks', async () => {

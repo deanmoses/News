@@ -1,0 +1,110 @@
+import { env } from 'cloudflare:workers';
+import { describe, expect, it } from 'vitest';
+import { orm, schema } from '../../src/db';
+import { scoringVersion } from '../../src/settings/version';
+import { rows, run } from './run';
+
+async function preferences(): Promise<void> {
+    const database = orm(env.DB);
+    await database.insert(schema.source).values([
+        {
+            name: 'Paper',
+            feedUrl: 'https://paper.example/feed',
+            kind: 'read',
+            stance: 'favourite',
+            stanceNote: 'Trusted.',
+        },
+        {
+            name: 'Paper',
+            feedUrl: 'https://paper.example/science',
+            kind: 'read',
+            stance: 'favourite',
+            stanceNote: 'Trusted.',
+        },
+        { name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read', active: false },
+    ]);
+    await database.insert(schema.interest).values([
+        { name: 'Canals', description: 'Any canal.', strength: 'boost', position: 1, endsOn: '2001-08-01', pageCap: 2 },
+        { name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0, note: 'Mine alone.' },
+    ]);
+    await database.insert(schema.exclusion).values({ name: 'Sport', description: 'All of it.', position: 0 });
+    await database.insert(schema.styleRule).values({ body: 'Calm.', position: 0 });
+    await database.insert(schema.example).values({ title: 'A fine piece', verdict: 'liked', position: 0 });
+}
+
+async function versions(): Promise<{ id: number; note: string }[]> {
+    return rows('SELECT id, note FROM preferences_version ORDER BY id');
+}
+
+describe(scoringVersion, () => {
+    it('answers null, and writes nothing, before anything is set', async () => {
+        await expect(scoringVersion(orm(env.DB))).resolves.toBeNull();
+        await expect(versions()).resolves.toStrictEqual([]);
+    });
+
+    it('reads the rows in their order, each stance once, and writes the first version', async () => {
+        await preferences();
+
+        await expect(scoringVersion(orm(env.DB))).resolves.toStrictEqual({
+            versionId: 1,
+            preferences: {
+                sourceStances: [{ source: 'Paper', stance: 'favourite', note: 'Trusted.' }],
+                interests: [
+                    {
+                        name: 'Bridges',
+                        description: 'How they stand.',
+                        strength: 'priority',
+                        endsOn: undefined,
+                        pageCap: undefined,
+                    },
+                    { name: 'Canals', description: 'Any canal.', strength: 'boost', endsOn: '2001-08-01', pageCap: 2 },
+                ],
+                exclusions: [{ name: 'Sport', description: 'All of it.' }],
+                styleRules: ['Calm.'],
+                examples: [{ title: 'A fine piece', verdict: 'liked', note: undefined }],
+            },
+        });
+        const [version] = await rows<{ snapshot: string }>('SELECT snapshot FROM preferences_version');
+        expect(JSON.parse(version?.snapshot ?? '')).toMatchObject({ styleRules: ['Calm.'] });
+    });
+
+    it('answers the same version while nothing the scorer is told changes', async () => {
+        await preferences();
+        const database = orm(env.DB);
+        await scoringVersion(database);
+
+        await run([
+            "UPDATE source SET cadence = 'monthly', active = 0",
+            "UPDATE interest SET note = 'Still mine.' WHERE name = 'Bridges'",
+        ]);
+
+        await expect(scoringVersion(database)).resolves.toMatchObject({ versionId: 1 });
+        await expect(versions()).resolves.toHaveLength(1);
+    });
+
+    it('writes one version for several changes, noted with the operations recorded since the last', async () => {
+        await preferences();
+        const database = orm(env.DB);
+        await scoringVersion(database);
+        await run([
+            "UPDATE preferences_version SET created_at = '2001-06-15T12:00:00.000Z', updated_at = '2001-06-15T12:00:00.000Z'",
+            "UPDATE style_rule SET body = 'Calmer.'",
+            'DELETE FROM exclusion',
+        ]);
+        await database.insert(schema.settingsChange).values([
+            { via: 'restore', operation: 'style_rule.edit', subject: 'style_rule', subjectId: 1 },
+            { via: 'restore', operation: 'exclusion.remove', subject: 'exclusion', subjectId: 1 },
+            { via: 'restore', operation: 'style_rule.edit', subject: 'style_rule', subjectId: 1 },
+        ]);
+
+        await expect(scoringVersion(database)).resolves.toMatchObject({
+            versionId: 2,
+            preferences: { styleRules: ['Calmer.'], exclusions: [] },
+        });
+        await expect(scoringVersion(database)).resolves.toMatchObject({ versionId: 2 });
+        await expect(versions()).resolves.toStrictEqual([
+            { id: 1, note: 'Changed outside the app' },
+            { id: 2, note: 'style_rule.edit, exclusion.remove' },
+        ]);
+    });
+});

@@ -1,5 +1,7 @@
 import * as valibot from 'valibot';
 import {
+    CHANGE_SUBJECT,
+    CHANGE_VIA,
     EXAMPLE_VERDICT,
     INTEREST_FED_BY,
     INTEREST_STRENGTH,
@@ -117,3 +119,33 @@ export const SETTINGS = valibot.object({
     examples: valibot.array(EXAMPLE),
 });
 export type Settings = valibot.InferOutput<typeof SETTINGS>;
+
+/** One change to the settings: what changed, who was acting and why. */
+export const SETTINGS_CHANGE = valibot.object({
+    id: ID,
+    /** When, as `2001-06-15T12:34:56.789Z`. */
+    at: valibot.string(),
+    /** The reader whose settings changed; null for a change the pipeline or a restore made. */
+    reader: valibot.nullable(valibot.string()),
+    via: CHANGE_VIA,
+    /** The name of the access token it came in with, when it came in with one. */
+    tokenName: valibot.nullable(valibot.string()),
+    /** The operation's name, such as `source.turn_off` or `interest.edit`. */
+    operation: valibot.string(),
+    subject: CHANGE_SUBJECT,
+    /** Which row; null when the change is to a whole list or to everything. */
+    subjectId: valibot.nullable(ID),
+    /** The row's fields before and after: no `before` for an addition, no `after` for a removal. */
+    before: valibot.nullable(valibot.unknown()),
+    after: valibot.nullable(valibot.unknown()),
+    /** Why, in the words of whoever made it. */
+    why: valibot.nullable(valibot.string()),
+});
+export type SettingsChange = valibot.InferOutput<typeof SETTINGS_CHANGE>;
+
+/** What `GET /api/settings/changes` answers: changes, the latest first, and the `before` that asks for the ones earlier. */
+export const SETTINGS_CHANGES = valibot.object({
+    changes: valibot.array(SETTINGS_CHANGE),
+    next: valibot.nullable(ID),
+});
+export type SettingsChanges = valibot.InferOutput<typeof SETTINGS_CHANGES>;

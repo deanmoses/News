@@ -1,6 +1,5 @@
 import type { Settings } from '@news/shared';
 import { NOW_SQL, insert, literal } from '../seed/sql.ts';
-import { scoringPreferences } from './scoring.ts';
 
 // Restoring the settings from a backup: the one change to them that no operation makes, because it has to work on a
 // database the Worker cannot serve yet. api/scripts/restore.ts runs these statements through Wrangler. The file is a
@@ -10,7 +9,8 @@ import { scoringPreferences } from './scoring.ts';
 /**
  * The statements that make the database's sources and preferences match `settings`, in the order to run them. Sources
  * are matched by feed, so their ids and items stay, and one the file does not list is turned off. The preference rows
- * are replaced, with the ids the file gives. An example keeps its item only if the database holds that item.
+ * are replaced, with the ids the file gives. An example keeps its item only if the database holds that item. The
+ * restore is recorded as one change.
  *
  * Throws when the file lists a feed twice, or gives two feeds of one name different stances.
  */
@@ -82,9 +82,6 @@ export function restoreStatements(settings: Settings): string[] {
                 position: index,
             }),
         ),
-        insert('preferences_version', {
-            note: 'Restored from a backup',
-            snapshot: JSON.stringify(scoringPreferences(settings)),
-        }),
+        insert('settings_change', { via: 'restore', operation: 'settings.restore', subject: 'settings' }),
     ];
 }

@@ -3,7 +3,6 @@ import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { readPreferences } from '../../src/pipeline/preferences';
 import { runPipeline } from '../../src/pipeline/run';
 import { itemId, storeItems } from '../../src/pipeline/store';
 
@@ -99,42 +98,6 @@ async function seed(): Promise<void> {
         { id: 2, note: 'second', snapshot: '{}' },
     ]);
 }
-
-describe(readPreferences, () => {
-    it('answers null before any preferences are loaded', async () => {
-        await expect(readPreferences(orm(env.DB))).resolves.toBeNull();
-    });
-
-    it('reads the rows in their order, each stance once, under the newest version', async () => {
-        await seed();
-
-        await expect(readPreferences(orm(env.DB))).resolves.toStrictEqual({
-            versionId: 2,
-            preferences: {
-                sourceStances: [{ source: 'Paper', stance: 'favourite', note: undefined }],
-                interests: [
-                    {
-                        name: 'Bridges',
-                        description: 'How they stand.',
-                        strength: 'priority',
-                        endsOn: undefined,
-                        pageCap: undefined,
-                    },
-                    {
-                        name: 'Canals',
-                        description: 'Any canal.',
-                        strength: 'boost',
-                        endsOn: '2001-08-01',
-                        pageCap: 2,
-                    },
-                ],
-                exclusions: [{ name: 'Sport', description: 'All of it.' }],
-                styleRules: ['Calm.'],
-                examples: [{ title: 'A fine piece', verdict: 'liked', note: undefined }],
-            },
-        });
-    });
-});
 
 describe(storeItems, () => {
     beforeEach(seed);
@@ -237,7 +200,7 @@ describe(runPipeline, () => {
             { title: 'A match', imageUrl: null, imageLookedUp: false },
         ]);
         await expect(database.select().from(schema.score).all()).resolves.toMatchObject(
-            Array.from({ length: 3 }, () => ({ model: 'claude-haiku-5-5', preferencesVersionId: 2 })),
+            Array.from({ length: 3 }, () => ({ model: 'claude-haiku-5-5', preferencesVersionId: 3 })),
         );
         await expect(database.select().from(schema.siteIcon).all()).resolves.toMatchObject([
             { host: 'paper.example', dataUrl: `data:image/png;base64,${PNG.toBase64()}` },

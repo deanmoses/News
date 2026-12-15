@@ -152,7 +152,10 @@ everything that reads or changes them is in `api/src/settings/` (deanmoses/News#
 run backs them up as one file (`docs/pipeline.md`), and `npm run db:restore --workspace api -- <file>` makes
 the database match such a file: the way back from a loss, never the way to make a change.
 `api/settings.example.json` shows the file. Preferences are rows (interest, exclusion, style rule, example),
-and `preferences_version` records each state they have been in, so scores know what produced them.
+and each change to a setting is a row in `settings_change`, which `GET /api/settings/changes` lists. A
+`preferences_version` is written only by scoring, when what it is about to tell the scorer differs from the
+latest version (`api/src/settings/version.ts`), so scores know what produced them and a sitting's edits are
+one version.
 
 ## Login
 

@@ -1,8 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
+import { scoringVersion } from '../settings/version';
 import { chunks, pooled } from './pool';
-import { readPreferences } from './preferences';
 import { scoringPrompt } from './prompt';
 import { BATCH_SIZE, type BatchResult, type ItemScore, SCORING_MODEL, type ScorableItem, scoreBatch } from './score';
 
@@ -70,9 +70,9 @@ export async function scoreItems(
     if (unscored.length === 0) {
         return outcome;
     }
-    const current = await readPreferences(database);
+    const current = await scoringVersion(database);
     if (current === null) {
-        return { ...outcome, stopped: ['no preferences are loaded'] };
+        return { ...outcome, stopped: ['no preferences are set'] };
     }
     const system = scoringPrompt(current.preferences, today);
 

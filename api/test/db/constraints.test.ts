@@ -325,3 +325,49 @@ describe('a login row', () => {
         await expect(insert).rejects.toMatchObject(refusedBy('spent_challenge_challenge_check'));
     });
 });
+
+describe('a settings change row', () => {
+    const CHANGE = { username: 'ada', via: 'session', operation: 'source.add', subject: 'source' } as const;
+
+    it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
+        { name: 'a way in that is not one', row: { via: 'post' }, constraint: 'settings_change_via_check' },
+        { name: 'nobody behind a session', row: { username: null }, constraint: 'settings_change_username_by_via' },
+        {
+            name: 'somebody behind the pipeline',
+            row: { via: 'pipeline' },
+            constraint: 'settings_change_username_by_via',
+        },
+        { name: 'a blank token name', row: { tokenName: ' ' }, constraint: 'settings_change_token_name_check' },
+        {
+            name: 'a token name without a token',
+            row: { tokenName: 'scripts' },
+            constraint: 'settings_change_token_name_by_via',
+        },
+        { name: 'a token without its name', row: { via: 'token' }, constraint: 'settings_change_token_name_by_via' },
+        { name: 'a blank operation', row: { operation: ' ' }, constraint: 'settings_change_operation_check' },
+        { name: 'a subject that is not one', row: { subject: 'item' }, constraint: 'settings_change_subject_check' },
+        { name: 'a before that is not JSON', row: { before: '{' }, constraint: 'settings_change_before_check' },
+        { name: 'an after that is not JSON', row: { after: '{' }, constraint: 'settings_change_after_check' },
+        { name: 'a blank why', row: { why: '' }, constraint: 'settings_change_why_check' },
+    ])('is refused with $name', async ({ row, constraint }) => {
+        const db = database();
+        await db.insert(schema.user).values({ username: 'ada' });
+
+        const insert = db
+            .insert(schema.settingsChange)
+            .values({ ...CHANGE, ...row } as typeof schema.settingsChange.$inferInsert);
+
+        await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+
+    it('is kept for the pipeline and a restore with nobody behind them', async () => {
+        const db = database();
+
+        await db.insert(schema.settingsChange).values([
+            { via: 'pipeline', operation: 'source.set_apple_podcasts_id', subject: 'source', subjectId: 1 },
+            { via: 'restore', operation: 'settings.restore', subject: 'settings' },
+        ]);
+
+        await expect(db.select().from(schema.settingsChange).all()).resolves.toHaveLength(2);
+    });
+});
