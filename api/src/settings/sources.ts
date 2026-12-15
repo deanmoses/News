@@ -387,3 +387,31 @@ export async function setStance(
     }
     return { ...feed, ...set };
 }
+
+/**
+ * Sets the reader's stance on a source by its name, because that is how a person says it, on each of the feeds they
+ * have of it at once. `why` is the note kept with the stance as well as the reason for the change; `normal` keeps no
+ * note. Refuses a source they follow no feed of. Answers the feeds of it that they follow.
+ */
+export async function setStanceByName(
+    database: Orm,
+    actor: ReaderActor,
+    wanted: { name: string; stance: Source['stance']; why: string },
+): Promise<Source[]> {
+    const { name, stance, why } = wanted;
+    const followed = (await feedsNamed(database, actor.reader, name)).filter(({ active }) => active);
+    if (followed.length === 0) {
+        throw new Refused(409, 'The reader does not follow that source, and a stance is for one they follow');
+    }
+    // setStance() reaches every feed of one exact name, so one of each is enough, however the names are capitalised.
+    const oneOfEach = new Map(followed.map((feed) => [feed.name, feed.id]));
+    await Promise.all([...oneOfEach.values()].map(async (id) => setStance(database, actor, id, stance, why, why)));
+    return feedsOf(
+        database,
+        actor.reader,
+        inArray(
+            schema.source.id,
+            followed.map(({ id }) => id),
+        ),
+    );
+}

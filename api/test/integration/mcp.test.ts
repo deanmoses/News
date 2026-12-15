@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { CONNECTIONS } from '@news/shared';
+import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { removal } from '../../src/auth/removal';
@@ -223,6 +224,7 @@ describe('the endpoint', () => {
             ['list_sources', true],
             ['add_source', false],
             ['set_source_following', false],
+            ['set_source_stance', false],
             ['get_preferences', true],
             ['try_preferences', false],
             ['get_trial', true],
@@ -315,7 +317,7 @@ describe('a connection', () => {
             valibot.object({ access_token: valibot.string() }),
             await response.json(),
         );
-        await expect(listTools(renewed)).resolves.toHaveLength(7);
+        await expect(listTools(renewed)).resolves.toHaveLength(8);
     });
 
     it('ends when its reader is no longer a user', async () => {
@@ -467,6 +469,103 @@ describe('following a source', () => {
     });
 });
 
+describe('setting a stance on a source', () => {
+    const TOOL = 'set_source_stance';
+
+    /** The stance and its note on each feed, as `reader` has them. */
+    async function stances(reader = 'ada'): Promise<[string, string | null][]> {
+        const feeds = await feedsOf(orm(env.DB), reader);
+        return feeds.map(({ stance, stanceNote }) => [stance, stanceNote]);
+    }
+
+    it.each([
+        { stance: 'favorite', stored: 'favourite' },
+        { stance: 'always shown', stored: 'exempt' },
+    ])('makes a source $stance by its name, for whoever signed in alone', async ({ stance, stored }) => {
+        await addSource('A journal', 'https://journal.example.com/1');
+        await addFollows('grace', { sourceId: 1 });
+        const ada = await connect('ada');
+        const grace = await connect('grace');
+
+        const { isError } = await useTool(ada.access_token, TOOL, { source: 'a Journal', stance, why: 'Never dull' });
+        const adas = await useTool(ada.access_token, 'list_sources');
+        const graces = await useTool(grace.access_token, 'list_sources');
+
+        expect(isError).toBe(false);
+        await expect(stances('ada')).resolves.toStrictEqual([[stored, 'Never dull']]);
+        await expect(stances('grace')).resolves.toStrictEqual([['normal', null]]);
+        expect(JSON.parse(adas.text)).toMatchObject({ following: [{ stance, stanceNote: 'Never dull' }] });
+        expect(graces.text).not.toContain('stance');
+        await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
+            { username: 'ada', tokenName: 'Test app', operation: 'source.set_stance', why: 'Never dull' },
+        ]);
+    });
+
+    it('sets and clears it on every feed of the name, and on no other source', async () => {
+        await addSource('A journal', 'https://journal.example.com/1', 'Moved');
+        await addSource('A journal', 'https://journal.example.com/2');
+        await addSource('A journal', 'https://journal.example.com/3');
+        await addSource('A digest', 'https://digest.example.com/1');
+        const tokens = await connect('ada');
+        const input = { source: 'A journal', why: 'Said so' };
+
+        const set = await useTool(tokens.access_token, TOOL, { ...input, stance: 'favorite' });
+        const afterSetting = await stances();
+        const cleared = await useTool(tokens.access_token, TOOL, { ...input, stance: 'normal' });
+
+        const said = { source: 'A journal', stance: 'favorite', stanceNote: 'Said so' };
+        expect(JSON.parse(set.text)).toMatchObject({
+            stance: 'favorite',
+            feeds: [
+                { ...said, feedUrl: 'https://journal.example.com/2' },
+                { ...said, feedUrl: 'https://journal.example.com/3' },
+            ],
+        });
+        expect(afterSetting).toStrictEqual([
+            ['favourite', 'Said so'],
+            ['favourite', 'Said so'],
+            ['favourite', 'Said so'],
+            ['normal', null],
+        ]);
+        expect(cleared.isError).toBe(false);
+        await expect(stances()).resolves.toStrictEqual(Array.from({ length: 4 }, () => ['normal', null]));
+    });
+
+    it('refuses a source the reader does not follow', async () => {
+        await addSource('A journal', 'https://journal.example.com/1');
+        const tokens = await connect('grace');
+
+        const answer = await useTool(tokens.access_token, TOOL, {
+            source: 'A journal',
+            stance: 'favorite',
+            why: 'Said so',
+        });
+
+        expect(answer).toStrictEqual({
+            text: 'The reader does not follow that source, and a stance is for one they follow',
+            isError: true,
+        });
+        await expect(stances('grace')).resolves.toStrictEqual([['normal', null]]);
+    });
+
+    it('offers the names that hold one it does not know', async () => {
+        await addSource('The London Journal', 'https://journal.example.com/1');
+        const tokens = await connect('ada');
+
+        const answer = await useTool(tokens.access_token, TOOL, {
+            source: 'journal',
+            stance: 'always shown',
+            why: 'Said so',
+        });
+
+        expect(answer).toStrictEqual({
+            text: 'No source is called that. Did you mean: The London Journal?',
+            isError: true,
+        });
+        await expect(stances()).resolves.toStrictEqual([['normal', null]]);
+    });
+});
+
 describe('listing the sources', () => {
     const JOURNAL = { source: 'A journal', feedUrl: 'https://journal.example.com/1', kind: 'read', cadence: 'weekly' };
     const DIGEST = { source: 'A digest', feedUrl: 'https://digest.example.com/1', kind: 'read', cadence: 'weekly' };
@@ -485,6 +584,26 @@ describe('listing the sources', () => {
             notFollowed: [],
         });
         expect(JSON.parse(graces.text)).toStrictEqual({ following: [], stopped: [], notFollowed: [JOURNAL, DIGEST] });
+    });
+
+    it('says which are favorites or always shown, and the note only when there is one', async () => {
+        await addSource(JOURNAL.source, JOURNAL.feedUrl);
+        await addSource(DIGEST.source, DIGEST.feedUrl);
+        const { follow } = schema;
+        const database = orm(env.DB);
+        await database.update(follow).set({ stance: 'favourite', stanceNote: 'Trusted' }).where(eq(follow.sourceId, 1));
+        await database.update(follow).set({ stance: 'exempt' }).where(eq(follow.sourceId, 2));
+        const tokens = await connect('ada', 'read');
+
+        const { text } = await useTool(tokens.access_token, 'list_sources');
+
+        expect(JSON.parse(text)).toMatchObject({
+            following: [
+                { ...JOURNAL, stance: 'favorite', stanceNote: 'Trusted' },
+                { ...DIGEST, stance: 'always shown' },
+            ],
+        });
+        expect(text.match(/stanceNote/gv)).toHaveLength(1);
     });
 
     it.each(['JOURNAL', 'journal.example.com'])('finds those with %s in the name or address', async (matching) => {

@@ -1,9 +1,9 @@
-import { FEED_URL, FILLED, SOURCE_CADENCE, SOURCE_KIND, type Source } from '@news/shared';
+import { FEED_URL, FILLED, SOURCE_CADENCE, SOURCE_KIND, type Source, type SourceStance } from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { userAgent } from '../../pipeline/http';
 import { feedsOf } from '../../settings/feeds';
-import { addSource, setFollowing } from '../../settings/sources';
+import { addSource, setFollowing, setStanceByName } from '../../settings/sources';
 import { tool } from '../tool';
 
 /** What a tool says of a feed, before where the person stands on it. */
@@ -11,6 +11,25 @@ function described({ name, feedUrl, kind, cadence }: Source): Pick<Source, 'feed
     source: string;
 } {
     return { source: name, feedUrl, kind, cadence };
+}
+
+/** What the person calls each stance. */
+const STANCE_WORDS = {
+    normal: 'normal',
+    favourite: 'favorite',
+    exempt: 'always shown',
+} as const satisfies Record<SourceStance, string>;
+
+/** Each stance by what the person calls it. */
+const STORED_STANCE = {
+    normal: 'normal',
+    favorite: 'favourite',
+    'always shown': 'exempt',
+} as const satisfies Record<(typeof STANCE_WORDS)[SourceStance], SourceStance>;
+
+/** The person's stance on a feed, with their note on it if it has one; nothing for a normal one. */
+function stanceOn({ stance, stanceNote }: Source): { stance?: string; stanceNote?: string } {
+    return stance === 'normal' ? {} : { stance: STANCE_WORDS[stance], ...(stanceNote === null ? {} : { stanceNote }) };
 }
 
 /** What a tool that changed the person's side of a feed answers: the feed as they now have it. */
@@ -22,7 +41,7 @@ export const listSources = tool({
     name: 'list_sources',
     title: 'List the sources',
     description:
-        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other readers have added, which they could follow. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A source with several feeds, such as the sections of a magazine, is listed once for each.',
+        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other readers have added, which they could follow. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A source with several feeds, such as the sections of a magazine, is listed once for each. One they follow that is a favorite or always shown says so as its stance, with their note on why if there is one; any other is normal.',
     access: 'read',
     input: valibot.strictObject({
         matching: valibot.optional(
@@ -41,7 +60,7 @@ export const listSources = tool({
         );
         const others = feeds.filter(({ active }) => !active);
         return {
-            following: feeds.filter(({ active }) => active).map((feed) => described(feed)),
+            following: feeds.filter(({ active }) => active).map((feed) => ({ ...described(feed), ...stanceOn(feed) })),
             stopped: others
                 .filter(({ inactiveReason }) => inactiveReason !== null)
                 .map((feed) => ({ ...described(feed), because: feed.inactiveReason })),
@@ -124,4 +143,29 @@ export const followSource = tool({
     }),
     run: async ({ source, following, why, feedUrl }, { env, actor }) =>
         changed(await setFollowing(orm(env.DB), actor, { name: source, following, why, feedUrl })),
+});
+
+export const setSourceStance = tool({
+    name: 'set_source_stance',
+    title: 'Make a source a favorite or always shown',
+    description:
+        "Makes a source the person follows a favorite or always shown, or puts it back to normal. A favorite gets the benefit of the doubt when its items are scored, but what they dislike is still left out. Everything from an always shown source is shown, even what they would otherwise have left out, so when it is not clear which they mean, ask. A source is one or the other, never both. It applies to every feed they have of the source at once, such as all the sections of a magazine, and only for them: other readers' are untouched. It bears only on items scored after it, from the next daily run on: those already collected keep the scores they have, so tell the person not to expect a change today. Setting another stance undoes it. list_sources says what each source is now.",
+    access: 'full',
+    input: valibot.strictObject({
+        source: valibot.pipe(FILLED, valibot.description('The name of the source, as the reading view shows it.')),
+        stance: valibot.pipe(
+            valibot.picklist(['favorite', 'always shown', 'normal']),
+            valibot.description('What the source is to be for the person. normal takes away either of the others.'),
+        ),
+        why: valibot.pipe(
+            FILLED,
+            valibot.description(
+                "The person's reason, in their own words. It is kept as their note on the source, in place of any it had; normal keeps none. Ask if unsaid.",
+            ),
+        ),
+    }),
+    run: async ({ source, stance, why }, { env, actor }) => {
+        const feeds = await setStanceByName(orm(env.DB), actor, { name: source, stance: STORED_STANCE[stance], why });
+        return { stance, feeds: feeds.map((feed) => ({ ...described(feed), ...stanceOn(feed) })) };
+    },
 });

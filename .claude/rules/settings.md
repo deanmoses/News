@@ -28,6 +28,7 @@ stance are theirs (`follow`). `feedsOf()` reads the two as one. The rest of the 
 - A feed's address never changes: one that has moved is added as a new source. Nothing deletes a source, since a source turned
   down is what keeps it from being suggested again.
 - Several feeds can share a name, as a magazine's sections do. A stance, and a rescore, apply to all of that name.
+- To the reader a stance is "favorite" or "always shown"; `favourite` and `exempt` are only how those are stored.
 - When in doubt about a cadence, and for evergreen writing, choose the slower: it decides how long an item stays.
 
 ## What the scorer is told

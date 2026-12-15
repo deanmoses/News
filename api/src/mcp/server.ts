@@ -1,6 +1,6 @@
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import type { Caller, Tool } from './tool';
-import { addNewSource, followSource, listSources } from './tools/sources';
+import { addNewSource, followSource, listSources, setSourceStance } from './tools/sources';
 import { getStatus } from './tools/status';
 import { getPreferences, getTrial, tryPreferences } from './tools/trial';
 
@@ -11,6 +11,7 @@ const TOOLS: readonly Tool[] = [
     listSources,
     addNewSource,
     followSource,
+    setSourceStance,
     getPreferences,
     tryPreferences,
     getTrial,
