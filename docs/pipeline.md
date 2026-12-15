@@ -161,9 +161,8 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
   87%. A full rescore costs about 8 cents on Haiku and $1.60 on Opus; a daily run is a fraction of a cent.
 - Two runs of one prompt disagree on about one item in five, nearly all near 50. Stored scores keep the page
   from flickering, but a rescore will move borderline items.
-- The real test is Moses's reaction to the page. The prototype also had an answer key for 217 items
-  (`private/scores.py`), scored by Claude, not Moses, and older than several preference changes. Nothing
-  reads it now.
+- The real test is Moses's reaction to the page. The prototype also had an answer key for 217 items, scored by
+  Claude, not Moses, and older than several preference changes. Nothing read it, and it is gone.
 - The prototype's runs on Opus asked the API to retry a declined batch on a fallback model (the beta
   `server-side-fallback-2026-07-01`), which Haiku does not offer. When the model stops a whole batch (it
   declines, runs out of room, or answers in the wrong shape), the pipeline asks each of its items alone in the
