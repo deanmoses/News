@@ -4,7 +4,7 @@ import { type StandardJsonSchema, toStandardJsonSchema } from '@valibot/to-json-
 import type * as valibot from 'valibot';
 import { type Actor, Refused } from '../settings/changes';
 
-// What every MCP tool is made of. docs/mcp.md says how to add one and the rules a tool keeps.
+// What every MCP tool is made of. `.claude/rules/mcp.md` says how to add one and the rules a tool keeps.
 
 /** What a tool acts with: the Worker's bindings and whoever signed in, which is the only way a tool learns who. */
 export interface Caller {

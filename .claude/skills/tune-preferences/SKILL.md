@@ -1,0 +1,27 @@
+---
+name: tune-preferences
+description: Change what the reader is shown in News by trying a change to their preferences (the text about them, interests, exclusions) as a trial, before it is made. Use when they say something was ranked too high or too low, should not have been shown, or was wrongly left out, or ask to add, reword, reorder or remove a preference.
+---
+
+# Tuning the preferences
+
+A change is tried on what the reading view could show now, looked at by the reader, and only then made. What you read and print here is
+personal: never paste it into anything git or GitHub keeps.
+
+1. **Find the cause.** Is it the preferences, or the item's source, age or repeats? A single source is better stopped or given a stance
+   than worded around.
+2. **Write the preferences as they are:** `npm run trial --workspace api -- settings private/proposal.json`.
+3. **Edit that file.** Each list is the whole list as it would be: a row with an `id` is that row, one without is new, one left out is
+   removed. Interests go most liked first, exclusions most disliked last.
+    - Keep the reader's own words: they carry more than a polished portrait does.
+    - Say what kind of coverage an exclusion means. A bare list of nouns gets pieces left out because a word comes up in them.
+4. **Say what the trial will cost** and get a yes. `.claude/rules/pipeline.md` has the figure, under Scoring.
+5. **Start it:** `npm run trial --workspace api -- private/proposal.json --note='<why>'`. It waits, up to a quarter of an hour, and prints
+   what would now make the cut, no longer make it, and move.
+6. **Read the result with care.** The model does not score twice alike, so items near 50 move by chance. Look for what the change was
+   meant to do, and for good pieces lost.
+7. **Give the reader the preview's address,** which it prints. Accepting is theirs: run `-- accept` only when they have looked and said
+   so. `-- reject` removes it, and `-- show` prints it again.
+
+It talks to production with `NEWS_TOKEN`, an access token, from the environment or `.env`; `--local` talks to the local Worker. Over MCP,
+`get_preferences`, `try_preferences` and `get_trial` do the same without a token, and the reader accepts or rejects in the preview.

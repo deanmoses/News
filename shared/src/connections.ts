@@ -1,7 +1,7 @@
 import * as valibot from 'valibot';
 import { MOMENT } from './dates.ts';
 
-// What connecting another app, such as Claude, to the MCP endpoint takes: docs/mcp.md is the guide.
+// What connecting another app, such as Claude, to the MCP endpoint takes: .claude/rules/mcp.md is the guide.
 
 /** Where an MCP client connects. A token is bound to this address, so changing it disconnects everyone. */
 export const MCP_PATH = '/mcp';

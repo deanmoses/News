@@ -1,0 +1,110 @@
+---
+paths:
+    - 'api/src/pipeline/**'
+    - 'api/src/routes/runs.ts'
+    - 'api/test/db/{apple,backup,grouping,pipeline}.test.ts'
+    - 'api/test/integration/runs.test.ts'
+    - 'api/test/unit/{feed,score}.test.ts'
+    - 'shared/src/{health,runs}.ts'
+---
+
+# The pipeline
+
+A cron trigger starts the Workflow `news-pipeline` each day at 13:00 UTC. `run.ts` holds the stages, `workflow.ts` the steps
+that run them, `runs.ts` the record of each run. The stages, in order:
+
+1. **Fetch** every source that a reader follows: items from the last 60 days, at most 12 a source.
+2. **Store** new items only. One already seen keeps its score and state.
+3. **Score** new items. See Scoring.
+4. **Group** items that repeat one another into stories. See Grouping.
+5. **Apple Podcasts**: find each new episode's page there, the only place the reading view links one.
+6. **Images**, only for items whose stored score is 50 or more.
+7. **Back up** the settings. See Backups.
+
+Each stage works from what the database holds, so a run picks up what an earlier one left undone, and a run with nothing new
+changes nothing. Grouping is the exception: it asks only when this run scored something. A failed step is tried again;
+scoring and grouping only once, since every try can spend money.
+
+To run one by hand, see `docs/operations.md`. Read `docs/scoring-evidence.md` before changing a prompt, a model, its effort or
+how many items go in a request.
+
+## Health
+
+Worked out when read, never stored. The Workflow says Completed even when the model refused every request, so `isGood` in
+`runs.ts` decides: every stage finished, no feed failed, no request was stopped, nothing was left unscored, the grouping
+answer could be used, and Apple answered for every podcast. The header's warning is amber when the latest run finished with a
+part missing, red when it did not finish or a scheduled run is 10 minutes overdue.
+
+- **A run counts as going only for 10 minutes from its start** (`GRACE_MS`), though scoring may take 45. A large rescore
+  therefore shows as failed while it works, and `POST /api/runs` would start another beside it.
+- The schedule is written only in `api/wrangler.jsonc`: each firing hands the Worker its cron expression, kept on the run's row.
+
+## Scoring
+
+Four things make the order of the reading view, each in a place of its own:
+
+1. **The reader's settings** say who they are.
+2. **The prompt** (`prompt.ts`) says how to judge, for any reader. It names no reader, and no subject but the fixed list of
+   topics. Change it only with evidence, and never to suit one reader: that is what their settings are for.
+3. **The model** reads one item at a time and answers its form, the dislikes it is an instance of, the likes it is about, its
+   topic, a line on why, and then a score. The score comes last so that it rests on the rest.
+4. **Code** does what needs no judgment: an item that matches a dislike does not make the cut, and one from an `exempt` source
+   always does (`judgeFor` in `score.ts`). Age and the mix of topics are the layout's, so neither needs a rescore. What is
+   stored is the score after this step, not the model's own.
+
+Each item is asked about three times and the answer with the middle score stands. A reader with no text about them is scored
+by the former prompt (`former.ts`), asked once.
+
+**Cost: about 8 cents per hundred items,** or 3 on the former prompt. A day's items are a cent or two; everything the reading
+view can show, some 900 items, about 70 cents and a quarter of an hour. `CENTS_PER_ASKING` in `api/src/trial/trial.ts` is the
+figure the code goes by. This is the one place the docs give it.
+
+- Scores are everyone's, made by the first user's preferences (`scoring.ts`).
+- An item the model stops at is stored as left out, under "Could not be scored". If all of a lot of 30 stop, nothing is stored
+  and the next run tries again. A request that throws leaves its whole lot for the next run, answers already paid for included.
+- A dislike that is a bare list of nouns gets pieces left out because a word comes up in them. Say what kind of coverage is meant.
+
+## Scoring again
+
+No change to a setting recomputes a stored score, accepting a trial aside. `POST /api/runs` asks for it, and
+`GET /api/runs/rescore` counts the items first, so that the cost can be said:
+
+- `{"rescore": {"sources": [3, 12]}}`, after a change to a source's stance. It covers every feed that shares those sources' names.
+- `{"rescore": "readingView"}`, after a change to the text about the reader, an interest or an exclusion: every item young enough
+  to make the cut that the reader has not closed, the ones left out included. It goes by each item's own closing, not its
+  story's.
+
+## Grouping
+
+`group.ts` is the request, `grouping.ts` what is done with its answer. One request holds everything that makes the cut, for
+under a cent. Two kinds of repeat count: one piece published twice, and several outlets on one event.
+
+- **The answer only adds.** An item never leaves a story or moves to another, and two stories are never joined, so the reading
+  view holds still when the model's answers differ from day to day.
+- **An answer that cannot be trusted changes nothing,** the whole of it: cut short or declined, holding a group of fewer than two
+  items, or starting more than 12 stories at once. An item named in two groups counts in the first, which can leave the second
+  too small and lose the lot. The run then counts as finished with a part missing.
+- **A piece that joins a closed story is closed with it,** whatever it scores.
+
+## Apple Podcasts
+
+`apple.ts` finds a podcast's show by its name and latest episodes, so adding one takes only its feed. An id that is set is never
+replaced, so one set by hand stands. A podcast that is not found is named on the status page and looked for again each run. One
+that is not in Apple Podcasts at all can never be shown: its followers should turn it off, with that as the reason.
+
+## Feeds
+
+What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle it:
+
+- Some sites return 403 to automated requests. Show a plain tile; do not work around it. Every request has an honest User-Agent.
+- To add a YouTube channel, take the channel id from its page's canonical link, for `/feeds/videos.xml?channel_id=...`.
+- After a change to the parsing, or to what is stored of a feed, raise `PARSER_VERSION` in `feed.ts`. Otherwise feeds that have not
+  changed are never read again.
+- Six feeds are read at once in a Worker with 128 MB, so the 10 MB limit on one is what keeps a run from failing whole.
+
+## Backups
+
+`backup.ts` writes each reader's settings to the R2 bucket `news-backup` when they differ from the copy there, under `latest/` and,
+for good, `history/<time>/`, with the changes made since beside them. D1 itself can be restored to any minute of the last 30 days.
+Past that only the settings are kept: items come back from the feeds and scores from the model, but what was closed, stories and
+older scores do not. `docs/operations.md` has both restores.

@@ -179,7 +179,7 @@ export function createApp(): Hono<App> {
     );
 
     app.all('/api/*', () => failure(404, 'Not Found'));
-    // Apps such as Claude, which sign in on a page of their own (docs/mcp.md).
+    // Apps such as Claude, which sign in on a page of their own (.claude/rules/mcp.md).
     app.route('/', mcpRoutes());
     // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the reader's:
     // the app loads everything it shows from the API. A response from a binding has headers that cannot be changed,

@@ -25,7 +25,7 @@ import { check, index, integer, primaryKey, sqliteTable, text, unique } from 'dr
 //
 // SQLite cannot add a check to a table that exists, so a new one rebuilds its table: drizzle-kit writes a migration
 // that copies the rows into a new table, drops the old and renames the new. That is safe only for a table nothing
-// points at, and lint refuses it for any other; see "Database" in CLAUDE.md before changing a check on such a table.
+// points at, and lint refuses it for any other; see .claude/rules/database.md before changing a check on such a table.
 //
 // A reader's preferences are rows, not a document: `interest`, `exclusion`, `style_rule` and `example`, plus the text
 // in `about_reader` and the stance each `follow` gives a source. Each row is one reader's. The scoring prompt is

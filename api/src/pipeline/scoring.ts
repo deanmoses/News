@@ -50,7 +50,7 @@ export interface Rescore {
     /** The names of sources whose items are all scored again, as after a change to their stance. */
     sources?: readonly string[] | undefined;
     /**
-     * The reader whose reading view is scored again, as after a change to an interest, an exclusion or a style rule:
+     * The reader whose reading view is scored again, as after a change to the text about them, an interest or an exclusion:
      * every item young enough to make the cut that they have not closed, the ones left out included, since the change
      * may bring one in.
      */
@@ -205,7 +205,7 @@ export async function scoreEach(
      * tries again.
      */
     const judged = async (some: readonly ScorableItem[]): Promise<ItemScore[]> => {
-        // The first goes before the rest, so that the first of a run has stored the prompt before the others ask for it.
+        // The first goes before the rest, so that the prompt is stored before the others ask for it.
         const [first, ...rest] = some;
         const answers = first === undefined ? [] : [await askOne(first), ...(await pooled(rest, atOnce, askOne))];
         const { inputTokens, cacheWriteTokens, cacheReadTokens, outputTokens } = total([

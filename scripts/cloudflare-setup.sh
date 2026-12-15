@@ -42,7 +42,7 @@ else
     echo "  created"
 fi
 
-# The apps connected through MCP and the hashes of their tokens; see docs/mcp.md.
+# The apps connected through MCP and the hashes of their tokens; see .claude/rules/mcp.md.
 NAMESPACE=news-oauth
 namespace_id() {
     wrangler kv namespace list |

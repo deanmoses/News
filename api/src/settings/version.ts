@@ -43,7 +43,7 @@ async function noteSince(database: Orm, reader: string, since: Moment | undefine
  * What the scorer is to be told for `reader`, with the version it is, which each score records. A version is written here and
  * nowhere else: when what the scorer is to be told differs from the latest version's snapshot, whatever changed it.
  * So a sitting's worth of edits is one version, a change that does not bear on scoring is none, and every version is
- * one that scored something. Null when nothing is set and there has never been a version.
+ * one that scored something. The daily run's scoring asks for it, and so does accepting a trial. Null when nothing is set and there has never been a version.
  */
 export async function scoringVersion(
     database: Orm,

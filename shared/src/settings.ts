@@ -127,7 +127,7 @@ export const SETTINGS = valibot.object({
 });
 export type Settings = valibot.InferOutput<typeof SETTINGS>;
 
-/** Why a change is made, in the words of whoever makes it. Every operation that changes a setting takes one. */
+/** Why a change is made, in the words of whoever makes it. Every operation that changes a setting takes one, but for turning a source off, whose `reason` is it. */
 const WHY = valibot.optional(FILLED);
 
 // What each operation on a source takes. An operation does one thing, so that each can say what it refuses, and a key

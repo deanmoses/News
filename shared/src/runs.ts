@@ -58,9 +58,9 @@ export const RUNS = valibot.object({
 export type Runs = valibot.InferOutput<typeof RUNS>;
 
 /**
- * What `POST /api/runs` may be given, to have the run score again what it names: the sources with these ids, as after a
- * change to their stance, or `readingView`, everything the reading view could still show, as after a change to an
- * interest, an exclusion or a style rule. Without it the run scores only what is new.
+ * What `POST /api/runs` may be given, to have the run score again what it names: the sources with these ids and
+ * any others of the same names, as after a change to their stance, or `readingView`, everything the reading view could
+ * still show, as after a change to the text about the reader, an interest or an exclusion. Without it the run scores only what is new.
  */
 export const RUN_BODY = valibot.strictObject({
     rescore: valibot.optional(

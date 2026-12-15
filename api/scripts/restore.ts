@@ -7,7 +7,7 @@ import { literal } from '../src/seed/sql.ts';
 import { execute, query } from './d1.ts';
 
 // Makes a reader's sources and preferences match a settings backup: one the daily run wrote to the BACKUP bucket
-// (docs/pipeline.md says how to fetch it), or api/settings.example.json for a checkout with nothing of its own. The
+// (docs/operations.md says how to fetch it), or api/settings.example.json for a checkout with nothing of its own. The
 // app changes settings one at a time through /api/settings; this is only for putting a whole state back.
 //
 // Usage, from api/: node scripts/restore.ts --local | --remote <reader> <file>

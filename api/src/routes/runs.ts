@@ -52,7 +52,7 @@ export async function runNow(request: Request, env: RunsEnv, reader: string): Pr
 
 /**
  * How many items a rescore would score again: of the whole reading view with `scope=readingView`, or of the sources
- * whose ids `sources` lists between commas. Scoring costs about a cent per hundred items (docs/pipeline.md).
+ * whose ids `sources` lists between commas. `.claude/rules/pipeline.md` says what scoring costs.
  */
 export async function rescoreCount(
     env: RunsEnv,

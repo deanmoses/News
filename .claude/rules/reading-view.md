@@ -1,0 +1,53 @@
+---
+paths:
+    - 'api/src/reading-view/**'
+    - 'api/src/routes/reading-view.ts'
+    - 'api/test/integration/{reading-view,search,two-readers}.test.ts'
+    - 'api/test/unit/layout.test.ts'
+    - 'shared/src/{reading-view,vocabulary}.ts'
+    - 'web/src/**'
+---
+
+# The reading view
+
+The reader likes how it behaves; change it only when he asks.
+
+## What the reader sees
+
+- **No scores, no section labels, no counts** but the one beside each reason in "Left out", no site name in an image's place, no
+  ✓ or ✕ on a closed row. Dates read "Dec 7", with the year when it is not this one.
+- **Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it".** Say it that way wherever the reader sees it, and
+  "Restore" for undoing either.
+- **Under the articles are three folded sections:** "Left out", by reason ("Lower ranked", then "Aged out", then the reader's
+  dislikes in their order), "I've read" and "I won't read".
+- **The pipeline's errors show on `/status`,** never in the reading view. The M at the top left links there and has a warning beside
+  it when all is not well.
+
+## Server
+
+- **Order** is `api/src/reading-view/layout.ts`, worked out before closed items are dropped, so that closing one never reshuffles
+  the rest. Nothing expires outright: a score fades with age.
+- **Where an item stands** is `api/src/reading-view/standing.ts`, which the reading view and the search both ask. A story closes as
+  one. Add no second answer. Two places still work part of it out themselves and must change with it: `search.ts`, for lower ranked
+  against aged out, and `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed.
+- **What a reader closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(reader)` in `link.ts` or names the
+  reader. Test a change to it with two readers, as `api/test/integration/two-readers.test.ts` does.
+- **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. The
+  reading view alone reads every version, for where a story stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
+  that rule: `read.ts` and `search.ts` each drop them with `isShort`.
+- **The search** shares the reading view's sections and components, not its order: what made the cut is by stored score, each version
+  of a story listed apart.
+
+## App
+
+- **`web/src/lib/reading-view/reading.svelte.ts` alone holds what the server answered,** with what the reader has done since laid over
+  it. The route and the components only draw it: give none a copy to keep in step.
+- **Every row that is not a card is drawn by `Line.svelte`,** in the tabs' compact list, the folded sections and the search, so that each
+  swipes, hovers and opens the same way. Keep it so.
+- **Every link and click on an item goes through `opening.ts`,** which opens an episode in the Podcasts app on a computer.
+- **The address holds the tab, the search and a trial's preview** (`place.ts`), and the route reads them from it. Only the search box
+  may run ahead of it, while the reader types. Leaving the articles, and opening the search, are each a step Back undoes; going
+  between the other tabs, and typing, replace the current step.
+- **What is under an item that leaves slides into place** (`closeUp.ts`), in lists but not in cards or the two-column list.
+- **`web/src/routes/render.test.ts` draws every page** from made-up answers of the Worker: give it a new page, and whatever an
+  answer newly holds.

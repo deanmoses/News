@@ -164,6 +164,10 @@ fi
 echo -n "Lint: Markdown (markdownlint)... "
 over_files markdownlint-cli2 --no-globs -- '*.md'
 
+# Whole repo either way: a file that moves breaks the docs that name it, not itself.
+echo -n "Docs: the files and npm scripts they name exist... "
+check node scripts/check-doc-references.ts
+
 if [ "$DOCS" = "1" ]; then
     finish
     exit 0
@@ -224,7 +228,7 @@ done
 if [ -z "$unsafe" ]; then
     report 0
 else
-    report 1 "${unsafe}See \"Database\" in CLAUDE.md."
+    report 1 "${unsafe}See .claude/rules/database.md."
 fi
 
 # The migrations are what a database gets and schema.ts is what the code's types promise, so a schema change without

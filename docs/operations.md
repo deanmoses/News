@@ -1,0 +1,74 @@
+# Operations
+
+Procedures for when they are needed. Commands run from `api/` unless they name a workspace.
+
+## The pipeline by hand
+
+```bash
+npm run pipeline:local                                  # local; needs `npm run dev` running
+npx wrangler workflows trigger news-pipeline            # production
+npx wrangler workflows instances describe news-pipeline # what the latest run did, step by step; or --local
+```
+
+`trigger` takes parameters as JSON, and `--local`:
+
+- `'{"rescoreSources":["A Source"]}'` scores that source's items again, and `'{"rescoreReadingView":"<a reader>"}'` what their reading
+  view could show. `.claude/rules/pipeline.md` says what scoring costs; say it first.
+- `'{"group":true}'` asks for grouping though nothing was scored.
+
+To undo a wrong story, delete its row. Its items stand alone again, and the model may group them again:
+`npx wrangler d1 execute news --remote --command "DELETE FROM story WHERE id = 7"`.
+
+## Restoring
+
+The whole database, to any minute of the last 30 days: `npx wrangler d1 time-travel restore news --timestamp=<RFC 3339 time>`.
+
+One reader's sources and preferences, from the backup the daily run keeps:
+
+```bash
+npx wrangler r2 object get news-backup/latest/<reader>/settings.json --remote --file ../private/settings.json
+npm run db:restore -- <reader> ../private/settings.json  # or db:restore:local
+```
+
+- The reader has to be a user there already. Their preferences are replaced, and they no longer follow a source the file does not list.
+- Sources are matched by feed, so items stay. The file also sets each feed's name, kind, cadence and Apple Podcasts id, for everyone,
+  and adds a feed that is missing. What other readers follow and prefer stays.
+- For an older copy, put `history/<time>/` in place of `latest/`. Wrangler cannot list a bucket: the times are in the dashboard's view
+  of it, and in each run's log line, as `settingsBackedUp`.
+- Entries from before 15 December 2026 have no reader in the path, and call an interest's `itemCap` `pageCap`: rename the key first.
+  Earlier ones still are two files, `feeds.json` and `preferences.json`, which only a script in the repository's history loads.
+
+## Worktrees
+
+`scripts/worktree-setup.sh` installs, copies the main checkout's `api/.dev.vars` and local database, and gives the worktree ports of its
+own, written in `LOCAL_ORIGINS` in its `api/.dev.vars`. The main checkout keeps 8787 and 5173.
+
+- **`.claude/launch.json` is changed too,** and git told to overlook it. To commit a change to that file, or when a rebase says it would be
+  overwritten, undo that first, and run the setup script again afterwards:
+  `git update-index --no-skip-worktree .claude/launch.json && git checkout .claude/launch.json`.
+- **The desktop app's preview** runs the worktree the session started in. A session that started in the main checkout and made its own
+  worktree has to use `npm run dev --workspace api` there instead.
+- **A browser shares cookies between all ports of localhost:** logging in at one checkout replaces the session at the others.
+- `scripts/clean-worktrees.sh` removes worktrees and branches whose work has reached main. A hook runs it as a new session starts.
+
+## Connecting Claude to the MCP server
+
+In Claude's settings on the web, under Connectors, add a custom connector with the address `https://news.deanmoses.com/mcp` and nothing
+else. The approval page wants the site's passkey and asks whether Claude may make changes or only read. It is then in the phone's app
+too. In Claude Code: `claude mcp add --transport http news https://news.deanmoses.com/mcp`, then `/mcp` to sign in. The status page lists
+the apps a reader has connected and disconnects them.
+
+To try a tool by hand, run the Worker locally and add `http://localhost:8787/mcp`, with the worktree's own port, to Claude Code the same
+way. The approval page needs a session, which `npm run session:local` prints. Claude's own apps cannot reach a local address.
+
+## A Cloudflare account of its own
+
+`scripts/cloudflare-setup.sh` makes what a deploy does not, and is idempotent: add steps there. `.env` at the root holds
+`CLOUDFLARE_API_TOKEN` and `ANTHROPIC_API_KEY`. The token is an account token from the "Edit Cloudflare Workers" template plus D1 Edit;
+making it, and turning R2 on, are the two dashboard steps. The account must be on Workers Paid: the free plan's 10 ms of compute per
+Workflow step does not fit parsing a feed.
+
+1. Change the names: the account, database and KV ids, hostname and `SITE_ORIGIN` in `api/wrangler.jsonc`; the site's address in
+   `api/scripts/invite.ts`, `api/scripts/trial.ts` and `.github/workflows/deploy.yml`; `SUBDOMAIN` in the setup script.
+2. Run the setup script, deploy once, and run it again: a secret can be set only on a Worker that exists.
+3. Make the token the repository secret `CLOUDFLARE_API_TOKEN`, and run `scripts/github-setup.sh` for the repository's settings.
