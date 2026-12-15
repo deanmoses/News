@@ -12,9 +12,10 @@ const PAUSE_MS = 250;
 /** The fewest characters the server will search for. */
 const QUERY_MIN = 2;
 
-const SERVER = { loadPage, loadClosed, findItems, markItems, unmarkItems };
+/** The requests this makes of the server, so that a test can stand in for it and a trial can answer for the page. */
+export const SERVER = { loadPage, loadClosed, findItems, markItems, unmarkItems };
 
-/** The requests this makes, so a test can stand in for the server. */
+/** The requests this makes. */
 export type Server = typeof SERVER;
 
 /** What the toast says, with what its Undo does; null for a note with nothing to undo. */

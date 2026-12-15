@@ -213,7 +213,10 @@ The code is `api/src/trial/`, the shapes `shared/src/trial.ts`.
   `-- reject` do those; `--local` talks to the local Worker. It sends `NEWS_TOKEN`, an access token, from the
   environment or `.env`. What it prints is personal: never paste it into anything git or GitHub keeps.
 - **Say what a trial costs before starting one,** and never accept one the reader has not seen: accepting is his.
-- The preview in the reading page is not built yet.
+- **The preview:** `/?trial=<id>` is the reading page under the trial, with a bar over it that names the trial and has
+  Accept and Reject (`web/src/lib/page/TrialBar.svelte`); either loads the page afresh as it then is. The route's
+  loader reads `trial` from the address without depending on it, and every place in the page keeps it
+  (`web/src/lib/page/place.ts`). Without it the page says nothing of a trial; an address naming one that is gone says so.
 
 ## Login
 

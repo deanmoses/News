@@ -9,8 +9,11 @@ import {
     type Page,
     RUNS,
     type Runs,
+    TRIAL,
+    type Trial,
 } from '@news/shared';
-import { getJson, ok, post, send } from '#lib/http.ts';
+import * as valibot from 'valibot';
+import { getJson, ok, okJson, post, send } from '#lib/http.ts';
 
 /** What a request that changes what is closed throws when nobody is logged in. */
 export class LoggedOut extends Error {}
@@ -60,4 +63,38 @@ export async function loadRuns(): Promise<Runs | null> {
 /** Starts a run of the pipeline now. Throws the server's reason when it will not, as while one is going. */
 export async function startRun(): Promise<void> {
     await ok(await post(API.runs));
+}
+
+/** What a trial's page could not be shown for. */
+const NOT_FOUND = 404;
+
+/**
+ * The reader's trial of the preferences, when it is the one with `id`: undefined when they have none or have another
+ * since, and null when nobody is logged in.
+ */
+export async function loadTrial(id: number): Promise<Trial | null | undefined> {
+    const response = await fetch(API.trial, { headers: { accept: 'application/json' } });
+    if (response.status === NOT_FOUND) {
+        return undefined;
+    }
+    if (response.status === 401) {
+        return null;
+    }
+    const trial = valibot.parse(TRIAL, await okJson(response));
+    return trial.id === id ? trial : undefined;
+}
+
+/** The page as it would be under the reader's trial, or null when nobody is logged in. */
+export async function loadTrialPage(): Promise<Page | null> {
+    return getJson(API.trialPage, PAGE);
+}
+
+/** Makes the trial's proposal the preferences, and the page the one the trial showed. */
+export async function acceptTrial(): Promise<void> {
+    await ok(await post(API.trialAccept));
+}
+
+/** Removes the trial, which changes nothing else. */
+export async function rejectTrial(): Promise<void> {
+    await ok(await send('DELETE', API.trial));
 }
