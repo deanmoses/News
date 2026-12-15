@@ -89,5 +89,5 @@ export const getThing = tool({
 `useTool(token, name, input)` calls a tool. Test a tool that touches a reader's data with two readers connected, as
 `api/test/integration/mcp.test.ts` does.
 
-To try it by hand, run the Worker locally and `claude mcp add --transport http news-local http://localhost:8787/mcp`. The
-approval page needs a session, which `npm run session:local` prints. Claude's own apps cannot reach a local address.
+To try it by hand, run the Worker locally and `claude mcp add --transport http news-local http://localhost:8787/mcp`, with
+the worktree's own port in place of 8787. The approval page needs a session, which `npm run session:local` prints. Claude's own apps cannot reach a local address.

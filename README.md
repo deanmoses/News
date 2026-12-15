@@ -34,8 +34,9 @@ npm run invite --workspace api -- <name> --local  # prints a link that creates a
 Once a deployment of your own has run, `npm run db:copy-production --workspace api` makes the local database a
 copy of its database instead, without the login tables: no files, and nothing to score.
 
-A git worktree has none of that. `scripts/worktree-setup.sh`, run in one, installs and copies `api/.dev.vars` and
-the local database from the main checkout.
+A git worktree has none of that. `scripts/worktree-setup.sh`, run in one, installs, copies `api/.dev.vars` and
+the local database from the main checkout, and gives the worktree ports of its own, so that several can serve at once.
+`LOCAL_ORIGINS` in its `api/.dev.vars` says which: the Worker's, then Vite's.
 
 ## Deploying your own
 

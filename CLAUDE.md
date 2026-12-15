@@ -74,8 +74,8 @@ gallery.
 
 ```bash
 npm run quality                      # format, lint, type-check, test: what CI runs
-npm run dev --workspace api          # the Worker and the built app on localhost:8787
-npm run dev --workspace web          # the app with hot reload on localhost:5173
+npm run dev --workspace api          # the Worker and the built app on localhost:8787; a worktree has its own port
+npm run dev --workspace web          # the app with hot reload on localhost:5173, likewise
 npm run types --workspace api        # after editing api/wrangler.jsonc
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
 npm run db:rebuild --workspace api -- '<reason>'  # then, if it rebuilds a table others point at
@@ -129,9 +129,19 @@ checkout stays on `main` with no changes of its own.
   checkout makes its own before changing anything, and works only there:
   `git fetch origin && git worktree add .claude/worktrees/<name> -b <branch> origin/main`.
 - **To run a worktree's app locally,** run `scripts/worktree-setup.sh` in it first: it installs, and copies the main
-  checkout's `api/.dev.vars` and local database. Start `npm run dev --workspace api` from a terminal there, since
-  `.claude/launch.json` starts the main checkout's server whichever worktree asks. Only one checkout serves at a
-  time. `npm run session:local --workspace api -- <name>` prints a cookie that logs a browser without a passkey in.
+  checkout's `api/.dev.vars` and local database. It also gives the worktree ports of its own, so any number serve at
+  once; the main checkout keeps 8787 and 5173. Start the server with the desktop app's preview (`worker`), which runs
+  the worktree the session is in, or with `npm run dev --workspace api` there. A session that started in the main
+  checkout and made its own worktree uses the command: its preview is the main checkout's.
+- **A checkout's ports are written in one place,** `LOCAL_ORIGINS` in its `api/.dev.vars`, and scripts read them through
+  `api/scripts/local.ts`: never write a port into one. The preview can only read `.claude/launch.json`, so the setup
+  script changes that too, and has git overlook the change in that worktree (`git update-index --skip-worktree`).
+  To commit a change to that file, or when a rebase says it would be overwritten, undo that first:
+  `git update-index --no-skip-worktree .claude/launch.json && git checkout .claude/launch.json`. Run the setup
+  script again afterwards.
+- `npm run session:local --workspace api -- <name>` prints a cookie that logs a browser without a passkey in. A browser
+  shares cookies between all ports of localhost: logging in at one checkout replaces the session at the others, and
+  logging out ends it at all of them. The secret is the same in each, so one login is good wherever that name is a user.
 - Never switch branches, stash or commit in another checkout.
 - **To land a change,** make it one Conventional Commit on top of the latest `main` and push it there:
   `git fetch origin main && git rebase origin/main`, then `git push origin HEAD:main`. The pre-push hook runs

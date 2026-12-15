@@ -5,10 +5,14 @@ import { wrangler } from './d1.ts';
 import { refuseRemoved } from './users.ts';
 
 // Prints a session cookie for the local Worker, signed with the secret in api/.dev.vars, so that a browser with no
-// passkey for localhost can be logged in: a preview pane, or a script. It lasts a day. Set it on localhost:8787 from
-// the browser's console and load the page again:
+// passkey for localhost can be logged in: a preview pane, or a script. It lasts a day. Set it from the browser's
+// console on the local Worker, whose port `npm run dev --workspace api` prints, and load the page again:
 //
 //   document.cookie = '<what this prints>; Path=/; Secure';
+//
+// A browser keeps one cookie for every port of localhost, so logging in to one checkout's Worker replaces the session
+// at another's, and logging out of one logs out of all. Worktrees copy the main checkout's secret, so the one cookie
+// is good at each whose database has the user: to be two users at once, use two browsers.
 //
 // Local only: the deployed Worker's secret is kept nowhere but Cloudflare, so nothing here can sign for it. It is the
 // cookie src/auth/passkeys.ts makes at login, built apart from it as test/session.ts is, since a script cannot import

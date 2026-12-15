@@ -13,6 +13,7 @@
         "prepare": "svelte-kit sync"
     },
     "devDependencies": {
+        "@news/api": "*",
         "@news/shared": "*",
         "@simplewebauthn/browser": "^14.2.0",
         "@sveltejs/adapter-static": "^4.0.1",

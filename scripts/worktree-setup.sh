@@ -3,7 +3,8 @@
 # Run it in the worktree. It takes from the main checkout what a local run needs:
 #
 #   - node_modules, installed afresh, so that @news/shared is this worktree's and not the main checkout's;
-#   - api/.dev.vars, copied;
+#   - api/.dev.vars, copied, but with ports of this worktree's own, so that several worktrees can serve at once;
+#   - .claude/launch.json, given the same port, so that the desktop app's preview starts this worktree's server;
 #   - the local database, copied, so that what is tried here leaves the main checkout's rows alone, and brought up
 #     to this branch's migrations;
 #   - private/, linked, for the commands that load from it.
@@ -11,10 +12,8 @@
 # Idempotent: it leaves alone whatever is already there. To start over with the main checkout's database as it is
 # now, remove api/.wrangler/state and run it again.
 #
-# Then `npm run dev --workspace api` serves this worktree on localhost:8787, and
-# `npm run session:local --workspace api -- <name>` prints a cookie that logs a browser in to it. Every checkout serves
-# on that one port, so only one runs at a time. The Browser pane's own launcher (.claude/launch.json) starts the main
-# checkout's server whichever worktree asks, so start a worktree's from a terminal.
+# Then `npm run dev --workspace api` serves this worktree, as does the desktop app's preview in a session of this
+# worktree, and `npm run session:local --workspace api -- <name>` prints a cookie that logs a browser in to it.
 #
 # Usage: scripts/worktree-setup.sh
 
@@ -52,6 +51,33 @@ elif [ -f "$MAIN/api/.dev.vars" ]; then
 else
     echo "  the main checkout has none: scripts/cloudflare-setup.sh writes it" >&2
     exit 1
+fi
+
+# The main checkout serves on 8787, and 5173 for Vite. A worktree takes the first pair above those that no other
+# worktree has, running or not, and keeps it. LOCAL_ORIGINS is where the pair is written down: the Worker reads it to
+# know which origins are its own, and everything else through api/scripts/local.ts.
+echo "Ports"
+worker_port() {
+    sed -n 's|^LOCAL_ORIGINS=http://localhost:\([0-9]*\),.*|\1|p' "$1/api/.dev.vars" 2>/dev/null || true
+}
+port=$(worker_port "$HERE")
+if [ -n "$port" ] && [ "$port" != 8787 ]; then
+    echo "  already $port"
+else
+    taken=$(git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r tree; do worker_port "$tree"; done)
+    port=8788
+    while grep -qx "$port" <<<"$taken"; do port=$((port + 1)); done
+    origins="http://localhost:$port,http://localhost:$((port - 8787 + 5173))"
+    vars=$(grep -v '^LOCAL_ORIGINS=' api/.dev.vars)
+    printf '%s\nLOCAL_ORIGINS=%s\n' "$vars" "$origins" >api/.dev.vars
+    echo "  $port"
+fi
+# The preview reads the port from this tracked file and nowhere else. Git is told to overlook this worktree's copy, so
+# the change is never committed or counted as one.
+if ! grep -q "\"port\": $port," .claude/launch.json; then
+    launch=$(sed "s/\"port\": [0-9]*/\"port\": $port/" .claude/launch.json)
+    printf '%s\n' "$launch" >.claude/launch.json
+    git update-index --skip-worktree .claude/launch.json
 fi
 
 echo "The local database"

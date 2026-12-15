@@ -4,9 +4,10 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { API, type Compared, FAILURE, SETTINGS, TRIAL, type Trial } from '@news/shared';
 import * as valibot from 'valibot';
+import { LOCAL_WORKER } from './local.ts';
 
 // Tries a change to the preferences before it is made (deanmoses/News#96), from a terminal or a coding session. It
-// talks to the deployed site, or with --local to the Worker on localhost:8787, as `Authorization: Bearer $NEWS_TOKEN`:
+// talks to the deployed site, or with --local to this checkout's local Worker, as `Authorization: Bearer $NEWS_TOKEN`:
 // an access token that scripts/token.ts makes, in the environment or in the root's .env. A session whose network adds
 // the token itself needs none.
 //
@@ -19,7 +20,7 @@ import * as valibot from 'valibot';
 //        node scripts/trial.ts show              print the trial as it stands
 //        node scripts/trial.ts accept            make its proposal the preferences and its scores the live ones
 //        node scripts/trial.ts reject            remove it
-//   --local   the Worker on localhost:8787, in place of the deployed site.
+//   --local   this checkout's local Worker, in place of the deployed site.
 //   --single  score each item in a request of its own, to compare with scoring in batches. Such a trial cannot be accepted.
 //
 // A proposal is a JSON object with any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list
@@ -28,10 +29,9 @@ import * as valibot from 'valibot';
 const USAGE = `Usage: node scripts/trial.ts settings <file under private/>
        node scripts/trial.ts <file> [--note=<why>] [--single]
        node scripts/trial.ts show | accept | reject
-Add --local for the Worker on localhost:8787. --single scores each item alone, for comparison only.`;
+Add --local for this checkout's local Worker. --single scores each item alone, for comparison only.`;
 
 const SITE = 'https://news.deanmoses.com';
-const LOCAL = 'http://localhost:8787';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const PRIVATE = path.join(ROOT, 'private');
 /** How often a trial that is scoring is asked about, and for how long before giving up on it. */
@@ -47,7 +47,7 @@ const { values, positionals } = parseArgs({
     },
 });
 const [first = '', second, ...rest] = positionals;
-const origin = values.local ? LOCAL : SITE;
+const origin = values.local ? LOCAL_WORKER : SITE;
 
 /** The access token: the environment's, or the one the root's .env holds. */
 function token(): string | undefined {

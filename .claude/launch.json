@@ -5,7 +5,8 @@
             "name": "worker",
             "runtimeExecutable": "npm",
             "runtimeArgs": ["run", "dev", "--workspace", "api"],
-            "port": 8787
+            "port": 8787,
+            "autoPort": false
         }
     ]
 }

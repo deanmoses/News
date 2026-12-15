@@ -1,17 +1,21 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
+import { LOCAL_WORKER, VITE_PORT } from '@news/api/scripts/local.ts';
 import { compilerOptions } from './svelte-options.ts';
-
-// The Worker, which `npm run dev --workspace api` serves with the app's build. `vite dev` serves the app itself, with
-// hot reloading, and passes the Worker's own routes through to it.
-const WORKER = 'http://localhost:8787';
 
 export default defineConfig({
     plugins: [sveltekit({ compilerOptions, adapter: adapter({ fallback: 'index.html' }) })],
     // The reader's browsers are current ones, so nothing is lowered for older ones.
     build: { target: 'esnext' },
-    server: { proxy: { '/api/': { target: WORKER, changeOrigin: true } } },
+    // `vite dev` serves the app with hot reloading, and passes the Worker's own routes through to this checkout's, which
+    // `npm run dev --workspace api` serves. The Worker accepts a login or a write only from the port it was told of, so
+    // a port in use is an error.
+    server: {
+        port: VITE_PORT,
+        strictPort: true,
+        proxy: { '/api/': { target: LOCAL_WORKER, changeOrigin: true } },
+    },
     test: {
         include: ['src/**/*.test.ts'],
         // Undoes vi.spyOn() after each test, so no test needs an afterEach hook for it.

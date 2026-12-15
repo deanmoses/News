@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { insert } from '../src/seed/sql.ts';
 import { execute } from './d1.ts';
+import { LOCAL_WORKER } from './local.ts';
 import { refuseRemoved } from './users.ts';
 
 // Mints a one-time, 7-day invite link that lets a reader create a passkey, and prints it. Also how a reader who has
@@ -11,7 +12,7 @@ import { refuseRemoved } from './users.ts';
 // Usage: node scripts/invite.ts <name> (--local | --remote)
 
 /** Where each database's Worker answers. */
-const SITES = { '--local': 'http://localhost:8787', '--remote': 'https://news.deanmoses.com' } as const;
+const SITES = { '--local': LOCAL_WORKER, '--remote': 'https://news.deanmoses.com' } as const;
 
 const [name = '', where, ...rest] = process.argv.slice(2);
 if (!/^[a-z][0-9_a-z]*$/v.test(name) || (where !== '--local' && where !== '--remote') || rest.length > 0) {
