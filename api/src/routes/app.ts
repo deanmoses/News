@@ -18,7 +18,7 @@ import { failure, json } from '../http/responses';
 import { closed, icon, markItems, page, searchItems, unmarkItems } from './page';
 import { runNow, runs } from './runs';
 import type { Actor } from '../settings/changes';
-import { settings, settingsChanges, sourceRoutes } from './settings';
+import { settings, settingsChanges, settingsRoutes } from './settings';
 
 /**
  * The bindings, the site a passkey request comes from, which the origin check below leaves for its handlers, and who
@@ -146,8 +146,8 @@ export function createApp(): Hono<App> {
     app.post(API.runs, async (context) => runNow(context.env));
     app.get(API.settings, async (context) => settings(context.env));
     app.get(API.settingsChanges, async (context) => settingsChanges(context.env, context.req.query('before')));
-    for (const { method, path, handle } of sourceRoutes()) {
-        app.on(method, `${API.settingsSources}${path}`, async (context) =>
+    for (const { method, path, handle } of settingsRoutes()) {
+        app.on(method, path, async (context) =>
             handle(context.req.raw, context.env, context.get('actor'), context.req.param('id')),
         );
     }
