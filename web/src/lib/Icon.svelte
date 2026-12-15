@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
     interface Props {
-        name: 'read' | 'watch' | 'listen' | 'search' | 'good' | 'running' | 'failed' | 'warning';
+        name: 'read' | 'watch' | 'listen' | 'search' | 'good' | 'running' | 'failed' | 'warning' | 'accept' | 'reject';
         /** Its width and height, in pixels. */
         size?: number;
     }
@@ -36,6 +36,10 @@
     {:else if name === 'failed'}
         <circle cx="12" cy="12" r="9.5" />
         <path d="m8.5 8.5 7 7m0-7-7 7" />
+    {:else if name === 'accept'}
+        <path d="m5 12.5 4.5 4.5L19 7.5" />
+    {:else if name === 'reject'}
+        <path d="m6.5 6.5 11 11m0-11-11 11" />
     {:else}
         <path d="M12 3.5 2.5 20h19z" />
         <path d="M12 10v4.5M12 17.4v.1" />

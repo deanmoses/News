@@ -5,6 +5,7 @@
   ways out
 -->
 <script lang="ts">
+    import Icon from '#lib/Icon.svelte';
     import { errorText } from '#lib/http.ts';
     import { acceptTrial, rejectTrial } from './api.ts';
 
@@ -35,21 +36,35 @@
 </script>
 
 <aside aria-label="Trial">
-    {#if preview === 'gone'}
-        <p>That trial is no longer there. This is the reading view as it is.</p>
-        <a href="/">Close</a>
-    {:else}
-        <p>
-            <strong>Trial</strong>
-            {preview.note ?? 'The reading view as it would be.'}
-            {#if STATES[preview.state] !== null}<em>{STATES[preview.state]}.</em>{/if}
-            {#if problem !== null}<em role="alert">{problem}</em>{/if}
-        </p>
-        <button disabled={busy || preview.state !== 'ready'} onclick={async () => leave(acceptTrial)} type="button">
-            Accept
-        </button>
-        <button disabled={busy} onclick={async () => leave(rejectTrial)} type="button">Reject</button>
-    {/if}
+    <div class="inner">
+        {#if preview === 'gone'}
+            <p class="said">That trial is no longer there. This is the reading view as it is.</p>
+            <a href="/">Close</a>
+        {:else}
+            <div class="said">
+                <p class="note"><strong>Trial</strong> {preview.note ?? 'The reading view as it would be.'}</p>
+                {#if STATES[preview.state] !== null}
+                    <p class={['state', { bad: preview.state === 'failed' }]}>{STATES[preview.state]}.</p>
+                {/if}
+                {#if problem !== null}<p class="bad" role="alert">{problem}</p>{/if}
+            </div>
+            <div class="ways-out">
+                <button class="reject" disabled={busy} onclick={async () => leave(rejectTrial)} type="button">
+                    <Icon name="reject" size={16} />
+                    Reject
+                </button>
+                <button
+                    class="accept"
+                    disabled={busy || preview.state !== 'ready'}
+                    onclick={async () => leave(acceptTrial)}
+                    type="button"
+                >
+                    <Icon name="accept" size={16} />
+                    Accept
+                </button>
+            </div>
+        {/if}
+    </div>
 </aside>
 
 <style>
@@ -58,54 +73,101 @@
         position: sticky;
         top: 0;
         z-index: 2;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        align-items: center;
-        justify-content: center;
-        padding: 10px 16px;
-        background: var(--fg);
-        color: var(--bg);
+        border-bottom: 1px solid var(--line);
+        background: var(--card);
         font-size: var(--fs-text);
     }
 
+    /* As wide as the reading view under it, so that the two line up. */
+    .inner {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 24px;
+        align-items: center;
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 10px 24px;
+    }
+
+    .said {
+        flex: 1 1 260px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
     p {
-        flex: 1 1 300px;
-        max-width: 720px;
         margin: 0;
     }
 
-    strong {
-        margin-right: 8px;
-        font-size: var(--fs-meta);
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
+    /* A long note scrolls in place, half a line showing that there is more, so that the bar never fills a phone. What
+       became of the trial is under it, always in sight. */
+    .note {
+        max-height: 5.25em;
+        overflow-y: auto;
     }
 
-    em {
-        margin-left: 8px;
-        color: var(--warn);
-        font-style: normal;
+    strong {
+        margin-right: 6px;
+        color: var(--acc);
+        font-weight: 600;
+    }
+
+    .state {
+        color: var(--mut);
+    }
+
+    .bad {
+        color: var(--no);
+    }
+
+    .ways-out {
+        display: flex;
+        gap: 8px;
+        margin-left: auto;
     }
 
     button,
     a {
-        min-width: 96px;
-        padding: 8px 20px;
-        border: 1px solid var(--bg);
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        padding: 7px 16px 7px 12px;
+        border: 1px solid var(--line);
         border-radius: var(--radius-s);
-        background: transparent;
-        color: var(--bg);
+        background: var(--bg);
+        color: var(--fg);
         font: inherit;
         font-weight: 600;
-        text-align: center;
-        text-decoration: none;
         cursor: pointer;
     }
 
-    button:first-of-type {
-        background: var(--bg);
-        color: var(--fg);
+    a {
+        margin-left: auto;
+        padding-left: 16px;
+    }
+
+    /* Green and red are what they are on an item's own buttons. Only Accept is filled: it is the one that changes
+       something. */
+    .accept {
+        border-color: var(--ok);
+        background: var(--ok);
+        color: var(--bg);
+    }
+
+    .reject :global(svg) {
+        color: var(--no);
+    }
+
+    @media (hover: hover) {
+        button:hover:enabled,
+        a:hover {
+            border-color: var(--mut);
+        }
+
+        .accept:hover:enabled {
+            border-color: var(--ok);
+            filter: brightness(1.1);
+        }
     }
 
     button:disabled {
