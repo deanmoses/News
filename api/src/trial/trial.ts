@@ -11,6 +11,7 @@ import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
 import type { ScoringOutcome } from '../pipeline/scoring';
+import { setAbout } from '../settings/about';
 import { type ReaderActor, Refused } from '../settings/changes';
 import { EXAMPLES, EXCLUSIONS, INTERESTS, STYLE_RULES, matchRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
@@ -145,7 +146,7 @@ export async function rejectTrial(env: TrialEnv, reader: string): Promise<boolea
 }
 
 /**
- * Accepts the reader's trial: makes each list it proposes the list, by the settings' own operations with the trial's
+ * Accepts the reader's trial: makes the text and each list it proposes the reader's, by the settings' own operations with the trial's
  * note as their why, makes its scores the live ones, and removes it. So the reading view is the one the trial showed,
  * and nothing is scored a second time.
  *
@@ -169,8 +170,11 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
     if (basis(await readSettings(database, actor.reader)) !== row.base) {
         throw new Refused(409, 'The preferences have changed since the trial started. Start it again.');
     }
-    const { interests, exclusions, styleRules, examples } = parsed(TRIAL_PROPOSAL, row.proposal);
+    const { about, interests, exclusions, styleRules, examples } = parsed(TRIAL_PROPOSAL, row.proposal);
     const why = row.note ?? undefined;
+    if (about !== undefined) {
+        await setAbout(database, actor, about, why);
+    }
     if (interests !== undefined) {
         await matchRows(
             INTERESTS,

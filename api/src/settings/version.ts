@@ -1,5 +1,5 @@
 import type { Moment } from '@news/shared';
-import { and, desc, gt } from 'drizzle-orm';
+import { and, desc, eq, gt } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import type { ScoringPreferences } from '../pipeline/prompt';
 import { changesFor } from './changes';
@@ -9,11 +9,11 @@ import { scoringPreferences } from './scoring';
 /** The note of a version no recorded change led to: a row changed in the database by hand. */
 const UNRECORDED = 'Changed outside the app';
 
-/**
- * The latest version of the preferences. There is one reader's worth of versions today; this is the one place that
- * takes the newest to be the reader's.
- */
-async function latestVersion(database: Orm): Promise<{ id: number; snapshot: string; createdAt: Moment } | undefined> {
+/** The latest version of the reader's preferences. */
+async function latestVersion(
+    database: Orm,
+    reader: string,
+): Promise<{ id: number; snapshot: string; createdAt: Moment } | undefined> {
     const { preferencesVersion } = schema;
     return database
         .select({
@@ -22,6 +22,7 @@ async function latestVersion(database: Orm): Promise<{ id: number; snapshot: str
             createdAt: preferencesVersion.createdAt,
         })
         .from(preferencesVersion)
+        .where(eq(preferencesVersion.username, reader))
         .orderBy(desc(preferencesVersion.id))
         .limit(1)
         .get();
@@ -48,18 +49,21 @@ export async function scoringVersion(
     database: Orm,
     reader: string,
 ): Promise<{ preferences: ScoringPreferences; versionId: number } | null> {
-    const [settings, latest] = await Promise.all([readSettings(database, reader), latestVersion(database)]);
+    const [settings, latest] = await Promise.all([readSettings(database, reader), latestVersion(database, reader)]);
     const preferences = scoringPreferences(settings);
     const snapshot = JSON.stringify(preferences);
     if (latest?.snapshot === snapshot) {
         return { preferences, versionId: latest.id };
     }
-    if (latest === undefined && Object.values(preferences).every((rows: readonly unknown[]) => rows.length === 0)) {
+    if (
+        latest === undefined &&
+        Object.values(preferences).every((told: string | readonly unknown[]) => told.length === 0)
+    ) {
         return null;
     }
     const [written] = await database
         .insert(schema.preferencesVersion)
-        .values({ note: await noteSince(database, reader, latest?.createdAt), snapshot })
+        .values({ username: reader, note: await noteSince(database, reader, latest?.createdAt), snapshot })
         .returning({ id: schema.preferencesVersion.id });
     if (written === undefined) {
         throw new Error('The new preferences version was not stored');

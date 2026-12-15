@@ -4,7 +4,8 @@ import { Refused } from '../settings/changes';
 import { exampleOf } from '../settings/lists';
 import { type Scorable, scoringPreferences } from '../settings/scoring';
 
-// What a trial proposes: any of the four lists of preferences, each as the whole list it would be. A row that names an
+// What a trial proposes: the text about the reader, and any of the four lists of preferences, each as the whole list it
+// would be. A row that names an
 // id is that row of the live list, one that names none is new, and a live row the list leaves out is removed.
 
 /** Refuses a proposed list that names a row twice, or one the live list does not have. */
@@ -35,7 +36,7 @@ function refuseSharedNames(kind: string, rows: readonly { name: string }[]): voi
  * the item it is when it gives none; one that is a row keeps the row's item, and its title when it gives none.
  */
 export async function proposalOf(database: Orm, live: Settings, body: Omit<TrialBody, 'note'>): Promise<TrialProposal> {
-    const { interests, exclusions, styleRules, examples } = body;
+    const { about, interests, exclusions, styleRules, examples } = body;
     if (interests !== undefined) {
         refuseStrangers('interest', interests, live.interests);
         refuseSharedNames('interest', interests);
@@ -67,6 +68,7 @@ export async function proposalOf(database: Orm, live: Settings, body: Omit<Trial
         }),
     );
     return {
+        ...(about === undefined ? {} : { about }),
         ...(interests === undefined ? {} : { interests }),
         ...(exclusions === undefined ? {} : { exclusions }),
         ...(styleRules === undefined ? {} : { styleRules }),
@@ -74,10 +76,11 @@ export async function proposalOf(database: Orm, live: Settings, body: Omit<Trial
     };
 }
 
-/** What the scorer would be told of were `proposal` made: its lists, and the live ones it leaves alone. */
+/** What the scorer would be told of were `proposal` made: what it proposes, and what is live where it says nothing. */
 export function proposed(live: Settings, proposal: TrialProposal): Scorable {
     return {
         sources: live.sources,
+        about: proposal.about === undefined ? live.about : proposal.about,
         interests: proposal.interests ?? live.interests,
         exclusions: proposal.exclusions ?? live.exclusions,
         styleRules: proposal.styleRules ?? live.styleRules,
@@ -86,12 +89,13 @@ export function proposed(live: Settings, proposal: TrialProposal): Scorable {
 }
 
 /**
- * What a trial holds the preferences to have been when it started: the four lists, and each stance the scorer is told.
+ * What a trial holds the preferences to have been when it started: the text about the reader, the four lists, and each stance the scorer is told.
  * A trial whose preferences have since changed is one whose scores are no longer those of its proposal.
  */
 export function basis(live: Settings): string {
-    const { interests, exclusions, styleRules, examples } = live;
+    const { about, interests, exclusions, styleRules, examples } = live;
     return JSON.stringify({
+        ...(about === null ? {} : { about }),
         interests,
         exclusions,
         styleRules,

@@ -104,6 +104,7 @@ async function seed(): Promise<void> {
     );
     await database.insert(schema.interest).values([
         {
+            username: 'ada',
             name: 'Canals',
             description: 'Any canal.',
             strength: 'boost',
@@ -111,14 +112,18 @@ async function seed(): Promise<void> {
             endsOn: '2001-08-01' as Day,
             itemCap: 2,
         },
-        { name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0 },
+        { username: 'ada', name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0 },
     ]);
-    await database.insert(schema.exclusion).values({ name: 'Sport', description: 'All of it.', position: 0 });
-    await database.insert(schema.styleRule).values({ body: 'Calm.', position: 0 });
-    await database.insert(schema.example).values({ title: 'A fine piece', verdict: 'liked', position: 0 });
+    await database
+        .insert(schema.exclusion)
+        .values({ username: 'ada', name: 'Sport', description: 'All of it.', position: 0 });
+    await database.insert(schema.styleRule).values({ username: 'ada', body: 'Calm.', position: 0 });
+    await database
+        .insert(schema.example)
+        .values({ username: 'ada', title: 'A fine piece', verdict: 'liked', position: 0 });
     await database.insert(schema.preferencesVersion).values([
-        { id: 1, note: 'first', snapshot: '{}' },
-        { id: 2, note: 'second', snapshot: '{}' },
+        { username: 'ada', id: 1, note: 'first', snapshot: '{}' },
+        { username: 'ada', id: 2, note: 'second', snapshot: '{}' },
     ]);
 }
 

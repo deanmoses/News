@@ -96,7 +96,7 @@ and older scores do not.
 
 The last step of each run, `api/src/pipeline/backup.ts`, writes them to the R2 bucket `news-backup`, one file a reader,
 `<reader>/settings.json`, when they differ from the copy there. The file is what `GET /api/settings` answers that reader:
-every source, whether or not they follow it, and each list of preferences in its order. `latest/` holds the current one
+every source, whether or not they follow it, the text about them and each list of preferences in its order. `latest/` holds the current one
 and `history/<time>/` every one written, never deleted. Beside them is `changes.json`, the changes anyone made, recorded
 in `settings_change` since the entry before, the earliest first, so the bucket holds the whole record of who changed
 what; restore does not load those back. Trouble writing fails the run, which the status page shows.
@@ -110,8 +110,8 @@ npm run db:restore -- <reader> ../private/settings.json
 
 `db:restore:local` does the same to the local database. The reader has to be a user there already. Sources are matched by
 feed, so their ids and items stay. The file sets every feed's name, kind and cadence, which are everyone's, and what that
-reader follows; they no longer follow one it does not list. What other readers follow stays. The preference rows are
-replaced. Restore is for putting a whole
+reader follows; they no longer follow one it does not list. What other readers follow and prefer stays. The reader's
+preference rows are replaced. Restore is for putting a whole
 state back, not for making a change.
 
 An older copy is fetched the same way, with `history/<time>/` in place of `latest/`; entries from before 15 December 2026
@@ -162,7 +162,7 @@ repository's history.
 ## Scoring
 
 The model is the editor of a one-reader newspaper, told to leave an item out when in doubt. `prompt.ts`
-writes the preferences out from the rows and leaves out an interest whose end date has passed. Change the
+writes the preferences out from the rows, the text about the reader first, and leaves out an interest whose end date has passed. Change the
 prompt only with evidence. Keep the free-text fields: some of the best rules are nuance that fits no column.
 
 - Haiku 5.5 agreed closely with Opus 5.5 on 819 items: the same top ten, the same show-or-hide decision on

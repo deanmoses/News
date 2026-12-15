@@ -27,6 +27,7 @@ async function preferences(): Promise<void> {
     await addFollows('grace', { sourceId: 3, stance: 'exempt' });
     await database.insert(schema.interest).values([
         {
+            username: 'ada',
             name: 'Canals',
             description: 'Any canal.',
             strength: 'boost',
@@ -34,11 +35,22 @@ async function preferences(): Promise<void> {
             endsOn: '2001-08-01' as Day,
             itemCap: 2,
         },
-        { name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0, note: 'Mine alone.' },
+        {
+            username: 'ada',
+            name: 'Bridges',
+            description: 'How they stand.',
+            strength: 'priority',
+            position: 0,
+            note: 'Mine alone.',
+        },
     ]);
-    await database.insert(schema.exclusion).values({ name: 'Sport', description: 'All of it.', position: 0 });
-    await database.insert(schema.styleRule).values({ body: 'Calm.', position: 0 });
-    await database.insert(schema.example).values({ title: 'A fine piece', verdict: 'liked', position: 0 });
+    await database
+        .insert(schema.exclusion)
+        .values({ username: 'ada', name: 'Sport', description: 'All of it.', position: 0 });
+    await database.insert(schema.styleRule).values({ username: 'ada', body: 'Calm.', position: 0 });
+    await database
+        .insert(schema.example)
+        .values({ username: 'ada', title: 'A fine piece', verdict: 'liked', position: 0 });
 }
 
 async function versions(): Promise<{ id: number; note: string }[]> {
@@ -116,5 +128,21 @@ describe(scoringVersion, () => {
             { id: 1, note: 'Changed outside the app' },
             { id: 2, note: 'style_rule.edit, exclusion.remove' },
         ]);
+    });
+
+    it('is of the text about the reader too, and is one for each reader', async () => {
+        await preferences();
+        const database = orm(env.DB);
+        await scoringVersion(database, 'ada');
+        await database.insert(schema.aboutReader).values({ username: 'grace', body: 'Reads slowly.' });
+
+        await expect(scoringVersion(database, 'grace')).resolves.toMatchObject({
+            versionId: 2,
+            preferences: { about: 'Reads slowly.', interests: [], styleRules: [] },
+        });
+        // The newest version is now another reader's, and ada's is still their own latest.
+        await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({ versionId: 1 });
+        await database.insert(schema.aboutReader).values({ username: 'ada', body: 'Reads fast.' });
+        await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({ versionId: 3 });
     });
 });

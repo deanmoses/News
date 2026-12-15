@@ -58,6 +58,8 @@ export const API = {
      * PUT and DELETE `apple-podcasts-id` set and clear it; PUT and DELETE `inactive` and `stance` are the reader's own.
      */
     settingsSources: '/api/settings/sources',
+    /** PUT sets the text about the reader that the scorer is told; DELETE takes it away. */
+    settingsAbout: '/api/settings/about',
     /**
      * The four lists of preferences, each with the same operations: POST adds a row at the end, PATCH under a row's id
      * edits it, DELETE under it removes it, and PUT `order` puts the list in a new order.

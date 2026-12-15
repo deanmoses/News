@@ -106,3 +106,23 @@ describe(scoringPromptAlone, () => {
         );
     });
 });
+
+describe('the text about the reader', () => {
+    const ABOUT = 'Reads slowly and dislikes alarm.';
+
+    it.each([
+        { name: 'one item', prompt: scoringPromptAlone },
+        { name: 'a batch', prompt: scoringPrompt },
+    ])('comes before the rules for $name, which then say nothing of one reader in particular', ({ prompt }) => {
+        const written = prompt({ ...PREFERENCES, about: ABOUT }, '2001-06-01');
+
+        expect(written).toContain(`<about-the-reader>\n${ABOUT}\n</about-the-reader>\n\nYou will be given`);
+        expect(written).not.toMatch(/\b(?:he|him|his)\b|peace of mind|good news/iv);
+        expect(written).toContain('## Pieces they did not like');
+        expect(written).toContain('They want at most 1 of these at a time');
+    });
+
+    it('is not mentioned when there is none', () => {
+        expect(scoringPromptAlone(PREFERENCES, '2001-06-01')).not.toContain('about-the-reader');
+    });
+});

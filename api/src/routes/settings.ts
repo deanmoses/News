@@ -1,4 +1,5 @@
 import {
+    ABOUT_BODY,
     ADD_EXAMPLE_BODY,
     ADD_EXCLUSION_BODY,
     ADD_INTEREST_BODY,
@@ -24,6 +25,7 @@ import { type Orm, orm } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { userAgent } from '../pipeline/http';
+import { setAbout } from '../settings/about';
 import { type ReaderActor, Refused, readChanges } from '../settings/changes';
 import {
     EXAMPLES,
@@ -168,6 +170,18 @@ function sourceRoutes(): Route[] {
     ];
 }
 
+/** The operations on the text about the reader. Each answers the text as it now is. */
+function aboutRoutes(): Route[] {
+    return [
+        route('PUT', API.settingsAbout, ABOUT_BODY, async ({ database, actor, body }) =>
+            setAbout(database, actor, body.about, body.why),
+        ),
+        route('DELETE', API.settingsAbout, WHY_BODY, async ({ database, actor, body }) =>
+            setAbout(database, actor, null, body.why),
+        ),
+    ];
+}
+
 /**
  * The operations on the lists of preferences: the same four for each list. Adding and editing answer the row, a new
  * order answers the list, and removing answers nothing.
@@ -264,5 +278,5 @@ function preferenceRoutes(): Route[] {
 
 /** Every operation that changes a setting, as a route. */
 export function settingsRoutes(): Route[] {
-    return [...sourceRoutes(), ...preferenceRoutes()];
+    return [...sourceRoutes(), ...aboutRoutes(), ...preferenceRoutes()];
 }

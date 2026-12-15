@@ -340,3 +340,27 @@ describe('the examples', () => {
         await expect(settings()).resolves.toMatchObject({ examples: [] });
     });
 });
+
+describe('the text about the reader', () => {
+    it('is set, changed and taken away, each recorded with what it was', async () => {
+        await expect(done('PUT', 'about', { about: ' Reads slowly. ' })).resolves.toStrictEqual({
+            about: 'Reads slowly.',
+        });
+        await done('PUT', 'about', { about: 'Reads fast.', why: 'Changed pace.' });
+        await done('PUT', 'about', { about: 'Reads fast.' });
+        await expect(settings()).resolves.toMatchObject({ about: 'Reads fast.' });
+
+        await expect(done('DELETE', 'about', {})).resolves.toStrictEqual({ about: null });
+
+        await expect(settings()).resolves.toMatchObject({ about: null });
+        await expect(changes()).resolves.toMatchObject([
+            { operation: 'about.remove', subject: 'about', before: { about: 'Reads fast.' }, after: null },
+            { operation: 'about.set', after: { about: 'Reads fast.' }, why: 'Changed pace.' },
+            { operation: 'about.set', subjectId: null, before: null, after: { about: 'Reads slowly.' } },
+        ]);
+    });
+
+    it.for([{ about: ' ' }, {}, { about: null }, { about: 'A', x: 1 }])('refuses %o', async (body) => {
+        await expect(refused('PUT', 'about', body)).resolves.toBe(400);
+    });
+});

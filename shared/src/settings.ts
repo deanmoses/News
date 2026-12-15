@@ -68,6 +68,12 @@ export const SOURCE = valibot.pipe(
 );
 export type Source = valibot.InferOutput<typeof SOURCE>;
 
+/**
+ * What the scorer is told of the reader before their lists: who they are as a reader and how they mean to be served, in
+ * plain English. Null when they have said nothing.
+ */
+export const ABOUT = valibot.nullable(FILLED);
+
 /** Something the reader wants to read about. */
 export const INTEREST = valibot.object({
     id: ID,
@@ -107,11 +113,13 @@ export const EXAMPLE = valibot.object({
 export type Example = valibot.InferOutput<typeof EXAMPLE>;
 
 /**
- * Everything a reader has set: every source, the ones they do not follow included, in the order they were added, and
- * each list of preferences in the order the scorer is given it.
+ * Everything a reader has set: every source, the ones they do not follow included, in the order they were added, the
+ * text about them, and each list of preferences in the order the scorer is given it.
  */
 export const SETTINGS = valibot.object({
     sources: valibot.array(SOURCE),
+    /** A backup from before there was such a text has none. */
+    about: valibot.optional(ABOUT, null),
     interests: valibot.array(INTEREST),
     exclusions: valibot.array(EXCLUSION),
     styleRules: valibot.array(STYLE_RULE),
@@ -154,6 +162,9 @@ export const SOURCE_STANCE_BODY = valibot.strictObject({
 });
 /** What an operation that only undoes takes: turning a source back on, or clearing a stance or an Apple Podcasts id. */
 export const WHY_BODY = valibot.strictObject({ why: WHY });
+
+/** Sets the text about the reader; deleting it takes it away. */
+export const ABOUT_BODY = valibot.strictObject({ about: FILLED, why: WHY });
 
 // What each operation on a list of preferences takes. An edit takes any of the row's fields and leaves the rest as they
 // are; null clears a field that can be empty.

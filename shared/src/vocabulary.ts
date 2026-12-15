@@ -68,6 +68,7 @@ export type ChangeVia = valibot.InferOutput<typeof CHANGE_VIA>;
 /** What kind of row a change to the settings changed; `settings` is all of them at once, as a restore changes them. */
 export const CHANGE_SUBJECT = valibot.picklist([
     'source',
+    'about',
     'interest',
     'exclusion',
     'style_rule',

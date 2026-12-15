@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { NOT_GROUPED, groupItems } from '../../src/pipeline/grouping';
+import { addUser } from '../helpers';
 
 const NOW = new Date();
 /** The id of the item whose headline ends in `letter`. */
@@ -69,7 +70,8 @@ beforeEach(async () => {
     await database
         .insert(schema.source)
         .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
-    await database.insert(schema.preferencesVersion).values({ id: 1, note: 'test', snapshot: '{}' });
+    await addUser();
+    await database.insert(schema.preferencesVersion).values({ username: 'ada', id: 1, note: 'test', snapshot: '{}' });
 });
 
 describe(groupItems, () => {
@@ -77,7 +79,6 @@ describe(groupItems, () => {
         await items('abcd');
         await items('e', 40);
         await items('f', 70, () => 'https://www.youtube.com/shorts/f');
-        await orm(env.DB).insert(schema.user).values({ username: 'ada' });
         await orm(env.DB)
             .insert(schema.itemState)
             .values({ username: 'ada', itemId: id('a'), state: 'read' });

@@ -1,10 +1,10 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
-import { COUNT, FILLED, ID } from './settings.ts';
+import { ABOUT, COUNT, FILLED, ID } from './settings.ts';
 import { EXAMPLE_VERDICT, INTEREST_FED_BY, INTEREST_STRENGTH, INTEREST_WANTS } from './vocabulary.ts';
 
-// A trial: a change to the preferences tried before it is made (deanmoses/News#96). The proposal is each list as it
-// would be, and the trial scores what the reading view could show under it without touching a setting or a live score.
+// A trial: a change to the preferences tried before it is made (deanmoses/News#96). The proposal is the text about
+// the reader and each list as they would be, and the trial scores what the reading view could show under it without touching a setting or a live score.
 
 /** A row of a proposed list names the row it is with `id`; one without is new. */
 const ROW = { id: valibot.optional(ID) };
@@ -36,11 +36,12 @@ const PROPOSED_EXAMPLE = valibot.strictObject({
 });
 
 /**
- * The lists a trial changes, each the whole list as it would be, in its order: a row with an `id` is that row, edited
+ * What a trial changes: the text about the reader, which null takes away, and any of the lists, each the whole list as it would be, in its order: a row with an `id` is that row, edited
  * or not, a row without one is new, and a row of the list that is not there is removed. A list that is not given stays
- * as it is.
+ * as it is, and so does the text.
  */
 const PROPOSAL = {
+    about: valibot.optional(ABOUT),
     interests: valibot.optional(valibot.array(PROPOSED_INTEREST)),
     exclusions: valibot.optional(valibot.array(PROPOSED_EXCLUSION)),
     styleRules: valibot.optional(valibot.array(PROPOSED_STYLE_RULE)),
@@ -62,7 +63,7 @@ export const DAILY_SCORING: TrialScoring = 'single';
 
 /**
  * What `POST /api/trial` takes: the proposal, why it is being tried, and how to score it, which is as the daily run
- * does unless it says. One with no list tries the preferences as they are.
+ * does unless it says. One that proposes nothing tries the preferences as they are.
  */
 export const TRIAL_BODY = valibot.strictObject({
     ...PROPOSAL,

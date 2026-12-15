@@ -95,7 +95,7 @@ beforeEach(async () => {
         .insert(schema.source)
         .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
     await addFollows('ada', { sourceId: 1 });
-    await database.insert(schema.preferencesVersion).values({ id: 1, note: 'test', snapshot: '{}' });
+    await database.insert(schema.preferencesVersion).values({ username: 'ada', id: 1, note: 'test', snapshot: '{}' });
 });
 
 describe('the record of runs', () => {

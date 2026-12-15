@@ -14,7 +14,7 @@ import { LOCAL_WORKER } from './local.ts';
 // What it prints holds the reader's items and preferences. Leave it in the terminal: the one file it writes is the
 // settings, and only under private/, which git ignores.
 //
-// Usage: node scripts/trial.ts settings <file>   write the four lists of preferences as they are, to edit into a
+// Usage: node scripts/trial.ts settings <file>   write the preferences as they are, to edit into a
 // proposal
 //        node scripts/trial.ts <file> [--note=<why>] [--batches]   start a trial of the proposal in <file>, wait, and print what it would change
 //        node scripts/trial.ts show              print the trial as it stands
@@ -23,7 +23,8 @@ import { LOCAL_WORKER } from './local.ts';
 //   --local   this checkout's local Worker, in place of the deployed site.
 //   --batches  score thirty items to a request, as the daily run once did, to compare with scoring each alone. Such a trial cannot be accepted.
 //
-// A proposal is a JSON object with any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list
+// A proposal is a JSON object with any of `about`, the text about the reader, and `interests`, `exclusions`,
+// `styleRules` and `examples`, each the whole list
 // as it would be: a row with an `id` is that row, one without is new, one left out is removed. It may hold a `note`.
 
 const USAGE = `Usage: node scripts/trial.ts settings <file under private/>
@@ -143,9 +144,12 @@ if (first === 'settings' && second !== undefined && rest.length === 0) {
     if (path.relative(PRIVATE, file).startsWith('..')) {
         throw new Error('The settings are personal: write them to a file under private/, which git ignores');
     }
-    const { interests, exclusions, styleRules, examples } = valibot.parse(SETTINGS, await ask('GET', API.settings));
+    const { about, interests, exclusions, styleRules, examples } = valibot.parse(
+        SETTINGS,
+        await ask('GET', API.settings),
+    );
     mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify({ interests, exclusions, styleRules, examples }, null, 4)}\n`);
+    writeFileSync(file, `${JSON.stringify({ about, interests, exclusions, styleRules, examples }, null, 4)}\n`);
     console.log(`Wrote the preferences to ${file}`);
 } else if (first === 'show' && second === undefined) {
     console.log(described(await current()));

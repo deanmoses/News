@@ -24,7 +24,8 @@ export async function sources(): Promise<void> {
         { id: 2, name: 'Channel', feedUrl: 'https://channel.example/feed', kind: 'watch' },
         { id: 3, name: 'Show', feedUrl: 'https://show.example/feed', kind: 'listen' },
     ]);
-    await database.insert(schema.preferencesVersion).values({ id: 1, note: 'test', snapshot: '{}' });
+    await addUser();
+    await database.insert(schema.preferencesVersion).values({ username: 'ada', id: 1, note: 'test', snapshot: '{}' });
     await database.insert(schema.siteIcon).values([
         { host: 'paper.example', dataUrl: ICON },
         { host: 'show.example', dataUrl: null },

@@ -184,14 +184,16 @@ others point at, and lint refuses it:
 - **A new table that takes over columns of another for each reader,** as `follow` did of `source`, needs the command
   too, without a reason: it fills the table from those columns for the first user.
 - **A table that gains a `username`** is rebuilt too, and needs the same command: drizzle-kit copies the new column
-  from the old table, which has none, and the command gives the rows to the first user instead.
+  from the old table, which has none, and the command gives the rows to the first user instead. Give the table
+  `readerCheck()` in the schema, or drizzle-kit adds the column in place, which SQLite refuses.
 
 No personal row is in a migration. The sources and preferences are the reader's settings, and the database is
 their only home: `shared/src/settings.ts` describes each field once, `GET /api/settings` answers them all, and
 everything that reads or changes them is in `api/src/settings/` (deanmoses/News#82 is the design). The daily
 run backs them up as one file a reader (`docs/pipeline.md`), and `npm run db:restore --workspace api -- <name> <file>`
 makes that reader's settings match such a file: the way back from a loss, never the way to make a change.
-`api/settings.example.json` shows the file. Preferences are rows (interest, exclusion, style rule, example),
+`api/settings.example.json` shows the file. Preferences are rows (interest, exclusion, style rule, example, and the text
+about the reader), each one reader's,
 and each change to a setting is a row in `settings_change`; `GET /api/settings/changes` lists a reader's own, with the
 pipeline's and restores. A
 `preferences_version` is written only by scoring, when what it is about to tell the scorer differs from the
@@ -216,7 +218,11 @@ a write to these tables anywhere else.
     - A feed's address never changes, for anyone: one that has moved is added as a new source. Nothing deletes a source.
     - The pipeline collects a feed while any reader follows it, removed users aside.
     - Setting a stance sets it on every feed the reader has of that name. Renaming a feed changes nobody's stance.
-- **Preferences** (`lists.ts`): `interests`, `exclusions`, `style-rules` and `examples` each have POST to
+- **About the reader** (`about.ts`): PUT `about` sets the text the scorer is told before the lists, who they are as a
+  reader and how they mean to be served, and DELETE takes it away. Try a change to it first, as to any preference. The
+  scoring prompt names no reader in words of its own, except to one with no such text, who gets the prompt as it was
+  when it knew one reader: that wording goes once every reader has a text (`opening` in `api/src/pipeline/prompt.ts`).
+- **Preferences** (`lists.ts`), each list one reader's and its names unique to it: `interests`, `exclusions`, `style-rules` and `examples` each have POST to
   add a row at the end, PATCH `/:id` to edit the fields given (null clears one), DELETE `/:id`, and PUT
   `order` with every id of the list, each once.
 - No operation rescores: a change bears on what is scored after it. `POST /api/runs` takes `rescore`, the ids
@@ -229,7 +235,7 @@ A change to the preferences is tried before it is made (deanmoses/News#96 is the
 proposal, the scores it gives what the reading view could show, and nothing else: no setting and no live score
 changes until it is accepted. The code is `api/src/trial/`, the shapes `shared/src/trial.ts`.
 
-- `POST /api/trial` takes any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list as it would
+- `POST /api/trial` takes `about`, the text about the reader or null for none, and any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list as it would
   be, in the shape `GET /api/settings` answers: a row with an `id` is that row, one without is new, one left out is
   removed. It replaces a trial that has finished and is refused while one is scoring. A reader has at most one.
 - A Workflow of its own, `news-trial`, scores what a rescore of the reading view would, into `trial_score`. It
@@ -244,12 +250,12 @@ changes until it is accepted. The code is `api/src/trial/`, the shapes `shared/s
 - A trial scores as the daily run does: each item in a request of its own (`scoringPromptAlone` in
   `api/src/pipeline/prompt.ts`). `scoring: "batches"` in the body, or `--batches` from the command, scores thirty
   to a request as the daily run once did, to compare the two ways; such a trial cannot be accepted.
-- `POST /api/trial/accept` makes each proposed list the list, through the settings' own operations with the
+- `POST /api/trial/accept` makes the proposed text and lists the reader's, through the settings' own operations with the
   trial's note as their `why` (`matchRows` in `api/src/settings/lists.ts`), copies the trial's scores over the
   live ones and removes the trial, so the reading view is the one the trial showed and nothing is scored
   twice. It is refused once the preferences differ from what they were as the trial started. `DELETE
 /api/trial` rejects it.
-- **From a session:** `npm run trial --workspace api -- settings private/proposal.json` writes the lists as they are;
+- **From a session:** `npm run trial --workspace api -- settings private/proposal.json` writes the preferences as they are;
   edit that file, then `npm run trial --workspace api -- private/proposal.json --note='<why>'` starts a trial, waits
   and prints what it would change, each item with its score now and under the trial. `-- show`, `-- accept` and
   `-- reject` do those; `--local` talks to the local Worker. It sends `NEWS_TOKEN`, an access token, from the
@@ -310,9 +316,8 @@ The reader likes how it behaves; change it only when he asks.
 - `PUT` and `DELETE /api/item-state` mark and unmark. An item carries the ids of every version of its story.
 - What a reader closes is theirs alone: `item_state` is keyed by reader and item, and everything that reads it joins by
   `closedBy(reader)` in `api/src/reading-view/link.ts` or names the reader itself. Test a change to it with two readers,
-  as `api/test/integration/two-readers.test.ts` does. Scores and preferences are still everyone's, the first user's
-  stances deciding what the scorer is told
-  (deanmoses/News#74).
+  as `api/test/integration/two-readers.test.ts` does. Preferences are each reader's own too, but scores are
+  still everyone's, made by the first user's preferences (deanmoses/News#74).
 - Under the articles tab's items are three folded sections. "Left out" holds what did not make the cut or has
   aged out and was never closed, grouped by reason: "Lower ranked" first, then "Aged out", which is what made
   the cut and faded below it, best scored first with no reason line, then the scorer's other reasons. A

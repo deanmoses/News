@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import type { Day, Moment } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { type Orm, orm, schema } from '../../src/db';
+import { addUser } from '../helpers';
 
 // Every rule about a single row is a constraint, so that no code path can write a row the rules forbid. These write
 // rows straight to the tables and expect the database to refuse each one by name. Drizzle wraps D1's error, whose
@@ -30,7 +31,8 @@ async function withItem(): Promise<Orm> {
     const db = database();
     await db.insert(schema.source).values(SOURCE);
     await db.insert(schema.item).values(ITEM);
-    await db.insert(schema.preferencesVersion).values({ note: 'First', snapshot: '{}' });
+    await addUser();
+    await db.insert(schema.preferencesVersion).values({ username: 'ada', note: 'First', snapshot: '{}' });
     return db;
 }
 
@@ -170,7 +172,7 @@ describe('the rows about an item', () => {
 
     it('refuse a state that is neither read nor skipped', async () => {
         const db = await withItem();
-        await db.insert(schema.user).values({ username: 'ada' });
+        await addUser();
 
         const insert = db
             .insert(schema.itemState)
@@ -182,13 +184,15 @@ describe('the rows about an item', () => {
     it('go when the item goes, and an example keeps its title', async () => {
         const db = await withItem();
         await db.insert(schema.score).values(SCORE);
-        await db.insert(schema.user).values({ username: 'ada' });
+        await addUser();
         await db.insert(schema.itemState).values({ username: 'ada', itemId: ITEM.id, state: 'read' });
         await db.insert(schema.source).values({ ...SOURCE, feedUrl: 'https://example.com/science/feed' });
         await db.insert(schema.itemAlsoIn).values({ itemId: ITEM.id, sourceId: 2 });
         await db.insert(schema.story).values({ label: 'A new bridge' });
         await db.insert(schema.storyItem).values({ itemId: ITEM.id, storyId: 1 });
-        await db.insert(schema.example).values({ title: ITEM.title, itemId: ITEM.id, verdict: 'liked', position: 0 });
+        await db
+            .insert(schema.example)
+            .values({ username: 'ada', title: ITEM.title, itemId: ITEM.id, verdict: 'liked', position: 0 });
 
         await db.delete(schema.item);
 
@@ -227,7 +231,7 @@ describe('a reader’s side of a source', () => {
     ])('refuses $name', async ({ row, constraint }) => {
         const db = database();
         await db.insert(schema.source).values(SOURCE);
-        await db.insert(schema.user).values({ username: 'ada' });
+        await addUser();
         const values = { username: 'ada', sourceId: 1, active: true, ...row };
 
         const {
@@ -271,21 +275,29 @@ describe('a preference row', () => {
     ])('refuses an interest with $name', async ({ row, constraint }) => {
         const insert = database()
             .insert(schema.interest)
-            .values({ ...INTEREST, ...row } as schema.NewInterest);
+            .values({ username: 'ada', ...INTEREST, ...row } as schema.NewInterest);
 
         await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+
+    it('refuses a blank text about a reader', async () => {
+        const insert = database().insert(schema.aboutReader).values({ username: 'ada', body: ' ' });
+
+        await expect(insert).rejects.toMatchObject(refusedBy('about_reader_body_check'));
     });
 
     it.each([-1, 1.5, 'first'])('refuses a position of %s', async (position) => {
         const insert = database()
             .insert(schema.styleRule)
-            .values({ body: 'Plain words.', position } as typeof schema.styleRule.$inferInsert);
+            .values({ username: 'ada', body: 'Plain words.', position } as typeof schema.styleRule.$inferInsert);
 
         await expect(insert).rejects.toMatchObject(refusedBy('style_rule_position_check'));
     });
 
     it('refuses a version whose snapshot is not a JSON object', async () => {
-        const insert = database().insert(schema.preferencesVersion).values({ note: 'First', snapshot: '[]' });
+        const insert = database()
+            .insert(schema.preferencesVersion)
+            .values({ username: 'ada', note: 'First', snapshot: '[]' });
 
         await expect(insert).rejects.toMatchObject(refusedBy('preferences_version_snapshot_check'));
     });
@@ -347,7 +359,7 @@ describe('a login row', () => {
         },
     ])('refuses a passkey with $name', async ({ row, constraint }) => {
         const db = database();
-        await db.insert(schema.user).values({ username: 'ada' });
+        await addUser();
 
         const insert = db.insert(schema.passkey).values({ ...PASSKEY, ...row } as typeof schema.passkey.$inferInsert);
 
@@ -374,7 +386,7 @@ describe('a login row', () => {
         },
     ])('refuses an access token with $name', async ({ row, constraint }) => {
         const db = database();
-        await db.insert(schema.user).values({ username: 'ada' });
+        await addUser();
 
         const insert = db
             .insert(schema.accessToken)
@@ -385,7 +397,7 @@ describe('a login row', () => {
 
     it('refuses a second access token of one name for one user', async () => {
         const db = database();
-        await db.insert(schema.user).values({ username: 'ada' });
+        await addUser();
         await db.insert(schema.accessToken).values(ACCESS_TOKEN);
 
         const insert = db.insert(schema.accessToken).values({ ...ACCESS_TOKEN, tokenHash: 'b'.repeat(64) });
@@ -429,7 +441,7 @@ describe('a settings change row', () => {
         { name: 'a blank why', row: { why: '' }, constraint: 'settings_change_why_check' },
     ])('is refused with $name', async ({ row, constraint }) => {
         const db = database();
-        await db.insert(schema.user).values({ username: 'ada' });
+        await addUser();
 
         const insert = db
             .insert(schema.settingsChange)
@@ -456,7 +468,7 @@ describe('a trial row', () => {
 
     async function withReader(): Promise<Orm> {
         const db = await withItem();
-        await db.insert(schema.user).values({ username: 'ada' });
+        await addUser();
         return db;
     }
 

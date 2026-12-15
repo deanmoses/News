@@ -33,6 +33,9 @@ export const SNAPSHOT = valibot.object({
 });
 export type Snapshot = valibot.InferOutput<typeof SNAPSHOT>;
 
+/** Whose the rows are that were there before rows had readers: the first user's, who was then the only one. */
+const FIRST_USER = `(SELECT "username" FROM "user" WHERE "removed_at" IS NULL ORDER BY "created_at" LIMIT 1)`;
+
 /**
  * The migration with each rebuild of a table others point at reordered, headed by `-- non-additive: <reason>`, or the
  * migration unchanged when it has none. `before` is the snapshot of the migration before it, `after` its own.
@@ -71,6 +74,10 @@ export function rewriteRebuilds(migration: string, before: Snapshot, after: Snap
             .split(', ')
             .filter((column) => oldColumns.includes(column.slice(1, -1)))
             .join(', ');
+        // A table that gains readers has its rows given to the first user, as fillOwners() gives those of other tables.
+        const isOwned = columns.split(', ').includes('"username"') && !oldColumns.includes('username');
+        const into = isOwned ? `"username", ${kept}` : kept;
+        const from = isOwned ? `${FIRST_USER}, ${kept}` : kept;
         const off = statements[create - 1] === 'PRAGMA foreign_keys=OFF;' ? 1 : 0;
         const on = statements[create + 4] === 'PRAGMA foreign_keys=ON;' ? 1 : 0;
         statements.splice(
@@ -79,7 +86,7 @@ export function rewriteRebuilds(migration: string, before: Snapshot, after: Snap
             `CREATE TABLE \`__old_${table}\` AS SELECT * FROM \`${table}\`;`,
             drop,
             (statements[create] ?? '').replace(`\`__new_${table}\``, () => `\`${table}\``),
-            `INSERT INTO \`${table}\`(${kept}) SELECT ${kept} FROM \`__old_${table}\`;`,
+            `INSERT INTO \`${table}\`(${into}) SELECT ${from} FROM \`__old_${table}\`;`,
             `DROP TABLE \`__old_${table}\`;`,
         );
         rebuilt.push(table);
@@ -90,9 +97,6 @@ export function rewriteRebuilds(migration: string, before: Snapshot, after: Snap
     }
     return [header(rebuilt, pointers, reason), ...statements].join(`${BREAKPOINT}\n`);
 }
-
-/** Whose the rows are that were there before rows had readers: the first user's, who was then the only one. */
-const FIRST_USER = `(SELECT "username" FROM "user" WHERE "removed_at" IS NULL ORDER BY "created_at" LIMIT 1)`;
 
 /**
  * The migration with the rows of each table it rebuilds to add a `username` given to the first user, headed by
@@ -106,6 +110,12 @@ export function fillOwners(migration: string, before: Snapshot, after: Snapshot,
         const old = before.tables[table];
         if (old === undefined || !('username' in columns) || 'username' in old.columns) {
             continue;
+        }
+        if (migration.includes(`ALTER TABLE \`${table}\` ADD \`username\` text NOT NULL`)) {
+            throw new Error(
+                `SQLite cannot add a \`username\` that must be filled to \`${table}\`, which may have rows. ` +
+                    `Give the table readerCheck() in schema.ts, so that drizzle-kit rebuilds it, and generate again.`,
+            );
         }
         filled = filled
             .split('\n')

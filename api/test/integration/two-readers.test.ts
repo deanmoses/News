@@ -108,33 +108,33 @@ describe('what one reader closes', () => {
     });
 });
 
+async function change(method: string, path: string, body: unknown, username: string): Promise<Response> {
+    return callAsReader(
+        `/api/settings/${path}`,
+        { method, headers: { origin: ORIGIN }, body: JSON.stringify(body) },
+        username,
+    );
+}
+
+async function settingsOf(username: string): Promise<Settings> {
+    const response = await callAsReader('/api/settings', {}, username);
+    return valibot.parse(SETTINGS, await response.json());
+}
+
+async function changesOf(username: string): Promise<string[]> {
+    const response = await callAsReader('/api/settings/changes', {}, username);
+    return valibot.parse(SETTINGS_CHANGES, await response.json()).changes.map(({ operation }) => operation);
+}
+
 describe('what one reader follows', () => {
     const FEED = 'https://paper.example/feed';
-
-    async function change(method: string, path: string, body: unknown, username: string): Promise<Response> {
-        return callAsReader(
-            `/api/settings/sources${path}`,
-            { method, headers: { origin: ORIGIN }, body: JSON.stringify(body) },
-            username,
-        );
-    }
-
-    async function settingsOf(username: string): Promise<Settings> {
-        const response = await callAsReader('/api/settings', {}, username);
-        return valibot.parse(SETTINGS, await response.json());
-    }
-
-    async function changesOf(username: string): Promise<string[]> {
-        const response = await callAsReader('/api/settings/changes', {}, username);
-        return valibot.parse(SETTINGS_CHANGES, await response.json()).changes.map(({ operation }) => operation);
-    }
 
     it('is nothing to the other: following, the reason for stopping, the stance and the record of it', async () => {
         await addFollows('ada', { sourceId: 1 });
         await addFollows('grace', { sourceId: 1 });
 
-        await change('PUT', '/1/stance', { stance: 'favourite', stanceNote: 'Trusted.' }, 'ada');
-        await change('PUT', '/1/inactive', { reason: 'Dull.' }, 'grace');
+        await change('PUT', 'sources/1/stance', { stance: 'favourite', stanceNote: 'Trusted.' }, 'ada');
+        await change('PUT', 'sources/1/inactive', { reason: 'Dull.' }, 'grace');
 
         const [adas, graces] = [await settingsOf('ada'), await settingsOf('grace')];
         expect(adas.sources[0]).toMatchObject({ active: true, inactiveReason: null, stance: 'favourite' });
@@ -147,8 +147,8 @@ describe('what one reader follows', () => {
         await addFollows('ada', { sourceId: 1, stance: 'favourite' });
         const body = { name: 'My paper', feedUrl: FEED, kind: 'watch', cadence: 'daily' };
 
-        const added = await change('POST', '', body, 'grace');
-        const again = await change('POST', '', body, 'grace');
+        const added = await change('POST', 'sources', body, 'grace');
+        const again = await change('POST', 'sources', body, 'grace');
 
         expect([added.status, again.status]).toStrictEqual([201, 409]);
         const { sources: graces } = await settingsOf('grace');
@@ -159,7 +159,7 @@ describe('what one reader follows', () => {
     it('shares the name, which either can change', async () => {
         await addFollows('ada', { sourceId: 1, stance: 'favourite' });
 
-        await change('PUT', '/1/name', { name: 'The Paper' }, 'grace');
+        await change('PUT', 'sources/1/name', { name: 'The Paper' }, 'grace');
 
         const { sources: adas } = await settingsOf('ada');
         expect(adas[0]).toMatchObject({ name: 'The Paper', stance: 'favourite' });
@@ -176,4 +176,51 @@ describe('what one reader follows', () => {
 
         expect(failedFeeds.map(({ source }) => source)).toStrictEqual(['Paper', 'Show']);
     });
+});
+
+describe('what one reader prefers', () => {
+    const CANALS = { name: 'Canals', description: 'Any canal.' };
+
+    it('is nothing to the other: the lists, the text about them and the record of it', async () => {
+        await change('POST', 'exclusions', CANALS, 'ada');
+        await change('PUT', 'about', { about: 'Reads slowly.' }, 'ada');
+        const before = await settingsOf('ada');
+
+        const named = await change('POST', 'exclusions', { ...CANALS, description: 'Mine.' }, 'grace');
+
+        expect(named.status).toBe(201);
+        await expect(settingsOf('ada')).resolves.toStrictEqual(before);
+        const graces = await settingsOf('grace');
+        expect(graces).toMatchObject({ about: null, exclusions: [{ id: 2, description: 'Mine.' }] });
+        await expect(changesOf('ada')).resolves.toStrictEqual(['about.set', 'exclusion.add']);
+        await expect(changesOf('grace')).resolves.toStrictEqual(['exclusion.add']);
+    });
+
+    it.for([
+        { list: 'interests', row: { ...CANALS, strength: 'boost' }, edit: { description: 'None.' } },
+        { list: 'exclusions', row: CANALS, edit: { description: 'None.' } },
+        { list: 'style-rules', row: { body: 'Calm.' }, edit: { body: 'Loud.' } },
+        { list: 'examples', row: { title: 'A fine piece', verdict: 'liked' }, edit: { verdict: 'disliked' } },
+    ])(
+        'cannot be edited, removed, reordered or proposed in a trial by the other: $list',
+        async ({ list, row, edit }) => {
+            await change('POST', list, row, 'ada');
+            const before = await settingsOf('ada');
+            const proposal = { [list === 'style-rules' ? 'styleRules' : list]: [{ ...row, id: 1 }] };
+
+            const answers = [
+                await change('PATCH', `${list}/1`, edit, 'grace'),
+                await change('DELETE', `${list}/1`, {}, 'grace'),
+                await change('PUT', `${list}/order`, { ids: [1] }, 'grace'),
+                await callAsReader(
+                    '/api/trial',
+                    { method: 'POST', headers: { origin: ORIGIN }, body: JSON.stringify(proposal) },
+                    'grace',
+                ),
+            ];
+
+            expect(answers.map(({ status }) => status)).toStrictEqual([404, 404, 409, 400]);
+            await expect(settingsOf('ada')).resolves.toStrictEqual(before);
+        },
+    );
 });

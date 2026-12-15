@@ -4,6 +4,7 @@ import type { ScoringPreferences } from '../pipeline/prompt.ts';
 /** The settings the scorer is told of. Their rows need no id, so that lists which are only proposed can be given. */
 export interface Scorable {
     sources: readonly Pick<Source, 'name' | 'stance' | 'stanceNote'>[];
+    about: string | null;
     interests: readonly Omit<Interest, 'id'>[];
     exclusions: readonly Omit<Exclusion, 'id'>[];
     styleRules: readonly Omit<StyleRule, 'id'>[];
@@ -22,6 +23,8 @@ export function scoringPreferences(settings: Scorable): ScoringPreferences {
         }
     }
     return {
+        // Left out when there is none, so that what a reader without one is told is what earlier versions hold.
+        ...(settings.about === null ? {} : { about: settings.about }),
         sourceStances: [...stances.values()],
         interests: settings.interests.map((row) => ({
             name: row.name,

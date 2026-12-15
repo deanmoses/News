@@ -27,9 +27,9 @@ import { check, index, integer, primaryKey, sqliteTable, text, unique } from 'dr
 // that copies the rows into a new table, drops the old and renames the new. That is safe only for a table nothing
 // points at, and lint refuses it for any other; see "Database" in CLAUDE.md before changing a check on such a table.
 //
-// The reader's preferences are rows, not a document: `interest`, `exclusion`, `style_rule` and `example`, plus the
-// stance each `follow` gives a source. The scoring prompt is assembled from them, and `preferences_version` records each state they have
-// been in. The rows themselves are personal and are never in a migration; api/src/settings/ reads and changes them.
+// A reader's preferences are rows, not a document: `interest`, `exclusion`, `style_rule` and `example`, plus the text
+// in `about_reader` and the stance each `follow` gives a source. Each row is one reader's. The scoring prompt is
+// assembled from them, and `preferences_version` records each state they have been in. The rows themselves are personal and are never in a migration; api/src/settings/ reads and changes them.
 
 function sqlList(values: readonly string[]): string {
     return values.map((value) => `'${value}'`).join(', ');
@@ -99,6 +99,15 @@ function timestampChecks(table: string): ReturnType<typeof check>[] {
 
 /** Where a preference row sits among its table's rows when the prompt lists them; earlier ranks higher. */
 const position = integer('position').notNull();
+
+/**
+ * The check of a `username` given to a table that had rows. The foreign key already refuses a blank one; this is what
+ * has drizzle-kit rebuild the table, which `npm run db:rebuild` then fills, where it would otherwise add a column that
+ * SQLite does not take.
+ */
+function readerCheck(table: string): ReturnType<typeof check> {
+    return check(`${table}_username_check`, sql.raw(filledSql('username')));
+}
 
 function positionCheck(table: string): ReturnType<typeof check> {
     return check(`${table}_position_check`, sql.raw(wholeSql('position', 0)));
@@ -278,12 +287,16 @@ export const preferencesVersion = sqliteTable(
     'preferences_version',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
         /** What changed, in a line: the operations recorded in `settings_change` since the version before. */
         note: text('note').notNull(),
         snapshot: text('snapshot').notNull(),
         ...timestamps,
     },
     () => [
+        readerCheck('preferences_version'),
         check('preferences_version_note_check', sql.raw(filledSql('note'))),
         check('preferences_version_snapshot_check', sql.raw(`json_valid(snapshot) AND json_type(snapshot) = 'object'`)),
         ...timestampChecks('preferences_version'),
@@ -549,12 +562,31 @@ export const follow = sqliteTable(
     ],
 );
 
+/**
+ * What the scorer is told of a reader before their lists: who they are as a reader and how they mean to be served, in
+ * plain English. A reader who has said nothing has no row.
+ */
+export const aboutReader = sqliteTable(
+    'about_reader',
+    {
+        username: text('username')
+            .primaryKey()
+            .references(() => user.username),
+        body: text('body').notNull(),
+        ...timestamps,
+    },
+    () => [check('about_reader_body_check', sql.raw(filledSql('body'))), ...timestampChecks('about_reader')],
+);
+
 /** Something the reader wants to read about. Interests come and go, some within weeks. */
 export const interest = sqliteTable(
     'interest',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
-        name: text('name').notNull().unique(),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        name: text('name').notNull(),
         /** The interest in the reader's own words, nuance included; the prompt carries it verbatim. */
         description: text('description').notNull(),
         strength: text('strength', { enum: INTEREST_STRENGTH.options }).notNull(),
@@ -569,7 +601,9 @@ export const interest = sqliteTable(
         note: text('note'),
         ...timestamps,
     },
-    () => [
+    (table) => [
+        unique('interest_username_name').on(table.username, table.name),
+        readerCheck('interest'),
         check('interest_name_check', sql.raw(filledSql('name'))),
         check('interest_description_check', sql.raw(filledSql('description'))),
         check('interest_strength_check', sql.raw(`strength IN (${sqlList(INTEREST_STRENGTH.options)})`)),
@@ -591,12 +625,17 @@ export const exclusion = sqliteTable(
     'exclusion',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
-        name: text('name').notNull().unique(),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        name: text('name').notNull(),
         description: text('description').notNull(),
         position,
         ...timestamps,
     },
-    () => [
+    (table) => [
+        unique('exclusion_username_name').on(table.username, table.name),
+        readerCheck('exclusion'),
         check('exclusion_name_check', sql.raw(filledSql('name'))),
         check('exclusion_description_check', sql.raw(filledSql('description'))),
         positionCheck('exclusion'),
@@ -609,11 +648,15 @@ export const styleRule = sqliteTable(
     'style_rule',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
         body: text('body').notNull(),
         position,
         ...timestamps,
     },
     () => [
+        readerCheck('style_rule'),
         check('style_rule_body_check', sql.raw(filledSql('body'))),
         positionCheck('style_rule'),
         ...timestampChecks('style_rule'),
@@ -628,6 +671,9 @@ export const example = sqliteTable(
     'example',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
         title: text('title').notNull(),
         itemId: text('item_id').references(() => item.id, { onDelete: 'set null' }),
         verdict: text('verdict', { enum: EXAMPLE_VERDICT.options }).notNull(),
@@ -637,6 +683,7 @@ export const example = sqliteTable(
         ...timestamps,
     },
     () => [
+        readerCheck('example'),
         check('example_title_check', sql.raw(filledSql('title'))),
         check('example_verdict_check', sql.raw(`verdict IN (${sqlList(EXAMPLE_VERDICT.options)})`)),
         check('example_note_check', sql.raw(filledOrNullSql('note'))),

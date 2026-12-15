@@ -43,6 +43,7 @@ export {
     type Runs,
 } from './runs.ts';
 export {
+    ABOUT_BODY,
     ADD_EXAMPLE_BODY,
     ADD_EXCLUSION_BODY,
     ADD_INTEREST_BODY,

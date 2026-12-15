@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { addFollows, call, callAsReader } from '../helpers';
+import { addFollows, addUser, call, callAsReader } from '../helpers';
 
 async function read(): Promise<Settings> {
     const response = await callAsReader('/api/settings');
@@ -20,6 +20,7 @@ describe('reading the settings', () => {
     it('is empty lists before anything is set', async () => {
         await expect(read()).resolves.toStrictEqual({
             sources: [],
+            about: null,
             interests: [],
             exclusions: [],
             styleRules: [],
@@ -102,26 +103,38 @@ describe('reading the settings', () => {
 
     it('answers each list of preferences in its order', async () => {
         const database = orm(env.DB);
+        await addUser();
         await database.insert(schema.interest).values([
             {
+                username: 'ada',
                 name: 'Example place',
                 description: 'Ahead of a trip.',
                 strength: 'boost',
                 position: 1,
                 endsOn: '2027-06-30' as Day,
             },
-            { name: 'Progress', description: 'Things that got better.', strength: 'priority', position: 0 },
+            {
+                username: 'ada',
+                name: 'Progress',
+                description: 'Things that got better.',
+                strength: 'priority',
+                position: 0,
+            },
         ]);
         await database
             .insert(schema.exclusion)
-            .values({ name: 'Sports', description: 'Scores and teams.', position: 0 });
+            .values({ username: 'ada', name: 'Sports', description: 'Scores and teams.', position: 0 });
         await database.insert(schema.styleRule).values([
-            { body: 'No single topic should dominate.', position: 1 },
-            { body: 'Prefer reported pieces.', position: 0 },
+            { username: 'ada', body: 'No single topic should dominate.', position: 1 },
+            { username: 'ada', body: 'Prefer reported pieces.', position: 0 },
         ]);
-        await database
-            .insert(schema.example)
-            .values({ title: 'The best road ever built', verdict: 'liked', note: 'The model piece.', position: 0 });
+        await database.insert(schema.example).values({
+            username: 'ada',
+            title: 'The best road ever built',
+            verdict: 'liked',
+            note: 'The model piece.',
+            position: 0,
+        });
 
         const settings = await read();
 

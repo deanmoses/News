@@ -15,7 +15,9 @@ describe('the daily run', () => {
             .insert(schema.source)
             .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
         await addFollows('ada', { sourceId: 1 });
-        await database.insert(schema.preferencesVersion).values({ id: 1, note: 'test', snapshot: '{}' });
+        await database
+            .insert(schema.preferencesVersion)
+            .values({ username: 'ada', id: 1, note: 'test', snapshot: '{}' });
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
             const request = new Request(input, init);
             if (request.url === 'https://paper.example/feed') {

@@ -13,6 +13,9 @@ import ozymandias from '../../migrations/20261215050918_abandoned_ozymandias.sql
 import tiresomeAfter from '../../migrations/meta/20261215054849_snapshot.json';
 import tiresome from '../../migrations/20261215054849_tiresome_bug.sql?raw';
 import rawTiresome from '../fixtures/drizzle/20261215054849_tiresome_bug.sql?raw';
+import waspAfter from '../../migrations/meta/20261215072036_snapshot.json';
+import wasp from '../../migrations/20261215072036_complete_wasp.sql?raw';
+import rawWasp from '../fixtures/drizzle/20261215072036_complete_wasp.sql?raw';
 import { fillOwners, fillTakenOver, rewriteRebuilds } from '../../src/db/rebuild';
 import rawViolet from '../fixtures/drizzle/20261214070307_violet_impossible_man.sql?raw';
 import rawMongoose from '../fixtures/drizzle/20261214202957_next_mongoose.sql?raw';
@@ -85,6 +88,19 @@ describe(fillOwners, () => {
         const filled = fillOwners(rawOzymandias, rictorAfter, ozymandiasAfter, reason(ozymandias));
         expect(filled).toBe(ozymandias);
         expect(filled).toContain('SELECT (SELECT "username" FROM "user"');
+    });
+
+    it('gives them the rows of one others point at too, beside tables nothing points at', () => {
+        const why = reason(wasp);
+        const rewritten = rewriteRebuilds(rawWasp, tiresomeAfter, waspAfter, why);
+        expect(fillOwners(rewritten, tiresomeAfter, waspAfter, why)).toBe(wasp);
+        expect(wasp).toContain('INSERT INTO `preferences_version`("username", "id",');
+        expect(wasp).not.toContain('SELECT "id", "username", "name"');
+    });
+
+    it('refuses a column added in place, which SQLite does not take', () => {
+        const migration = 'ALTER TABLE `interest` ADD `username` text NOT NULL REFERENCES user(username);';
+        expect(() => fillOwners(migration, tiresomeAfter, waspAfter, 'why')).toThrow(/readerCheck\(\)/v);
     });
 
     it('leaves alone a migration that gives no table readers', () => {

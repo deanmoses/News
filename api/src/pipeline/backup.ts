@@ -47,7 +47,7 @@ async function changedFiles(env: Pick<Env, 'DB' | 'BACKUP'>): Promise<{ reader: 
             const settings: Settings = valibot.parse(SETTINGS, await readSettings(database, reader));
             const text = fileText(settings);
             const latest = await env.BACKUP.get(`latest/${reader}/${FILE}`);
-            const empty = Object.values(settings).every((rows) => rows.length === 0);
+            const empty = Object.values(settings).every((rows) => rows === null || rows.length === 0);
             return empty || (await latest?.text()) === text ? [] : [{ reader, text }];
         }),
     );

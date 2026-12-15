@@ -48,6 +48,7 @@ const SAVED: Settings = {
             inactiveReason: 'Shorter versions of the magazine.',
         },
     ],
+    about: 'Reads slowly. "Less" is the reader\'s word for enough.',
     interests: [
         {
             id: 7,
@@ -111,7 +112,7 @@ describe('restoring the settings', () => {
         await addFollows('grace', { sourceId: 11, ...favourite });
         await database
             .insert(schema.interest)
-            .values({ name: 'Gone', description: 'x', strength: 'boost', position: 0 });
+            .values({ username: 'ada', name: 'Gone', description: 'x', strength: 'boost', position: 0 });
 
         await run(restoreStatements('ada', SAVED));
 
@@ -131,6 +132,27 @@ describe('restoring the settings', () => {
         // What another reader follows is not this restore's to change.
         const { sources: graces } = await readSettings(database, 'grace');
         expect(graces.filter(({ active }) => active)).toMatchObject([{ id: 11, stance: 'favourite' }]);
+    });
+
+    it("leaves another reader's preferences alone, and gives a row whose id one of theirs has another", async () => {
+        await run(restoreStatements('ada', SAVED));
+        const before = await readSettings(orm(env.DB), 'ada');
+        await addUser('grace');
+
+        await run(restoreStatements('grace', { ...SAVED, about: null }));
+
+        await expect(readSettings(orm(env.DB), 'ada')).resolves.toStrictEqual(before);
+        const graces = await readSettings(orm(env.DB), 'grace');
+        expect(graces.about).toBeNull();
+        expect(graces.interests.map(({ name }) => name)).toStrictEqual(SAVED.interests.map(({ name }) => name));
+        expect(graces.styleRules.map(({ body }) => body)).toStrictEqual(SAVED.styleRules.map(({ body }) => body));
+        expect(graces.interests.map(({ id }) => id)).toStrictEqual([8, 9]);
+    });
+
+    it('takes a file from before there was a text about the reader', () => {
+        const older = Object.fromEntries(Object.entries(example).filter(([key]) => key !== 'about'));
+
+        expect(valibot.parse(SETTINGS, older).about).toBeNull();
     });
 
     it('keeps the item an example is only when the database holds that item', async () => {

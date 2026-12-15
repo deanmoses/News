@@ -113,7 +113,9 @@ beforeEach(async () => {
     const database = orm(env.DB);
     await database.insert(schema.user).values({ username: 'ada' });
     await sources();
-    await database.insert(schema.exclusion).values({ id: 1, name: 'Sport', description: 'Any of it.', position: 0 });
+    await database
+        .insert(schema.exclusion)
+        .values({ username: 'ada', id: 1, name: 'Sport', description: 'Any of it.', position: 0 });
 });
 
 describe('starting a trial', () => {
@@ -394,6 +396,23 @@ describe('accepting a trial', () => {
         await expect(database.select().from(schema.trialScore).all()).resolves.toStrictEqual([]);
     });
 
+    it('makes the text about the reader the one it proposed, and leaves the lists alone', async () => {
+        model();
+        await tried({ about: 'Reads slowly.', note: 'Their own words.' });
+        await expect(orm(env.DB).select().from(schema.aboutReader).all()).resolves.toStrictEqual([]);
+
+        await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
+
+        const database = orm(env.DB);
+        await expect(database.select().from(schema.aboutReader).all()).resolves.toMatchObject([
+            { username: 'ada', body: 'Reads slowly.' },
+        ]);
+        await expect(database.select().from(schema.settingsChange).all()).resolves.toMatchObject([
+            { operation: 'about.set', why: 'Their own words.' },
+        ]);
+        await expect(database.select().from(schema.exclusion).all()).resolves.toHaveLength(1);
+    });
+
     it('removes a row the proposal leaves out', async () => {
         model();
         await tried({ exclusions: [] });
@@ -432,7 +451,9 @@ describe('accepting a trial', () => {
         model({ [LEAVES]: 20 });
         await tried({ exclusions: [DULL] });
         const database = orm(env.DB);
-        await database.insert(schema.exclusion).values({ name: 'Weather', description: 'Forecasts.', position: 1 });
+        await database
+            .insert(schema.exclusion)
+            .values({ username: 'ada', name: 'Weather', description: 'Forecasts.', position: 1 });
 
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(409);
 
