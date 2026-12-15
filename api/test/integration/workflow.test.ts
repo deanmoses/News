@@ -20,13 +20,13 @@ describe('the daily run', () => {
                 return new Response(FEED, { headers: { 'Content-Type': 'application/rss+xml' } });
             }
             if (request.url === 'https://api.anthropic.com/v1/messages') {
-                const [item] = await database.select({ id: schema.item.id }).from(schema.item).all();
-                const items = [{ id: item?.id, score: 80, category: 'keep', topic: 'Science', reason: 'A reason.' }];
+                const judgment = { category: 'keep', topic: 'Science', reason: 'A reason.', score: 80 };
                 return Response.json({
                     type: 'message',
                     role: 'assistant',
                     stop_reason: 'end_turn',
-                    content: [{ type: 'text', text: JSON.stringify({ items }) }],
+                    // The run asks about each item alone, and is answered with one judgment.
+                    content: [{ type: 'text', text: JSON.stringify(judgment) }],
                     usage: { input_tokens: 100, output_tokens: 20 },
                 });
             }

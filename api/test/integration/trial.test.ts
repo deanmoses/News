@@ -220,7 +220,7 @@ describe('a trial that has been scored', () => {
 
         await tried({ exclusions: [{ id: 1, name: 'Sport', description: 'Any of it.' }, DULL] });
 
-        expect(asked.prompts).toHaveLength(1);
+        expect(asked.prompts).toHaveLength(4);
         expect(asked.prompts[0]).toContain('**Columns.** One writer on the week.');
         await expect(readingView()).resolves.toStrictEqual(before);
         const database = orm(env.DB);
@@ -231,20 +231,10 @@ describe('a trial that has been scored', () => {
         expect(scored.map(({ id }) => id).toSorted()).toStrictEqual([STAYS, LEAVES, JOINS, RISES]);
     });
 
-    it('scores in batches unless asked to score each item alone', async () => {
-        const asked = model();
-
-        await tried({});
-
-        expect(asked.messages).toHaveLength(1);
-        expect(asked.messages[0]).toMatch(/^Score these 4 items\./v);
-        await expect(trial()).resolves.toMatchObject({ state: 'ready', scoring: 'batches' });
-    });
-
-    it('asks about each item in a request of its own when told to, under the prompt for that', async () => {
+    it('scores each item in a request of its own, as the daily run does, unless asked for batches', async () => {
         const asked = model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
 
-        await tried({ scoring: 'single' });
+        await tried({});
 
         expect(asked.messages).toHaveLength(4);
         expect(asked.messages.every((message) => /^Score this item\.\n{2}id: \d+\n/v.test(message))).toBe(true);
@@ -253,6 +243,17 @@ describe('a trial that has been scored', () => {
         expect(rest).toMatchObject({ state: 'ready', scoring: 'single', scored: 4, unscored: 0, stopped: [] });
         expect(comparison?.joins.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[JOINS, 85]]);
         expect(comparison?.leaves.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[LEAVES, 20]]);
+    });
+
+    it('scores thirty to a request when asked for batches', async () => {
+        const asked = model();
+
+        await tried({ scoring: 'batches' });
+
+        expect(asked.messages).toHaveLength(1);
+        expect(asked.messages[0]).toMatch(/^Score these 4 items\./v);
+        expect(asked.prompts[0]).toContain('You will be given a batch of items');
+        await expect(trial()).resolves.toMatchObject({ state: 'ready', scoring: 'batches' });
     });
 
     it('says what would now make the cut, what no longer would and what would move', async () => {
@@ -414,15 +415,15 @@ describe('accepting a trial', () => {
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(409);
     });
 
-    it('is refused for a trial scored one item at a time, which changes nothing', async () => {
+    it('is refused for a trial scored in batches, which changes nothing', async () => {
         model({ [LEAVES]: 20 });
-        await tried({ scoring: 'single' });
+        await tried({ scoring: 'batches' });
 
         const response = await send('POST', '/api/trial/accept');
 
         expect(response.status).toBe(409);
         await expect(response.json()).resolves.toMatchObject({ errorMessage: expect.stringContaining('comparison') });
-        await expect(trial()).resolves.toMatchObject({ state: 'ready', scoring: 'single' });
+        await expect(trial()).resolves.toMatchObject({ state: 'ready', scoring: 'batches' });
         const live = await orm(env.DB).select({ score: schema.score.score }).from(schema.score).all();
         expect(live).toStrictEqual([{ score: 70 }, { score: 75 }, { score: 90 }]);
     });

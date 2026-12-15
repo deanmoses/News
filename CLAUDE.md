@@ -226,7 +226,7 @@ changes until it is accepted. The code is `api/src/trial/`, the shapes `shared/s
   be, in the shape `GET /api/settings` answers: a row with an `id` is that row, one without is new, one left out is
   removed. It replaces a trial that has finished and is refused while one is scoring. A reader has at most one.
 - A Workflow of its own, `news-trial`, scores what a rescore of the reading view would, into `trial_score`. It
-  is not a run: it is not on the status page. About a cent per hundred items.
+  is not a run: it is not on the status page. About two cents per hundred items.
 - `GET /api/trial` answers how it stands and, once scored, what would now make the cut, no longer make it and
   move, with both scores of each. Scores are in that answer for whoever is tuning; the reading view still
   shows none.
@@ -234,9 +234,9 @@ changes until it is accepted. The code is `api/src/trial/`, the shapes `shared/s
   goes through `scoredRows()` in `api/src/reading-view/read.ts`, which takes a trial's judgment of an item
   where it has one and the live score where it has not, as for an item the reader closed or one collected
   since.
-- `scoring: "single"` in the body, or `--single` from the command, scores each item in a request of its own under a
-  prompt written for that (`scoringPromptAlone` in `api/src/pipeline/prompt.ts`), to compare with scoring in batches.
-  Such a trial cannot be accepted: the daily run scores in batches. About twice a batch trial's cost.
+- A trial scores as the daily run does: each item in a request of its own (`scoringPromptAlone` in
+  `api/src/pipeline/prompt.ts`). `scoring: "batches"` in the body, or `--batches` from the command, scores thirty
+  to a request as the daily run once did, to compare the two ways; such a trial cannot be accepted.
 - `POST /api/trial/accept` makes each proposed list the list, through the settings' own operations with the
   trial's note as their `why` (`matchRows` in `api/src/settings/lists.ts`), copies the trial's scores over the
   live ones and removes the trial, so the reading view is the one the trial showed and nothing is scored

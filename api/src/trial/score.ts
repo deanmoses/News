@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { TRIAL_PROPOSAL, type TrialScoring } from '@news/shared';
+import { DAILY_SCORING, TRIAL_PROPOSAL, type TrialScoring } from '@news/shared';
 import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
@@ -20,14 +20,14 @@ const ROWS_PER_INSERT = 10;
  * no live one.
  *
  * @param now - The moment of the scoring.
- * @param scoring - In batches under the daily run's prompt, or each item alone under the prompt for that.
+ * @param scoring - Each item alone, as the daily run scores, or in batches under the prompt for those.
  */
 export async function scoreTrial(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
     trialId: number,
     now: Date,
-    scoring: TrialScoring = 'batches',
+    scoring: TrialScoring = DAILY_SCORING,
 ): Promise<ScoringOutcome> {
     const { trial, trialScore } = schema;
     const row = await database

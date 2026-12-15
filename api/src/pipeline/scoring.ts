@@ -4,7 +4,7 @@ import { type Orm, schema } from '../db';
 import { seenSince } from '../reading-view/layout';
 import { scoringVersion } from '../settings/version';
 import { chunks, pooled } from './pool';
-import { scoringPrompt } from './prompt';
+import { scoringPromptAlone } from './prompt';
 import {
     BATCH_SIZE,
     type BatchResult,
@@ -112,7 +112,8 @@ export async function scorable(database: Orm, condition: SQL | undefined): Promi
 }
 
 /**
- * Scores every item that has no score against the preferences as they are now, and stores the scores. An item with a
+ * Scores every item that has no score against the preferences as they are now, each in a request of its own, and
+ * stores the scores. An item with a
  * score is scored again only when `rescore` names it, as after a change to the preferences that bears on it; otherwise
  * what the reading view shows holds still. A request that fails leaves its items as they were for the next run.
  *
@@ -133,46 +134,52 @@ export async function scoreItems(
     if (current === null) {
         return { ...nothingScored(unscored.length), stopped: ['no preferences are set'] };
     }
-    const system = scoringPrompt(current.preferences, now.toISOString().slice(0, 10));
-    return judge(client, system, unscored, async (scores) => {
-        let stored = 0;
-        for (const rows of chunks(scores, ROWS_PER_INSERT)) {
-            const inserted = await database
-                .insert(score)
-                .values(
-                    rows.map(({ id, ...judgment }) => ({
-                        ...judgment,
-                        itemId: id,
-                        model: SCORING_MODEL,
-                        preferencesVersionId: current.versionId,
-                    })),
-                )
-                .onConflictDoUpdate({
-                    target: score.itemId,
-                    set: {
-                        score: sql`excluded.score`,
-                        category: sql`excluded.category`,
-                        topic: sql`excluded.topic`,
-                        reason: sql`excluded.reason`,
-                        duplicateOf: sql`excluded.duplicate_of`,
-                        model: sql`excluded.model`,
-                        preferencesVersionId: sql`excluded.preferences_version_id`,
-                        updatedAt: schema.NOW,
-                    },
-                })
-                .returning({ itemId: score.itemId });
-            stored += inserted.length;
-        }
-        return stored;
-    });
+    const system = scoringPromptAlone(current.preferences, now.toISOString().slice(0, 10));
+    return judge(
+        client,
+        system,
+        unscored,
+        async (scores) => {
+            let stored = 0;
+            for (const rows of chunks(scores, ROWS_PER_INSERT)) {
+                const inserted = await database
+                    .insert(score)
+                    .values(
+                        rows.map(({ id, ...judgment }) => ({
+                            ...judgment,
+                            itemId: id,
+                            model: SCORING_MODEL,
+                            preferencesVersionId: current.versionId,
+                        })),
+                    )
+                    .onConflictDoUpdate({
+                        target: score.itemId,
+                        set: {
+                            score: sql`excluded.score`,
+                            category: sql`excluded.category`,
+                            topic: sql`excluded.topic`,
+                            reason: sql`excluded.reason`,
+                            duplicateOf: sql`excluded.duplicate_of`,
+                            model: sql`excluded.model`,
+                            preferencesVersionId: sql`excluded.preferences_version_id`,
+                            updatedAt: schema.NOW,
+                        },
+                    })
+                    .returning({ itemId: score.itemId });
+                stored += inserted.length;
+            }
+            return stored;
+        },
+        true,
+    );
 }
 
 /**
  * Asks the model about `items` under the prompt `system`, and hands their scores to `store` a batch at a time, which
  * answers how many it stored. A request that fails scores nothing and is named in what this answers.
  *
- * @param alone - Whether every item is asked about in a request of its own, under a prompt written for that, in
- * place of a batch to a request. Only a trial asks for it.
+ * @param alone - Whether every item is asked about in a request of its own, under a prompt written for that, as the
+ * daily run does, or a batch to a request, which only a trial comparing the two ways asks for.
  */
 export async function judge(
     client: Pick<Anthropic, 'messages'>,
@@ -198,7 +205,13 @@ export async function judge(
      * first reason is given for it, and the next run tries again.
      */
     const judgedAlone = async (batch: readonly ScorableItem[], otherwise?: string): Promise<ItemScore[]> => {
-        const results = await pooled(batch, alone ? CONCURRENCY_ALONE : CONCURRENCY, askOne);
+        // When every request is for one item, the batch's first goes before the rest, so that the first of a run has
+        // stored the prompt before the others ask for it.
+        const [first, ...rest] = alone ? batch : [];
+        const results =
+            first === undefined
+                ? await pooled(batch, CONCURRENCY, askOne)
+                : [await askOne(first), ...(await pooled(rest, CONCURRENCY_ALONE, askOne))];
         if (results.every((result) => result.stopped !== null)) {
             outcome.stopped.push(otherwise ?? results[0]?.stopped ?? 'nothing was asked');
             return [];
@@ -245,12 +258,11 @@ export async function judge(
             outcome.stopped.push(error instanceof Error ? error.message : String(error));
         }
     };
-    // The first request goes alone, so that it has stored the prompt before the rest ask for it. Items asked alone
-    // are still stored a batch at a time, one batch after another, since each batch's requests are already abreast.
-    const [first, ...rest] = alone
-        ? [items.slice(0, 1), ...chunks(items.slice(1), BATCH_SIZE)]
-        : chunks(items, BATCH_SIZE);
-    if (first !== undefined && first.length > 0) {
+    // The first batch goes alone, so that its first request has stored the prompt before the rest ask for it. Items
+    // asked alone are still judged and stored a batch at a time, one batch after another, since each batch's requests
+    // are already abreast.
+    const [first, ...rest] = chunks(items, BATCH_SIZE);
+    if (first !== undefined) {
         await scoreAndStore(first);
     }
     await pooled(rest, alone ? 1 : CONCURRENCY, scoreAndStore);

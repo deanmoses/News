@@ -84,6 +84,7 @@ export {
 } from './settings.ts';
 export {
     COMPARISON,
+    DAILY_SCORING,
     type Compared,
     type Comparison,
     TRIAL,

@@ -16,7 +16,6 @@ function rss(title: string): string {
 
 /** The sites a run asks: one feed, answering as given, and a model that scores every item 80, or refuses the key. */
 function world({ feed = 200, key = true }: { feed?: number; key?: boolean } = {}): void {
-    const database = orm(env.DB);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
         const request = new Request(input, init);
         if (request.url === 'https://paper.example/feed') {
@@ -27,19 +26,13 @@ function world({ feed = 200, key = true }: { feed?: number; key?: boolean } = {}
                 const error = { type: 'authentication_error', message: 'invalid x-api-key' };
                 return Response.json({ type: 'error', error }, { status: 401 });
             }
-            const stored = await database.select({ id: schema.item.id }).from(schema.item).all();
-            const items = stored.map(({ id }) => ({
-                id,
-                score: 80,
-                category: 'keep',
-                topic: 'Science',
-                reason: 'A reason.',
-            }));
+            const judgment = { category: 'keep', topic: 'Science', reason: 'A reason.', score: 80 };
             return Response.json({
                 type: 'message',
                 role: 'assistant',
                 stop_reason: 'end_turn',
-                content: [{ type: 'text', text: JSON.stringify({ items }) }],
+                // The run asks about each item alone, and is answered with one judgment.
+                content: [{ type: 'text', text: JSON.stringify(judgment) }],
                 usage: { input_tokens: 100, output_tokens: 20 },
             });
         }

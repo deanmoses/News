@@ -1,5 +1,5 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { TRIAL_SCORING } from '@news/shared';
+import { DAILY_SCORING, TRIAL_SCORING } from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../db';
 import { model } from '../pipeline/run';
@@ -7,7 +7,7 @@ import type { ScoringOutcome } from '../pipeline/scoring';
 import { scoreTrial } from './score';
 import { recordEnd } from './trial';
 
-const PARAMS = valibot.object({ trialId: valibot.number(), scoring: valibot.optional(TRIAL_SCORING, 'batches') });
+const PARAMS = valibot.object({ trialId: valibot.number(), scoring: valibot.optional(TRIAL_SCORING, DAILY_SCORING) });
 
 /**
  * Scores a trial, which takes longer than a request may. It is apart from the daily run so that a trial is not a run:

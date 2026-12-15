@@ -10,10 +10,10 @@ these stages:
    source per run.
 2. **Store** new items only. Items already seen keep their score and state. An item is stored under the feed that
    brought it in first; any other feed found to carry it is recorded in `item_also_in`, which nothing reads yet.
-3. **Score** new items in batches of 30: a score, a category (keep, or a reason for leaving out), a topic and
-   a one-line reason: what a kept item offers, or why one was left out. "Duplicate" marks the weaker of two
-   items in a batch that cover one story and names the other, which the left-out list links to; "Lower ranked"
-   is an item with nothing against it but its quality; "Other" is a reason no category names.
+3. **Score** new items, each in a request of its own: a category (keep, or a reason for leaving out), a topic,
+   a one-line reason (what a kept item offers, or why one was left out) and then a score. "Lower ranked" is an
+   item with nothing against it but its quality; "Other" is a reason no category names. Repeats are the group
+   stage's to find, not the scorer's.
 4. **Group** items that repeat one another into stories, which the reading view shows as one. See Grouping.
 5. **Apple Podcasts**: give each podcast episode young enough to make the cut its page in Apple Podcasts, the
    only place the reading view links one, so that an iPad or iPhone opens it in the Podcasts app. An episode
@@ -79,7 +79,7 @@ scored after it. Scoring again is asked for, of the run that `POST /api/runs` st
   an interest, an exclusion or a style rule.
 
 `GET /api/runs/rescore?sources=3,12`, or `?scope=readingView`, answers how many items that would be, so the
-cost can be said first: about a cent per hundred items (see Scoring). By hand, the same two are `npx wrangler
+cost can be said first: about two cents per hundred items (see Scoring). By hand, the same two are `npx wrangler
 workflows trigger news-pipeline '{"rescoreSources":["A Source"]}'`, which names sources, and
 `'{"rescoreReadingView":"<a reader>"}'`, with `--local` for the local database.
 
@@ -163,8 +163,9 @@ writes the preferences out from the rows and leaves out an interest whose end da
 prompt only with evidence. Keep the free-text fields: some of the best rules are nuance that fits no column.
 
 - Haiku 5.5 agreed closely with Opus 5.5 on 819 items: the same top ten, the same show-or-hide decision on
-  87%. A full rescore costs about 8 cents on Haiku and $1.60 on Opus; a daily run is a fraction of a cent.
-- Two runs of one prompt disagree on about one item in five, nearly all near 50. Stored scores keep the
+  87%. In batches a full rescore cost about 8 cents on Haiku and $1.60 on Opus; one item to a request costs about
+  twice that, by the 210-item test below. A daily run is a fraction of a cent either way.
+- Two runs of one prompt disagree on about one item in twelve, nearly all near 50. Stored scores keep the
   reading view from flickering, but a rescore will move borderline items.
 - Dropping the prompt's "each morning the reader opens a single page" in December 2026 changed nothing beyond that
   noise: on 824 items, two runs of each wording agreed on the show-or-hide decision for 88% to 90% whichever two
@@ -172,27 +173,31 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
 - The real test is Moses's reaction to the reading view. The prototype also had an answer key for 217 items,
   scored by Claude, not Moses, and older than several preference changes. Nothing read it, and it is gone.
 - The prototype's runs on Opus asked the API to retry a declined batch on a fallback model (the beta
-  `server-side-fallback-2026-07-01`), which Haiku does not offer. When the model stops a whole batch (it
-  declines, runs out of room, or answers in the wrong shape), the pipeline asks each of its items alone in the
-  same run. An item the model stops at even alone is stored as left out, under "Could not be scored". If every
-  item stops alone too, the trouble is not an item's and nothing is stored: the next run tries again. A request
-  that throws (the key, the credit, the API being down) is never split.
+  `server-side-fallback-2026-07-01`), which Haiku does not offer. An item the model stops at (it declines, runs
+  out of room, or answers in the wrong shape) is stored as left out, under "Could not be scored". If every item
+  asked about together stops, the trouble is not an item's and nothing is stored: the next run tries again. A
+  request that throws (the key, the credit, the API being down) scores nothing, and its items wait for the next run.
 - The prompt, about 4,000 tokens, is marked for the API to store: the first request of a run stores it and goes
   alone, and the rest read it back at a tenth of the price. It stays stored five minutes from its last use.
-- Batches of 30 stay. On 210 items in December 2026, one item per request agreed with a batch run on the
-  show-or-hide decision for 84%, where two batch runs agreed with each other on 88%; its scores sat a little
-  further off (a mean gap of 9 points against 6) and it showed one politics item the batches hid. It cost twice
-  as much, 4 cents against 2. Close enough to be the fallback for a stopped batch, not better enough to replace
-  batches.
-- A trial can score each item alone, under a prompt written for that: `scoring: "single"`, or `--single` from
-  the command. The earlier test above asked the batch prompt about one item at a time, though it tells the
-  model to spread its scores over a batch and to mark duplicates; this one's prompt, `scoringPromptAlone`,
-  ties the scale to what a piece is, asks for the score last, after the category and reason, and says what the
-  examples would score. It also says that a piece is left out for the kind of coverage it is, not for a word in
-  it, and that the lack of good news is no mark against one: its first two runs left pieces out because a crime, a
-  car or a government agency came up in them, and marked one down for having no hopeful angle. It is there to compare the two ways on what the reading view could show, each against
-  a second run of itself. Until that shows it is better, the daily run stays in batches, and a trial scored
-  this way cannot be accepted.
+- **Each item is scored in a request of its own,** since December 2026, under `scoringPromptAlone`. Until then
+  the run scored in batches of 30 under `scoringPrompt`, which tells the model to spread its scores over the
+  batch and to mark duplicates, so an item's score owed something to what it was batched with. The prompt for one
+  item ties the scale to what a piece is, asks for the score last, after the category and reason, says what the
+  examples would score, says that a piece is left out for the kind of coverage it is and not for a word in it, and
+  that the lack of good news is no mark against one.
+- What that rests on: on the 906 items the reading view could show, two runs of one item to a request disagreed
+  on the show-or-hide decision for 71 (8%), nearly all of them scored 50 to 58 by one run and 38 to 45 by the
+  other; where both runs listed an item, their scores were a mean of 3 points apart. Two batch runs had disagreed
+  on 12% of 210 items, a mean of 6 points apart. It is steadier, not shown to rank better: the reader looked at
+  what it left out and was content. An earlier test asked the batch prompt about one item at a time and found
+  it no better than batches; the prompt is what changed.
+- The first two runs of it left pieces out because a crime, a car or a government agency came up in them, and
+  marked one down for having no hopeful angle, which is where the prompt's last two sayings come from. A rule
+  that is a bare list of nouns still invites that: say what kind of coverage is meant.
+- What is left is the line at 50, where one run in twelve still differs. Scoring twice what lands near it, and
+  taking the mean, is the next thing to try.
+- A trial can still score in batches, `scoring: "batches"` or `--batches`, to compare the two ways. It cannot be
+  accepted. When the model stops a batch, each of its items is asked alone under the same batch prompt.
 - Effort stays at medium. On the same 210 items in December 2026, low effort cut output tokens by 60% but
   saved only 2 cents. Two runs of the prototype's prompt agreed on the show-or-hide decision for 73% at low,
   against 85% at medium (rank correlation 0.68 against 0.84), and low hid twice as many items the prototype

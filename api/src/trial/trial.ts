@@ -1,4 +1,12 @@
-import { momentOf, TRIAL_PROPOSAL, TRIAL_SCORING, type Trial, type TrialBody, type TrialScoring } from '@news/shared';
+import {
+    DAILY_SCORING,
+    momentOf,
+    TRIAL_PROPOSAL,
+    TRIAL_SCORING,
+    type Trial,
+    type TrialBody,
+    type TrialScoring,
+} from '@news/shared';
 import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
@@ -19,7 +27,7 @@ const GRACE_MS = 15 * 60 * 1000;
 type Row = typeof schema.trial.$inferSelect;
 type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
 
-/** What a trial's row holds of what its scoring did, and how it scored: in batches when it does not say. */
+/** What a trial's row holds of what its scoring did, and how it scored: in batches when it does not say, as all once were. */
 const OUTCOME = valibot.object({
     scored: valibot.number(),
     unscored: valibot.number(),
@@ -88,7 +96,7 @@ export async function trialId(database: Orm, reader: string): Promise<number | n
 export async function startTrial(env: TrialEnv, reader: string, body: TrialBody, now = new Date()): Promise<Trial> {
     const database = orm(env.DB);
     const { trial } = schema;
-    const { note, scoring = 'batches', ...lists } = body;
+    const { note, scoring = DAILY_SCORING, ...lists } = body;
     const live = await readSettings(database);
     const proposal = await proposalOf(database, live, lists);
     const earlier = await rowOf(database, reader);
@@ -141,8 +149,8 @@ export async function rejectTrial(env: TrialEnv, reader: string): Promise<boolea
  * note as their why, makes its scores the live ones, and removes it. So the reading view is the one the trial showed,
  * and nothing is scored a second time.
  *
- * @throws Refused when there is no trial, when it has not been scored, when it was scored one item at a time, which the
- * daily run does not do, so its scores would not be those of what is scored next, and when the preferences are no
+ * @throws Refused when there is no trial, when it has not been scored, when it was scored in batches, which the daily
+ * run does not do, so its scores would not be those of what is scored next, and when the preferences are no
  * longer what they were as it started: the proposal would undo whatever changed them, and its scores would not be
  * those of the result.
  */
@@ -155,8 +163,8 @@ export async function acceptTrial(database: Orm, actor: Actor & { reader: string
     if (stateOf(row, now) !== 'ready') {
         throw new Refused(409, 'The trial has not been scored');
     }
-    if (row.outcome !== null && parsed(OUTCOME, row.outcome).scoring !== 'batches') {
-        throw new Refused(409, 'A trial scored one item at a time is a comparison, and cannot be accepted');
+    if (row.outcome !== null && parsed(OUTCOME, row.outcome).scoring !== DAILY_SCORING) {
+        throw new Refused(409, 'A trial scored in batches is a comparison, and cannot be accepted');
     }
     if (basis(await readSettings(database)) !== row.base) {
         throw new Refused(409, 'The preferences have changed since the trial started. Start it again.');

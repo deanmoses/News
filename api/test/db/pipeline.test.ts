@@ -69,9 +69,17 @@ function model(scores: Record<string, number>, repeats: readonly string[] = []) 
                 reason: 'A reason.',
             };
         });
+        // An item asked about alone, as the run asks, is answered as one judgment, with no id and the score last.
+        const [first] = items;
+        const alone = { category: first?.category, topic: 'Science', reason: 'A reason.', score: first?.score ?? 0 };
         return {
             stop_reason: 'end_turn',
-            content: [{ type: 'text', text: JSON.stringify({ items }) }],
+            content: [
+                {
+                    type: 'text',
+                    text: JSON.stringify(content.startsWith('Score this item.') ? alone : { items }),
+                },
+            ],
             usage: { input_tokens: 100, output_tokens: 20 },
         };
     });
@@ -201,10 +209,10 @@ describe(runPipeline, () => {
             scored: 3,
             unscored: 0,
             stopped: [],
-            inputTokens: 100,
+            inputTokens: 300,
             cacheWriteTokens: 0,
             cacheReadTokens: 0,
-            outputTokens: 20,
+            outputTokens: 60,
             groupingAsked: 2,
             storiesAdded: 1,
             itemsGrouped: 2,
@@ -383,8 +391,8 @@ describe(runPipeline, () => {
         const summary = await runPipeline(env, { now: NOW, client, rescoreSources: ['Paper'] });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 3, unscored: 0 });
-        // One request to score, and one to ask which of the two items it kept repeat one another.
-        expect(create.mock.calls).toHaveLength(2);
+        // A request to score each of the source's three items, and one to ask which of the two kept repeat one another.
+        expect(create.mock.calls).toHaveLength(4);
         const scores = await database
             .select({ title: schema.item.title, score: schema.score.score })
             .from(schema.score)
@@ -442,7 +450,7 @@ describe(runPipeline, () => {
         ]);
     });
 
-    it('asks each item alone when the model stops a batch, and leaves out only the one it stops at', async () => {
+    it('leaves out only the item the model stops at', async () => {
         site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
         const { create: scoring } = model({ 'A bridge': 90 });
         const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async (body) => {
@@ -456,7 +464,7 @@ describe(runPipeline, () => {
         const outcome = await runPipeline(env, { now: NOW, client: wary });
 
         expect(outcome).toMatchObject({ scored: 3, unscored: 0, stopped: ['refusal: left out "A canal"'] });
-        expect(create.mock.calls).toHaveLength(4);
+        expect(create.mock.calls).toHaveLength(3);
         const scores = await orm(env.DB)
             .select({ title: schema.item.title, score: schema.score.score, category: schema.score.category })
             .from(schema.score)
