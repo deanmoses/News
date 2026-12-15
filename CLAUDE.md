@@ -203,6 +203,9 @@ The code is `api/src/trial/`, the shapes `shared/src/trial.ts`.
 - `GET /api/trial/page` is `GET /api/page` under the trial. Every read of the page goes through `scoredRows()` in
   `api/src/page/read.ts`, which takes a trial's judgment of an item where it has one and the live score where it has
   not, as for an item the reader closed or one collected since.
+- `scoring: "single"` in the body, or `--single` from the command, scores each item in a request of its own under a
+  prompt written for that (`scoringPromptAlone` in `api/src/pipeline/prompt.ts`), to compare with scoring in batches.
+  Such a trial cannot be accepted: the daily run scores in batches. About twice a batch trial's cost.
 - `POST /api/trial/accept` makes each proposed list the list, through the settings' own operations with the trial's
   note as their `why` (`matchRows` in `api/src/settings/lists.ts`), copies the trial's scores over the live ones and
   removes the trial, so the page is the one the trial showed and nothing is scored twice. It is refused once the

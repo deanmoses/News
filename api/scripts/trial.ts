@@ -14,19 +14,20 @@ import * as valibot from 'valibot';
 // settings, and only under private/, which git ignores.
 //
 // Usage: node scripts/trial.ts settings <file>   write the four lists of preferences as they are, to edit into a proposal
-//        node scripts/trial.ts <file> [--note=<why>]   start a trial of the proposal in <file>, wait, and print what it would change
+//        node scripts/trial.ts <file> [--note=<why>] [--single]   start a trial of the proposal in <file>, wait, and print what it would change
 //        node scripts/trial.ts show              print the trial as it stands
 //        node scripts/trial.ts accept            make its proposal the preferences and its scores the live ones
 //        node scripts/trial.ts reject            remove it
 //   --local   the Worker on localhost:8787, in place of the deployed site.
+//   --single  score each item in a request of its own, to compare with scoring in batches. Such a trial cannot be accepted.
 //
 // A proposal is a JSON object with any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list as
 // it would be: a row with an `id` is that row, one without is new, one left out is removed. It may hold a `note`.
 
 const USAGE = `Usage: node scripts/trial.ts settings <file under private/>
-       node scripts/trial.ts <file> [--note=<why>]
+       node scripts/trial.ts <file> [--note=<why>] [--single]
        node scripts/trial.ts show | accept | reject
-Add --local for the Worker on localhost:8787.`;
+Add --local for the Worker on localhost:8787. --single scores each item alone, for comparison only.`;
 
 const SITE = 'https://news.deanmoses.com';
 const LOCAL = 'http://localhost:8787';
@@ -38,7 +39,11 @@ const GIVE_UP_MS = 20 * 60 * 1000;
 
 const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { local: { type: 'boolean', default: false }, note: { type: 'string' } },
+    options: {
+        local: { type: 'boolean', default: false },
+        note: { type: 'string' },
+        single: { type: 'boolean', default: false },
+    },
 });
 const [first = '', second, ...rest] = positionals;
 const origin = values.local ? LOCAL : SITE;
@@ -100,6 +105,7 @@ function lines(heading: string, items: readonly Compared[], why: (item: Compared
 function described(trial: Trial): string {
     const head = [
         `Trial ${String(trial.id)}: ${trial.state}${trial.note === null ? '' : `. ${trial.note}`}`,
+        ...(trial.scoring === 'single' ? ['Scored one item at a time: a comparison, which cannot be accepted.'] : []),
         ...(trial.error === null ? [] : [`It failed: ${trial.error}`]),
         ...(trial.scored === null
             ? []
@@ -152,7 +158,11 @@ if (first === 'settings' && second !== undefined && rest.length === 0) {
     );
     let trial = valibot.parse(
         TRIAL,
-        await ask('POST', API.trial, { ...proposal, ...(values.note === undefined ? {} : { note: values.note }) }),
+        await ask('POST', API.trial, {
+            ...proposal,
+            ...(values.note === undefined ? {} : { note: values.note }),
+            ...(values.single ? { scoring: 'single' } : {}),
+        }),
     );
     console.log(`Trial ${String(trial.id)} is scoring. This takes a few minutes.`);
     const started = Date.now();
