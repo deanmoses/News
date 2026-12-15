@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { CONNECTIONS } from '@news/shared';
-import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { removal } from '../../src/auth/removal';
 import { orm, schema } from '../../src/db';
 import { ORIGIN, call } from '../helpers';
 import {
@@ -122,10 +122,11 @@ describe('the approval page', () => {
         expect(response.headers.get('location')).toBeNull();
     });
 
-    it('turns away someone who is no longer a user', async () => {
+    it('sends someone who is no longer a user to log in', async () => {
         const { response } = await openApproval('nobody', VERIFIER);
 
-        expect(response.status).toBe(403);
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toMatch(/^\/login\?next=/v);
     });
 
     it('tells the app when the reader cancels', async () => {
@@ -304,7 +305,7 @@ describe('a connection', () => {
 
     it('ends when its reader is no longer a user', async () => {
         const tokens = await connect('ada');
-        await orm(env.DB).delete(schema.user).where(eq(schema.user.username, 'ada'));
+        await env.DB.batch(removal('ada').map((statement) => env.DB.prepare(statement)));
 
         const response = await send(tokens.access_token, 'tools/list');
 

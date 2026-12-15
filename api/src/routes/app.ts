@@ -22,16 +22,16 @@ import type { Actor } from '../settings/changes';
 import { settings, settingsChanges, settingsRoutes } from './settings';
 import { accept, reject, start, trial, trialReadingView } from './trial';
 
-/**
- * The bindings, the site a passkey request comes from, which the origin check below leaves for its handlers, and who
- * a request past login acts for, which a change to the settings records.
- */
 /** Who a request past login acts for: a reader, as a browser with a session or as something else with a token. */
 type Reader = Exclude<Actor, { reader: null }>;
 
+/**
+ * The bindings, the session a request under /api/ carries, the site a passkey request comes from, which the origin
+ * check below leaves for its handlers, and who a request past login acts for, which a change to the settings records.
+ */
 interface App {
     Bindings: Env;
-    Variables: { site: URL; actor: Reader };
+    Variables: { session: Awaited<ReturnType<typeof readerSession>>; site: URL; actor: Reader };
 }
 
 /**
@@ -59,13 +59,15 @@ export function createApp(): Hono<App> {
         }
     });
     // An answer under /api/ is one reader's, and a 401 changes once they log in. Renewing the session here, where
-    // every API request passes, keeps the reader logged in on each device they keep using.
+    // every API request passes, keeps the reader logged in on each device they keep using. The session is read once,
+    // here, for everything after it: reading it asks the database whether its reader is still a user.
     app.use('/api/*', async (context, next) => {
+        const session = await readerSession(context.req.raw, context.env);
+        context.set('session', session);
         await next();
         if (!context.res.headers.has('cache-control')) {
             context.res.headers.set('cache-control', 'private, no-cache');
         }
-        const session = await readerSession(context.req.raw, context.env);
         const renewal = session?.renewal ?? null;
         if (renewal !== null && !setsSession(context.res)) {
             context.res.headers.append('set-cookie', renewal);
@@ -89,10 +91,7 @@ export function createApp(): Hono<App> {
 
     // Login and invites, open to anyone. The endpoints take a passkey bound to the site's own origin, so each needs
     // the request to come from it.
-    app.get(API.authStatus, async (context) => {
-        const session = await readerSession(context.req.raw, context.env);
-        return json({ reader: session?.name ?? null } satisfies AuthStatus);
-    });
+    app.get(API.authStatus, (context) => json({ reader: context.get('session')?.name ?? null } satisfies AuthStatus));
     app.post(`${AUTH_PREFIX}/*`, async (context, next) => {
         const site = requestSite(context.req.raw, context.env);
         if (site === null) {
@@ -125,7 +124,7 @@ export function createApp(): Hono<App> {
         ) {
             return failure(403, 'origin not allowed');
         }
-        const session = await readerSession(context.req.raw, context.env);
+        const session = context.get('session');
         if (session !== null) {
             context.set('actor', { reader: session.name, via: 'session' });
             return next();

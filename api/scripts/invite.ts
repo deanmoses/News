@@ -1,9 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { insert } from '../src/seed/sql.ts';
 import { execute } from './d1.ts';
+import { refuseRemoved } from './users.ts';
 
 // Mints a one-time, 7-day invite link that lets a reader create a passkey, and prints it. Also how a reader who has
-// lost every passkey gets back in. The name becomes a user if it is not one yet. The link is the only copy of its
+// lost every passkey gets back in. The name becomes a user if it is not one yet, unless it was
+// a user's who was removed. The link is the only copy of its
 // token: the database holds the token's hash.
 //
 // Usage: node scripts/invite.ts <name> (--local | --remote)
@@ -18,6 +20,7 @@ if (!/^[a-z][0-9_a-z]*$/v.test(name) || (where !== '--local' && where !== '--rem
     );
 }
 
+refuseRemoved(name, where);
 const token = randomBytes(32).toString('hex');
 const tokenHash = createHash('sha256').update(token).digest('hex');
 execute(

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { insert, literal } from '../src/seed/sql.ts';
 import { execute, query } from './d1.ts';
+import { refuseRemoved } from './users.ts';
 
 // Makes an access token for a user and prints it, revokes one, or lists them. A token lets something that is not a
 // browser act as the user: it is sent as `Authorization: Bearer <token>`. What is printed is the only copy, since the
@@ -61,6 +62,7 @@ if (values.list) {
     execute([`DELETE FROM access_token WHERE ${mine}`], where);
     console.log(`${user} has no token for ${purpose} now`);
 } else {
+    refuseRemoved(user, where);
     const token = `news_${randomBytes(32).toString('hex')}`;
     execute(
         [

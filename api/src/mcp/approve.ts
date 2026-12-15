@@ -8,7 +8,7 @@ import { TOKEN_SCOPE } from '@news/shared';
 import { html } from 'hono/html';
 import * as valibot from 'valibot';
 import { readerSession, requestSite } from '../auth/passkeys';
-import { type ConnectionProps, isUser, oauthHelpers, scopesOf } from './oauth';
+import { type ConnectionProps, oauthHelpers, scopesOf } from './oauth';
 
 // The approval page: an app being connected sends the reader here, and what they decide sends them back to it. The
 // Worker writes the page itself, with no script in it. The library keeps the app's request on the server between
@@ -38,13 +38,6 @@ export async function askApproval(request: Request, env: Env): Promise<Response>
             const { pathname, search } = new URL(request.url);
             return redirect(`/login?next=${encodeURIComponent(`${pathname}${search}`)}`);
         }
-        if (!(await isUser(env, session.name))) {
-            return page(
-                403,
-                html`<p>You no longer have an account here.</p>
-                    <p><a href="/login">Log out</a></p>`,
-            );
-        }
         const described = await helpers.describeConsent(asked);
         const { handle, headers } = await helpers.beginConsent(asked);
         return page(200, approvalForm(described, session.name, handle), headers);
@@ -57,7 +50,7 @@ export async function decideApproval(request: Request, env: Env): Promise<Respon
         return page(403, html`<p>This form came from another site.</p>`);
     }
     const session = await readerSession(request, env);
-    if (session === null || !(await isUser(env, session.name))) {
+    if (session === null) {
         return page(401, html`<p>You are no longer logged in. Go back to the app and connect again.</p>`);
     }
     const form = valibot.safeParse(DECISION, Object.fromEntries(await request.formData()));

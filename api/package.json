@@ -18,6 +18,7 @@
         "db:copy-production": "node scripts/copy-production.ts",
         "pipeline:local": "curl --fail-with-body --silent --show-error http://localhost:8787/cdn-cgi/local/scheduled",
         "invite": "node scripts/invite.ts",
+        "remove-user": "node scripts/remove-user.ts",
         "token": "node scripts/token.ts",
         "trial": "NODE_USE_ENV_PROXY=1 node scripts/trial.ts",
         "session:local": "node scripts/session.ts",

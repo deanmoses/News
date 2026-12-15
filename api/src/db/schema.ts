@@ -575,16 +575,22 @@ export const example = sqliteTable(
 
 /**
  * Who may log in. The name is what the session cookie carries. No row is in a migration: api/scripts/invite.ts adds
- * one with the first invite it mints for the name.
+ * one with the first invite it mints for the name. One who is removed keeps their row, since the record of changes to
+ * the settings names them, and so that nobody else is given the name: a session or a connected app that still carries
+ * it would be theirs.
  */
 export const user = sqliteTable(
     'user',
     {
         username: text('username').primaryKey(),
+        /** When api/scripts/remove-user.ts took their login away, for good. Null for everyone who may log in. */
+        removedAt: text('removed_at'),
         ...timestamps,
     },
     () => [
         check('user_username_format', sql.raw(`username GLOB '[a-z]*' AND username NOT GLOB '*[^a-z0-9_]*'`)),
+        check('user_removed_at_format', sql.raw(timestampOrNullSql('removed_at'))),
+        check('user_removed_after_created', sql.raw('removed_at IS NULL OR removed_at >= created_at')),
         ...timestampChecks('user'),
     ],
 );

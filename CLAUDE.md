@@ -85,6 +85,7 @@ npm run db:restore:local --workspace api -- <file> # make the local sources and 
 npm run db:copy-production --workspace api         # make the local database a copy of production's, logins aside
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
 npm run token --workspace api -- <name> <purpose> --local  # print an access token for a script or session; or --remote
+npm run remove-user --workspace api -- <name> --local      # take a user's login away for good; or --remote
 npm run session:local --workspace api -- <name>    # print a cookie that logs a browser in to the local Worker for a day
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
 npm run trial --workspace api -- <file>            # try a proposal for the preferences; see Trials
@@ -252,7 +253,12 @@ Passkeys and a signed, stateless session cookie, ported from the gallery's `api/
 - A write must come from the site's own origin. Never change state on a GET.
 - No user is in a migration. The `invite` command adds a user and prints a 7-day link that creates a
   passkey; it is also the way back in after losing every passkey.
-- To log everyone out, replace `SESSION_SECRET`. Apps connected through MCP stay connected: the status page ends those.
+- A name that is not a user's gets no further than a missing session, however good its cookie: `isUser`
+  (`api/src/auth/users.ts`) is asked on every request, at `/mcp` too. The `remove-user` command marks a user removed,
+  which ends their sessions and connected apps at once, and deletes their passkeys, invites and tokens. It cannot be
+  undone: the row stays for the record of changes, and no command gives the name a login again.
+- To log everyone out, replace `SESSION_SECRET`. Apps connected through MCP stay connected: the status
+  page ends those.
 - Local origins are listed only in `api/.dev.vars` and the tests.
 
 ## MCP

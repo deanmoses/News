@@ -1,5 +1,5 @@
-// Signed cookies: the reader's session and the passkey challenge. Stateless, so a session cannot be revoked early;
-// rotating SESSION_SECRET logs the reader out everywhere.
+// Signed cookies: the reader's session and the passkey challenge. Stateless, so one session cannot be ended early:
+// removing its user ends all of theirs (./users.ts), and rotating SESSION_SECRET ends everyone's.
 
 import * as valibot from 'valibot';
 import { readCookie } from '../http/cookies';
