@@ -38,6 +38,8 @@ export const API = {
     trialAccept: '/api/trial/accept',
     /** GET: what `page` answers, under the trial's scores. */
     trialPage: '/api/trial/page',
+    /** GET: the apps the reader has connected through MCP. DELETE, with one's id after it, disconnects it. */
+    connections: '/api/connections',
     /** GET: every source and preference the reader has set. */
     settings: '/api/settings',
     /** GET: the record of changes to the settings, latest first, a hundred at a time; `before` asks for the next hundred. */

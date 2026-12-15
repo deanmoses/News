@@ -5,9 +5,9 @@ sources, has a model score each against his stated preferences, and serves a pag
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
 Built: the page, login, deploy, the daily pipeline, which runs at 13:00 UTC and adds to the items imported
-from the Python prototype it replaced, grouping of items that repeat one another, a status page of its runs, and
-trials of a change to the preferences. Not built: what is under Later.
-`docs/pipeline.md` covers the pipeline and scoring; `README.md` covers setting up a checkout.
+from the Python prototype it replaced, grouping of items that repeat one another, a status page of its runs,
+trials of a change to the preferences, and the foundation of an MCP server. Not built: what is under Later.
+`docs/pipeline.md` covers the pipeline and scoring; `docs/mcp.md` the MCP server; `README.md` covers setting up a checkout.
 
 ## Standing rules
 
@@ -226,7 +226,7 @@ The code is `api/src/trial/`, the shapes `shared/src/trial.ts`.
 Passkeys and a signed, stateless session cookie, ported from the gallery's `api/src/auth/`.
 
 - Everything under `/api/` needs a session except the health check and `/api/auth/`. A new route is behind
-  login without doing anything.
+  login without doing anything. Outside it, `/mcp` takes only tokens of its own (see MCP).
 - Anything that is not a browser sends an access token in place of a session, as `Authorization: Bearer <token>`
   (`api/src/auth/tokens.ts`). A token is a user's, and is `full` or only reads. The `token` command prints one once
   and the database keeps its hash; `--read` and `--days=<count>` narrow it, `--revoke` deletes it, `--list` shows
@@ -234,8 +234,15 @@ Passkeys and a signed, stateless session cookie, ported from the gallery's `api/
 - A write must come from the site's own origin. Never change state on a GET.
 - No user is in a migration. The `invite` command adds a user and prints a 7-day link that creates a
   passkey; it is also the way back in after losing every passkey.
-- To log everyone out, replace `SESSION_SECRET`.
+- To log everyone out, replace `SESSION_SECRET`. Apps connected through MCP stay connected: the status page ends those.
 - Local origins are listed only in `api/.dev.vars` and the tests.
+
+## MCP
+
+Claude and apps like it connect at `/mcp`, sign in by OAuth on a page of the Worker's own, `/oauth/authorize`, and are
+given tools (`api/src/mcp/`). Read `docs/mcp.md` before touching it or adding a tool: its rules keep it fit for several
+readers. A connection is a user's, reads or also changes, and is ended from the status page
+(`GET` and `DELETE /api/connections`).
 
 ## The page
 
@@ -310,8 +317,8 @@ order. Today's:
 - [#77](https://github.com/deanmoses/News/issues/77) Edit interests from the page, each change a preferences version.
 - [#78](https://github.com/deanmoses/News/issues/78) A "one dry line" channel for practical rule changes the
   reader may have to act on.
-- [#79](https://github.com/deanmoses/News/issues/79) Chat access through an MCP endpoint, for tuning preferences
-  by conversation.
+- [#79](https://github.com/deanmoses/News/issues/79) Tools for tuning preferences by conversation, on the MCP server,
+  after #74.
 - [#80](https://github.com/deanmoses/News/issues/80) Newsletters as sources.
 - [#97](https://github.com/deanmoses/News/issues/97) Embeddings-based grouping: nearest neighbours as a first
   pass, with the model still deciding, for when the pool outgrows one request.
