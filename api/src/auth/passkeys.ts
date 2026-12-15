@@ -13,6 +13,7 @@ import { type Orm, orm, schema } from '../db';
 import { parsedBody } from '../http/body';
 import { cookie } from '../http/cookies';
 import { failure, json } from '../http/responses';
+import { sha256 } from './hash';
 import { type SignedCookie, readSigned, sign } from './session';
 
 type AuthEnv = Pick<Env, 'DB' | 'LOCAL_ORIGINS' | 'SESSION_SECRET' | 'SITE_ORIGIN'>;
@@ -35,7 +36,6 @@ const SESSION_MS = 30 * 86_400_000;
 const RENEW_AFTER_MS = 86_400_000;
 const INVALID_INVITE = 'This invite link is invalid, used or expired.';
 const CHALLENGE_MS = 5 * 60_000;
-const ENCODER = new TextEncoder();
 // SimpleWebAuthn checks the rest of a passkey's answer, and throws on one that is malformed.
 const PASSKEY_ANSWER = (value: unknown): boolean =>
     typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string';
@@ -308,8 +308,4 @@ async function challengeCookie(env: AuthEnv, challenge: string): Promise<string>
 async function readChallenge(request: Request, env: AuthEnv): Promise<string | null> {
     const payload = await readSigned(request, env, CHALLENGE);
     return payload?.challenge ?? null;
-}
-
-export async function sha256(text: string): Promise<Uint8Array> {
-    return new Uint8Array(await crypto.subtle.digest('SHA-256', ENCODER.encode(text)));
 }

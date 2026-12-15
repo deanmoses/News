@@ -162,8 +162,8 @@ Passkeys and a signed, stateless session cookie, ported from the gallery's `api/
   login without doing anything.
 - Anything that is not a browser sends an access token in place of a session, as `Authorization: Bearer <token>`
   (`api/src/auth/tokens.ts`). A token is a user's, and is `full` or only reads. The `token` command prints one once
-  and the database keeps its hash; `--read` and `--days=<count>` narrow it, `--revoke` deletes it, and making one
-  for a purpose that has one replaces it. Keep a token where secrets are kept, never in the repo.
+  and the database keeps its hash; `--read` and `--days=<count>` narrow it, `--revoke` deletes it, `--list` shows
+  every token with when it was last used, and making one for a purpose that has one replaces it. Keep a token where secrets are kept, never in the repo.
 - A write must come from the site's own origin. Never change state on a GET.
 - No user is in a migration. The `invite` command adds a user and prints a 7-day link that creates a
   passkey; it is also the way back in after losing every passkey.

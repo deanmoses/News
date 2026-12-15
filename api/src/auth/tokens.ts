@@ -1,7 +1,7 @@
 import type { TokenScope } from '@news/shared';
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import { orm, schema } from '../db';
-import { sha256 } from './passkeys';
+import { sha256 } from './hash';
 
 // Access tokens: how something that is not a browser acts as a user. A script, a coding session or another service
 // sends one as `Authorization: Bearer <token>`. api/scripts/token.ts makes and revokes them; the database holds only

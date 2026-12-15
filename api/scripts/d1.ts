@@ -2,19 +2,41 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import * as valibot from 'valibot';
 
-// What the loading scripts share: running statements against the local or the deployed database through Wrangler.
+// What the scripts share: reading from and writing to the local or the deployed database through Wrangler.
 
 const API = path.resolve(import.meta.dirname, '..');
 
-/** Runs this checkout's Wrangler from api/. Its own output is not echoed, since it can show rows and addresses; what it says of a failure is. */
-export function wrangler(args: readonly string[]): void {
+/** What `wrangler d1 execute --json` prints for one statement. */
+const ANSWER = valibot.tuple([
+    valibot.object({ results: valibot.array(valibot.record(valibot.string(), valibot.unknown())) }),
+]);
+
+/**
+ * Runs this checkout's Wrangler from api/ and answers what it printed. That is not echoed, since it can show rows and
+ * addresses; what it says of a failure is.
+ */
+function wranglerOutput(args: readonly string[]): string {
     // npm finds this checkout's Wrangler wherever it was installed, and --no refuses to download one.
-    execFileSync('npm', ['exec', '--no', '--', 'wrangler', ...args], {
+    return execFileSync('npm', ['exec', '--no', '--', 'wrangler', ...args], {
         cwd: API,
         env: { ...process.env, WRANGLER_HIDE_BANNER: 'true' },
-        stdio: ['ignore', 'ignore', 'inherit'],
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'inherit'],
     });
+}
+
+/** Runs this checkout's Wrangler from api/, for what it does and not what it prints. */
+export function wrangler(args: readonly string[]): void {
+    wranglerOutput(args);
+}
+
+/** The rows one statement reads from the local or the deployed database. */
+export function query(statement: string, where: '--local' | '--remote'): Record<string, unknown>[] {
+    const printed = wranglerOutput(['d1', 'execute', 'DB', where, '--json', `--command=${statement}`]);
+    const [{ results }] = valibot.parse(ANSWER, JSON.parse(printed));
+    return results;
 }
 
 /** Gives `use` a folder outside the repo for files that hold personal rows, and removes it afterwards. */
