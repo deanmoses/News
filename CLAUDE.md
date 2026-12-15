@@ -223,6 +223,18 @@ The reader likes how it behaves; change it only when he asks.
 
 ## Later
 
-Let use decide the order: search-fed interests; editing interests from the page; a "one dry line" channel
-for practical rule changes; chat access through an MCP endpoint; learning from read and skip actions (see
-`docs/ideas.md`); newsletters as sources.
+Deferred work lives in GitHub issues, free of personal details; open one for each new idea. Let use decide the
+order. Today's:
+
+- [#74](https://github.com/deanmoses/News/issues/74) Several readers, each with their own sources, preferences
+  and page. Not planned, but its "what to do before then" list shapes work now.
+- [#75](https://github.com/deanmoses/News/issues/75) Read and skip actions teach the ranker, which proposes
+  preference changes in plain English for the reader to accept.
+- [#76](https://github.com/deanmoses/News/issues/76) Search-fed interests: a periodic web search for interests no
+  feed covers, scored like feed items.
+- [#77](https://github.com/deanmoses/News/issues/77) Edit interests from the page, each change a preferences version.
+- [#78](https://github.com/deanmoses/News/issues/78) A "one dry line" channel for practical rule changes the
+  reader may have to act on.
+- [#79](https://github.com/deanmoses/News/issues/79) Chat access through an MCP endpoint, for tuning preferences
+  by conversation.
+- [#80](https://github.com/deanmoses/News/issues/80) Newsletters as sources.
