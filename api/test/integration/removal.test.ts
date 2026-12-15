@@ -12,7 +12,7 @@ async function remove(username: string): Promise<void> {
     await env.DB.batch(removal(username).map((statement) => env.DB.prepare(statement)));
 }
 
-async function pageStatus(cookie: string): Promise<number> {
+async function readingViewStatus(cookie: string): Promise<number> {
     const response = await call('/api/reading-view', { headers: { cookie } });
     return response.status;
 }
@@ -32,13 +32,13 @@ describe('removing a user', () => {
     it('ends the session they have, and nobody else’s', async () => {
         const ada = await readerCookie('ada');
         const grace = await readerCookie('grace');
-        const before = await pageStatus(ada);
+        const before = await readingViewStatus(ada);
 
         await remove('ada');
 
         expect(before).toBe(200);
-        await expect(pageStatus(ada)).resolves.toBe(401);
-        await expect(pageStatus(grace)).resolves.toBe(200);
+        await expect(readingViewStatus(ada)).resolves.toBe(401);
+        await expect(readingViewStatus(grace)).resolves.toBe(200);
     });
 
     it('stops a session due for renewal from being renewed', async () => {
