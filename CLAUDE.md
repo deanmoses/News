@@ -305,11 +305,9 @@ The reader likes how it behaves; change it only when he asks.
 
 ## Later
 
-Deferred work lives in GitHub issues, free of personal details; open one for each new idea. Let use decide the
-order. Today's:
+Ideas for future work live in GitHub issues, free of personal details. To give a sense of future direction:
 
-- [#74](https://github.com/deanmoses/News/issues/74) Several readers, each with their own sources, preferences
-  and page. Not planned, but its "what to do before then" list shapes work now.
+- [#74](https://github.com/deanmoses/News/issues/74) Several end users, each with their own feed selection and preferences.
 - [#75](https://github.com/deanmoses/News/issues/75) Read and skip actions teach the ranker, which proposes
   preference changes in plain English for the reader to accept.
 - [#76](https://github.com/deanmoses/News/issues/76) Search-fed interests: a periodic web search for interests no
@@ -320,5 +318,4 @@ order. Today's:
 - [#79](https://github.com/deanmoses/News/issues/79) Tools for tuning preferences by conversation, on the MCP server,
   after #74.
 - [#80](https://github.com/deanmoses/News/issues/80) Newsletters as sources.
-- [#97](https://github.com/deanmoses/News/issues/97) Embeddings-based grouping: nearest neighbours as a first
-  pass, with the model still deciding, for when the pool outgrows one request.
+- [#97](https://github.com/deanmoses/News/issues/97) Embeddings-based grouping of articles, when the pool outgrows one request.
