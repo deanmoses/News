@@ -10,7 +10,7 @@ paths:
 
 # The pipeline
 
-A cron trigger starts the Workflow `news-pipeline` each day at 13:00 UTC. `run.ts` holds the stages, `workflow.ts` the steps
+A cron trigger, `triggers` in `api/wrangler.jsonc`, starts the Workflow `news-pipeline` each day at 13:00 UTC. `run.ts` holds the stages, `workflow.ts` the steps
 that run them, `runs.ts` the record of each run. The stages, in order:
 
 1. **Fetch** every source that a reader follows: items from the last 60 days, at most 12 a source.
@@ -37,7 +37,7 @@ part missing, red when it did not finish or a scheduled run is 10 minutes overdu
 
 - **A run counts as going only for 10 minutes from its start** (`GRACE_MS`), though scoring may take 45. A large rescore
   therefore shows as failed while it works, and `POST /api/runs` would start another beside it.
-- The schedule is written only in `api/wrangler.jsonc`: each firing hands the Worker its cron expression, kept on the run's row.
+- The schedule is written nowhere else: each firing hands the Worker its cron expression, kept on the run's row.
 
 ## Scoring
 
