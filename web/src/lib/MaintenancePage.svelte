@@ -11,6 +11,7 @@
     const PAGES = [
         { href: '/status', label: 'Status' },
         { href: '/sources', label: 'Sources' },
+        { href: '/apps', label: 'Apps' },
     ] as const;
 
     interface Props {

@@ -11,7 +11,7 @@ import { answerMcp } from './server';
 const SCOPES = { read: 'news:read', write: 'news:write' } as const;
 
 /** A connection ends when it has gone unused this long. Claude asks for a new token each time it has been an hour. */
-const UNUSED_SECONDS = 90 * 24 * 60 * 60;
+export const UNUSED_SECONDS = 90 * 24 * 60 * 60;
 
 /** What a connection keeps besides whose it is and its scopes. */
 export interface ConnectionProps {

@@ -1,10 +1,17 @@
 import { type Connection, momentOf } from '@news/shared';
 import * as valibot from 'valibot';
-import { accessOf, oauthHelpers } from './oauth';
+import { accessOf, oauthHelpers, UNUSED_SECONDS } from './oauth';
 
 // The apps a reader has connected, for them to see and end.
 
 const METADATA = valibot.object({ app: valibot.string() });
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** The site an app was sent back to once let in, or null when that was a program on the reader's computer. */
+function siteOf(redirectUri: string | undefined): string | null {
+    const host = redirectUri === undefined ? '' : new URL(redirectUri).hostname;
+    return host === '' || LOOPBACK.has(host) ? null : host;
+}
 
 /** The reader's connections, the latest first. An app connected from two places is two, each ended on its own. */
 export async function readConnections(request: Request, env: Env, reader: string): Promise<Connection[]> {
@@ -13,13 +20,17 @@ export async function readConnections(request: Request, env: Env, reader: string
     let cursor: string | undefined;
     do {
         const { items, cursor: next } = await helpers.listUserGrants(reader, cursor === undefined ? {} : { cursor });
-        for (const { id, scope, metadata, createdAt } of items) {
+        for (const { id, scope, metadata, createdAt, expiresAt = 0, redirectUri } of items) {
             const kept = valibot.safeParse(METADATA, metadata);
             connections.push({
                 id,
                 app: kept.success ? kept.output.app : 'An app',
                 access: accessOf(scope),
                 since: momentOf(new Date(createdAt * 1000)),
+                site: siteOf(redirectUri),
+                // Each renewal puts the end off by the same length of time, so the end says when the last one was. Until
+                // the first, the end is sooner.
+                lastUsed: momentOf(new Date(Math.max(createdAt, expiresAt - UNUSED_SECONDS) * 1000)),
             });
         }
         cursor = next;

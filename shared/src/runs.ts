@@ -54,6 +54,8 @@ export const RUNS = valibot.object({
     runs: valibot.array(RUN),
     /** When a scheduled run was due and none started, as a time; null when none is overdue. */
     missed: valibot.nullable(MOMENT),
+    /** When the next scheduled run is due; null before the first has shown what the schedule is. */
+    next: valibot.nullable(MOMENT),
 });
 export type Runs = valibot.InferOutput<typeof RUNS>;
 

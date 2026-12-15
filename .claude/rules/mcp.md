@@ -5,7 +5,7 @@ paths:
     - 'api/test/mcp.ts'
     - 'api/test/integration/{mcp,mcp-preferences,mcp-sources}.test.ts'
     - 'shared/src/connections.ts'
-    - 'web/src/lib/Connections.svelte'
+    - 'web/src/routes/apps/**'
 ---
 
 # The MCP server

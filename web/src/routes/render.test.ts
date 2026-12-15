@@ -15,6 +15,8 @@ import type { InferInput } from 'valibot';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import ReadingViewPage from './+page.svelte';
 import { load as loadReadingViewPage } from './+page.ts';
+import AppsPage from './apps/+page.svelte';
+import { load as loadAppsPage } from './apps/+page.ts';
 import InvitePage from './invite/[token]/+page.svelte';
 import LoginPage from './login/+page.svelte';
 import SourcesPage from './sources/+page.svelte';
@@ -130,17 +132,19 @@ describe('the status page', () => {
                 RUN,
             ],
             missed: '2026-12-08T12:00:00.000Z',
+            next: '2026-12-09T12:00:00.000Z',
         };
-        answering({ [API.runs]: runs, [API.connections]: { connections: [] } });
+        answering({ [API.runs]: runs });
 
         await draw(StatusPage, loadStatusPage);
 
         await expect
             .poll(
                 missing(
-                    'No run started at the scheduled time, Tue, Dec 8 @',
+                    'The check due Tue, Dec 8 @',
                     'Mon, Dec 7 @',
-                    'Running…',
+                    'Checking…',
+                    'started by you',
                     '2 of 12 feeds failed',
                     'Canal Weekly: HTTP 503 last answered Dec 5',
                     'Bridge Review: HTTP 404 has never answered',
@@ -154,35 +158,78 @@ describe('the status page', () => {
             .toStrictEqual([]);
     });
 
-    it('shows the connected apps', async () => {
-        const connections: InferInput<typeof CONNECTIONS> = {
-            connections: [
-                { id: 'a', app: 'Example Assistant', access: 'full', since: '2026-12-02T12:00:00.000Z' },
-                { id: 'b', app: 'Example Reader', access: 'read', since: '2026-12-01T12:00:00.000Z' },
-            ],
-        };
-        answering({ [API.runs]: { runs: [RUN], missed: null }, [API.connections]: connections });
+    it('says so when there has been no run, and names no time', async () => {
+        answering({ [API.runs]: { runs: [], missed: null, next: null } });
 
         await draw(StatusPage, loadStatusPage);
 
         await expect
             .poll(
                 missing(
-                    'Connected apps',
-                    'Example Assistant Reads and makes changes • since Wed, Dec 2 @',
-                    'Example Reader Only reads • since Tue, Dec 1 @',
+                    'Collects and ranks new articles every day. ',
+                    'Check for new articles',
+                    'There have been no checks yet.',
                 ),
             )
             .toStrictEqual([]);
     });
 
-    it('says there has been no run, and nothing of apps when none is connected', async () => {
-        answering({ [API.runs]: { runs: [], missed: null }, [API.connections]: { connections: [] } });
+    it('says when the next run is, by the clock where the reader is', async () => {
+        const next = new Date();
+        next.setDate(next.getDate() + 1);
+        next.setHours(5, 0, 0, 0);
+        answering({ [API.runs]: { runs: [RUN], missed: null, next: next.toISOString() } });
 
         await draw(StatusPage, loadStatusPage);
 
-        await expect.poll(missing('Run now', 'There has been no run yet.')).toStrictEqual([]);
-        expect(said()).not.toContain('Connected apps');
+        await expect.poll(missing('new articles every day at 5am. Next: tomorrow.')).toStrictEqual([]);
+    });
+});
+
+describe('the apps page', () => {
+    it('shows the connected apps', async () => {
+        const connections: InferInput<typeof CONNECTIONS> = {
+            connections: [
+                {
+                    id: 'a',
+                    app: 'Example Assistant',
+                    access: 'full',
+                    since: '2026-12-02T12:00:00.000Z',
+                    site: 'assistant.example',
+                    lastUsed: '2026-12-04T12:00:00.000Z',
+                },
+                {
+                    id: 'b',
+                    app: 'Example Reader',
+                    access: 'read',
+                    since: '2026-12-01T12:00:00.000Z',
+                    site: null,
+                    lastUsed: '2026-12-03T12:00:00.000Z',
+                },
+            ],
+        };
+        answering({ [API.connections]: connections });
+
+        await draw(AppsPage, loadAppsPage);
+
+        await expect
+            .poll(
+                missing(
+                    'Example Assistant assistant.example • reads and makes changes Connected Wed, Dec 2 @',
+                    'last used Fri, Dec 4 @',
+                    'Example Reader On a computer • only reads Connected Tue, Dec 1 @',
+                    'last used Thu, Dec 3 @',
+                ),
+            )
+            .toStrictEqual([]);
+    });
+
+    it('says so when none is connected', async () => {
+        answering({ [API.connections]: { connections: [] } });
+
+        await draw(AppsPage, loadAppsPage);
+
+        await expect.poll(missing('No apps are connected.')).toStrictEqual([]);
     });
 });
 

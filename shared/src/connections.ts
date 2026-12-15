@@ -17,6 +17,10 @@ export const CONNECTION = valibot.object({
     access: valibot.picklist(['read', 'full']),
     /** When it was let in. */
     since: MOMENT,
+    /** The site it connected from, such as claude.ai, or null for a program on the reader's own computer. */
+    site: valibot.nullable(valibot.string()),
+    /** When it last renewed its access, which one in use does about every hour. */
+    lastUsed: MOMENT,
 });
 export type Connection = valibot.InferOutput<typeof CONNECTION>;
 

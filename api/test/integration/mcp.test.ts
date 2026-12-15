@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { CONNECTIONS } from '@news/shared';
 import * as valibot from 'valibot';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { removal } from '../../src/auth/removal';
 import { orm, schema } from '../../src/db';
 import { ORIGIN, call } from '../helpers';
@@ -313,8 +313,27 @@ describe('a connection', () => {
     it('is listed for its own reader alone', async () => {
         await connect('ada', 'read');
 
-        await expect(connectionsOf('ada')).resolves.toMatchObject([{ app: 'Test app', access: 'read' }]);
+        await expect(connectionsOf('ada')).resolves.toMatchObject([
+            { app: 'Test app', access: 'read', site: 'app.example.com' },
+        ]);
         await expect(connectionsOf('grace')).resolves.toStrictEqual([]);
+    });
+
+    it('says when it was last used, which renewing its access moves on', async () => {
+        const tokens = await connect('ada');
+        const [before] = await connectionsOf('ada');
+        vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60 * 60 * 1000 });
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
+
+        await refresh(tokens);
+
+        const [after] = await connectionsOf('ada');
+        const hoursFrom = (start = '', end = ''): number =>
+            Math.round((Date.parse(end) - Date.parse(start)) / (60 * 60 * 1000));
+        expect(hoursFrom(before?.since, before?.lastUsed)).toBe(0);
+        expect(hoursFrom(after?.since, after?.lastUsed)).toBe(2);
     });
 
     it('ends when its reader disconnects it, and no other does', async () => {

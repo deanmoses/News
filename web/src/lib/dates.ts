@@ -30,11 +30,16 @@ export function longDay(moment: Moment): string {
 
 /** A moment where the reader is, as the status page lists it: "Sun, Dec 13 @ 1:43pm", or "@ 5am" on the hour. */
 export function dayAndTime(moment: Moment): string {
+    return `${SHORT_DAY.format(new Date(moment))} @ ${timeOfDay(moment)}`;
+}
+
+/** A moment's time of day where the reader is: "1:43pm", or "5am" on the hour. */
+export function timeOfDay(moment: Moment): string {
     const date = new Date(moment);
     const hours = date.getHours();
     const minutes = date.getMinutes();
     const time = `${String(hours % 12 || 12)}${minutes === 0 ? '' : `:${String(minutes).padStart(2, '0')}`}`;
-    return `${SHORT_DAY.format(date)} @ ${time}${hours < 12 ? 'am' : 'pm'}`;
+    return `${time}${hours < 12 ? 'am' : 'pm'}`;
 }
 
 /** A moment's calendar day where the reader is. */

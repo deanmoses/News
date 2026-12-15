@@ -55,7 +55,7 @@ own, written in `LOCAL_ORIGINS` in its `api/.dev.vars`. The main checkout keeps 
 
 In Claude's settings on the web, under Connectors, add a custom connector with the address `https://news.deanmoses.com/mcp` and nothing
 else. The approval page wants the site's passkey and asks whether Claude may make changes or only read. It is then in the phone's app
-too. In Claude Code: `claude mcp add --transport http news https://news.deanmoses.com/mcp`, then `/mcp` to sign in. The status page lists
+too. In Claude Code: `claude mcp add --transport http news https://news.deanmoses.com/mcp`, then `/mcp` to sign in. `/apps` lists
 the apps a reader has connected and disconnects them.
 
 To try a tool by hand, run the Worker locally and add `http://localhost:8787/mcp`, with the worktree's own port, to Claude Code the same

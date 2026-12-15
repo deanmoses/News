@@ -22,5 +22,5 @@ Passkeys and a signed, stateless session cookie.
   against it, so removal deletes them. Anything new that lets a user in must do one or the other.
 - **Removal cannot be undone,** and no command gives the name a login again: the row stays for the record of changes.
 - **Ways back in:** `invite` prints a 7-day link that creates a passkey, also after losing every one. Replacing
-  `SESSION_SECRET` logs every browser out; apps connected through MCP stay, and are ended from the status page.
+  `SESSION_SECRET` logs every browser out; apps connected through MCP stay, and are ended from `/apps`.
 - **Local origins** belong in `api/.dev.vars`, the tests and the scripts that write it, never in deployed config.

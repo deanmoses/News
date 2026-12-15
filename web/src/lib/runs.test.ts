@@ -42,14 +42,14 @@ describe(went, () => {
         expect(went(run({ state: 'good', newItems: 1 }))).toBe('All feeds retrieved, 1 new item');
     });
 
-    it('says a run is running', () => {
-        expect(went(run({ state: 'running', finishedAt: null }))).toBe('Running…');
+    it('says a run is going', () => {
+        expect(went(run({ state: 'running', finishedAt: null }))).toBe('Checking…');
     });
 
     it('names each thing that went wrong, in order', () => {
         const line = went(run({ error: 'the database is away', failedFeeds: [FEED, FEED], unscored: 3 }));
 
-        expect(line).toBe('The run did not finish, 2 of 80 feeds failed, 3 items not scored');
+        expect(line).toBe('The check did not finish, 2 of 80 feeds failed, 3 items not scored');
     });
 
     it('leaves out the number of feeds when the run did not get as far as counting them', () => {

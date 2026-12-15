@@ -10,8 +10,9 @@ import type { RunSummary } from './run';
 
 /** How long a run gets, from its start or from when it was due, before its silence is a failure. */
 const GRACE_MS = 10 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long a run's row is kept. */
-const KEPT_MS = 90 * 24 * 60 * 60 * 1000;
+const KEPT_MS = 90 * DAY_MS;
 /** How many runs the status page lists. */
 const LISTED = 30;
 
@@ -86,10 +87,10 @@ export function lastDue(cron: string, now: Date): Date | null {
 }
 
 /**
- * When a scheduled run was due and none has started since, once it is late enough to say so. The schedule is the cron
- * expression the latest scheduled run was fired by, so before the first of those nothing can be overdue.
+ * When a run was last due by the schedule, which is the cron expression the latest scheduled run was fired by. Null
+ * before the first of those.
  */
-async function missedRun(database: Orm, latest: Row | undefined, now: Date): Promise<Date | null> {
+async function lastScheduled(database: Orm, now: Date): Promise<Date | null> {
     const { run } = schema;
     const scheduled = await database
         .select({ cron: run.cron })
@@ -98,7 +99,11 @@ async function missedRun(database: Orm, latest: Row | undefined, now: Date): Pro
         .orderBy(desc(run.id))
         .limit(1)
         .get();
-    const due = lastDue(scheduled?.cron ?? '', now);
+    return lastDue(scheduled?.cron ?? '', now);
+}
+
+/** The time a scheduled run was `due`, when none has started since and it is late enough to say so. */
+function missedRun(due: Date | null, latest: Row | undefined, now: Date): Date | null {
     const isLate = due !== null && now.getTime() - due.getTime() > GRACE_MS;
     const startedSince = due !== null && latest !== undefined && Date.parse(latest.createdAt) >= due.getTime();
     return isLate && !startedSince ? due : null;
@@ -125,7 +130,7 @@ export async function readHealth(database: Orm, now: Date): Promise<RunHealth | 
     if (latest === undefined) {
         return null;
     }
-    const missed = await missedRun(database, latest, now);
+    const missed = missedRun(await lastScheduled(database, now), latest, now);
     return { at: latest.createdAt, health: healthOf(latest, missed !== null, now) };
 }
 
@@ -186,8 +191,13 @@ export async function readRuns(env: Pick<Env, 'DB' | 'PIPELINE'>, now: Date): Pr
             return report(row, now, row.error ?? ending?.error ?? (isSilent ? 'The run has not finished' : null));
         }),
     );
-    const missed = await missedRun(database, rows[0], now);
-    return { runs, missed: missed === null ? null : momentOf(missed) };
+    const due = await lastScheduled(database, now);
+    const missed = missedRun(due, rows[0], now);
+    return {
+        runs,
+        missed: missed === null ? null : momentOf(missed),
+        next: due === null ? null : momentOf(new Date(due.getTime() + DAY_MS)),
+    };
 }
 
 /** Thrown for a run asked for while another is going. */

@@ -1,5 +1,7 @@
 import type { Run } from '@news/shared';
 
+// The reader is told of a run as a check for new articles.
+
 /** How the status page marks a run: one that did not finish is worse than one that finished with something missing. */
 export type RunMark = 'good' | 'warning' | 'failed' | 'running';
 
@@ -18,14 +20,14 @@ export function count(number: number, one: string, many: string): string {
 /** How a run went, in a line. */
 export function went(run: Run): string {
     if (run.state === 'running') {
-        return 'Running…';
+        return 'Checking…';
     }
     if (run.state === 'good') {
         return `All feeds retrieved, ${count(run.newItems ?? 0, 'new item', 'new items')}`;
     }
     const failed = run.failedFeeds.length;
     const parts = [
-        run.error === null ? null : 'The run did not finish',
+        run.error === null ? null : 'The check did not finish',
         failed === 0
             ? null
             : `${String(failed)}${run.feeds === null ? '' : ` of ${String(run.feeds)}`} ${failed === 1 ? 'feed' : 'feeds'} failed`,

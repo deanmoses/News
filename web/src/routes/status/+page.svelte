@@ -2,28 +2,38 @@
   @component
 
   The status page: the pipeline's latest runs, newest first, each a mark, when it started and a line saying how it
-  went, which opens to show what went wrong. A button starts a run now. Under them, the apps the reader has connected
+  went, which opens to show what went wrong. Above them, what a run does, when the next is due, and a button that starts
+  one now. The reader is told of a run as a check for new articles
 -->
 <script lang="ts">
+    import { momentOf } from '@news/shared';
     import { refreshAll } from '$app/navigation';
     import { errorText } from '#lib/http.ts';
-    import Connections from '#lib/Connections.svelte';
     import Icon from '#lib/Icon.svelte';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import { count, markOf, went } from '#lib/runs.ts';
-    import { dayAndTime, displayDate } from '#lib/dates.ts';
+    import { dayAndTime, displayDate, localDay, timeOfDay } from '#lib/dates.ts';
     import { startRun } from '#lib/reading-view/api.ts';
     import type { PageProps } from './$types';
 
     /** How often the list is read again while a run is going. */
     const REREAD_MS = 3000;
     /** Said after a run's time when the schedule did not start it. */
-    const STARTED_BY = { schedule: null, reader: 'started from the web', hand: 'started by command' } as const;
+    const STARTED_BY = { schedule: null, reader: 'started by you', hand: 'started by command' } as const;
 
     let { data }: PageProps = $props();
     let isStarting = $state(false);
     let refusal = $state<string | null>(null);
     let isRunning = $derived(data.runs.some((run) => run.state === 'running'));
+    let isChecking = $derived(isStarting || isRunning);
+    /** When the daily run is, as the reader's clock has it. The next is never more than a day away. */
+    let schedule = $derived.by(() => {
+        if (data.next === null) {
+            return 'every day.';
+        }
+        const isToday = localDay(data.next) === localDay(momentOf(new Date()));
+        return `every day at ${timeOfDay(data.next)}. Next: ${isToday ? 'today' : 'tomorrow'}.`;
+    });
 
     // A run takes about half a minute, and its row changes when it ends.
     $effect(() => {
@@ -50,17 +60,22 @@
 
 <MaintenancePage current="/status">
     <div class="start">
-        <button disabled={isStarting || isRunning} onclick={() => void runNow()} type="button">Run now</button>
+        <p class="meta">Collects and ranks new articles {schedule}</p>
+        <button disabled={isChecking} onclick={() => void runNow()} type="button">
+            {isChecking ? 'Checking…' : 'Check for new articles'}
+        </button>
     </div>
 
     {#if refusal !== null}
         <p class="bad">{refusal}</p>
     {/if}
     {#if data.missed !== null}
-        <p class="bad">No run started at the scheduled time, {dayAndTime(data.missed)}.</p>
+        <p class="bad">The check due {dayAndTime(data.missed)} did not start.</p>
     {/if}
+
+    <h2>Recent checks</h2>
     {#if data.runs.length === 0}
-        <p class="meta">There has been no run yet.</p>
+        <p class="meta">There have been no checks yet.</p>
     {/if}
 
     <ol>
@@ -117,15 +132,26 @@
             </li>
         {/each}
     </ol>
-
-    <Connections />
 </MaintenancePage>
 
 <style>
     .start {
         display: flex;
-        justify-content: flex-end;
-        margin-bottom: 14px;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 28px;
+    }
+
+    .start p {
+        flex: 1 1 260px;
+        margin: 0;
+    }
+
+    h2 {
+        margin: 0 0 10px;
+        font-size: var(--fs-body);
     }
 
     button {

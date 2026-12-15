@@ -205,7 +205,10 @@ describe('the health of the pipeline', () => {
             });
 
         await expect(health()).resolves.toStrictEqual({ at: yesterday, health: 'failed' });
-        expect((await listed()).missed).toBe('2001-06-16T13:00:00.000Z');
+        await expect(listed()).resolves.toMatchObject({
+            missed: '2001-06-16T13:00:00.000Z',
+            next: '2001-06-17T13:00:00.000Z',
+        });
 
         vi.setSystemTime(new Date('2001-06-16T13:09:00Z'));
         await expect(health()).resolves.toStrictEqual({ at: yesterday, health: 'good' });
@@ -229,7 +232,7 @@ describe('the health of the pipeline', () => {
     });
 });
 
-describe('Run now', () => {
+describe('a run the reader starts', () => {
     it('starts a run as the reader, and refuses a second while it is going', async () => {
         world();
         await using runs = await introspectWorkflow(env.PIPELINE);

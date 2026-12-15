@@ -26,7 +26,7 @@ export const ITEM_STATE = valibot.picklist(['read', 'skipped']);
 export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
 
 /**
- * What started a run of the pipeline: the cron trigger, the reader's "Run now" on the status page, or a command given
+ * What started a run of the pipeline: the cron trigger, the reader's button on the status page, or a command given
  * by hand, which the run itself records when it finds nobody has.
  */
 export const RUN_STARTER = valibot.picklist(['schedule', 'reader', 'hand']);
