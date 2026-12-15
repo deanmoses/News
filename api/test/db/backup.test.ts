@@ -1,122 +1,87 @@
+import { SETTINGS } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { describe, expect, it } from 'vitest';
+import example from '../../settings.example.json';
 import { orm } from '../../src/db';
-import { backUpSettings, exportSettings } from '../../src/pipeline/backup';
-import { type FeedsFile, PREFERENCES_FILE, type PreferencesFile, seedStatements } from '../../src/seed/preferences';
-import { rows, run } from './run';
+import { backUpSettings } from '../../src/pipeline/backup';
+import { readSettings } from '../../src/settings/read';
+import { restoreStatements } from '../../src/settings/restore';
+import { run } from './run';
 
-const FEEDS: FeedsFile = [
-    { name: 'Example Magazine', url: 'https://example.com/feed', kind: 'read', cadence: 'monthly' },
-    { name: 'Example Comic', url: 'https://comic.example/rss', kind: 'read', cadence: 'weekly' },
-    { name: 'Example Comic', url: 'https://comic.example/extras', kind: 'read', cadence: 'weekly' },
-    {
-        name: 'Example Podcast',
-        url: 'https://example.com/podcast.xml',
-        kind: 'listen',
-        cadence: 'weekly',
-        apple: 1_000_000_001,
-    },
-    {
-        name: 'Example Digest',
-        url: 'https://digest.example/feed',
-        kind: 'read',
-        cadence: 'daily',
-        inactive: 'Shorter versions of the magazine.',
-    },
-];
-
-const PREFERENCES: PreferencesFile = valibot.parse(PREFERENCES_FILE, {
-    note: 'First preferences',
-    sourceStances: [{ source: 'Example Comic', stance: 'exempt', note: "Always show; it's never fluff." }],
-    interests: [
-        { name: 'Progress', description: 'Things that got better.', strength: 'priority' },
-        {
-            name: 'Example game',
-            description: 'Thoughtful analysis only.',
-            strength: 'boost',
-            endsOn: '2027-06-30',
-            pageCap: 1,
-            fedBy: 'both',
-            wants: 'briefing',
-            note: 'Will get old quickly.',
-        },
-    ],
-    exclusions: [{ name: 'Sports', description: 'Scores, teams, leagues, athletes.' }],
-    styleRules: ['Prefer reported pieces over personal ones.', 'No single topic should dominate.'],
-    examples: [
-        { title: 'The best road ever built', verdict: 'liked', note: 'The model progress piece.' },
-        { title: 'A listicle', verdict: 'disliked' },
-    ],
-});
-
+const SAVED = valibot.parse(SETTINGS, example);
 const NOW = new Date('2026-12-14T13:00:00.000Z');
 
 /** The text of an object in the bucket, or undefined when there is none. */
 async function stored(key: string): Promise<string | undefined> {
-    return (await env.BACKUP.get(key))?.text();
+    const object = await env.BACKUP.get(key);
+    return object?.text();
 }
 
 async function keys(): Promise<string[]> {
-    return (await env.BACKUP.list()).objects.map((object) => object.key).toSorted();
+    const { objects } = await env.BACKUP.list();
+    return objects.map((object) => object.key).toSorted();
 }
 
 describe('the settings backup', () => {
-    it('exports what the seed loaded, in the files the seed loads', async () => {
-        await run(seedStatements(FEEDS, PREFERENCES));
-
-        await expect(exportSettings(orm(env.DB))).resolves.toStrictEqual({ feeds: FEEDS, preferences: PREFERENCES });
-    });
-
-    it('leaves out a source retired without a reason, which seeding again retires anyway', async () => {
-        await run(seedStatements(FEEDS, PREFERENCES));
-        await run(seedStatements(FEEDS.slice(1), { ...PREFERENCES, note: 'Dropped the magazine' }));
-
-        const settings = await exportSettings(orm(env.DB));
-
-        expect(settings?.feeds).toStrictEqual(FEEDS.slice(1));
-        expect(settings?.preferences.note).toBe('Dropped the magazine');
-    });
-
-    it('writes nothing before preferences are loaded', async () => {
+    it('writes nothing before anything is set', async () => {
         await expect(backUpSettings(env, NOW)).resolves.toStrictEqual({ settingsBackedUp: null });
         await expect(keys()).resolves.toStrictEqual([]);
     });
 
-    it('writes the latest copy and a history entry, and the copy seeds the same rows', async () => {
-        await run(seedStatements(FEEDS, PREFERENCES));
+    it('writes the latest copy and a history entry, and the copy restores the same rows', async () => {
+        await run(restoreStatements(SAVED));
 
         await expect(backUpSettings(env, NOW)).resolves.toStrictEqual({ settingsBackedUp: NOW.toISOString() });
 
         await expect(keys()).resolves.toStrictEqual([
-            'history/2026-12-14T13:00:00.000Z/feeds.json',
-            'history/2026-12-14T13:00:00.000Z/preferences.json',
-            'latest/feeds.json',
-            'latest/preferences.json',
+            'history/2026-12-14T13:00:00.000Z/settings.json',
+            'latest/settings.json',
         ]);
-        const feeds = JSON.parse((await stored('latest/feeds.json')) ?? '') as FeedsFile;
-        const preferences = JSON.parse((await stored('latest/preferences.json')) ?? '') as PreferencesFile;
-        const before = await rows(
-            'SELECT name, feed_url, cadence, stance, stance_note, active FROM source ORDER BY id',
-        );
-        await run(seedStatements(feeds, preferences));
-        await expect(
-            rows('SELECT name, feed_url, cadence, stance, stance_note, active FROM source ORDER BY id'),
-        ).resolves.toStrictEqual(before);
+        const copy = valibot.parse(SETTINGS, JSON.parse((await stored('latest/settings.json')) ?? ''));
+        expect(copy).toStrictEqual(SAVED);
+        await run(['DELETE FROM source', ...restoreStatements(copy)]);
+        await expect(readSettings(orm(env.DB))).resolves.toStrictEqual({
+            ...SAVED,
+            sources: SAVED.sources.map((source, index) => ({ ...source, id: SAVED.sources.length + index + 1 })),
+        });
+    });
+
+    it('holds a source that was turned off without a reason', async () => {
+        await run([...restoreStatements(SAVED), 'UPDATE source SET active = 0 WHERE id = 2']);
+
+        await backUpSettings(env, NOW);
+
+        const copy = valibot.parse(SETTINGS, JSON.parse((await stored('latest/settings.json')) ?? ''));
+        expect(copy.sources[1]).toMatchObject({ id: 2, active: false, inactiveReason: null });
     });
 
     it('writes nothing when nothing has changed, and a new entry when something has', async () => {
-        await run(seedStatements(FEEDS, PREFERENCES));
+        await run(restoreStatements(SAVED));
         await backUpSettings(env, NOW);
 
         const later = new Date('2026-12-15T13:00:00.000Z');
         await expect(backUpSettings(env, later)).resolves.toStrictEqual({ settingsBackedUp: null });
 
-        await run(["UPDATE interest SET description = 'Things that got much better.' WHERE name = 'Progress'"]);
+        await run(["UPDATE interest SET description = 'Things that got much better.' WHERE id = 1"]);
         await expect(backUpSettings(env, later)).resolves.toStrictEqual({ settingsBackedUp: later.toISOString() });
 
-        await expect(keys()).resolves.toHaveLength(6);
-        await expect(stored('latest/preferences.json')).resolves.toContain('Things that got much better.');
-        await expect(stored('history/2026-12-14T13:00:00.000Z/preferences.json')).resolves.not.toContain('much better');
+        await expect(keys()).resolves.toHaveLength(3);
+        await expect(stored('latest/settings.json')).resolves.toContain('Things that got much better.');
+        await expect(stored('history/2026-12-14T13:00:00.000Z/settings.json')).resolves.not.toContain('much better');
+    });
+
+    it('takes away the latest copy in the old two formats, and leaves their history', async () => {
+        const old = ['latest/feeds.json', 'latest/preferences.json', 'history/2026-12-01T13:00:00.000Z/feeds.json'];
+        await Promise.all(old.map(async (key) => env.BACKUP.put(key, '[]')));
+        await run(restoreStatements(SAVED));
+
+        await backUpSettings(env, NOW);
+
+        await expect(keys()).resolves.toStrictEqual([
+            'history/2026-12-01T13:00:00.000Z/feeds.json',
+            'history/2026-12-14T13:00:00.000Z/settings.json',
+            'latest/settings.json',
+        ]);
     });
 });

@@ -10,9 +10,9 @@ from the Python prototype it replaced, grouping of items that repeat one another
 
 ## Standing rules
 
-- **The repo is public, so no personal details in git:** not in code, seed data, fixtures, docs, tests,
-  commit messages, pull requests or CI logs. The reader's preferences, interests and source list live in
-  `private/` (git-ignored) and in D1.
+- **The repo is public, so no personal details in git:** not in code, example data, fixtures, docs, tests,
+  commit messages, pull requests or CI logs. The reader's preferences, interests and source list live only in
+  D1; `private/` (git-ignored) is where a copy fetched from the backup goes.
 - **Commit, open pull requests and merge them without asking.** `main` is protected: every change lands
   through a pull request whose `merge-ok` check passed. The repository's settings are
   `scripts/github-setup.sh`.
@@ -35,9 +35,9 @@ Settled with the reader.
 5. **Nothing counts, streaks or rewards.** No unread counts or progress indicators. No "save for later".
 6. **Preferences are plain English** that the reader can read and change.
 7. **Finding sources is part of the value.**
-   A source turned down stays in `private/feeds.json` with an `inactive` key saying why, and the seed loads it as
-   an inactive row with that reason. Read those before suggesting sources, and add one whenever a source is
-   rejected or dropped, saying who decided.
+   A source turned down stays in the database as an inactive source with the reason why; `GET /api/settings`
+   lists them. Read those before suggesting sources, and add one whenever a source is rejected or dropped,
+   saying who decided.
 
 ## Stack
 
@@ -65,7 +65,7 @@ npm run dev --workspace web          # the app with hot reload on localhost:5173
 npm run types --workspace api        # after editing api/wrangler.jsonc
 npm run db:generate --workspace api  # write a migration after changing api/src/db/schema.ts
 npm run db:rebuild --workspace api -- '<reason>'  # then, if it rebuilds a table others point at
-npm run db:seed:local --workspace api              # load sources and preferences from private/
+npm run db:restore:local --workspace api -- <file> # make the local sources and preferences match a settings backup
 npm run db:copy-production --workspace api         # make the local database a copy of production's, logins aside
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
 npm run token --workspace api -- <name> <purpose> --local  # print an access token for a script or session; or --remote
@@ -98,8 +98,8 @@ after it. A push that changes only markdown does not deploy. Never deploy by han
 - Dependabot's weekly pull requests merge themselves when `merge-ok` passes, majors included
   (`.github/workflows/dependabot-auto-merge.yml`). They are not deployed from their branch or by their merge: an
   update goes out with the next deploy. One whose check fails waits for a session to fix it.
-- Loading data and making invites run from Moses's Mac, under his `wrangler login`: `db:seed` without
-  `:local`, and `invite` and `token` with `--remote`.
+- Restoring the settings and making invites and tokens run from Moses's Mac, under his `wrangler login`:
+  `db:restore` without `:local`, and `invite` and `token` with `--remote`.
 - `scripts/cloudflare-setup.sh` makes what a deploy does not (the database, the session secret,
   `api/.dev.vars`). It is idempotent; add steps there.
 - The zone does not redirect plain HTTP, so the Worker does. That is why every request goes through it.
@@ -146,10 +146,13 @@ others point at, and lint refuses it:
   into the order D1 can run (`api/src/db/rebuild.ts` says why) and heads it with `-- non-additive: <reason>`.
   Try it on a local database with rows in every table first.
 
-No personal row is in a migration. `api/scripts/seed.ts` loads `private/feeds.json` and
-`private/preferences.json`; run it again after editing either. `api/feeds.example.json` and
-`api/preferences.example.json` show the formats. Preferences are rows (interest, exclusion, style rule, example), each change recorded as a
-preferences version, so scores know what produced them.
+No personal row is in a migration. The sources and preferences are the reader's settings, and the database is
+their only home: `shared/src/settings.ts` describes each field once, `GET /api/settings` answers them all, and
+everything that reads or changes them is in `api/src/settings/` (deanmoses/News#82 is the design). The daily
+run backs them up as one file (`docs/pipeline.md`), and `npm run db:restore --workspace api -- <file>` makes
+the database match such a file: the way back from a loss, never the way to make a change.
+`api/settings.example.json` shows the file. Preferences are rows (interest, exclusion, style rule, example),
+and `preferences_version` records each state they have been in, so scores know what produced them.
 
 ## Login
 
@@ -181,7 +184,7 @@ The reader likes how it behaves; change it only when he asks.
   page and the search both ask. A story closes as one: closing a version good enough for the page closes every
   such version, including one that joins later. Add no second answer elsewhere.
 - Nothing expires outright: a score fades with age instead. An item keeps its full score for 10, 21 or 90
-  days from when it was first seen, by its source's cadence (daily, weekly, monthly in `private/feeds.json`),
+  days from when it was first seen, by its source's cadence (daily, weekly or monthly),
   then loses 2 points a day until it drops below 50. When in doubt about a cadence, and for evergreen
   writing, choose the slower.
 - `PUT` and `DELETE /api/item-state` mark and unmark. An item carries the ids of every version of its story.

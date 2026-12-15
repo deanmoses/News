@@ -25,7 +25,7 @@ import { check, index, integer, sqliteTable, text, unique } from 'drizzle-orm/sq
 //
 // The reader's preferences are rows, not a document: `interest`, `exclusion`, `style_rule` and `example`, plus each
 // source's stance. The scoring prompt is assembled from them, and `preferences_version` records each state they have
-// been in. The rows themselves are personal and are never in a migration; api/scripts/seed.ts loads them.
+// been in. The rows themselves are personal and are never in a migration; api/src/settings/ reads and changes them.
 
 function sqlList(values: readonly string[]): string {
     return values.map((value) => `'${value}'`).join(', ');
@@ -113,7 +113,7 @@ export const source = sqliteTable(
         kind: text('kind', { enum: SOURCE_KIND.options }).notNull(),
         /**
          * How often it publishes, which sets how long its items keep their full score on the page. The default only
-         * filled the rows that existed when the column was added; the seed sets every source's.
+         * filled the rows that existed when the column was added; whatever adds a source says its cadence.
          */
         cadence: text('cadence', { enum: SOURCE_CADENCE.options }).notNull().default('weekly'),
         stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
@@ -122,9 +122,9 @@ export const source = sqliteTable(
         /** An inactive source is no longer fetched; its items stay. */
         active: integer('active', { mode: 'boolean' }).notNull().default(true),
         /**
-         * Why an inactive source is not collected, in the feeds file's words: what was wrong with it when it was tried
-         * or considered, so that it is not suggested again. Null for an active source, and for one retired only by
-         * leaving the feeds file.
+         * Why an inactive source is not collected, in the reader's words: what was wrong with it when it was tried or
+         * considered, so that it is not suggested again. Null for an active source, and for one turned off before
+         * reasons were kept or by a restore whose file did not list it.
          */
         inactiveReason: text('inactive_reason'),
         /**
