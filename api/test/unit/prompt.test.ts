@@ -31,7 +31,7 @@ describe(preferencesDocument, () => {
 
         expect(document).toContain('1. **Bridges.** How they are built.\n2. **Canals.** Old and new.');
         expect(document).toContain('- **Lighthouses.** Their keepers. Until 2001-06-15.');
-        expect(document).toContain('- **A game.** Analysis only. Ongoing. At most 1 on the page at a time');
+        expect(document).toContain('- **A game.** Analysis only. Ongoing. He wants at most 1 of these at a time');
     });
 
     it('keeps an interest through its last day and drops it the day after', () => {
@@ -83,7 +83,7 @@ describe(scoringPromptAlone, () => {
         const prompt = scoringPromptAlone(PREFERENCES, '2001-06-01');
 
         expect(prompt).not.toMatch(/batch|duplicate|whole range|only the best of them/iv);
-        expect(prompt).toContain('- **A game.** Analysis only. Ongoing. He wants at most 1 of these on the page');
+        expect(prompt).toContain('- **A game.** Analysis only. Ongoing. He wants at most 1 of these at a time');
     });
 
     it('ties the examples to the scale', () => {

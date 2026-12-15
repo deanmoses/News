@@ -165,6 +165,9 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
   87%. A full rescore costs about 8 cents on Haiku and $1.60 on Opus; a daily run is a fraction of a cent.
 - Two runs of one prompt disagree on about one item in five, nearly all near 50. Stored scores keep the
   reading view from flickering, but a rescore will move borderline items.
+- Dropping the prompt's "each morning the reader opens a single page" in December 2026 changed nothing beyond that
+  noise: on 824 items, two runs of each wording agreed on the show-or-hide decision for 88% to 90% whichever two
+  were compared.
 - The real test is Moses's reaction to the reading view. The prototype also had an answer key for 217 items,
   scored by Claude, not Moses, and older than several preference changes. Nothing read it, and it is gone.
 - The prototype's runs on Opus asked the API to retry a declined batch on a fallback model (the beta

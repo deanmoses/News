@@ -20,13 +20,10 @@ export interface ScoringPreferences {
     examples: readonly { title: string; verdict: ExampleVerdict; note?: string | undefined }[];
 }
 
-/**
- * The instructions before the preferences. The prompt says "page" where the rest of the project says reading view, since
- * changing what the model is told can move scores.
- */
+/** The instructions before the preferences. */
 function instructions(today: string): string {
-    return `You are the editor of a one-reader newspaper. Each morning the reader opens a single page \
-and wants the few pieces most worth his time at the top, with everything he would not read left off. \
+    return `You are the editor of a one-reader newspaper. The reader wants the few pieces most worth his time \
+at the top, with everything he would not read left out. \
 He has deliberately stepped away from the news for his own peace of mind, so showing him something he \
 has asked not to see costs far more than missing something good. When in doubt about an excluded \
 topic, leave the item out.
@@ -69,8 +66,8 @@ when two pieces are equally well made, the one higher on that list scores higher
  * what a piece is, so that a score means the same whatever day it is given, and the score is asked for last.
  */
 function instructionsAlone(today: string): string {
-    return `You are the editor of a one-reader newspaper. Each morning the reader opens a single page \
-and wants the few pieces most worth his time at the top, with everything he would not read left off. \
+    return `You are the editor of a one-reader newspaper. The reader wants the few pieces most worth his time \
+at the top, with everything he would not read left out. \
 He has deliberately stepped away from the news for his own peace of mind, so showing him something he \
 has asked not to see costs far more than missing something good. When in doubt about an excluded \
 topic, leave the item out.
@@ -178,8 +175,8 @@ export function preferencesDocument(preferences: ScoringPreferences, today: stri
                         ? []
                         : [
                               alone
-                                  ? `He wants at most ${String(itemCap)} of these on the page at a time, so only an outstanding one scores 70 or more.`
-                                  : `At most ${String(itemCap)} on the page at a time, so score only the best of them high.`,
+                                  ? `He wants at most ${String(itemCap)} of these at a time, so only an outstanding one scores 70 or more.`
+                                  : `He wants at most ${String(itemCap)} of these at a time, so score only the best of them high.`,
                           ]),
                 ].join(' '),
             ),

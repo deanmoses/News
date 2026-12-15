@@ -36,8 +36,6 @@ Use these everywhere: code, API, docs and what the reader sees.
   reading view lists both under "Left out".
 - **Closing** an item is saying "I've read it" or "I won't read it".
 
-The scoring prompt (`api/src/pipeline/prompt.ts`) has wording of its own, since changing it can move scores.
-
 ## What the product is
 
 Settled with the reader.
