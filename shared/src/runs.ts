@@ -5,7 +5,7 @@ import { RUN_STARTER } from './vocabulary.ts';
 /**
  * What the reading view's header needs of the pipeline: when its latest run started, and how well all is. It is a
  * `warning` when that run finished with some part missing, as a feed that did not answer, and `failed` when the run did
- * not finish or a scheduled run is overdue: the two the status page tells apart in the same way.
+ * not finish, scored nothing of what it had to or is overdue: the two the status page tells apart in the same way.
  */
 export const RUN_HEALTH = valibot.object({
     at: MOMENT,
@@ -49,14 +49,22 @@ export const RUN = valibot.object({
 });
 export type Run = valibot.InferOutput<typeof RUN>;
 
-/** How a run is marked for a person: one that did not finish is worse than one that finished with something missing. */
+/** Whether a run had items to score and scored none, as when the scoring model's account is out of credit. */
+export function scoredNothing({ scored, unscored }: Pick<Run, 'scored' | 'unscored'>): boolean {
+    return scored === 0 && unscored !== null && unscored > 0;
+}
+
+/**
+ * How a run is marked for a person. One that did not finish, or that had items to score and scored none, so that
+ * nothing new is shown, is worse than one that finished with something missing.
+ */
 export type RunMark = 'good' | 'warning' | 'failed' | 'running';
 
-export function markOf({ state, error }: Pick<Run, 'state' | 'error'>): RunMark {
-    if (state !== 'failed') {
-        return state;
+export function markOf(run: Pick<Run, 'state' | 'error' | 'scored' | 'unscored'>): RunMark {
+    if (run.state !== 'failed') {
+        return run.state;
     }
-    return error === null ? 'warning' : 'failed';
+    return run.error === null && !scoredNothing(run) ? 'warning' : 'failed';
 }
 
 /** What `GET /api/runs` answers: the latest runs, newest first. */

@@ -52,6 +52,13 @@ describe(went, () => {
         expect(line).toBe('The check did not finish, 2 of 80 feeds failed, 3 items not scored');
     });
 
+    it('says why when a run had items to score and scored none, and marks it as failed', () => {
+        const refused = run({ scored: 0, unscored: 12, stopped: ['Anthropic answered 400: You are out of credit.'] });
+
+        expect(went(refused)).toBe('No new items could be scored. Anthropic answered 400: You are out of credit.');
+        expect(markOf(refused)).toBe('failed');
+    });
+
     it('leaves out the number of feeds when the run did not get as far as counting them', () => {
         expect(went(run({ feeds: null, failedFeeds: [FEED] }))).toBe('1 feed failed');
     });

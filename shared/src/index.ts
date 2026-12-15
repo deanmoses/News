@@ -43,6 +43,7 @@ export {
     type RunMark,
     RUNS,
     type Runs,
+    scoredNothing,
 } from './runs.ts';
 export {
     ABOUT_BODY,

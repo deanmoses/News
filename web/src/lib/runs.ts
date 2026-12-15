@@ -1,4 +1,4 @@
-import type { Run } from '@news/shared';
+import { type Run, scoredNothing } from '@news/shared';
 
 // The reader is told of a run as a check for new articles.
 
@@ -14,6 +14,11 @@ export function went(run: Run): string {
     }
     if (run.state === 'good') {
         return `All feeds retrieved, ${count(run.newItems ?? 0, 'new item', 'new items')}`;
+    }
+    if (run.error === null && scoredNothing(run)) {
+        // Nothing new is shown until it is seen to, so the reason is said here and not only when the line is opened.
+        const [reason] = run.stopped;
+        return `No new items could be scored${reason === undefined ? '' : `. ${reason}`}`;
     }
     const failed = run.failedFeeds.length;
     const parts = [

@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { asc, eq, gte } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { CUT, faded, seenSince } from '../reading-view/layout';
+import { faultOf } from './fault';
 import { isShort } from './feed';
 import { askGroups } from './group';
 import { chunks } from './pool';
@@ -89,7 +90,7 @@ export async function groupItems(
         }
         ({ groups } = answer);
     } catch (error) {
-        return { ...outcome, groupingStopped: error instanceof Error ? error.message : String(error) };
+        return { ...outcome, groupingStopped: faultOf(error) };
     }
 
     const storyOf = new Map(madeCut.map((row) => [row.id, row.storyId]));

@@ -1,4 +1,5 @@
 import type { WorkflowStep } from 'cloudflare:workers';
+import { NonRetryableError } from 'cloudflare:workflows';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SourceKind } from '@news/shared';
 import { type SQL, and, asc, count, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -6,8 +7,9 @@ import { type Orm, schema } from '../db';
 import { seenSince } from '../reading-view/layout';
 import { readers } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
-import { pooled } from './pool';
+import { faultOf, isRefusal } from './fault';
 import { formerJudge } from './former';
+import { pooled } from './pool';
 import { type ScoringPreferences, preferencesFor } from './prompt';
 import { type ItemScore, type Judge, SCORING_MODEL, type Usage, judgeFor, scoreItem, total } from './score';
 
@@ -118,10 +120,20 @@ interface Scored {
 /** Runs `work`, which is named for what it does. A Workflow makes a step of it, which is tried again when it fails. */
 export type Attempt = (name: string, work: () => Promise<Scored>) => Promise<Scored>;
 
-/** Attempts each piece of work as a step of a Workflow, again when it fails, so that what is retried is one item. */
+/**
+ * Attempts each piece of work as a step of a Workflow, again when it fails, so that what is retried is one item. One
+ * the API refuses outright is not tried again. The fault is put in words here, since an error that leaves a step keeps
+ * only its message.
+ */
 export function inSteps(step: WorkflowStep): Attempt {
     return async (name, work) =>
-        step.do(name, { retries: { limit: 2, delay: '10 seconds' }, timeout: '5 minutes' }, work);
+        step.do(name, { retries: { limit: 2, delay: '10 seconds' }, timeout: '5 minutes' }, async () => {
+            try {
+                return await work();
+            } catch (error) {
+                throw isRefusal(error) ? new NonRetryableError(faultOf(error)) : new Error(faultOf(error));
+            }
+        });
 }
 
 /** Asks the model about one item and stores its judgment. */
@@ -178,7 +190,7 @@ export async function scoreAll(
             // Named by its id: a Workflow that resumes finds what a step answered by its name.
             return { id, ...(await attempt(`score ${id}`, async () => scoreOne(database, client, judges, id, store))) };
         } catch (error) {
-            return { id, failed: error instanceof Error ? error.message : String(error) };
+            return { id, failed: faultOf(error) };
         }
     };
     // The first goes before the rest, so that the API has the prompt stored before the others ask for it. Where the

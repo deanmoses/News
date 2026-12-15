@@ -1,4 +1,4 @@
-import { DAY, momentOf, type Run, type RunHealth, type RunStarter, type Runs } from '@news/shared';
+import { DAY, markOf, momentOf, type Run, type RunHealth, type RunStarter, type Runs } from '@news/shared';
 import { and, desc, eq, isNotNull, isNull, lt, ne } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
@@ -120,8 +120,9 @@ function healthOf(latest: Row, isMissed: boolean, now: Date): RunHealth['health'
     if (stateOf(latest, now) !== 'failed') {
         return 'good';
     }
-    // A run that ended without an error did all it could, with some part missing; any other did not finish.
-    return latest.finishedAt !== null && latest.error === null ? 'warning' : 'failed';
+    // One that has not finished never will, its time being up.
+    const isWarning = latest.finishedAt !== null && markOf(report(latest, now, latest.error)) === 'warning';
+    return isWarning ? 'warning' : 'failed';
 }
 
 /** The latest run and how well all is, for the reading view's header. Null before there has been a run. */

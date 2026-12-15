@@ -33,7 +33,8 @@ how many items go in a request.
 Worked out when read, never stored. The Workflow says Completed even when the model refused every request, so `isGood` in
 `runs.ts` decides: every stage finished, no feed failed, no request was stopped, nothing was left unscored, the grouping
 answer could be used, and Apple answered for every podcast. The header's warning is amber when the latest run finished with a
-part missing, red when it did not finish or a scheduled run is 10 minutes overdue.
+part missing, red when it did not finish, scored none of what it had to, as when Anthropic's spending limit is reached, or a
+scheduled run is 10 minutes overdue.
 
 - **A run counts as going only for 10 minutes from its start** (`GRACE_MS`), though scoring may take 45. A large rescore
   therefore shows as failed while it works, and `POST /api/runs` would start another beside it.
@@ -63,7 +64,7 @@ figure the code goes by. This is the one place the docs give it.
   thousand seconds, and paid for all its items again when it was retried.
 - Scores are everyone's, made by the first user's preferences (`scoring.ts`).
 - An item the model stops at is stored as left out, under "Could not be scored". If it stops at all of them, nothing is
-  stored and the next run tries again. A request that throws is tried twice more, then leaves its item for the next run.
+  stored and the next run tries again. A request that throws is tried twice more, unless the API refused it outright, then leaves its item for the next run.
 - A dislike that is a bare list of nouns gets pieces left out because a word comes up in them. Say what kind of coverage is meant.
 
 ## Scoring again

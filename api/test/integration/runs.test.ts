@@ -135,14 +135,17 @@ describe('the record of runs', () => {
         await expect(health()).resolves.toMatchObject({ health: 'warning' });
     });
 
-    it('says a run whose key the model refused was not good, though the Workflow completed', async () => {
+    it('says a run whose key the model refused failed, and why, though the Workflow completed', async () => {
         world({ key: false });
 
         await scheduledRun();
 
         const [run] = (await listed()).runs;
         expect(run).toMatchObject({ state: 'failed', error: null, scored: 0, unscored: 1 });
-        expect(run?.stopped.join(' ')).toContain('invalid x-api-key');
+        expect(run?.stopped).toStrictEqual(['Anthropic answered 401: invalid x-api-key']);
+        await expect(health()).resolves.toMatchObject({ health: 'failed' });
+        const asked = vi.mocked(fetch).mock.calls.map(([input, init]) => new Request(input, init).url);
+        expect(asked.filter((url) => url.startsWith('https://api.anthropic.com/'))).toHaveLength(1);
     });
 
     it('records why a run stopped, and what it had done by then', async () => {
