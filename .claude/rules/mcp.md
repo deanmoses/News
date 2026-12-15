@@ -5,7 +5,7 @@ paths:
     - 'api/test/mcp.ts'
     - 'api/test/integration/{mcp,mcp-items,mcp-preferences,mcp-sources}.test.ts'
     - 'shared/src/connections.ts'
-    - 'web/src/routes/apps/**'
+    - 'web/src/routes/assistant/**'
 ---
 
 # The MCP server
@@ -39,6 +39,8 @@ Changing the endpoint's address, or renaming a user, disconnects whoever it touc
 losing them means connecting again. An app that can only register itself, with no published identity, cannot connect, on purpose.
 
 ## Adding a tool
+
+`/assistant` tells the reader how to connect and gives examples of what to ask: keep both true of the tools and the approval page.
 
 Write it in `api/src/mcp/tools/` with `tool()` and add it to `TOOLS` in `server.ts`. That is all: the access it needs, the hints
 Claude goes by, checking the input and what becomes of an error follow from the definition (`tool.ts`). Copy one that is there.

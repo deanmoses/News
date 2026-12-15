@@ -1,4 +1,4 @@
-import { DAY, type Day, type Moment } from '@news/shared';
+import { DAY, type Day, type Moment, momentOf } from '@news/shared';
 import * as valibot from 'valibot';
 
 const MONTH_AND_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -40,6 +40,12 @@ export function timeOfDay(moment: Moment): string {
     const minutes = date.getMinutes();
     const time = `${String(hours % 12 || 12)}${minutes === 0 ? '' : `:${String(minutes).padStart(2, '0')}`}`;
     return `${time}${hours < 12 ? 'am' : 'pm'}`;
+}
+
+/** A moment in the past as the reader would say it: "today at 11:29am", or the day alone for any other, "Dec 7". */
+export function dayOrToday(moment: Moment, now = new Date()): string {
+    const day = localDay(moment);
+    return day === localDay(momentOf(now)) ? `today at ${timeOfDay(moment)}` : displayDate(day, now.getFullYear());
 }
 
 /** A moment's calendar day where the reader is. */

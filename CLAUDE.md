@@ -12,15 +12,15 @@ Rules for an area are in `.claude/rules/`. Each loads by itself when a file it c
 `cat`, but not by a search, a pipe or several commands in one. **So read the area's file yourself before planning or changing
 anything there, unless it is already in context.**
 
-| Area                                                         | Code                                | Rules                           |
-| ------------------------------------------------------------ | ----------------------------------- | ------------------------------- |
-| Schema, migrations, constraints                              | `api/src/db/`, `api/migrations/`    | `.claude/rules/database.md`     |
-| Daily run: fetch, score, group, images, backup               | `api/src/pipeline/`                 | `.claude/rules/pipeline.md`     |
-| Sources and preferences                                      | `api/src/settings/`                 | `.claude/rules/settings.md`     |
-| Trying a change to the preferences                           | `api/src/trial/`                    | `.claude/rules/trials.md`       |
-| Passkeys, sessions, access tokens                            | `api/src/auth/`                     | `.claude/rules/login.md`        |
-| MCP server                                                   | `api/src/mcp/`                      | `.claude/rules/mcp.md`          |
-| Reading view, search, and the status, sources and apps pages | `api/src/reading-view/`, `web/src/` | `.claude/rules/reading-view.md` |
+| Area                                                              | Code                                | Rules                           |
+| ----------------------------------------------------------------- | ----------------------------------- | ------------------------------- |
+| Schema, migrations, constraints                                   | `api/src/db/`, `api/migrations/`    | `.claude/rules/database.md`     |
+| Daily run: fetch, score, group, images, backup                    | `api/src/pipeline/`                 | `.claude/rules/pipeline.md`     |
+| Sources and preferences                                           | `api/src/settings/`                 | `.claude/rules/settings.md`     |
+| Trying a change to the preferences                                | `api/src/trial/`                    | `.claude/rules/trials.md`       |
+| Passkeys, sessions, access tokens                                 | `api/src/auth/`                     | `.claude/rules/login.md`        |
+| MCP server                                                        | `api/src/mcp/`                      | `.claude/rules/mcp.md`          |
+| Reading view, search, and the status, sources and assistant pages | `api/src/reading-view/`, `web/src/` | `.claude/rules/reading-view.md` |
 
 - `shared/src/`: what the Worker and the app both import, mostly valibot schemas. `shared/src/api.ts` lists every endpoint.
 - `docs/operations.md`: running the pipeline by hand, restoring a backup, worktree trouble, a new Cloudflare account.

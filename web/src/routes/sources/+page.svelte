@@ -17,9 +17,13 @@
 
 <svelte:head><title>Sources</title></svelte:head>
 
+{#snippet change()}
+    To add or drop a source, <a class="inline" href="/assistant">talk to an AI</a>.
+{/snippet}
+
 <MaintenancePage current="/sources">
     {#if kinds.length > 0}
-        <p class="intro">Your news comes from these sources.</p>
+        <p class="intro">Your news comes from these sources. {@render change()}</p>
     {/if}
     {#each kinds as { kind, label, groups } (kind)}
         <section>
@@ -44,7 +48,7 @@
             {/each}
         </section>
     {:else}
-        <p>You follow no sources yet.</p>
+        <p>You follow no sources yet. {@render change()}</p>
     {/each}
 </MaintenancePage>
 
@@ -90,8 +94,12 @@
         break-inside: avoid;
     }
 
+    .inline {
+        color: var(--acc);
+    }
+
     /* Tall enough to hit with a thumb. */
-    a {
+    li a {
         display: flex;
         flex-direction: column;
         justify-content: center;

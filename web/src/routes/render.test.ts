@@ -15,8 +15,8 @@ import type { InferInput } from 'valibot';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import ReadingViewPage from './+page.svelte';
 import { load as loadReadingViewPage } from './+page.ts';
-import AppsPage from './apps/+page.svelte';
-import { load as loadAppsPage } from './apps/+page.ts';
+import AssistantPage from './assistant/+page.svelte';
+import { load as loadAssistantPage } from './assistant/+page.ts';
 import InvitePage from './invite/[token]/+page.svelte';
 import LoginPage from './login/+page.svelte';
 import SourcesPage from './sources/+page.svelte';
@@ -186,50 +186,70 @@ describe('the status page', () => {
     });
 });
 
-describe('the apps page', () => {
-    it('shows the connected apps', async () => {
-        const connections: InferInput<typeof CONNECTIONS> = {
-            connections: [
-                {
-                    id: 'a',
-                    app: 'Example Assistant',
-                    access: 'full',
-                    since: '2026-12-02T12:00:00.000Z',
-                    site: 'assistant.example',
-                    lastUsed: '2026-12-04T12:00:00.000Z',
-                },
-                {
-                    id: 'b',
-                    app: 'Example Reader',
-                    access: 'read',
-                    since: '2026-12-01T12:00:00.000Z',
-                    site: null,
-                    lastUsed: '2026-12-03T12:00:00.000Z',
-                },
-            ],
-        };
-        answering({ [API.connections]: connections });
+describe('the assistant page', () => {
+    type Connections = InferInput<typeof CONNECTIONS>['connections'];
 
-        await draw(AppsPage, loadAppsPage);
+    const ASSISTANT = {
+        id: 'a',
+        app: 'Example Assistant',
+        access: 'full',
+        since: '2026-12-02T12:00:00.000Z',
+        site: 'assistant.example',
+        lastUsed: '2026-12-04T12:00:00.000Z',
+    } satisfies Connections[number];
+
+    it('says what to ask an AI and how to connect one', async () => {
+        answering({ [API.connections]: { connections: [] } });
+
+        await draw(AssistantPage, loadAssistantPage);
 
         await expect
             .poll(
                 missing(
-                    'Example Assistant assistant.example • reads and makes changes Connected Wed, Dec 2 @',
-                    'last used Fri, Dec 4 @',
-                    'Example Reader On a computer • only reads Connected Tue, Dec 1 @',
-                    'last used Thu, Dec 3 @',
+                    'Manage your news by talking to an AI',
+                    'Add the site you just suggested to my sources',
+                    'Nothing is connected yet.',
+                    'For example, you can ask',
+                    'How to connect Claude',
+                    `${ORIGIN}/mcp`,
                 ),
             )
             .toStrictEqual([]);
+        expect(said()).not.toContain('Disconnect');
     });
 
-    it('says so when none is connected', async () => {
-        answering({ [API.connections]: { connections: [] } });
+    it('lists those connected', async () => {
+        const connections: Connections = [
+            ASSISTANT,
+            { ...ASSISTANT, id: 'b', app: 'Example Reader', access: 'read', lastUsed: new Date().toISOString() },
+        ];
+        answering({ [API.connections]: { connections } });
 
-        await draw(AppsPage, loadAppsPage);
+        await draw(AssistantPage, loadAssistantPage);
 
-        await expect.poll(missing('No apps are connected.')).toStrictEqual([]);
+        await expect
+            .poll(
+                missing(
+                    'Example Assistant Can make changes, last used Dec 4',
+                    'Example Reader Can only read, last used today at',
+                ),
+            )
+            .toStrictEqual([]);
+        expect(said()).not.toContain('from assistant.example');
+    });
+
+    it('tells two of the same name apart', async () => {
+        const connections: Connections = [
+            ASSISTANT,
+            { ...ASSISTANT, id: 'b', since: '2026-12-01T12:00:00.000Z', site: null },
+        ];
+        answering({ [API.connections]: { connections } });
+
+        await draw(AssistantPage, loadAssistantPage);
+
+        await expect
+            .poll(missing('Connected Dec 2 from assistant.example', 'Connected Dec 1 from a computer'))
+            .toStrictEqual([]);
     });
 });
 
