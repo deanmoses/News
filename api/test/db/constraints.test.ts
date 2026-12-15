@@ -181,7 +181,7 @@ describe('the rows about an item', () => {
         await expect(insert).rejects.toMatchObject(refusedBy('item_state_state_check'));
     });
 
-    it('go when the item goes, and an example keeps its title', async () => {
+    it('go when the item goes', async () => {
         const db = await withItem();
         await db.insert(schema.score).values(SCORE);
         await addUser();
@@ -190,9 +190,6 @@ describe('the rows about an item', () => {
         await db.insert(schema.itemAlsoIn).values({ itemId: ITEM.id, sourceId: 2 });
         await db.insert(schema.story).values({ label: 'A new bridge' });
         await db.insert(schema.storyItem).values({ itemId: ITEM.id, storyId: 1 });
-        await db
-            .insert(schema.example)
-            .values({ username: 'ada', title: ITEM.title, itemId: ITEM.id, verdict: 'liked', position: 0 });
 
         await db.delete(schema.item);
 
@@ -200,7 +197,6 @@ describe('the rows about an item', () => {
         await expect(db.select().from(schema.itemState)).resolves.toStrictEqual([]);
         await expect(db.select().from(schema.storyItem)).resolves.toStrictEqual([]);
         await expect(db.select().from(schema.itemAlsoIn)).resolves.toStrictEqual([]);
-        await expect(db.select().from(schema.example)).resolves.toMatchObject([{ title: ITEM.title, itemId: null }]);
     });
 });
 
@@ -218,16 +214,6 @@ describe('a reader’s side of a source', () => {
             constraint: 'follow_inactive_reason_needs_inactive',
         },
         { name: 'an unknown stance', row: { stance: 'adored' }, constraint: 'follow_stance_check' },
-        {
-            name: 'a blank stance note',
-            row: { stance: 'exempt', stanceNote: '' },
-            constraint: 'follow_stance_note_check',
-        },
-        {
-            name: 'a note on a stance of normal',
-            row: { stanceNote: 'Trusted.' },
-            constraint: 'follow_stance_note_needs_stance',
-        },
     ])('refuses $name', async ({ row, constraint }) => {
         const db = database();
         await db.insert(schema.source).values(SOURCE);
@@ -240,19 +226,17 @@ describe('a reader’s side of a source', () => {
             active,
             inactiveReason = null,
             stance = 'normal',
-            stanceNote = null,
         } = {
             inactiveReason: undefined,
             stance: undefined,
-            stanceNote: undefined,
             ...values,
         };
         // Past Drizzle, whose boolean column would turn a 2 into a 1.
         const insert = env.DB.prepare(
-            `INSERT INTO follow (username, source_id, active, inactive_reason, stance, stance_note)
-             VALUES (?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO follow (username, source_id, active, inactive_reason, stance)
+             VALUES (?, ?, ?, ?, ?)`,
         )
-            .bind(username, sourceId, Number(active), inactiveReason, stance, stanceNote)
+            .bind(username, sourceId, Number(active), inactiveReason, stance)
             .run();
 
         await expect(insert).rejects.toThrow(`constraint failed: ${constraint}`);
@@ -260,16 +244,14 @@ describe('a reader’s side of a source', () => {
 });
 
 describe('a preference row', () => {
-    const INTEREST = { name: 'Bridges', description: 'How they are built.', strength: 'boost', position: 0 } as const;
+    const INTEREST = { name: 'Bridges', description: 'How they are built.', position: 0 } as const;
 
     it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
-        { name: 'an unknown strength', row: { strength: 'mild' }, constraint: 'interest_strength_check' },
         {
             name: 'an end that is not a day',
             row: { endsOn: 'next spring' },
             constraint: 'interest_ends_on_format',
         },
-        { name: 'a cap of none', row: { itemCap: 0 }, constraint: 'interest_item_cap_check' },
         { name: 'an unknown way of being fed', row: { fedBy: 'rumour' }, constraint: 'interest_fed_by_check' },
         { name: 'an unknown want', row: { wants: 'flood' }, constraint: 'interest_wants_check' },
         { name: 'a list of no kinds', row: { kinds: [] }, constraint: 'interest_kinds_check' },
@@ -289,10 +271,10 @@ describe('a preference row', () => {
 
     it.each([-1, 1.5, 'first'])('refuses a position of %s', async (position) => {
         const insert = database()
-            .insert(schema.styleRule)
-            .values({ username: 'ada', body: 'Plain words.', position } as typeof schema.styleRule.$inferInsert);
+            .insert(schema.interest)
+            .values({ username: 'ada', ...INTEREST, position } as schema.NewInterest);
 
-        await expect(insert).rejects.toMatchObject(refusedBy('style_rule_position_check'));
+        await expect(insert).rejects.toMatchObject(refusedBy('interest_position_check'));
     });
 
     it('refuses a version whose snapshot is not a JSON object', async () => {

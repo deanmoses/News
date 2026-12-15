@@ -35,7 +35,7 @@ export function restoreStatements(reader: string, settings: Settings): string[] 
                 replacing('feed_url', ['name', 'kind', 'cadence', 'apple_podcasts_id']),
             ),
         ),
-        `UPDATE follow SET active = 0, inactive_reason = NULL, stance = 'normal', stance_note = NULL, updated_at = ${NOW_SQL.raw} WHERE username = ${username}`,
+        `UPDATE follow SET active = 0, inactive_reason = NULL, stance = 'normal', updated_at = ${NOW_SQL.raw} WHERE username = ${username}`,
         ...sources.filter(isSaid).map((row) =>
             insert(
                 'follow',
@@ -58,8 +58,6 @@ export function restoreStatements(reader: string, settings: Settings): string[] 
                 username: reader,
                 name: row.name,
                 description: row.description,
-                // Nothing reads it, and it goes with the column in the next release.
-                strength: 'boost',
                 position: index,
                 ends_on: row.endsOn,
                 fed_by: row.fedBy,

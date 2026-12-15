@@ -121,8 +121,7 @@ function say(
     const { follow, settingsChange } = schema;
     const changed = { ...feed, ...own };
     const { active, inactiveReason, stance } = changed;
-    // The note is no longer used, and goes with its column in the next release; until then a normal stance cannot have one.
-    const set = { active, inactiveReason, stance, stanceNote: null };
+    const set = { active, inactiveReason, stance };
     return [
         database
             .insert(follow)

@@ -2,9 +2,7 @@ import {
     CHANGE_SUBJECT,
     CHANGE_VIA,
     type Day,
-    EXAMPLE_VERDICT,
     INTEREST_FED_BY,
-    INTEREST_STRENGTH,
     INTEREST_WANTS,
     ITEM_STATE,
     type Moment,
@@ -28,7 +26,7 @@ import { check, index, integer, primaryKey, sqliteTable, text, unique } from 'dr
 // that copies the rows into a new table, drops the old and renames the new. That is safe only for a table nothing
 // points at, and lint refuses it for any other; see .claude/rules/database.md before changing a check on such a table.
 //
-// A reader's preferences are rows, not a document: `interest`, `exclusion`, `style_rule` and `example`, plus the text
+// A reader's preferences are rows, not a document: `interest` and `exclusion`, plus the text
 // in `about_reader` and the stance each `follow` gives a source. Each row is one reader's. The scoring prompt is
 // assembled from them, and `preferences_version` records each state they have been in. The rows themselves are personal and are never in a migration; api/src/settings/ reads and changes them.
 
@@ -567,11 +565,6 @@ export const follow = sqliteTable(
          */
         inactiveReason: text('inactive_reason'),
         stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
-        /**
-         * Why the stance, in the reader's words; part of the scoring prompt. Only a stance that is not `normal` has
-         * one.
-         */
-        stanceNote: text('stance_note'),
         ...timestamps,
     },
     (table) => [
@@ -582,8 +575,6 @@ export const follow = sqliteTable(
         check('follow_inactive_reason_check', sql.raw(filledOrNullSql('inactive_reason'))),
         check('follow_inactive_reason_needs_inactive', sql.raw('inactive_reason IS NULL OR active = 0')),
         check('follow_stance_check', sql.raw(`stance IN (${sqlList(SOURCE_STANCE.options)})`)),
-        check('follow_stance_note_check', sql.raw(filledOrNullSql('stance_note'))),
-        check('follow_stance_note_needs_stance', sql.raw(`stance_note IS NULL OR stance <> 'normal'`)),
         ...timestampChecks('follow'),
     ],
 );
@@ -615,15 +606,9 @@ export const interest = sqliteTable(
         name: text('name').notNull(),
         /** The interest in the reader's own words, nuance included; the prompt carries it verbatim. */
         description: text('description').notNull(),
-        /** Nothing reads this or `itemCap`, and the next release drops both. */
-        strength: text('strength', { enum: INTEREST_STRENGTH.options })
-            .notNull()
-            .$default(() => 'boost'),
         position,
         /** The last day the interest counts; null for one with no end. */
         endsOn: text('ends_on').$type<Day>(),
-        /** At most this many of its items are to make the cut at once; null for no limit. */
-        itemCap: integer('item_cap'),
         fedBy: text('fed_by', { enum: INTEREST_FED_BY.options }).notNull().default('feeds'),
         wants: text('wants', { enum: INTEREST_WANTS.options }).notNull().default('trickle'),
         /** Anything else worth keeping about the interest that is not for the scorer. */
@@ -636,12 +621,7 @@ export const interest = sqliteTable(
         readerCheck('interest'),
         check('interest_name_check', sql.raw(filledSql('name'))),
         check('interest_description_check', sql.raw(filledSql('description'))),
-        check('interest_strength_check', sql.raw(`strength IN (${sqlList(INTEREST_STRENGTH.options)})`)),
         check('interest_ends_on_format', sql.raw(daySql('ends_on', { nullable: true }))),
-        check(
-            'interest_item_cap_check',
-            sql.raw(`item_cap IS NULL OR (typeof(item_cap) = 'integer' AND item_cap > 0)`),
-        ),
         check('interest_fed_by_check', sql.raw(`fed_by IN (${sqlList(INTEREST_FED_BY.options)})`)),
         check('interest_wants_check', sql.raw(`wants IN (${sqlList(INTEREST_WANTS.options)})`)),
         check('interest_note_check', sql.raw(filledOrNullSql('note'))),
@@ -673,55 +653,6 @@ export const exclusion = sqliteTable(
         kindsCheck('exclusion'),
         positionCheck('exclusion'),
         ...timestampChecks('exclusion'),
-    ],
-);
-
-/** A rule about voice, tone or balance that is neither a subject wanted nor one left out. A handful of rows. */
-export const styleRule = sqliteTable(
-    'style_rule',
-    {
-        id: integer('id').primaryKey({ autoIncrement: true }),
-        username: text('username')
-            .notNull()
-            .references(() => user.username),
-        body: text('body').notNull(),
-        position,
-        ...timestamps,
-    },
-    () => [
-        readerCheck('style_rule'),
-        check('style_rule_body_check', sql.raw(filledSql('body'))),
-        positionCheck('style_rule'),
-        ...timestampChecks('style_rule'),
-    ],
-);
-
-/**
- * A piece the reader liked or disliked, to show the scorer what is meant. `item_id` is set when the piece is one the
- * pipeline collected; an example from before then has only its title.
- */
-export const example = sqliteTable(
-    'example',
-    {
-        id: integer('id').primaryKey({ autoIncrement: true }),
-        username: text('username')
-            .notNull()
-            .references(() => user.username),
-        title: text('title').notNull(),
-        itemId: text('item_id').references(() => item.id, { onDelete: 'set null' }),
-        verdict: text('verdict', { enum: EXAMPLE_VERDICT.options }).notNull(),
-        /** What about the piece earned the verdict. */
-        note: text('note'),
-        position,
-        ...timestamps,
-    },
-    () => [
-        readerCheck('example'),
-        check('example_title_check', sql.raw(filledSql('title'))),
-        check('example_verdict_check', sql.raw(`verdict IN (${sqlList(EXAMPLE_VERDICT.options)})`)),
-        check('example_note_check', sql.raw(filledOrNullSql('note'))),
-        positionCheck('example'),
-        ...timestampChecks('example'),
     ],
 );
 

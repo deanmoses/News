@@ -1,0 +1,2623 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "2f33e636-ebb3-42b9-93da-6c85881cee31",
+  "prevId": "6696ea97-13c9-4615-888e-bb9d0a029262",
+  "tables": {
+    "about_reader": {
+      "name": "about_reader",
+      "columns": {
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "about_reader_username_user_username_fk": {
+          "name": "about_reader_username_user_username_fk",
+          "tableFrom": "about_reader",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "about_reader_body_check": {
+          "name": "about_reader_body_check",
+          "value": "trim(body, char(32, 9, 10, 13)) <> ''"
+        },
+        "about_reader_created_at_format": {
+          "name": "about_reader_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "about_reader_updated_at_format": {
+          "name": "about_reader_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "about_reader_updated_after_created": {
+          "name": "about_reader_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "access_token": {
+      "name": "access_token",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "access_token_username_name": {
+          "name": "access_token_username_name",
+          "columns": [
+            "username",
+            "name"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "access_token_username_user_username_fk": {
+          "name": "access_token_username_user_username_fk",
+          "tableFrom": "access_token",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "access_token_token_hash_format": {
+          "name": "access_token_token_hash_format",
+          "value": "length(token_hash) = 64 AND token_hash NOT GLOB '*[^0-9a-f]*'"
+        },
+        "access_token_name_check": {
+          "name": "access_token_name_check",
+          "value": "trim(name, char(32, 9, 10, 13)) <> ''"
+        },
+        "access_token_scope_check": {
+          "name": "access_token_scope_check",
+          "value": "scope IN ('read', 'full')"
+        },
+        "access_token_expires_at_format": {
+          "name": "access_token_expires_at_format",
+          "value": "expires_at IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', expires_at) IS expires_at"
+        },
+        "access_token_last_used_at_format": {
+          "name": "access_token_last_used_at_format",
+          "value": "last_used_at IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', last_used_at) IS last_used_at"
+        },
+        "access_token_used_after_created": {
+          "name": "access_token_used_after_created",
+          "value": "last_used_at IS NULL OR last_used_at >= created_at"
+        },
+        "access_token_created_at_format": {
+          "name": "access_token_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "access_token_updated_at_format": {
+          "name": "access_token_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "access_token_updated_after_created": {
+          "name": "access_token_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "exclusion": {
+      "name": "exclusion",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kinds": {
+          "name": "kinds",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "exclusion_username_name": {
+          "name": "exclusion_username_name",
+          "columns": [
+            "username",
+            "name"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "exclusion_username_user_username_fk": {
+          "name": "exclusion_username_user_username_fk",
+          "tableFrom": "exclusion",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "exclusion_username_check": {
+          "name": "exclusion_username_check",
+          "value": "trim(username, char(32, 9, 10, 13)) <> ''"
+        },
+        "exclusion_name_check": {
+          "name": "exclusion_name_check",
+          "value": "trim(name, char(32, 9, 10, 13)) <> ''"
+        },
+        "exclusion_description_check": {
+          "name": "exclusion_description_check",
+          "value": "trim(description, char(32, 9, 10, 13)) <> ''"
+        },
+        "exclusion_kinds_check": {
+          "name": "exclusion_kinds_check",
+          "value": "kinds IS NULL OR (json_valid(kinds) AND json_type(kinds) = 'array' AND json_array_length(kinds) > 0)"
+        },
+        "exclusion_position_check": {
+          "name": "exclusion_position_check",
+          "value": "typeof(position) = 'integer' AND position >= 0"
+        },
+        "exclusion_created_at_format": {
+          "name": "exclusion_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "exclusion_updated_at_format": {
+          "name": "exclusion_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "exclusion_updated_after_created": {
+          "name": "exclusion_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "follow": {
+      "name": "follow",
+      "columns": {
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "active": {
+          "name": "active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "inactive_reason": {
+          "name": "inactive_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "stance": {
+          "name": "stance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'normal'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "follow_source_id": {
+          "name": "follow_source_id",
+          "columns": [
+            "source_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "follow_username_user_username_fk": {
+          "name": "follow_username_user_username_fk",
+          "tableFrom": "follow",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "follow_source_id_source_id_fk": {
+          "name": "follow_source_id_source_id_fk",
+          "tableFrom": "follow",
+          "tableTo": "source",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "follow_username_source_id_pk": {
+          "columns": [
+            "username",
+            "source_id"
+          ],
+          "name": "follow_username_source_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "follow_active_check": {
+          "name": "follow_active_check",
+          "value": "active IN (0, 1)"
+        },
+        "follow_inactive_reason_check": {
+          "name": "follow_inactive_reason_check",
+          "value": "inactive_reason IS NULL OR trim(inactive_reason, char(32, 9, 10, 13)) <> ''"
+        },
+        "follow_inactive_reason_needs_inactive": {
+          "name": "follow_inactive_reason_needs_inactive",
+          "value": "inactive_reason IS NULL OR active = 0"
+        },
+        "follow_stance_check": {
+          "name": "follow_stance_check",
+          "value": "stance IN ('normal', 'favourite', 'exempt')"
+        },
+        "follow_created_at_format": {
+          "name": "follow_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "follow_updated_at_format": {
+          "name": "follow_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "follow_updated_after_created": {
+          "name": "follow_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "interest": {
+      "name": "interest",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ends_on": {
+          "name": "ends_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fed_by": {
+          "name": "fed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'feeds'"
+        },
+        "wants": {
+          "name": "wants",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'trickle'"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "kinds": {
+          "name": "kinds",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "interest_username_name": {
+          "name": "interest_username_name",
+          "columns": [
+            "username",
+            "name"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "interest_username_user_username_fk": {
+          "name": "interest_username_user_username_fk",
+          "tableFrom": "interest",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "interest_username_check": {
+          "name": "interest_username_check",
+          "value": "trim(username, char(32, 9, 10, 13)) <> ''"
+        },
+        "interest_name_check": {
+          "name": "interest_name_check",
+          "value": "trim(name, char(32, 9, 10, 13)) <> ''"
+        },
+        "interest_description_check": {
+          "name": "interest_description_check",
+          "value": "trim(description, char(32, 9, 10, 13)) <> ''"
+        },
+        "interest_ends_on_format": {
+          "name": "interest_ends_on_format",
+          "value": "ends_on IS NULL OR date(ends_on) IS ends_on"
+        },
+        "interest_fed_by_check": {
+          "name": "interest_fed_by_check",
+          "value": "fed_by IN ('feeds', 'search', 'both')"
+        },
+        "interest_wants_check": {
+          "name": "interest_wants_check",
+          "value": "wants IN ('trickle', 'briefing')"
+        },
+        "interest_note_check": {
+          "name": "interest_note_check",
+          "value": "note IS NULL OR trim(note, char(32, 9, 10, 13)) <> ''"
+        },
+        "interest_kinds_check": {
+          "name": "interest_kinds_check",
+          "value": "kinds IS NULL OR (json_valid(kinds) AND json_type(kinds) = 'array' AND json_array_length(kinds) > 0)"
+        },
+        "interest_position_check": {
+          "name": "interest_position_check",
+          "value": "typeof(position) = 'integer' AND position >= 0"
+        },
+        "interest_created_at_format": {
+          "name": "interest_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "interest_updated_at_format": {
+          "name": "interest_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "interest_updated_after_created": {
+          "name": "interest_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "invite": {
+      "name": "invite",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "invite_username_user_username_fk": {
+          "name": "invite_username_user_username_fk",
+          "tableFrom": "invite",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "invite_token_hash_format": {
+          "name": "invite_token_hash_format",
+          "value": "length(token_hash) = 64 AND token_hash NOT GLOB '*[^0-9a-f]*'"
+        },
+        "invite_expires_at_format": {
+          "name": "invite_expires_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', expires_at) IS expires_at"
+        },
+        "invite_used_at_format": {
+          "name": "invite_used_at_format",
+          "value": "used_at IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', used_at) IS used_at"
+        },
+        "invite_used_after_created": {
+          "name": "invite_used_after_created",
+          "value": "used_at IS NULL OR used_at >= created_at"
+        },
+        "invite_created_at_format": {
+          "name": "invite_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "invite_updated_at_format": {
+          "name": "invite_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "invite_updated_after_created": {
+          "name": "invite_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "item": {
+      "name": "item",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "published_on": {
+          "name": "published_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "image_url": {
+          "name": "image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "image_looked_up": {
+          "name": "image_looked_up",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "apple_link": {
+          "name": "apple_link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "item_link_unique": {
+          "name": "item_link_unique",
+          "columns": [
+            "link"
+          ],
+          "isUnique": true
+        },
+        "item_source_id": {
+          "name": "item_source_id",
+          "columns": [
+            "source_id"
+          ],
+          "isUnique": false
+        },
+        "item_created_at": {
+          "name": "item_created_at",
+          "columns": [
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "item_source_id_source_id_fk": {
+          "name": "item_source_id_source_id_fk",
+          "tableFrom": "item",
+          "tableTo": "source",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "item_id_format": {
+          "name": "item_id_format",
+          "value": "length(id) = 10 AND id NOT GLOB '*[^0-9a-f]*'"
+        },
+        "item_title_check": {
+          "name": "item_title_check",
+          "value": "trim(title, char(32, 9, 10, 13)) <> ''"
+        },
+        "item_link_check": {
+          "name": "item_link_check",
+          "value": "link GLOB 'http://?*' OR link GLOB 'https://?*'"
+        },
+        "item_published_on_format": {
+          "name": "item_published_on_format",
+          "value": "date(published_on) IS published_on"
+        },
+        "item_image_url_check": {
+          "name": "item_image_url_check",
+          "value": "image_url IS NULL OR image_url GLOB 'http://?*' OR image_url GLOB 'https://?*'"
+        },
+        "item_image_looked_up_check": {
+          "name": "item_image_looked_up_check",
+          "value": "image_looked_up IN (0, 1)"
+        },
+        "item_created_at_format": {
+          "name": "item_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "item_updated_at_format": {
+          "name": "item_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "item_updated_after_created": {
+          "name": "item_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "item_also_in": {
+      "name": "item_also_in",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "item_also_in_item_id_item_id_fk": {
+          "name": "item_also_in_item_id_item_id_fk",
+          "tableFrom": "item_also_in",
+          "tableTo": "item",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "item_also_in_source_id_source_id_fk": {
+          "name": "item_also_in_source_id_source_id_fk",
+          "tableFrom": "item_also_in",
+          "tableTo": "source",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "item_also_in_item_id_source_id_pk": {
+          "columns": [
+            "item_id",
+            "source_id"
+          ],
+          "name": "item_also_in_item_id_source_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "item_also_in_created_at_format": {
+          "name": "item_also_in_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "item_also_in_updated_at_format": {
+          "name": "item_also_in_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "item_also_in_updated_after_created": {
+          "name": "item_also_in_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "item_state": {
+      "name": "item_state",
+      "columns": {
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "item_state_username_user_username_fk": {
+          "name": "item_state_username_user_username_fk",
+          "tableFrom": "item_state",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "item_state_item_id_item_id_fk": {
+          "name": "item_state_item_id_item_id_fk",
+          "tableFrom": "item_state",
+          "tableTo": "item",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "item_state_username_item_id_pk": {
+          "columns": [
+            "username",
+            "item_id"
+          ],
+          "name": "item_state_username_item_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "item_state_state_check": {
+          "name": "item_state_state_check",
+          "value": "state IN ('read', 'skipped')"
+        },
+        "item_state_created_at_format": {
+          "name": "item_state_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "item_state_updated_at_format": {
+          "name": "item_state_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "item_state_updated_after_created": {
+          "name": "item_state_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "passkey": {
+      "name": "passkey",
+      "columns": {
+        "credential_id": {
+          "name": "credential_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "public_key": {
+          "name": "public_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "counter": {
+          "name": "counter",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "transports": {
+          "name": "transports",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "passkey_username_user_username_fk": {
+          "name": "passkey_username_user_username_fk",
+          "tableFrom": "passkey",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "passkey_credential_id_check": {
+          "name": "passkey_credential_id_check",
+          "value": "credential_id <> ''"
+        },
+        "passkey_public_key_check": {
+          "name": "passkey_public_key_check",
+          "value": "public_key <> ''"
+        },
+        "passkey_counter_check": {
+          "name": "passkey_counter_check",
+          "value": "typeof(counter) = 'integer' AND counter >= 0"
+        },
+        "passkey_transports_check": {
+          "name": "passkey_transports_check",
+          "value": "transports IS NULL OR (json_valid(transports) AND json_type(transports) = 'array')"
+        },
+        "passkey_last_used_at_format": {
+          "name": "passkey_last_used_at_format",
+          "value": "last_used_at IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', last_used_at) IS last_used_at"
+        },
+        "passkey_used_after_created": {
+          "name": "passkey_used_after_created",
+          "value": "last_used_at IS NULL OR last_used_at >= created_at"
+        },
+        "passkey_created_at_format": {
+          "name": "passkey_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "passkey_updated_at_format": {
+          "name": "passkey_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "passkey_updated_after_created": {
+          "name": "passkey_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "preferences_version": {
+      "name": "preferences_version",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "preferences_version_username_user_username_fk": {
+          "name": "preferences_version_username_user_username_fk",
+          "tableFrom": "preferences_version",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "preferences_version_username_check": {
+          "name": "preferences_version_username_check",
+          "value": "trim(username, char(32, 9, 10, 13)) <> ''"
+        },
+        "preferences_version_note_check": {
+          "name": "preferences_version_note_check",
+          "value": "trim(note, char(32, 9, 10, 13)) <> ''"
+        },
+        "preferences_version_snapshot_check": {
+          "name": "preferences_version_snapshot_check",
+          "value": "json_valid(snapshot) AND json_type(snapshot) = 'object'"
+        },
+        "preferences_version_created_at_format": {
+          "name": "preferences_version_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "preferences_version_updated_at_format": {
+          "name": "preferences_version_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "preferences_version_updated_after_created": {
+          "name": "preferences_version_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "run": {
+      "name": "run",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "instance_id": {
+          "name": "instance_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "started_by": {
+          "name": "started_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cron": {
+          "name": "cron",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "run_instance_id_unique": {
+          "name": "run_instance_id_unique",
+          "columns": [
+            "instance_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "run_instance_id_check": {
+          "name": "run_instance_id_check",
+          "value": "trim(instance_id, char(32, 9, 10, 13)) <> ''"
+        },
+        "run_started_by_check": {
+          "name": "run_started_by_check",
+          "value": "started_by IN ('schedule', 'reader', 'hand')"
+        },
+        "run_cron_check": {
+          "name": "run_cron_check",
+          "value": "cron IS NULL OR trim(cron, char(32, 9, 10, 13)) <> ''"
+        },
+        "run_cron_is_the_schedules": {
+          "name": "run_cron_is_the_schedules",
+          "value": "(cron IS NOT NULL) = (started_by = 'schedule')"
+        },
+        "run_finished_at_format": {
+          "name": "run_finished_at_format",
+          "value": "finished_at IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', finished_at) IS finished_at"
+        },
+        "run_ending_needs_finished": {
+          "name": "run_ending_needs_finished",
+          "value": "finished_at IS NOT NULL OR (summary IS NULL AND error IS NULL)"
+        },
+        "run_summary_check": {
+          "name": "run_summary_check",
+          "value": "summary IS NULL OR (json_valid(summary) AND json_type(summary) = 'object')"
+        },
+        "run_error_check": {
+          "name": "run_error_check",
+          "value": "error IS NULL OR trim(error, char(32, 9, 10, 13)) <> ''"
+        },
+        "run_created_at_format": {
+          "name": "run_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "run_updated_at_format": {
+          "name": "run_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "run_updated_after_created": {
+          "name": "run_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "score": {
+      "name": "score",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "topic": {
+          "name": "topic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "duplicate_of": {
+          "name": "duplicate_of",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "form": {
+          "name": "form",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "likes": {
+          "name": "likes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "dislikes": {
+          "name": "dislikes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "preferences_version_id": {
+          "name": "preferences_version_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "score_item_id_item_id_fk": {
+          "name": "score_item_id_item_id_fk",
+          "tableFrom": "score",
+          "tableTo": "item",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "score_preferences_version_id_preferences_version_id_fk": {
+          "name": "score_preferences_version_id_preferences_version_id_fk",
+          "tableFrom": "score",
+          "tableTo": "preferences_version",
+          "columnsFrom": [
+            "preferences_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "score_score_range": {
+          "name": "score_score_range",
+          "value": "typeof(score) = 'integer' AND score BETWEEN 0 AND 100"
+        },
+        "score_category_check": {
+          "name": "score_category_check",
+          "value": "trim(category, char(32, 9, 10, 13)) <> ''"
+        },
+        "score_topic_check": {
+          "name": "score_topic_check",
+          "value": "trim(topic, char(32, 9, 10, 13)) <> ''"
+        },
+        "score_model_check": {
+          "name": "score_model_check",
+          "value": "trim(model, char(32, 9, 10, 13)) <> ''"
+        },
+        "score_created_at_format": {
+          "name": "score_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "score_updated_at_format": {
+          "name": "score_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "score_updated_after_created": {
+          "name": "score_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "settings_change": {
+      "name": "settings_change",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_name": {
+          "name": "token_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "before": {
+          "name": "before",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "after": {
+          "name": "after",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "why": {
+          "name": "why",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "settings_change_username_user_username_fk": {
+          "name": "settings_change_username_user_username_fk",
+          "tableFrom": "settings_change",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "settings_change_via_check": {
+          "name": "settings_change_via_check",
+          "value": "via IN ('session', 'token', 'pipeline', 'restore')"
+        },
+        "settings_change_username_by_via": {
+          "name": "settings_change_username_by_via",
+          "value": "(username IS NOT NULL) = (via IN ('session', 'token'))"
+        },
+        "settings_change_token_name_check": {
+          "name": "settings_change_token_name_check",
+          "value": "token_name IS NULL OR trim(token_name, char(32, 9, 10, 13)) <> ''"
+        },
+        "settings_change_token_name_by_via": {
+          "name": "settings_change_token_name_by_via",
+          "value": "(token_name IS NOT NULL) = (via = 'token')"
+        },
+        "settings_change_operation_check": {
+          "name": "settings_change_operation_check",
+          "value": "trim(operation, char(32, 9, 10, 13)) <> ''"
+        },
+        "settings_change_subject_check": {
+          "name": "settings_change_subject_check",
+          "value": "subject IN ('source', 'about', 'interest', 'exclusion', 'style_rule', 'example', 'settings')"
+        },
+        "settings_change_before_check": {
+          "name": "settings_change_before_check",
+          "value": "before IS NULL OR json_valid(before)"
+        },
+        "settings_change_after_check": {
+          "name": "settings_change_after_check",
+          "value": "after IS NULL OR json_valid(after)"
+        },
+        "settings_change_why_check": {
+          "name": "settings_change_why_check",
+          "value": "why IS NULL OR trim(why, char(32, 9, 10, 13)) <> ''"
+        },
+        "settings_change_created_at_format": {
+          "name": "settings_change_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "settings_change_updated_at_format": {
+          "name": "settings_change_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "settings_change_updated_after_created": {
+          "name": "settings_change_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "site_icon": {
+      "name": "site_icon",
+      "columns": {
+        "host": {
+          "name": "host",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data_url": {
+          "name": "data_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "site_icon_host_check": {
+          "name": "site_icon_host_check",
+          "value": "host <> '' AND host NOT GLOB '*[/ ]*'"
+        },
+        "site_icon_data_url_check": {
+          "name": "site_icon_data_url_check",
+          "value": "data_url IS NULL OR data_url GLOB 'data:image/?*'"
+        },
+        "site_icon_created_at_format": {
+          "name": "site_icon_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "site_icon_updated_at_format": {
+          "name": "site_icon_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "site_icon_updated_after_created": {
+          "name": "site_icon_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "source": {
+      "name": "source",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feed_url": {
+          "name": "feed_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cadence": {
+          "name": "cadence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'weekly'"
+        },
+        "stance": {
+          "name": "stance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'normal'"
+        },
+        "stance_note": {
+          "name": "stance_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "active": {
+          "name": "active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "inactive_reason": {
+          "name": "inactive_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feed_etag": {
+          "name": "feed_etag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feed_last_modified": {
+          "name": "feed_last_modified",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feed_parser": {
+          "name": "feed_parser",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feed_collected_at": {
+          "name": "feed_collected_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "apple_podcasts_id": {
+          "name": "apple_podcasts_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "source_feed_url_unique": {
+          "name": "source_feed_url_unique",
+          "columns": [
+            "feed_url"
+          ],
+          "isUnique": true
+        },
+        "source_name": {
+          "name": "source_name",
+          "columns": [
+            "name"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "source_name_check": {
+          "name": "source_name_check",
+          "value": "trim(name, char(32, 9, 10, 13)) <> ''"
+        },
+        "source_feed_url_check": {
+          "name": "source_feed_url_check",
+          "value": "feed_url GLOB 'http://?*' OR feed_url GLOB 'https://?*'"
+        },
+        "source_kind_check": {
+          "name": "source_kind_check",
+          "value": "kind IN ('read', 'watch', 'listen')"
+        },
+        "source_cadence_check": {
+          "name": "source_cadence_check",
+          "value": "cadence IN ('daily', 'weekly', 'monthly')"
+        },
+        "source_stance_check": {
+          "name": "source_stance_check",
+          "value": "stance IN ('normal', 'favourite', 'exempt')"
+        },
+        "source_stance_note_check": {
+          "name": "source_stance_note_check",
+          "value": "stance_note IS NULL OR trim(stance_note, char(32, 9, 10, 13)) <> ''"
+        },
+        "source_stance_note_needs_stance": {
+          "name": "source_stance_note_needs_stance",
+          "value": "stance_note IS NULL OR stance <> 'normal'"
+        },
+        "source_active_check": {
+          "name": "source_active_check",
+          "value": "active IN (0, 1)"
+        },
+        "source_inactive_reason_check": {
+          "name": "source_inactive_reason_check",
+          "value": "inactive_reason IS NULL OR trim(inactive_reason, char(32, 9, 10, 13)) <> ''"
+        },
+        "source_inactive_reason_needs_inactive": {
+          "name": "source_inactive_reason_needs_inactive",
+          "value": "inactive_reason IS NULL OR active = 0"
+        },
+        "source_feed_etag_check": {
+          "name": "source_feed_etag_check",
+          "value": "feed_etag IS NULL OR trim(feed_etag, char(32, 9, 10, 13)) <> ''"
+        },
+        "source_feed_last_modified_check": {
+          "name": "source_feed_last_modified_check",
+          "value": "feed_last_modified IS NULL OR trim(feed_last_modified, char(32, 9, 10, 13)) <> ''"
+        },
+        "source_feed_parser_check": {
+          "name": "source_feed_parser_check",
+          "value": "feed_parser IS NULL OR (typeof(feed_parser) = 'integer' AND feed_parser >= 0)"
+        },
+        "source_feed_collected_at_format": {
+          "name": "source_feed_collected_at_format",
+          "value": "feed_collected_at IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', feed_collected_at) IS feed_collected_at"
+        },
+        "source_feed_parser_needs_collected": {
+          "name": "source_feed_parser_needs_collected",
+          "value": "feed_parser IS NULL OR feed_collected_at IS NOT NULL"
+        },
+        "source_apple_podcasts_id_check": {
+          "name": "source_apple_podcasts_id_check",
+          "value": "apple_podcasts_id IS NULL OR (typeof(apple_podcasts_id) = 'integer' AND apple_podcasts_id >= 1 AND kind = 'listen')"
+        },
+        "source_created_at_format": {
+          "name": "source_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "source_updated_at_format": {
+          "name": "source_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "source_updated_after_created": {
+          "name": "source_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "spent_challenge": {
+      "name": "spent_challenge",
+      "columns": {
+        "challenge": {
+          "name": "challenge",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "spent_challenge_expires_at": {
+          "name": "spent_challenge_expires_at",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "spent_challenge_challenge_check": {
+          "name": "spent_challenge_challenge_check",
+          "value": "trim(challenge, char(32, 9, 10, 13)) <> ''"
+        },
+        "spent_challenge_expires_at_format": {
+          "name": "spent_challenge_expires_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', expires_at) IS expires_at"
+        },
+        "spent_challenge_created_at_format": {
+          "name": "spent_challenge_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "spent_challenge_updated_at_format": {
+          "name": "spent_challenge_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "spent_challenge_updated_after_created": {
+          "name": "spent_challenge_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "story": {
+      "name": "story",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "story_label_check": {
+          "name": "story_label_check",
+          "value": "trim(label, char(32, 9, 10, 13)) <> ''"
+        },
+        "story_created_at_format": {
+          "name": "story_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "story_updated_at_format": {
+          "name": "story_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "story_updated_after_created": {
+          "name": "story_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "story_item": {
+      "name": "story_item",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "story_id": {
+          "name": "story_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "story_item_story_id": {
+          "name": "story_item_story_id",
+          "columns": [
+            "story_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "story_item_item_id_item_id_fk": {
+          "name": "story_item_item_id_item_id_fk",
+          "tableFrom": "story_item",
+          "tableTo": "item",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "story_item_story_id_story_id_fk": {
+          "name": "story_item_story_id_story_id_fk",
+          "tableFrom": "story_item",
+          "tableTo": "story",
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "story_item_created_at_format": {
+          "name": "story_item_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "story_item_updated_at_format": {
+          "name": "story_item_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "story_item_updated_after_created": {
+          "name": "story_item_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "trial": {
+      "name": "trial",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "proposal": {
+          "name": "proposal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base": {
+          "name": "base",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "trial_username_unique": {
+          "name": "trial_username_unique",
+          "columns": [
+            "username"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "trial_username_user_username_fk": {
+          "name": "trial_username_user_username_fk",
+          "tableFrom": "trial",
+          "tableTo": "user",
+          "columnsFrom": [
+            "username"
+          ],
+          "columnsTo": [
+            "username"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "trial_note_check": {
+          "name": "trial_note_check",
+          "value": "note IS NULL OR trim(note, char(32, 9, 10, 13)) <> ''"
+        },
+        "trial_proposal_check": {
+          "name": "trial_proposal_check",
+          "value": "json_valid(proposal) AND json_type(proposal) = 'object'"
+        },
+        "trial_base_check": {
+          "name": "trial_base_check",
+          "value": "json_valid(base) AND json_type(base) = 'object'"
+        },
+        "trial_finished_at_format": {
+          "name": "trial_finished_at_format",
+          "value": "finished_at IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', finished_at) IS finished_at"
+        },
+        "trial_ending_needs_finished": {
+          "name": "trial_ending_needs_finished",
+          "value": "finished_at IS NOT NULL OR (outcome IS NULL AND error IS NULL)"
+        },
+        "trial_outcome_check": {
+          "name": "trial_outcome_check",
+          "value": "outcome IS NULL OR (json_valid(outcome) AND json_type(outcome) = 'object')"
+        },
+        "trial_error_check": {
+          "name": "trial_error_check",
+          "value": "error IS NULL OR trim(error, char(32, 9, 10, 13)) <> ''"
+        },
+        "trial_created_at_format": {
+          "name": "trial_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "trial_updated_at_format": {
+          "name": "trial_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "trial_updated_after_created": {
+          "name": "trial_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "trial_score": {
+      "name": "trial_score",
+      "columns": {
+        "trial_id": {
+          "name": "trial_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "topic": {
+          "name": "topic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "duplicate_of": {
+          "name": "duplicate_of",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "form": {
+          "name": "form",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "likes": {
+          "name": "likes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "dislikes": {
+          "name": "dislikes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "trial_score_trial_id_trial_id_fk": {
+          "name": "trial_score_trial_id_trial_id_fk",
+          "tableFrom": "trial_score",
+          "tableTo": "trial",
+          "columnsFrom": [
+            "trial_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "trial_score_item_id_item_id_fk": {
+          "name": "trial_score_item_id_item_id_fk",
+          "tableFrom": "trial_score",
+          "tableTo": "item",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "trial_score_trial_id_item_id_pk": {
+          "columns": [
+            "trial_id",
+            "item_id"
+          ],
+          "name": "trial_score_trial_id_item_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "trial_score_score_range": {
+          "name": "trial_score_score_range",
+          "value": "typeof(score) = 'integer' AND score BETWEEN 0 AND 100"
+        },
+        "trial_score_category_check": {
+          "name": "trial_score_category_check",
+          "value": "trim(category, char(32, 9, 10, 13)) <> ''"
+        },
+        "trial_score_topic_check": {
+          "name": "trial_score_topic_check",
+          "value": "trim(topic, char(32, 9, 10, 13)) <> ''"
+        },
+        "trial_score_model_check": {
+          "name": "trial_score_model_check",
+          "value": "trim(model, char(32, 9, 10, 13)) <> ''"
+        },
+        "trial_score_created_at_format": {
+          "name": "trial_score_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "trial_score_updated_at_format": {
+          "name": "trial_score_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "trial_score_updated_after_created": {
+          "name": "trial_score_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    },
+    "user": {
+      "name": "user",
+      "columns": {
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "user_username_format": {
+          "name": "user_username_format",
+          "value": "username GLOB '[a-z]*' AND username NOT GLOB '*[^a-z0-9_]*'"
+        },
+        "user_removed_at_format": {
+          "name": "user_removed_at_format",
+          "value": "removed_at IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', removed_at) IS removed_at"
+        },
+        "user_removed_after_created": {
+          "name": "user_removed_after_created",
+          "value": "removed_at IS NULL OR removed_at >= created_at"
+        },
+        "user_created_at_format": {
+          "name": "user_created_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at"
+        },
+        "user_updated_at_format": {
+          "name": "user_updated_at_format",
+          "value": "strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at"
+        },
+        "user_updated_after_created": {
+          "name": "user_updated_after_created",
+          "value": "updated_at >= created_at"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

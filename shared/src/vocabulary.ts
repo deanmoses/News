@@ -32,13 +32,6 @@ export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
 export const RUN_STARTER = valibot.picklist(['schedule', 'reader', 'hand']);
 export type RunStarter = valibot.InferOutput<typeof RUN_STARTER>;
 
-/**
- * Where an interest stands. A `priority` is one of the standing subjects, ranked among themselves by position; a
- * `boost` is a narrower or passing interest layered on top, often with an end date.
- */
-export const INTEREST_STRENGTH = valibot.picklist(['priority', 'boost']);
-export type InterestStrength = valibot.InferOutput<typeof INTEREST_STRENGTH>;
-
 /** Where an interest's items come from: the feeds, a periodic web search, or both. */
 export const INTEREST_FED_BY = valibot.picklist(['feeds', 'search', 'both']);
 export type InterestFedBy = valibot.InferOutput<typeof INTEREST_FED_BY>;
@@ -46,10 +39,6 @@ export type InterestFedBy = valibot.InferOutput<typeof INTEREST_FED_BY>;
 /** What an interest asks for: pieces as they appear, or one briefing and then silence. */
 export const INTEREST_WANTS = valibot.picklist(['trickle', 'briefing']);
 export type InterestWants = valibot.InferOutput<typeof INTEREST_WANTS>;
-
-/** Whether an example piece is one the reader liked or one he did not. */
-export const EXAMPLE_VERDICT = valibot.picklist(['liked', 'disliked']);
-export type ExampleVerdict = valibot.InferOutput<typeof EXAMPLE_VERDICT>;
 
 /**
  * What an access token may do: `read` asks for anything and changes nothing; `full` does whatever its user could do
@@ -65,7 +54,10 @@ export type TokenScope = valibot.InferOutput<typeof TOKEN_SCOPE>;
 export const CHANGE_VIA = valibot.picklist(['session', 'token', 'pipeline', 'restore']);
 export type ChangeVia = valibot.InferOutput<typeof CHANGE_VIA>;
 
-/** What kind of row a change to the settings changed; `settings` is all of them at once, as a restore changes them. */
+/**
+ * What kind of row a change to the settings changed; `settings` is all of them at once, as a restore changes them. There
+ * are no style rules or examples any more, but the record still holds the changes made to them.
+ */
 export const CHANGE_SUBJECT = valibot.picklist([
     'source',
     'about',
