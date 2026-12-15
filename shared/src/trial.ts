@@ -70,7 +70,7 @@ const JUDGMENT = valibot.object({
     score: valibot.number(),
     /** `keep`, or the reason it is left out. */
     category: valibot.string(),
-    /** One line on what the piece offers, or on why it was left out. */
+    /** One line on what the piece is about. A reader on the former prompt gets why it was left out instead, where it was. */
     reason: valibot.string(),
 });
 

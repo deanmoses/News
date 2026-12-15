@@ -362,8 +362,8 @@ export const score = sqliteTable(
         /** The subject area, which the layout uses to keep a mix. Also the prompt's list. */
         topic: text('topic').notNull(),
         /**
-         * For a kept item, one line on what the piece offers, shown under the title; for one left out, why. Empty when
-         * the scorer gave none.
+         * One line on what the piece is about, shown under the title. By the former prompt, one left out has why it was
+         * instead. Empty when the scorer gave none.
          */
         reason: text('reason').notNull(),
         /**

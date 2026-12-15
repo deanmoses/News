@@ -45,6 +45,13 @@ describe(scoringPrompt, () => {
         expect(prompt).not.toMatch(/^<\/?[a-z_]+>$/mv);
     });
 
+    it('asks for a line about the piece alone, since it is shown under the source and headline', () => {
+        const prompt = scoringPrompt(PREFERENCES, '2001-06-01');
+
+        expect(prompt).toContain('never name the source');
+        expect(prompt).toContain('never mention the reader');
+    });
+
     it('keeps a like through its last day and drops it the day after', () => {
         expect(scoringPrompt(PREFERENCES, '2001-06-15')).toContain('Lighthouses');
         expect(scoringPrompt(PREFERENCES, '2001-06-16')).not.toContain('Lighthouses');
