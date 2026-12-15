@@ -19,6 +19,7 @@ import { closed, icon, markItems, page, searchItems, unmarkItems } from './page'
 import { rescoreCount, runNow, runs } from './runs';
 import type { Actor } from '../settings/changes';
 import { settings, settingsChanges, settingsRoutes } from './settings';
+import { reject, start, trial, trialPage } from './trial';
 
 /**
  * The bindings, the site a passkey request comes from, which the origin check below leaves for its handlers, and who
@@ -154,6 +155,15 @@ export function createApp(): Hono<App> {
             handle(context.req.raw, context.env, context.get('actor'), context.req.param('id')),
         );
     }
+
+    // A trial is the reader's who is acting. Every actor past login has one: only the pipeline acts for nobody.
+    app.use(`${API.trial}/*`, async (context, next) =>
+        context.get('actor').reader === null ? failure(403, 'Forbidden') : next(),
+    );
+    app.post(API.trial, async (context) => start(context.req.raw, context.env, context.get('actor').reader ?? ''));
+    app.get(API.trial, async (context) => trial(context.env, context.get('actor').reader ?? ''));
+    app.get(API.trialPage, async (context) => trialPage(context.env, context.get('actor').reader ?? ''));
+    app.delete(API.trial, async (context) => reject(context.env, context.get('actor').reader ?? ''));
 
     app.all('/api/*', () => failure(404, 'Not Found'));
     // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the reader's:

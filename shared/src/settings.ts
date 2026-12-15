@@ -28,7 +28,7 @@ export const COUNT = valibot.pipe(valibot.number(), valibot.integer(), valibot.m
 export const FEED_URL = valibot.pipe(valibot.string(), valibot.url(), valibot.regex(/^https?:\/\/./v));
 
 /** A row's id. */
-const ID = valibot.pipe(valibot.number(), valibot.integer());
+export const ID = valibot.pipe(valibot.number(), valibot.integer());
 
 /**
  * A feed the pipeline collects from, or one that was turned down and is kept so that it is not suggested again. The

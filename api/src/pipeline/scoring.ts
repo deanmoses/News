@@ -42,7 +42,7 @@ export interface Rescore {
 }
 
 /** The items `rescore` names, as a condition on `item` joined to `source` and to the item's state. */
-function rescored({ sources = [], page = false }: Rescore, now: Date): SQL | undefined {
+export function rescored({ sources = [], page = false }: Rescore, now: Date): SQL | undefined {
     const { item, itemState, source } = schema;
     return or(
         inArray(source.name, [...sources]),
@@ -63,6 +63,40 @@ export async function countRescored(database: Orm, rescore: Rescore, now: Date):
     return counted?.items ?? 0;
 }
 
+/** What scoring has done before it asks about any of `unscored` items. */
+function nothingScored(unscored: number): ScoringOutcome {
+    return {
+        scored: 0,
+        unscored,
+        stopped: [],
+        inputTokens: 0,
+        cacheWriteTokens: 0,
+        cacheReadTokens: 0,
+        outputTokens: 0,
+    };
+}
+
+/** The items `condition` picks, as the scorer is shown them. The condition is on `item` joined to its source, score and state. */
+export async function scorable(database: Orm, condition: SQL | undefined): Promise<ScorableItem[]> {
+    const { item, itemState, score, source } = schema;
+    return database
+        .select({
+            id: item.id,
+            source: source.name,
+            kind: source.kind,
+            publishedOn: item.publishedOn,
+            title: item.title,
+            summary: item.summary,
+        })
+        .from(item)
+        .innerJoin(source, eq(source.id, item.sourceId))
+        .leftJoin(score, eq(score.itemId, item.id))
+        .leftJoin(itemState, eq(itemState.itemId, item.id))
+        .where(condition)
+        .orderBy(asc(item.id))
+        .all();
+}
+
 /**
  * Scores every item that has no score against the preferences as they are now, and stores the scores. An item with a
  * score is scored again only when `rescore` names it, as after a change to the preferences that bears on it; otherwise
@@ -76,42 +110,60 @@ export async function scoreItems(
     now: Date,
     rescore: Rescore = {},
 ): Promise<ScoringOutcome> {
-    const { item, itemState, score, source } = schema;
-    const today = now.toISOString().slice(0, 10);
-    const unscored: ScorableItem[] = await database
-        .select({
-            id: item.id,
-            source: source.name,
-            kind: source.kind,
-            publishedOn: item.publishedOn,
-            title: item.title,
-            summary: item.summary,
-        })
-        .from(item)
-        .innerJoin(source, eq(source.id, item.sourceId))
-        .leftJoin(score, eq(score.itemId, item.id))
-        .leftJoin(itemState, eq(itemState.itemId, item.id))
-        .where(or(isNull(score.itemId), rescored(rescore, now)))
-        .orderBy(asc(item.id))
-        .all();
-    const outcome: ScoringOutcome = {
-        scored: 0,
-        unscored: unscored.length,
-        stopped: [],
-        inputTokens: 0,
-        cacheWriteTokens: 0,
-        cacheReadTokens: 0,
-        outputTokens: 0,
-    };
+    const { score } = schema;
+    const unscored = await scorable(database, or(isNull(score.itemId), rescored(rescore, now)));
     if (unscored.length === 0) {
-        return outcome;
+        return nothingScored(0);
     }
     const current = await scoringVersion(database);
     if (current === null) {
-        return { ...outcome, stopped: ['no preferences are set'] };
+        return { ...nothingScored(unscored.length), stopped: ['no preferences are set'] };
     }
-    const system = scoringPrompt(current.preferences, today);
+    const system = scoringPrompt(current.preferences, now.toISOString().slice(0, 10));
+    return judge(client, system, unscored, async (scores) => {
+        let stored = 0;
+        for (const rows of chunks(scores, ROWS_PER_INSERT)) {
+            const inserted = await database
+                .insert(score)
+                .values(
+                    rows.map(({ id, ...judgment }) => ({
+                        ...judgment,
+                        itemId: id,
+                        model: SCORING_MODEL,
+                        preferencesVersionId: current.versionId,
+                    })),
+                )
+                .onConflictDoUpdate({
+                    target: score.itemId,
+                    set: {
+                        score: sql`excluded.score`,
+                        category: sql`excluded.category`,
+                        topic: sql`excluded.topic`,
+                        reason: sql`excluded.reason`,
+                        duplicateOf: sql`excluded.duplicate_of`,
+                        model: sql`excluded.model`,
+                        preferencesVersionId: sql`excluded.preferences_version_id`,
+                        updatedAt: schema.NOW,
+                    },
+                })
+                .returning({ itemId: score.itemId });
+            stored += inserted.length;
+        }
+        return stored;
+    });
+}
 
+/**
+ * Asks the model about `items` in batches under the prompt `system`, and hands each batch's scores to `store`, which
+ * answers how many it stored. A request that fails scores nothing and is named in what this answers.
+ */
+export async function judge(
+    client: Pick<Anthropic, 'messages'>,
+    system: string,
+    items: readonly ScorableItem[],
+    store: (scores: readonly ItemScore[]) => Promise<number>,
+): Promise<ScoringOutcome> {
+    const outcome = nothingScored(items.length);
     const ask = async (batch: readonly ScorableItem[]): Promise<BatchResult> => {
         const result = await scoreBatch(client, system, batch);
         outcome.inputTokens += result.inputTokens;
@@ -127,7 +179,7 @@ export async function scoreItems(
      * item in doubt is. If every item stops alone as well, the trouble is not an item's: nothing is scored, and the
      * next run tries again.
      */
-    const judge = async (batch: readonly ScorableItem[]): Promise<ItemScore[]> => {
+    const judged = async (batch: readonly ScorableItem[]): Promise<ItemScore[]> => {
         const together = await ask(batch);
         if (together.stopped === null) {
             return together.scores;
@@ -156,45 +208,19 @@ export async function scoreItems(
         });
     };
 
-    const scoreAndStore = async (batch: ScorableItem[]): Promise<void> => {
+    const scoreAndStore = async (batch: readonly ScorableItem[]): Promise<void> => {
         try {
-            const scores = await judge(batch);
-            for (const rows of chunks(scores, ROWS_PER_INSERT)) {
-                const inserted = await database
-                    .insert(score)
-                    .values(
-                        rows.map(({ id, ...judgment }) => ({
-                            ...judgment,
-                            itemId: id,
-                            model: SCORING_MODEL,
-                            preferencesVersionId: current.versionId,
-                        })),
-                    )
-                    .onConflictDoUpdate({
-                        target: score.itemId,
-                        set: {
-                            score: sql`excluded.score`,
-                            category: sql`excluded.category`,
-                            topic: sql`excluded.topic`,
-                            reason: sql`excluded.reason`,
-                            duplicateOf: sql`excluded.duplicate_of`,
-                            model: sql`excluded.model`,
-                            preferencesVersionId: sql`excluded.preferences_version_id`,
-                            updatedAt: schema.NOW,
-                        },
-                    })
-                    .returning({ itemId: score.itemId });
-                outcome.scored += inserted.length;
-            }
+            const stored = await store(await judged(batch));
+            outcome.scored += stored;
         } catch (error) {
             outcome.stopped.push(error instanceof Error ? error.message : String(error));
         }
     };
     // The first request goes alone, so that it has stored the prompt before the rest ask for it.
-    const [first, ...rest] = chunks(unscored, BATCH_SIZE);
+    const [first, ...rest] = chunks(items, BATCH_SIZE);
     if (first !== undefined) {
         await scoreAndStore(first);
     }
     await pooled(rest, CONCURRENCY, scoreAndStore);
-    return { ...outcome, unscored: unscored.length - outcome.scored };
+    return { ...outcome, unscored: items.length - outcome.scored };
 }
