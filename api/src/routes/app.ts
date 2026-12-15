@@ -16,6 +16,7 @@ import { tokenAccess } from '../auth/tokens';
 import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { closed, icon, markItems, page, searchItems, unmarkItems } from './page';
+import { connections, disconnect, mcpRoutes } from './mcp';
 import { rescoreCount, runNow, runs } from './runs';
 import type { Actor } from '../settings/changes';
 import { settings, settingsChanges, settingsRoutes } from './settings';
@@ -165,7 +166,14 @@ export function createApp(): Hono<App> {
     app.post(API.trialAccept, async (context) => accept(context.env, context.get('actor')));
     app.delete(API.trial, async (context) => reject(context.env, context.get('actor').reader));
 
+    app.get(API.connections, async (context) => connections(context.req.raw, context.env, context.get('actor').reader));
+    app.delete(`${API.connections}/:id`, async (context) =>
+        disconnect(context.req.raw, context.env, context.get('actor').reader, context.req.param('id')),
+    );
+
     app.all('/api/*', () => failure(404, 'Not Found'));
+    // Apps such as Claude, which sign in on a page of their own (docs/mcp.md).
+    app.route('/', mcpRoutes());
     // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the reader's:
     // the page loads everything it shows from the API. A response from a binding has headers that cannot be changed,
     // so it is copied for the site's headers to go on.

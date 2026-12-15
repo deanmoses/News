@@ -1,5 +1,5 @@
 import type { AddSourceBody, Source, SourceCadence, SourceKind } from '@news/shared';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { type Orm, schema } from '../db';
 import { parseFeed } from '../pipeline/feed';
@@ -12,6 +12,9 @@ import { type Actor, Refused, changeRow } from './changes';
 //
 // Several feeds can share a name, and the scorer is told a stance once per name. So every feed of a name carries the
 // same stance: setting one sets them all, and a feed that takes a name takes that name's stance.
+
+/** How many names are offered in place of one that no source has. */
+const NEAR_NAMES = 10;
 
 type Row = typeof schema.source.$inferSelect;
 /** What an operation may set on a source. */
@@ -280,6 +283,62 @@ export async function turnOnSource(database: Orm, actor: Actor, id: number, why?
     return alter(database, actor, id, 'source.turn_on', why, (row) =>
         row.active ? null : { active: true, inactiveReason: null },
     );
+}
+
+/** The feeds of a name, however it is capitalised. Refuses a name with none, saying which names hold it. */
+async function feedsNamed(database: Orm, name: string): Promise<Row[]> {
+    const { source } = schema;
+    const asked = name.toLowerCase();
+    const feeds = await database
+        .select()
+        .from(source)
+        .where(sql`lower(${source.name}) = ${asked}`)
+        .all();
+    if (feeds.length > 0) {
+        return feeds;
+    }
+    const near = await database
+        .selectDistinct({ name: source.name })
+        .from(source)
+        .where(sql`instr(lower(${source.name}), ${asked}) > 0`)
+        .orderBy(source.name)
+        .limit(NEAR_NAMES)
+        .all();
+    const hint = near.length === 0 ? '' : `. Did you mean: ${near.map((row) => row.name).join('; ')}?`;
+    throw new Refused(404, `No source is called that${hint}`);
+}
+
+/**
+ * Follows the source of a name or stops following it, by name because that is how a person says it. Stopping covers
+ * every feed of the name. Following again does too, except that when several are off it has to be told which, since
+ * each may be off for a reason of its own. A feed that is already so is left as it is, its reason included.
+ *
+ * @param feedUrl - The one feed meant, when the name has several.
+ * @returns The feeds of the name that it was about, as they now are.
+ */
+export async function setFollowing(
+    database: Orm,
+    actor: Actor,
+    wanted: { name: string; following: boolean; why: string; feedUrl?: string | undefined },
+): Promise<Source[]> {
+    const { name, following, why, feedUrl } = wanted;
+    const named = await feedsNamed(database, name);
+    const feeds = feedUrl === undefined ? named : named.filter((feed) => feed.feedUrl === feedUrl);
+    if (feeds.length === 0) {
+        throw new Refused(404, 'That source has no such feed');
+    }
+    const changing = feeds.filter((feed) => feed.active !== following);
+    if (following && changing.length > 1) {
+        const choices = changing.map((feed) => `${feed.feedUrl} (off: ${feed.inactiveReason ?? 'no reason given'})`);
+        throw new Refused(409, `Several feeds of that source are off. Say which feed: ${choices.join('; ')}`);
+    }
+    for (const { id } of changing) {
+        await (following ? turnOnSource(database, actor, id, why) : turnOffSource(database, actor, id, why));
+    }
+    const ids = feeds.map(({ id }) => id);
+    const { source } = schema;
+    const now = await database.select().from(source).where(inArray(source.id, ids)).all();
+    return now.map((row) => sourceOf(row));
 }
 
 /**

@@ -42,6 +42,20 @@ else
     echo "  created"
 fi
 
+# The apps connected through MCP and the hashes of their tokens; see docs/mcp.md.
+NAMESPACE=news-oauth
+namespace_id() {
+    wrangler kv namespace list |
+        node -e 'const title = process.argv[1]; let text = ""; process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => console.log(JSON.parse(text).find((namespace) => namespace.title === title)?.id ?? ""));' "$1"
+}
+echo "KV namespace \"$NAMESPACE\""
+id=$(namespace_id "$NAMESPACE")
+if [ -z "$id" ]; then
+    wrangler kv namespace create "$NAMESPACE" >/dev/null
+    id=$(namespace_id "$NAMESPACE")
+fi
+echo "  id of OAUTH_KV for api/wrangler.jsonc: $id"
+
 # Signs the session cookie. Made here and sent straight to Cloudflare, so no copy is kept: to log the reader out
 # everywhere, replace it with `openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET` from api/.
 echo "Worker secret SESSION_SECRET"

@@ -5,7 +5,7 @@ each against the reader's preferences, written in plain English, and serves a pa
 than date.
 
 One Cloudflare Worker (Hono, D1, a Workflow on a cron trigger) that also serves a SvelteKit single-page app.
-`CLAUDE.md` describes the product, the stack and the rules for changing it; `docs/pipeline.md` the daily run
+`CLAUDE.md` describes the product, the stack and the rules for changing it; `docs/mcp.md` the MCP server; `docs/pipeline.md` the daily run
 and scoring. Deferred work is in GitHub issues.
 
 ## Setting up a checkout

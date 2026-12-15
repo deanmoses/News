@@ -7,7 +7,10 @@
     "account_id": "2301c5e8d68343706d51a3572060ffd5",
     "main": "src/index.ts",
     "compatibility_date": "2026-09-01",
-    "compatibility_flags": ["nodejs_compat"],
+    // global_fetch_strictly_public: the approval page fetches the document an app being connected names as its identity,
+    // an address anyone can choose, so a fetch must never reach this zone's own origin from inside. The OAuth library
+    // refuses such apps without it.
+    "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
     "observability": { "enabled": true },
     // Stack traces in logs and `wrangler tail` point at the TypeScript source instead of the bundle.
     "upload_source_maps": true,
@@ -21,6 +24,9 @@
             "migrations_dir": "migrations",
         },
     ],
+    // The apps connected through MCP and the hashes of their tokens, kept by the OAuth library, which names the binding
+    // (docs/mcp.md). scripts/cloudflare-setup.sh creates it. `wrangler dev` and the tests use a local one.
+    "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "7d8244ff33ce4b8c9def3cfab543f6a3" }],
     // The one address the reader is served at. A deploy makes its DNS record and certificate. A passkey is bound to
     // it, so changing it means registering again on every device.
     // A copy of the sources and preferences as one file, written by the daily run when they change: the

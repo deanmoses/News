@@ -2,11 +2,12 @@
   @component
 
   The status page: the pipeline's latest runs, newest first, each a mark, when it started and a line saying how it
-  went, which opens to show what went wrong. A button starts a run now
+  went, which opens to show what went wrong. A button starts a run now. Under them, the apps the reader has connected
 -->
 <script lang="ts">
     import { refreshAll } from '$app/navigation';
     import { errorText } from '#lib/http.ts';
+    import Connections from '#lib/Connections.svelte';
     import Icon from '#lib/Icon.svelte';
     import Logo from '#lib/Logo.svelte';
     import { count, markOf, went } from '#lib/runs.ts';
@@ -117,6 +118,8 @@
             </li>
         {/each}
     </ol>
+
+    <Connections />
 </main>
 
 <style>

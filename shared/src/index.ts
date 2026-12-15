@@ -8,6 +8,7 @@ export {
     INVITE_BODY,
     INVITE_STATUS,
 } from './api.ts';
+export { AUTHORIZE_PATH, CONNECTION, type Connection, CONNECTIONS, type Connections, MCP_PATH } from './connections.ts';
 export { HEALTH, type Health } from './health.ts';
 export {
     CLOSED,
