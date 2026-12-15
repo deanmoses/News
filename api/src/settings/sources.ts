@@ -325,7 +325,8 @@ async function feedsNamed(database: Orm, reader: string, name: string): Promise<
 /**
  * Has the reader follow one feed or stop following it, by its source's name because that is how a person says it. When
  * several feeds share the name, as a magazine's sections do, it has to be told which: each is followed for itself, and
- * only shown and ranked as one source. A feed that is already so is left as it is, its reason included.
+ * only shown and ranked as one source. A feed that is already so is left as it is, its reason included; stopping one the
+ * reader has said nothing of turns it down.
  *
  * @param feedUrl - The feed meant, when the name has several.
  */
@@ -343,7 +344,7 @@ export async function setFollowing(
             ? new Refused(404, `That source has no such feed. It has: ${choices}`)
             : new Refused(409, `That source has several feeds. Say which one: ${choices}`);
     }
-    if (feed.active === following) {
+    if (following ? feed.active : feed.inactiveReason !== null) {
         return feed;
     }
     return following ? turnOnSource(database, actor, feed.id, why) : turnOffSource(database, actor, feed.id, why);

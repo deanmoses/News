@@ -6,7 +6,7 @@ he would want to read each item. He opens it with morning coffee, mostly on an i
 
 Built: the reading view, login, deploy, the daily pipeline, which runs at 13:00 UTC and adds to the items imported
 from the Python prototype it replaced, grouping of items that repeat one another, a status page of its runs,
-trials of a change to the preferences, and the foundation of an MCP server. Not built: what is under Later.
+trials of a change to the preferences, and an MCP server with tools for the feeds. Not built: what is under Later.
 `docs/pipeline.md` covers the pipeline and scoring; `docs/mcp.md` the MCP server; `README.md` covers setting up a checkout.
 
 ## Standing rules

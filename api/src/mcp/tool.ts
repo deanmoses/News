@@ -30,6 +30,8 @@ interface Definition<Input extends valibot.GenericSchema> {
     /** For the model: what it does, when to use it, and what to say or ask first. */
     description: string;
     access: TokenScope;
+    /** Whether it reaches an address the model gives, beyond the site's own data. */
+    asksOutside?: boolean;
     /** Describe every field with v.description(): the model reads that too. */
     input: Input;
     /** Does it, by calling what the site's own routes call. What it answers reaches the model as JSON. */
@@ -51,7 +53,7 @@ function inputSchemaOf<Input extends valibot.GenericSchema>(
 
 /** Defines a tool. What its operation refuses is told to the model, which can put it right; a fault is only logged. */
 export function tool<Input extends valibot.GenericSchema>(definition: Definition<Input>): Tool {
-    const { name, title, description, access, input, run } = definition;
+    const { name, title, description, access, asksOutside = false, input, run } = definition;
     const inputSchema = inputSchemaOf(input);
     const isReadOnly = access === 'read';
     return {
@@ -68,7 +70,7 @@ export function tool<Input extends valibot.GenericSchema>(definition: Definition
                         title,
                         readOnlyHint: isReadOnly,
                         destructiveHint: !isReadOnly,
-                        openWorldHint: false,
+                        openWorldHint: asksOutside,
                     },
                 },
                 async (given: valibot.InferOutput<Input>) => {

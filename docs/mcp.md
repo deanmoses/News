@@ -4,9 +4,14 @@ Lets Claude, on a phone or anywhere else, work with the news by conversation: MC
 tools to use. It is part of the Worker, at `https://news.deanmoses.com/mcp`. The code is `api/src/mcp/`, its routes are
 `api/src/routes/mcp.ts`.
 
-It is a foundation, with two tools that prove it: `get_status`, which only reads, and `set_source_following`, which
-has whoever is asking follow one feed of a source or stop. More, for feeds and preferences, are
-[#79](https://github.com/deanmoses/News/issues/79); both belong to each reader now.
+Its tools act for whoever is asking:
+
+- `get_status` says how the daily runs are going.
+- `list_sources` lists every feed as they stand on it: followed, stopped with the reason, or only other readers'.
+- `add_source` adds a feed and has them follow it, or keeps it as one they turned down.
+- `set_source_following` has them follow a feed that is there, or stop.
+
+Tools for preferences are to come ([#79](https://github.com/deanmoses/News/issues/79)).
 
 ## Connecting Claude
 
@@ -63,7 +68,7 @@ They keep this standing when each reader has sources and preferences of their ow
 ## Adding a tool
 
 Write it in `api/src/mcp/tools/` with `tool()` and add it to `TOOLS` in `server.ts`. That is all: the access it needs, the
-hints Claude goes by, checking the input, and what becomes of an error follow from the definition.
+hints Claude goes by (`asksOutside` adds that it reaches an address it is given), checking the input, and what becomes of an error follow from the definition.
 
 ```ts
 export const getThing = tool({

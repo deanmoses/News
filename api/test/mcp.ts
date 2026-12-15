@@ -25,10 +25,16 @@ export async function addUsers(...names: string[]): Promise<void> {
         .values(names.map((username) => ({ username })));
 }
 
-/** Serves the document that says who the app is, at the address that is its id. */
-export function publishApp(clientName = 'Test app'): void {
+/**
+ * Serves the document that says who the app is, at the address that is its id, and whatever `sites` holds, by address.
+ */
+export function publishApp(clientName = 'Test app', sites: Record<string, () => Response> = {}): void {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const { url } = new Request(input);
+        const site = sites[url];
+        if (site !== undefined) {
+            return site();
+        }
         if (url !== CLIENT_ID) {
             throw new Error(`Unstubbed fetch of ${url}`);
         }
