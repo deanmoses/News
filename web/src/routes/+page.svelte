@@ -5,19 +5,22 @@
 -->
 <script lang="ts">
     import { type ItemState, type PageItem, SOURCE_KIND, type SourceKind } from '@news/shared';
+    import { untrack } from 'svelte';
     import { afterNavigate, goto } from '$app/navigation';
     import { page } from '$app/state';
     import Closed from '#lib/page/Closed.svelte';
     import { closeUp } from '#lib/page/closeUp.ts';
     import { CLOSED } from '#lib/page/closed.ts';
     import Entry from '#lib/page/Entry.svelte';
+    import { loadTrialPage } from '#lib/page/api.ts';
     import LeftOut from '#lib/page/LeftOut.svelte';
     import { type Place, hrefOf, placeOf } from '#lib/page/place.ts';
-    import { Reading } from '#lib/page/reading.svelte.ts';
+    import { Reading, SERVER } from '#lib/page/reading.svelte.ts';
     import { onReturn } from '#lib/page/return.ts';
     import Search from '#lib/page/Search.svelte';
     import Header from '#lib/page/Header.svelte';
     import Toast from '#lib/page/Toast.svelte';
+    import TrialBar from '#lib/page/TrialBar.svelte';
     import type { PageProps } from './$types';
 
     /** What a tab says once nothing is left in it. */
@@ -32,7 +35,12 @@
     let tab = $derived(place.tab);
     /** Whether the search shows in place of the tabs' items. */
     let searching = $derived(place.query !== null);
-    const reading = new Reading({ loaded: () => data, onloggedout: () => void goto('/login') });
+    const reading = new Reading({
+        loaded: () => data,
+        onloggedout: () => void goto('/login'),
+        // Under a trial the page is asked for as the trial has it, each time it is asked for again.
+        server: untrack(() => data.preview) === null ? SERVER : { ...SERVER, loadPage: loadTrialPage },
+    });
     /** Whether the page made this step of the browser's history on top of another of its own, which Back returns to. */
     let isStep = $derived(page.state.isStep === true);
     /** The tab to show once the browser has gone back out of the search. */
@@ -80,21 +88,21 @@
             tabAfterBack = next === tab ? null : next;
             history.back();
         } else if (searching) {
-            go({ tab: next, query: null }, 'replace');
+            go({ ...place, tab: next, query: null }, 'replace');
         } else if (next === tab) {
             // Already showing.
         } else if (tab === 'read') {
-            go({ tab: next, query: null }, 'step');
+            go({ ...place, tab: next, query: null }, 'step');
         } else if (next === 'read' && isStep) {
             history.back();
         } else {
-            go({ tab: next, query: null }, 'replace');
+            go({ ...place, tab: next, query: null }, 'replace');
         }
     }
 
     /** Opens the search, as a step that Back undoes. */
     function openSearch(): void {
-        go({ tab, query: '' }, 'step');
+        go({ ...place, query: '' }, 'step');
     }
 
     /** Leaves the search for the tab it was opened from. */
@@ -103,7 +111,7 @@
         if (isStep) {
             history.back();
         } else {
-            go({ tab, query: null }, 'replace');
+            go({ ...place, query: null }, 'replace');
         }
     }
 
@@ -112,7 +120,7 @@
         reading.seek(query);
         clearTimeout(addressTimer);
         addressTimer = setTimeout(() => {
-            go({ tab, query }, 'replace');
+            go({ ...place, query }, 'replace');
         }, ADDRESS_MS);
     }
 
@@ -134,6 +142,10 @@
         <Entry {item} onclear={async (state: ItemState) => reading.clear(item, state)} {shape} />
     {/each}
 {/snippet}
+
+{#if data.preview !== null}
+    <TrialBar preview={data.preview} />
+{/if}
 
 <main {@attach closeUp}>
     <Header onsearch={searching ? leaveSearch : openSearch} ontab={showTab} run={reading.page.run} {searching} {tab} />
