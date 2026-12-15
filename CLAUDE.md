@@ -68,6 +68,7 @@ npm run db:rebuild --workspace api -- '<reason>'  # then, if it rebuilds a table
 npm run db:seed:local --workspace api              # load sources and preferences from private/
 npm run db:copy-production --workspace api         # make the local database a copy of production's, logins aside
 npm run invite --workspace api -- <name> --local   # print a one-time link that creates a passkey; or --remote
+npm run token --workspace api -- <name> <purpose> --local  # print an access token for a script or session; or --remote
 npm run session:local --workspace api -- <name>    # print a cookie that logs a browser in to the local Worker for a day
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
 ```
@@ -98,7 +99,7 @@ after it. A push that changes only markdown does not deploy. Never deploy by han
   (`.github/workflows/dependabot-auto-merge.yml`). They are not deployed from their branch or by their merge: an
   update goes out with the next deploy. One whose check fails waits for a session to fix it.
 - Loading data and making invites run from Moses's Mac, under his `wrangler login`: `db:seed` without
-  `:local`, and `invite` with `--remote`.
+  `:local`, and `invite` and `token` with `--remote`.
 - `scripts/cloudflare-setup.sh` makes what a deploy does not (the database, the session secret,
   `api/.dev.vars`). It is idempotent; add steps there.
 - The zone does not redirect plain HTTP, so the Worker does. That is why every request goes through it.
@@ -156,6 +157,10 @@ Passkeys and a signed, stateless session cookie, ported from the gallery's `api/
 
 - Everything under `/api/` needs a session except the health check and `/api/auth/`. A new route is behind
   login without doing anything.
+- Anything that is not a browser sends an access token in place of a session, as `Authorization: Bearer <token>`
+  (`api/src/auth/tokens.ts`). A token is a user's, and is `full` or only reads. The `token` command prints one once
+  and the database keeps its hash; `--read` and `--days=<count>` narrow it, `--revoke` deletes it, and making one
+  for a purpose that has one replaces it. Keep a token where secrets are kept, never in the repo.
 - A write must come from the site's own origin. Never change state on a GET.
 - No user is in a migration. The `invite` command adds a user and prints a 7-day link that creates a
   passkey; it is also the way back in after losing every passkey.

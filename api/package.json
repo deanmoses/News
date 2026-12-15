@@ -18,6 +18,7 @@
         "db:copy-production": "node scripts/copy-production.ts",
         "pipeline:local": "curl --fail-with-body --silent --show-error http://localhost:8787/cdn-cgi/local/scheduled",
         "invite": "node scripts/invite.ts",
+        "token": "node scripts/token.ts",
         "session:local": "node scripts/session.ts",
         "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test",
         "db:rebuild": "node scripts/rebuild-migration.ts"

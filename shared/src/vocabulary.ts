@@ -50,3 +50,10 @@ export type InterestWants = valibot.InferOutput<typeof INTEREST_WANTS>;
 /** Whether an example piece is one the reader liked or one he did not. */
 export const EXAMPLE_VERDICT = valibot.picklist(['liked', 'disliked']);
 export type ExampleVerdict = valibot.InferOutput<typeof EXAMPLE_VERDICT>;
+
+/**
+ * What an access token may do: `read` asks for anything and changes nothing; `full` does whatever its user could do
+ * logged in.
+ */
+export const TOKEN_SCOPE = valibot.picklist(['read', 'full']);
+export type TokenScope = valibot.InferOutput<typeof TOKEN_SCOPE>;
