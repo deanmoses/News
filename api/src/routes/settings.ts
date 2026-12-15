@@ -129,7 +129,7 @@ function sourceRoutes(): Route[] {
     return [
         route(
             'POST',
-            '',
+            sources,
             ADD_SOURCE_BODY,
             async ({ database, actor, body, agent }) => addSource(database, actor, body, agent),
             201,
