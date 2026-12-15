@@ -637,65 +637,6 @@ export const readerDislike = sqliteTable(
 );
 
 /**
- * The likes and dislikes were kept in these two until December 2026. Nothing reads or writes them. They are here for the
- * Worker that was running as their rows were copied, and the next release removes them.
- */
-export const interest = sqliteTable(
-    'interest',
-    {
-        id: integer('id').primaryKey({ autoIncrement: true }),
-        username: text('username')
-            .notNull()
-            .references(() => user.username),
-        name: text('name').notNull(),
-        description: text('description').notNull(),
-        position,
-        endsOn: text('ends_on'),
-        fedBy: text('fed_by').notNull().default('feeds'),
-        wants: text('wants').notNull().default('trickle'),
-        note: text('note'),
-        kinds,
-        ...timestamps,
-    },
-    (table) => [
-        unique('interest_username_name').on(table.username, table.name),
-        readerCheck('interest'),
-        check('interest_name_check', sql.raw(filledSql('name'))),
-        check('interest_description_check', sql.raw(filledSql('description'))),
-        check('interest_ends_on_format', sql.raw(daySql('ends_on', { nullable: true }))),
-        check('interest_fed_by_check', sql.raw(`fed_by IN ('feeds', 'search', 'both')`)),
-        check('interest_wants_check', sql.raw(`wants IN ('trickle', 'briefing')`)),
-        check('interest_note_check', sql.raw(filledOrNullSql('note'))),
-        kindsCheck('interest'),
-        positionCheck('interest'),
-        ...timestampChecks('interest'),
-    ],
-);
-export const exclusion = sqliteTable(
-    'exclusion',
-    {
-        id: integer('id').primaryKey({ autoIncrement: true }),
-        username: text('username')
-            .notNull()
-            .references(() => user.username),
-        name: text('name').notNull(),
-        description: text('description').notNull(),
-        kinds,
-        position,
-        ...timestamps,
-    },
-    (table) => [
-        unique('exclusion_username_name').on(table.username, table.name),
-        readerCheck('exclusion'),
-        check('exclusion_name_check', sql.raw(filledSql('name'))),
-        check('exclusion_description_check', sql.raw(filledSql('description'))),
-        kindsCheck('exclusion'),
-        positionCheck('exclusion'),
-        ...timestampChecks('exclusion'),
-    ],
-);
-
-/**
  * Who may log in. The name is what the session cookie carries. No row is in a migration: api/scripts/invite.ts adds
  * one with the first invite it mints for the name. One who is removed keeps their row, since the record of changes to
  * the settings names them, and so that nobody else is given the name: a session or a connected app that still carries
