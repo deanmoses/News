@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type ScoringPreferences, preferencesDocument, scoringPrompt } from '../../src/pipeline/prompt';
+import {
+    type ScoringPreferences,
+    preferencesDocument,
+    scoringPrompt,
+    scoringPromptAlone,
+} from '../../src/pipeline/prompt';
 
 const PREFERENCES: ScoringPreferences = {
     sourceStances: [
@@ -63,5 +68,34 @@ describe(scoringPrompt, () => {
 
         expect(prompt).toContain("Today's date is 2001-06-01.");
         expect(prompt).toMatch(/<preferences>\n## What matters most[\s\S]*\n<\/preferences>$/v);
+    });
+});
+
+describe(scoringPromptAlone, () => {
+    it('gives the day and wraps the preferences', () => {
+        const prompt = scoringPromptAlone(PREFERENCES, '2001-06-01');
+
+        expect(prompt).toContain("Today's date is 2001-06-01.");
+        expect(prompt).toMatch(/<preferences>\n## What matters most[\s\S]*\n<\/preferences>$/v);
+    });
+
+    it('asks nothing that takes seeing several items at once', () => {
+        const prompt = scoringPromptAlone(PREFERENCES, '2001-06-01');
+
+        expect(prompt).not.toMatch(/batch|duplicate|whole range|only the best of them/iv);
+        expect(prompt).toContain('- **A game.** Analysis only. Ongoing. He wants at most 1 of these on the page');
+    });
+
+    it('ties the examples to the scale', () => {
+        const prompt = scoringPromptAlone(PREFERENCES, '2001-06-01');
+
+        expect(prompt).toContain('would score 85 or more.\n\n- "The long bridge": Patient and exact.');
+        expect(prompt).toContain('Each would score below 50.\n\n- "Ten bridges ranked"');
+    });
+
+    it('is no shorter than the prompt for batches, which is long enough for the API to store', () => {
+        expect(scoringPromptAlone(PREFERENCES, '2001-06-01').length).toBeGreaterThanOrEqual(
+            scoringPrompt(PREFERENCES, '2001-06-01').length,
+        );
     });
 });

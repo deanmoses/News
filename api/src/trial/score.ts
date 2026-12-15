@@ -1,10 +1,10 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { TRIAL_PROPOSAL } from '@news/shared';
+import { TRIAL_PROPOSAL, type TrialScoring } from '@news/shared';
 import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { chunks } from '../pipeline/pool';
-import { scoringPrompt } from '../pipeline/prompt';
+import { scoringPrompt, scoringPromptAlone } from '../pipeline/prompt';
 import { SCORING_MODEL } from '../pipeline/score';
 import { type ScoringOutcome, judge, rescored, scorable } from '../pipeline/scoring';
 import { readSettings } from '../settings/read';
@@ -19,12 +19,14 @@ const ROWS_PER_INSERT = 10;
  * not closed, which is what a rescore of the page scores. The scores are the trial's own and change no live one.
  *
  * @param now - The moment of the scoring.
+ * @param scoring - In batches under the daily run's prompt, or each item alone under the prompt for that.
  */
 export async function scoreTrial(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
     trialId: number,
     now: Date,
+    scoring: TrialScoring = 'batches',
 ): Promise<ScoringOutcome> {
     const { trial, trialScore } = schema;
     const row = await database.select({ proposal: trial.proposal }).from(trial).where(eq(trial.id, trialId)).get();
@@ -33,29 +35,39 @@ export async function scoreTrial(
     }
     const proposal = valibot.parse(valibot.pipe(valibot.string(), valibot.parseJson(), TRIAL_PROPOSAL), row.proposal);
     const preferences = scoringPreferences(proposed(await readSettings(database), proposal));
-    const system = scoringPrompt(preferences, now.toISOString().slice(0, 10));
+    const alone = scoring === 'single';
+    const today = now.toISOString().slice(0, 10);
+    const system = alone ? scoringPromptAlone(preferences, today) : scoringPrompt(preferences, today);
     const items = await scorable(database, rescored({ page: true }, now));
-    return judge(client, system, items, async (scores) => {
-        let stored = 0;
-        for (const rows of chunks(scores, ROWS_PER_INSERT)) {
-            const inserted = await database
-                .insert(trialScore)
-                .values(rows.map(({ id, ...judgment }) => ({ ...judgment, trialId, itemId: id, model: SCORING_MODEL })))
-                .onConflictDoUpdate({
-                    target: [trialScore.trialId, trialScore.itemId],
-                    set: {
-                        score: sql`excluded.score`,
-                        category: sql`excluded.category`,
-                        topic: sql`excluded.topic`,
-                        reason: sql`excluded.reason`,
-                        duplicateOf: sql`excluded.duplicate_of`,
-                        model: sql`excluded.model`,
-                        updatedAt: schema.NOW,
-                    },
-                })
-                .returning({ itemId: trialScore.itemId });
-            stored += inserted.length;
-        }
-        return stored;
-    });
+    return judge(
+        client,
+        system,
+        items,
+        async (scores) => {
+            let stored = 0;
+            for (const rows of chunks(scores, ROWS_PER_INSERT)) {
+                const inserted = await database
+                    .insert(trialScore)
+                    .values(
+                        rows.map(({ id, ...judgment }) => ({ ...judgment, trialId, itemId: id, model: SCORING_MODEL })),
+                    )
+                    .onConflictDoUpdate({
+                        target: [trialScore.trialId, trialScore.itemId],
+                        set: {
+                            score: sql`excluded.score`,
+                            category: sql`excluded.category`,
+                            topic: sql`excluded.topic`,
+                            reason: sql`excluded.reason`,
+                            duplicateOf: sql`excluded.duplicate_of`,
+                            model: sql`excluded.model`,
+                            updatedAt: schema.NOW,
+                        },
+                    })
+                    .returning({ itemId: trialScore.itemId });
+                stored += inserted.length;
+            }
+            return stored;
+        },
+        alone,
+    );
 }

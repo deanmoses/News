@@ -1,4 +1,4 @@
-import { TRIAL_PROPOSAL, type Trial, type TrialBody } from '@news/shared';
+import { TRIAL_PROPOSAL, TRIAL_SCORING, type Trial, type TrialBody, type TrialScoring } from '@news/shared';
 import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
@@ -19,11 +19,12 @@ const GRACE_MS = 15 * 60 * 1000;
 type Row = typeof schema.trial.$inferSelect;
 type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
 
-/** What a trial's row holds of what its scoring did. */
+/** What a trial's row holds of what its scoring did, and how it scored: in batches when it does not say. */
 const OUTCOME = valibot.object({
     scored: valibot.number(),
     unscored: valibot.number(),
     stopped: valibot.array(valibot.string()),
+    scoring: valibot.optional(TRIAL_SCORING, 'batches'),
 });
 
 function parsed<Shape extends valibot.GenericSchema>(shape: Shape, json: string): valibot.InferOutput<Shape> {
@@ -58,6 +59,7 @@ async function report(database: Orm, row: Row, now: Date): Promise<Trial> {
         error: row.error ?? (state === 'failed' ? 'The trial did not finish scoring' : null),
         scored: outcome?.scored ?? null,
         unscored: outcome?.unscored ?? null,
+        scoring: outcome?.scoring ?? null,
         stopped: outcome?.stopped ?? [],
         comparison: state === 'ready' ? await compare(database, row.id, now) : null,
     };
@@ -84,7 +86,7 @@ export async function trialId(database: Orm, reader: string): Promise<number | n
 export async function startTrial(env: TrialEnv, reader: string, body: TrialBody, now = new Date()): Promise<Trial> {
     const database = orm(env.DB);
     const { trial } = schema;
-    const { note, ...lists } = body;
+    const { note, scoring = 'batches', ...lists } = body;
     const live = await readSettings(database);
     const proposal = await proposalOf(database, live, lists);
     const earlier = await rowOf(database, reader);
@@ -102,7 +104,7 @@ export async function startTrial(env: TrialEnv, reader: string, body: TrialBody,
         throw new Error('The trial was not stored');
     }
     try {
-        await env.TRIAL.create({ id: instanceOf(row.id), params: { trialId: row.id } });
+        await env.TRIAL.create({ id: instanceOf(row.id), params: { trialId: row.id, scoring } });
     } catch (error) {
         await recordEnd(database, row.id, null, `The scoring could not be started: ${String(error)}`);
         throw error;
@@ -137,8 +139,10 @@ export async function rejectTrial(env: TrialEnv, reader: string): Promise<boolea
  * note as their why, makes its scores the live ones, and removes it. So the page is the one the trial showed, and
  * nothing is scored a second time.
  *
- * @throws Refused when there is no trial, when it has not been scored, and when the preferences are no longer what they
- * were as it started: the proposal would undo whatever changed them, and its scores would not be those of the result.
+ * @throws Refused when there is no trial, when it has not been scored, when it was scored one item at a time, which the
+ * daily run does not do, so its scores would not be those of what is scored next, and when the preferences are no
+ * longer what they were as it started: the proposal would undo whatever changed them, and its scores would not be
+ * those of the result.
  */
 export async function acceptTrial(database: Orm, actor: Actor & { reader: string }, now = new Date()): Promise<void> {
     const { score, trial, trialScore } = schema;
@@ -148,6 +152,9 @@ export async function acceptTrial(database: Orm, actor: Actor & { reader: string
     }
     if (stateOf(row, now) !== 'ready') {
         throw new Refused(409, 'The trial has not been scored');
+    }
+    if (row.outcome !== null && parsed(OUTCOME, row.outcome).scoring !== 'batches') {
+        throw new Refused(409, 'A trial scored one item at a time is a comparison, and cannot be accepted');
     }
     if (basis(await readSettings(database)) !== row.base) {
         throw new Refused(409, 'The preferences have changed since the trial started. Start it again.');
@@ -235,13 +242,13 @@ export async function acceptTrial(database: Orm, actor: Actor & { reader: string
 /**
  * Records how a trial's scoring ended. A trial rejected meanwhile has no row, and nothing is recorded.
  *
- * @param outcome - What the scoring did, or null when it stopped before it could say.
+ * @param outcome - What the scoring did and how it scored, or null when it stopped before it could say.
  * @param error - Why it stopped, or null when it scored something.
  */
 export async function recordEnd(
     database: Orm,
     id: number,
-    outcome: ScoringOutcome | null,
+    outcome: (ScoringOutcome & { scoring?: TrialScoring }) | null,
     error: string | null,
 ): Promise<void> {
     await database

@@ -176,6 +176,12 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
   further off (a mean gap of 9 points against 6) and it showed one politics item the batches hid. It cost twice
   as much, 4 cents against 2. Close enough to be the fallback for a stopped batch, not better enough to replace
   batches.
+- A trial can score each item alone, under a prompt written for that: `scoring: "single"`, or `--single` from the
+  command. The earlier test above asked the batch prompt about one item at a time, though it tells the model to
+  spread its scores over a batch and to mark duplicates; this one's prompt, `scoringPromptAlone`, ties the scale to
+  what a piece is, asks for the score last, after the category and reason, and says what the examples would score.
+  It is there to compare the two ways on what the page could show, each against a second run of itself. Until that
+  shows it is better, the daily run stays in batches, and a trial scored this way cannot be accepted.
 - Effort stays at medium. On the same 210 items in December 2026, low effort cut output tokens by 60% but
   saved only 2 cents. Two runs of the prototype's prompt agreed on the show-or-hide decision for 73% at low,
   against 85% at medium (rank correlation 0.68 against 0.84), and low hid twice as many items the prototype
