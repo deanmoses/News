@@ -5,8 +5,8 @@
   over MCP. Each links to the search for its name, which finds what it has published
 -->
 <script lang="ts">
-    import Icon from '#lib/Icon.svelte';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
+    import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import { hrefOf } from '#lib/reading-view/place.ts';
     import { followed } from '#lib/sources.ts';
     import type { PageProps } from './$types';
@@ -17,17 +17,14 @@
 
 <svelte:head><title>Sources</title></svelte:head>
 
-{#snippet change()}
-    To add or drop a source, <a class="inline" href="/assistant">talk to an AI</a>.
-{/snippet}
-
 <MaintenancePage current="/sources">
-    {#if kinds.length > 0}
-        <p class="intro">Your news comes from these sources. {@render change()}</p>
-    {/if}
+    {#snippet intro()}
+        {kinds.length > 0 ? 'Your news comes from these sources.' : 'You follow no sources yet.'}
+        To manage them, <a class="inline" href="/assistant">talk to an AI</a>.
+    {/snippet}
+
     {#each kinds as { kind, label, groups } (kind)}
-        <section>
-            <h2><Icon name={kind} />{label}</h2>
+        <MaintenanceSection icon={kind} {label}>
             {#each groups as group (group.label)}
                 <!-- A kind the reader regards all alike is a plain list. -->
                 {#if groups.length > 1 || group.label !== 'Others'}
@@ -39,43 +36,18 @@
                             <a href={hrefOf({ tab: kind, query: name, trial: null })}>
                                 {name}
                                 {#if sections.length > 0}
-                                    <span class="sections">{sections.join(' • ')}</span>
+                                    <span class="meta">{sections.join(' • ')}</span>
                                 {/if}
                             </a>
                         </li>
                     {/each}
                 </ul>
             {/each}
-        </section>
-    {:else}
-        <p>You follow no sources yet. {@render change()}</p>
+        </MaintenanceSection>
     {/each}
 </MaintenancePage>
 
 <style>
-    p {
-        color: var(--mut);
-        font-size: var(--fs-text);
-    }
-
-    .intro {
-        margin: 0 0 28px;
-    }
-
-    section {
-        margin-bottom: 40px;
-    }
-
-    h2 {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        margin: 0;
-        padding-bottom: 8px;
-        border-bottom: 1px solid var(--line);
-        font-size: var(--fs-title);
-    }
-
     h3 {
         margin: 16px 0 0;
         color: var(--mut);
@@ -108,14 +80,13 @@
         overflow-wrap: anywhere;
     }
 
-    .sections {
-        color: var(--mut);
-        font-size: var(--fs-meta);
-    }
-
     @media (hover: hover) {
-        a:hover {
+        li a:hover {
             color: var(--acc);
+        }
+
+        .inline:hover {
+            text-decoration: underline;
         }
     }
 </style>

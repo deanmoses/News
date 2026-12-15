@@ -40,4 +40,10 @@
         width: 40px;
         height: 40px;
     }
+
+    @media (hover: hover) {
+        a:hover img {
+            opacity: 0.7;
+        }
+    }
 </style>

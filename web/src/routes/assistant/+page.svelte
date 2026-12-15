@@ -10,6 +10,7 @@
     import { displayDate, localDay, dayOrToday } from '#lib/dates.ts';
     import { errorText, ok, send } from '#lib/http.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
+    import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import type { PageProps } from './$types';
 
     /** Things the tools in api/src/mcp/tools/ can do: promise nothing here that they cannot. */
@@ -60,14 +61,16 @@
 <svelte:head><title>Assistant</title></svelte:head>
 
 <MaintenancePage current="/assistant">
-    <p class="intro">
+    {#snippet intro()}
         Manage your news by talking to an AI, such as Claude. You do this in the AI’s own app, once you’ve connected it
         here.
-    </p>
+    {/snippet}
 
-    <section>
-        <h2>Connected</h2>
-        <ul>
+    <MaintenanceSection label="Connected">
+        {#if connections.length === 0}
+            <p>Nothing is connected yet.</p>
+        {/if}
+        <ul class="rows">
             {#each connections as { id, app, access, since, site, lastUsed } (id)}
                 <li class="connection">
                     <div>
@@ -85,23 +88,19 @@
                         Disconnect
                     </button>
                 </li>
-            {:else}
-                <li class="none">Nothing is connected yet.</li>
             {/each}
         </ul>
-    </section>
+    </MaintenanceSection>
 
-    <section>
-        <h2>For example, you can ask</h2>
+    <MaintenanceSection label="For example, you can ask">
         <ul class="examples">
             {#each EXAMPLES as example (example)}
                 <li>{example}</li>
             {/each}
         </ul>
-    </section>
+    </MaintenanceSection>
 
-    <section>
-        <h2>How to connect Claude</h2>
+    <MaintenanceSection label="How to connect Claude">
         <ol>
             <li>In Claude’s settings on the web, open Connectors and add a custom connector.</li>
             <li>
@@ -110,7 +109,7 @@
             </li>
             <li>Sign in with your passkey and choose “Read, and make changes I ask for”.</li>
         </ol>
-    </section>
+    </MaintenanceSection>
 
     {#if refusal !== null}
         <p class="bad">{refusal}</p>
@@ -118,28 +117,6 @@
 </MaintenancePage>
 
 <style>
-    /* Drawn as the sources page is: a line under each heading, then plain text. */
-    p {
-        margin: 0;
-        color: var(--mut);
-        font-size: var(--fs-text);
-    }
-
-    .intro {
-        margin-bottom: 28px;
-    }
-
-    section {
-        margin-bottom: 40px;
-    }
-
-    h2 {
-        margin: 0 0 10px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid var(--line);
-        font-size: var(--fs-title);
-    }
-
     /* Grey is what explains. White is left for what is the reader's, and for the address they are to paste. */
     .examples,
     ol {
@@ -167,13 +144,7 @@
         align-items: flex-start;
         justify-content: space-between;
         gap: 16px;
-        padding: 8px 0;
         overflow-wrap: anywhere;
-    }
-
-    .none {
-        color: var(--mut);
-        font-size: var(--fs-text);
     }
 
     .address {
@@ -182,35 +153,7 @@
         overflow-wrap: anywhere;
     }
 
-    /* A link in all but name. The padding makes it tall enough to hit with a thumb, and the margin takes it back. */
-    button {
-        flex: none;
-        margin: -10px;
-        padding: 10px;
-        border: 0;
-        background: none;
-        color: var(--acc);
-        font: inherit;
-        font-size: var(--fs-text);
-        cursor: pointer;
-    }
-
     ol button {
-        margin-left: 0;
-    }
-
-    button:disabled {
-        color: var(--mut);
-        cursor: default;
-    }
-
-    .meta {
-        color: var(--mut);
-        font-size: var(--fs-meta);
-    }
-
-    .bad {
-        color: var(--no);
-        overflow-wrap: anywhere;
+        margin-left: 6px;
     }
 </style>

@@ -151,4 +151,10 @@
         color: var(--mut);
         font: italic var(--fs-body) var(--serif);
     }
+
+    @media (hover: hover) {
+        button:hover {
+            text-decoration: underline;
+        }
+    }
 </style>

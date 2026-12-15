@@ -52,4 +52,10 @@
         font-weight: 700;
         cursor: pointer;
     }
+
+    @media (hover: hover) {
+        button:hover {
+            background: color-mix(in srgb, var(--bg), var(--fg) 12%);
+        }
+    }
 </style>

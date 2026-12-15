@@ -45,4 +45,11 @@
         box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
         color: var(--fg);
     }
+
+    @media (hover: hover) {
+        div > :global(:not([aria-selected='true'], [aria-current='page']):hover) {
+            background: var(--hover);
+            color: var(--fg);
+        }
+    }
 </style>

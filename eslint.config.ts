@@ -249,6 +249,8 @@ export default defineConfig(
         rules: {
             // The preset's default wants no `lang` at all; every script here is TypeScript.
             'svelte/block-lang': ['error', { script: 'ts' }],
+            // What MaintenancePage.svelte styles in the pages it frames, which the rule cannot see from a page.
+            'svelte/no-unused-class-name': ['error', { allowedClassNames: ['bad', 'meta', 'rows'] }],
         },
     },
 

@@ -111,4 +111,11 @@
         background: var(--tile);
         color: var(--fg);
     }
+
+    @media (hover: hover) {
+        .search:not([aria-pressed='true']):hover {
+            background: var(--hover);
+            color: var(--fg);
+        }
+    }
 </style>

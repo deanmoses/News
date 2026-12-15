@@ -54,6 +54,7 @@ The reader likes how it behaves; change it only when he asks.
   may run ahead of it, while the reader types. Leaving the articles, and opening the search, are each a step Back undoes; going
   between the other tabs, and typing, replace the current step.
 - **What is under an item that leaves slides into place** (`closeUp.ts`), in lists but not in cards or the two-column list.
-- **A page behind the M** is framed by `MaintenancePage.svelte`, whose header links them all. Add a new one to its list.
+- **A page behind the M** is framed by `MaintenancePage.svelte`, whose header links them all. Add a new one to its list. Its
+  heading, intro, buttons, rows and notes are drawn there and in `MaintenanceSection.svelte`: give a page no look of its own for them.
 - **`web/src/routes/render.test.ts` draws every page** from made-up answers of the Worker: give it a new page, and whatever an
   answer newly holds.

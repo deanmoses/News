@@ -9,6 +9,7 @@
     --card: light-dark(#ffffff, #2c2c2e);
     --acc: light-dark(#a0522d, #e0a070);
     --tile: light-dark(#ece9e2, #343436);
+    --hover: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 8%)); /* laid over a button the mouse is on */
     --ok: light-dark(#4d7c4a, #6b9460);
     --no: light-dark(#c0392b, #e05a4a);
     --warn: light-dark(#b7791f, #d9a441);
@@ -65,6 +66,12 @@ a {
     text-decoration: none;
 }
 
+/* A press shows at once, by touch as by mouse. What a mouse's hover does is each button's own, and sits in a
+   `hover: hover` query, since a touch screen leaves a hover on after the tap. */
+button:active:enabled {
+    opacity: 0.65;
+}
+
 /* Whatever opens and closes has the app's own chevron in place of the browser's triangle: it points right when closed
    and down when open. */
 summary {
@@ -91,4 +98,10 @@ summary::before {
 
 details[open] > summary::before {
     transform: translateY(-2px) rotate(45deg);
+}
+
+@media (hover: hover) {
+    summary:hover::before {
+        border-color: var(--fg);
+    }
 }

@@ -42,6 +42,13 @@ export function timeOfDay(moment: Moment): string {
     return `${time}${hours < 12 ? 'am' : 'pm'}`;
 }
 
+const ZONE = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' });
+
+/** The short name of the time zone where the reader is, as it is at a moment: "PST" in winter, "PDT" in summer. */
+export function zoneAt(moment: Moment): string {
+    return ZONE.formatToParts(new Date(moment)).find(({ type }) => type === 'timeZoneName')?.value ?? '';
+}
+
 /** A moment in the past as the reader would say it: "today at 11:29am", or the day alone for any other, "Dec 7". */
 export function dayOrToday(moment: Moment, now = new Date()): string {
     const day = localDay(moment);

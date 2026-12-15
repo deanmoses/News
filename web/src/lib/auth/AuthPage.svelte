@@ -50,6 +50,12 @@
                     opacity: 0.5;
                     cursor: default;
                 }
+
+                @media (hover: hover) {
+                    &:hover:enabled {
+                        background: var(--hover);
+                    }
+                }
             }
         }
     }

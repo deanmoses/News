@@ -165,7 +165,11 @@ describe('the status page', () => {
 
         await expect
             .poll(
-                missing('The system processes new articles every day. ', 'Check now', 'There have been no checks yet.'),
+                missing(
+                    'The system checks for new articles every day. ',
+                    'Check now',
+                    'There have been no checks yet.',
+                ),
             )
             .toStrictEqual([]);
     });
@@ -178,7 +182,8 @@ describe('the status page', () => {
 
         await draw(StatusPage, loadStatusPage);
 
-        await expect.poll(missing('new articles every day at 5am.')).toStrictEqual([]);
+        const zone = next.toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').at(-1) ?? '';
+        await expect.poll(missing(`new articles every day at 5am ${zone}.`)).toStrictEqual([]);
     });
 });
 
