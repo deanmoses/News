@@ -6,7 +6,7 @@ he would want to read each item. He opens it with morning coffee, mostly on an i
 
 Built: the reading view, login, deploy, the daily pipeline, which runs at 13:00 UTC and adds to the items imported
 from the Python prototype it replaced, grouping of items that repeat one another, a status page of its runs,
-trials of a change to the preferences, and an MCP server with tools for the feeds. Not built: what is under Later.
+trials of a change to the preferences, and an MCP server with tools for the feeds and for trials. Not built: what is under Later.
 `docs/pipeline.md` covers the pipeline and scoring; `docs/mcp.md` the MCP server; `README.md` covers setting up a checkout.
 
 ## Standing rules
@@ -264,6 +264,8 @@ changes until it is accepted. The code is `api/src/trial/`, the shapes `shared/s
   and prints what it would change, each item with its score now and under the trial. `-- show`, `-- accept` and
   `-- reject` do those; `--local` talks to the local Worker. It sends `NEWS_TOKEN`, an access token, from the
   environment or `.env`. What it prints is personal: never paste it into anything git or GitHub keeps.
+- **From Claude over MCP:** `get_preferences`, `try_preferences` and `get_trial` (`api/src/mcp/tools/trial.ts`) do the same
+  without a token.
 - **Say what a trial costs before starting one,** and never accept one the reader has not seen: accepting is his.
 - **The preview:** `/?trial=<id>` is the reading view under the trial, with a bar over it that names the trial
   and has Accept and Reject (`web/src/lib/reading-view/TrialBar.svelte`); either loads the reading view afresh

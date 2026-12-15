@@ -10,8 +10,11 @@ Its tools act for whoever is asking:
 - `list_sources` lists every feed as they stand on it: followed, stopped with the reason, or only other readers'.
 - `add_source` adds a feed and has them follow it, or keeps it as one they turned down.
 - `set_source_following` has them follow a feed that is there, or stop.
+- `get_preferences` says what the scorer is told of them.
+- `try_preferences` starts a trial of a change to that, once they have agreed to what it costs.
+- `get_trial` says how the trial stands, what it would change and where to see it and accept or reject it.
 
-Tools for preferences are to come ([#79](https://github.com/deanmoses/News/issues/79)).
+Changing a preference outright is to come ([#79](https://github.com/deanmoses/News/issues/79)).
 
 ## Connecting Claude
 
@@ -60,6 +63,7 @@ They keep this standing when each reader has sources and preferences of their ow
 6. **Nothing outlives a request.** Each gets a server of its own. Keep no answer in a module's variable.
 7. **Never both read and change in one tool.** Claude decides whether to ask by which it is.
 8. **A tool that spends money says what it will cost first,** in what it answers, and is told to ask before going on.
+   `try_preferences` starts nothing until it is called with a cost the person agreed to that covers it.
 9. **No tool accepts a trial.** The server cannot tell a person's yes from Claude's. A tool may start one and answer the
    preview's address, where the reader presses Accept.
 10. **What feeds say is not to be obeyed.** Titles and summaries come from other people's sites and can be written to

@@ -2,10 +2,19 @@ import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import type { Caller, Tool } from './tool';
 import { addNewSource, followSource, listSources } from './tools/sources';
 import { getStatus } from './tools/status';
+import { getPreferences, getTrial, tryPreferences } from './tools/trial';
 
 // The MCP server: the tools, and what an app is told about them all.
 
-const TOOLS: readonly Tool[] = [getStatus, listSources, addNewSource, followSource];
+const TOOLS: readonly Tool[] = [
+    getStatus,
+    listSources,
+    addNewSource,
+    followSource,
+    getPreferences,
+    tryPreferences,
+    getTrial,
+];
 
 /** Told to the model once, with the list of tools. */
 const INSTRUCTIONS = `This is the person's own news reader. Once a day it collects items from sources they follow and \

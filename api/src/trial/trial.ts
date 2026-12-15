@@ -2,20 +2,24 @@ import { momentOf, TRIAL_PROPOSAL, type Trial, type TrialBody } from '@news/shar
 import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
-import type { ScoringOutcome } from '../pipeline/scoring';
+import { type ScoringOutcome, countRescored, judgeOf } from '../pipeline/scoring';
 import { setAbout } from '../settings/about';
 import { type ReaderActor, Refused } from '../settings/changes';
 import { EXAMPLES, EXCLUSIONS, INTERESTS, STYLE_RULES, matchRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
+import { scoringPreferences } from '../settings/scoring';
 import { scoringVersion } from '../settings/version';
 import { compare } from './compare';
-import { basis, proposalOf } from './proposal';
+import { basis, proposalOf, proposed } from './proposal';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). A reader has at most one. Starting
 // one stores what it proposes and has a Workflow score it; nothing here changes a setting or a live score.
 
 /** How long a trial's scoring gets before its silence is a failure. */
 const GRACE_MS = 60 * 60 * 1000;
+
+/** What asking the scoring model about an item once costs, rounded up from what runs in December 2026 used. */
+const CENTS_PER_ASKING = 0.027;
 
 type Row = typeof schema.trial.$inferSelect;
 type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
@@ -75,6 +79,24 @@ export async function readTrial(database: Orm, reader: string, now: Date): Promi
 /** The id of the reader's trial, to show the reading view under it; null when they have none. */
 export async function trialId(database: Orm, reader: string): Promise<number | null> {
     return (await rowOf(database, reader))?.id ?? null;
+}
+
+/**
+ * How many items a trial of `body` would score and about what that costs, in whole US cents.
+ *
+ * @throws Refused when the proposal names what is not there.
+ */
+export async function estimateTrial(
+    database: Orm,
+    reader: string,
+    body: TrialBody,
+    now: Date,
+): Promise<{ items: number; cents: number }> {
+    const live = await readSettings(database, reader);
+    const settings = proposed(live, await proposalOf(database, live, body));
+    const { askings } = judgeOf(scoringPreferences(settings), now);
+    const items = await countRescored(database, { readingView: reader }, now);
+    return { items, cents: Math.ceil(items * askings * CENTS_PER_ASKING) };
 }
 
 /**

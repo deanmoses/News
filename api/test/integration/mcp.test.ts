@@ -223,6 +223,9 @@ describe('the endpoint', () => {
             ['list_sources', true],
             ['add_source', false],
             ['set_source_following', false],
+            ['get_preferences', true],
+            ['try_preferences', false],
+            ['get_trial', true],
         ]);
     });
 
@@ -231,7 +234,7 @@ describe('the endpoint', () => {
 
         const tools = await listTools(tokens.access_token);
 
-        expect(tools.at(-1)).toMatchObject({
+        expect(tools.find(({ name }) => name === 'set_source_following')).toMatchObject({
             inputSchema: {
                 type: 'object',
                 required: ['source', 'following', 'why'],
@@ -251,7 +254,12 @@ describe('the endpoint', () => {
             arguments: { source: 'A journal', following: false, why: 'Too much' },
         });
 
-        expect(tools.map(({ name }) => name)).toStrictEqual(['get_status', 'list_sources']);
+        expect(tools.map(({ name }) => name)).toStrictEqual([
+            'get_status',
+            'list_sources',
+            'get_preferences',
+            'get_trial',
+        ]);
         await expect(sources()).resolves.toMatchObject([{ active: true }]);
     });
 
@@ -307,7 +315,7 @@ describe('a connection', () => {
             valibot.object({ access_token: valibot.string() }),
             await response.json(),
         );
-        await expect(listTools(renewed)).resolves.toHaveLength(4);
+        await expect(listTools(renewed)).resolves.toHaveLength(7);
     });
 
     it('ends when its reader is no longer a user', async () => {
