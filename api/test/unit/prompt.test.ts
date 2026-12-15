@@ -86,6 +86,13 @@ describe(scoringPromptAlone, () => {
         expect(prompt).toContain('- **A game.** Analysis only. Ongoing. He wants at most 1 of these at a time');
     });
 
+    it('leaves a piece out for what it is, not for a word in it, and asks for no good news', () => {
+        const prompt = scoringPromptAlone(PREFERENCES, '2001-06-01');
+
+        expect(prompt).toContain('judged by what the piece is, not by a word in it');
+        expect(prompt).toContain('the lack of a hopeful angle is never a reason to mark one down');
+    });
+
     it('ties the examples to the scale', () => {
         const prompt = scoringPromptAlone(PREFERENCES, '2001-06-01');
 

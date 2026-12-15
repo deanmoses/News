@@ -187,7 +187,9 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
   the command. The earlier test above asked the batch prompt about one item at a time, though it tells the
   model to spread its scores over a batch and to mark duplicates; this one's prompt, `scoringPromptAlone`,
   ties the scale to what a piece is, asks for the score last, after the category and reason, and says what the
-  examples would score. It is there to compare the two ways on what the reading view could show, each against
+  examples would score. It also says that a piece is left out for the kind of coverage it is, not for a word in
+  it, and that the lack of good news is no mark against one: its first two runs left pieces out because a crime, a
+  car or a government agency came up in them, and marked one down for having no hopeful angle. It is there to compare the two ways on what the reading view could show, each against
   a second run of itself. Until that shows it is better, the daily run stays in batches, and a trial scored
   this way cannot be accepted.
 - Effort stays at medium. On the same 210 items in December 2026, low effort cut output tokens by 60% but

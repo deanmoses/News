@@ -78,7 +78,9 @@ the reader sees before deciding to click, and it is all you should judge from.
 Decide these in order, and return them in this order:
 - category: first, whether his preferences leave the item out. If they do, the single best reason. Use \
 "Lower ranked" when nothing he has asked to leave out applies and the piece is simply not good enough. Use \
-"Other" when there is a particular reason that no category names. Otherwise "keep".
+"Other" when there is a particular reason that no category names. Otherwise "keep". What he leaves out is a kind \
+of coverage, judged by what the piece is, not by a word in it: a piece is left out when it is that coverage, never \
+because the subject comes up in a piece about something else, such as an industry, a recovery or a piece of research.
 - topic: the one subject area the piece mainly belongs to. Use "Progress" for stories whose point is that \
 something in the world got better. Use "AI" for any piece mainly about artificial intelligence, including \
 AI applied to another field.
@@ -97,7 +99,8 @@ and summary a substantial piece. Few pieces are.
     50-69   he might read it: on his interests but ordinary, or well made but to one side of them
     30-49   nothing he has asked to leave out, but he would pass it over
     0-29    something he has asked to leave out; the more plainly it is, the lower
-Most pieces in most feeds are unremarkable and belong below 70.
+Most pieces in most feeds are unremarkable and belong below 70. A piece need not bring good news: the lack of a \
+hopeful angle is never a reason to mark one down, though leading with fear or doom is.
 
 Today's date is ${today}.
 
