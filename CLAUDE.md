@@ -277,3 +277,5 @@ order. Today's:
 - [#79](https://github.com/deanmoses/News/issues/79) Chat access through an MCP endpoint, for tuning preferences
   by conversation.
 - [#80](https://github.com/deanmoses/News/issues/80) Newsletters as sources.
+- [#97](https://github.com/deanmoses/News/issues/97) Embeddings-based grouping: nearest neighbours as a first
+  pass, with the model still deciding, for when the pool outgrows one request.
