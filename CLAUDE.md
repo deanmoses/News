@@ -181,7 +181,9 @@ a write to these tables anywhere else.
 - **Preferences** (`lists.ts`): `interests`, `exclusions`, `style-rules` and `examples` each have POST to
   add a row at the end, PATCH `/:id` to edit the fields given (null clears one), DELETE `/:id`, and PUT
   `order` with every id of the list, each once.
-- No operation rescores: a change bears on what is scored after it.
+- No operation rescores: a change bears on what is scored after it. `POST /api/runs` takes `rescore`, the ids
+  of sources or `page`, to score again what a change bears on, and `GET /api/runs/rescore` counts it first
+  (`docs/pipeline.md`).
 
 ## Login
 

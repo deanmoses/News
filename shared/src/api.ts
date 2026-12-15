@@ -25,8 +25,10 @@ export const API = {
     search: '/api/search',
     /** GET, with a host after it: that site's icon. */
     icon: '/api/icon',
-    /** GET: the pipeline's latest runs. POST: start one now. */
+    /** GET: the pipeline's latest runs. POST: start one now, which may be told what to score again. */
     runs: '/api/runs',
+    /** GET, with `scope=page` or `sources` as ids between commas: how many items that rescore would score again. */
+    rescore: '/api/runs/rescore',
     /** GET: every source and preference the reader has set. */
     settings: '/api/settings',
     /** GET: the record of changes to the settings, latest first, a hundred at a time; `before` asks for the next hundred. */

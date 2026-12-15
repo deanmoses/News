@@ -28,7 +28,18 @@ export {
     UNMARK_BODY,
     type UnmarkBody,
 } from './page.ts';
-export { RUN, type Run, RUN_HEALTH, type RunHealth, RUNS, type Runs } from './runs.ts';
+export {
+    RESCORE_COUNT,
+    type RescoreCount,
+    RUN,
+    type Run,
+    RUN_BODY,
+    type RunBody,
+    RUN_HEALTH,
+    type RunHealth,
+    RUNS,
+    type Runs,
+} from './runs.ts';
 export {
     ADD_EXAMPLE_BODY,
     ADD_EXCLUSION_BODY,

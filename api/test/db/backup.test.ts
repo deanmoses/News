@@ -35,6 +35,7 @@ describe('the settings backup', () => {
         await expect(backUpSettings(env, NOW)).resolves.toStrictEqual({ settingsBackedUp: NOW.toISOString() });
 
         await expect(keys()).resolves.toStrictEqual([
+            'history/2026-12-14T13:00:00.000Z/changes.json',
             'history/2026-12-14T13:00:00.000Z/settings.json',
             'latest/settings.json',
         ]);
@@ -66,7 +67,7 @@ describe('the settings backup', () => {
         await run(["UPDATE interest SET description = 'Things that got much better.' WHERE id = 1"]);
         await expect(backUpSettings(env, later)).resolves.toStrictEqual({ settingsBackedUp: later.toISOString() });
 
-        await expect(keys()).resolves.toHaveLength(3);
+        await expect(keys()).resolves.toHaveLength(4);
         await expect(stored('latest/settings.json')).resolves.toContain('Things that got much better.');
         await expect(stored('history/2026-12-14T13:00:00.000Z/settings.json')).resolves.not.toContain('much better');
     });
@@ -80,8 +81,30 @@ describe('the settings backup', () => {
 
         await expect(keys()).resolves.toStrictEqual([
             'history/2026-12-01T13:00:00.000Z/feeds.json',
+            'history/2026-12-14T13:00:00.000Z/changes.json',
             'history/2026-12-14T13:00:00.000Z/settings.json',
             'latest/settings.json',
         ]);
+    });
+
+    it('keeps with each entry the changes recorded since the entry before, each once', async () => {
+        await run(restoreStatements(SAVED));
+        await backUpSettings(env, NOW);
+        const first = JSON.parse((await stored('history/2026-12-14T13:00:00.000Z/changes.json')) ?? '') as unknown;
+        expect(first).toMatchObject([{ id: 1, via: 'restore', operation: 'settings.restore' }]);
+
+        await run([
+            "UPDATE source SET cadence = 'daily' WHERE id = 1",
+            `INSERT INTO settings_change (via, operation, subject, subject_id, why)
+             VALUES ('pipeline', 'source.set_cadence', 'source', 1, 'It publishes daily now.')`,
+        ]);
+        const later = new Date('2026-12-15T13:00:00.000Z');
+        await backUpSettings(env, later);
+
+        const second = JSON.parse((await stored('history/2026-12-15T13:00:00.000Z/changes.json')) ?? '') as unknown;
+        expect(second).toMatchObject([{ id: 2, operation: 'source.set_cadence', why: 'It publishes daily now.' }]);
+        await expect(backUpSettings(env, new Date('2026-12-16T13:00:00.000Z'))).resolves.toStrictEqual({
+            settingsBackedUp: null,
+        });
     });
 });

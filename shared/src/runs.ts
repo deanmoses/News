@@ -56,3 +56,27 @@ export const RUNS = valibot.object({
     missed: valibot.nullable(valibot.string()),
 });
 export type Runs = valibot.InferOutput<typeof RUNS>;
+
+/**
+ * What `POST /api/runs` may be given, to have the run score again what it names: the sources with these ids, as after
+ * a change to their stance, or `page`, everything the page could still show, as after a change to an interest, an
+ * exclusion or a style rule. Without it the run scores only what is new.
+ */
+export const RUN_BODY = valibot.strictObject({
+    rescore: valibot.optional(
+        valibot.union([
+            valibot.literal('page'),
+            valibot.strictObject({
+                sources: valibot.pipe(
+                    valibot.array(valibot.pipe(valibot.number(), valibot.integer())),
+                    valibot.minLength(1),
+                ),
+            }),
+        ]),
+    ),
+});
+export type RunBody = valibot.InferOutput<typeof RUN_BODY>;
+
+/** What `GET /api/runs/rescore` answers: how many items the rescore asked about would score again. */
+export const RESCORE_COUNT = valibot.object({ items: valibot.number() });
+export type RescoreCount = valibot.InferOutput<typeof RESCORE_COUNT>;

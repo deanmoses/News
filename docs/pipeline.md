@@ -26,7 +26,8 @@ these stages:
    found, that lists the most of the podcast's latest ten episodes, and at least two: Apple lists only a few
    episodes of a show whose archive is paid for. The feed's address is not compared, since Apple lists some shows
    under another address and some addresses under several shows. An id that is set is never replaced, so one set by
-   hand stands. A podcast that is not found is named on the status
+   hand stands. An id the pipeline finds is recorded in `settings_change` as its own change, which tells it from one
+   set by hand. A podcast that is not found is named on the status
    page and looked for again each run, at a cost of four requests; one that is not in Apple Podcasts at all can
    never be shown, so make it inactive with that as the reason.
 6. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
@@ -65,9 +66,19 @@ hands the Worker its cron expression, which is kept on the run's row and read fr
 `GET /api/page` carries the latest run's time and health for the page's header. `GET /api/runs` lists the last 30
 runs for the status page, and `POST /api/runs` starts a plain run, refused while one is going.
 
-A daily run never recomputes a stored score. After a preference change, name the sources it bears on, and
-only those, and the run scores their items again: `npx wrangler workflows trigger news-pipeline
-'{"rescoreSources":["A Source"]}'`, with `--local` for the local database.
+A daily run never recomputes a stored score, and no change to a setting does either: a change bears on what is
+scored after it. Scoring again is asked for, of the run that `POST /api/runs` starts:
+
+- `{"rescore": {"sources": [3, 12]}}` scores every item of those sources again, by id. Right after a change to a
+  source's stance.
+- `{"rescore": "page"}` scores again everything the page could still show: every item young enough to reach it that
+  the reader has not closed, the ones left out included. Right after a change to an interest, an exclusion or a
+  style rule.
+
+`GET /api/runs/rescore?sources=3,12`, or `?scope=page`, answers how many items that would be, so the cost can be
+said first: about a cent per hundred items (see Scoring). By hand, the same two are `npx wrangler workflows trigger
+news-pipeline '{"rescoreSources":["A Source"]}'`, which names sources, and `'{"rescorePage":true}'`, with `--local`
+for the local database.
 
 Feed parsing and the prompt were checked against the prototype and matched it. The script that measured it,
 and the one that loaded the prototype's items, are in the repository's history, removed in December 2026:
@@ -83,7 +94,9 @@ and older scores do not.
 The last step of each run, `api/src/pipeline/backup.ts`, writes them to the R2 bucket `news-backup` as one file,
 `settings.json`, when they differ from the copy there. The file is what `GET /api/settings` answers: every source,
 the inactive ones included, and each list of preferences in its order. `latest/` holds the current one and
-`history/<time>/` every one written, never deleted. Trouble writing fails the run, which the status page shows.
+`history/<time>/` every one written, never deleted. Beside each is `changes.json`, the changes recorded in
+`settings_change` since the entry before, the earliest first, so the bucket holds the whole record of who changed
+what; restore does not load those back. Trouble writing fails the run, which the status page shows.
 
 To load a copy back, from `api/`:
 
