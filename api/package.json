@@ -21,7 +21,8 @@
         "token": "node scripts/token.ts",
         "session:local": "node scripts/session.ts",
         "check": "wrangler types --strict-vars=false --check && tsc -p . && tsc -p src && tsc -p test",
-        "db:rebuild": "node scripts/rebuild-migration.ts"
+        "db:rebuild": "node scripts/rebuild-migration.ts",
+        "db:regenerate": "node scripts/regenerate-migration.ts"
     },
     "dependencies": {
         "@anthropic-ai/sdk": "^1.20.0",
