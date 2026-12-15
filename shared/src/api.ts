@@ -27,6 +27,8 @@ export const API = {
     icon: '/api/icon',
     /** GET: the pipeline's latest runs. POST: start one now. */
     runs: '/api/runs',
+    /** GET: every source and preference the reader has set. */
+    settings: '/api/settings',
 } as const;
 
 /** Who is logged in: the reader's name, or null for anyone else. */
