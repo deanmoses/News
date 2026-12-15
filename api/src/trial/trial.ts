@@ -5,7 +5,7 @@ import { type Orm, orm, schema } from '../db';
 import { type ScoringOutcome, countRescored } from '../pipeline/scoring';
 import { setAbout } from '../settings/about';
 import { type ReaderActor, Refused } from '../settings/changes';
-import { EXCLUSIONS, INTERESTS, matchRows } from '../settings/lists';
+import { DISLIKES, LIKES, matchRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
 import { scoringVersion } from '../settings/version';
 import { compare } from './compare';
@@ -193,26 +193,26 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
     if (basis(await readSettings(database, actor.reader)) !== row.base) {
         throw new Refused(409, 'The preferences have changed since the trial started. Start it again.');
     }
-    const { about, interests, exclusions } = parsed(TRIAL_PROPOSAL, row.proposal);
+    const { about, likes, dislikes } = parsed(TRIAL_PROPOSAL, row.proposal);
     const why = row.note ?? undefined;
     if (about !== undefined) {
         await setAbout(database, actor, about, why);
     }
-    if (interests !== undefined) {
+    if (likes !== undefined) {
         await matchRows(
-            INTERESTS,
+            LIKES,
             database,
             actor,
-            interests.map(({ id, ...fields }) => ({ id, fields })),
+            likes.map(({ id, ...fields }) => ({ id, fields })),
             why,
         );
     }
-    if (exclusions !== undefined) {
+    if (dislikes !== undefined) {
         await matchRows(
-            EXCLUSIONS,
+            DISLIKES,
             database,
             actor,
-            exclusions.map(({ id, ...fields }) => ({ id, fields })),
+            dislikes.map(({ id, ...fields }) => ({ id, fields })),
             why,
         );
     }

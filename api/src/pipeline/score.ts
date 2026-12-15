@@ -91,8 +91,8 @@ const ANSWER = valibot.object({
  */
 export function judgeFor(preferences: ScoringPreferences, today: string): Judge {
     const likes = currentLikes(preferences, today).map(({ name }) => name);
-    const dislikes = preferences.exclusions.map(({ name }) => name);
-    const always = new Set(sourcesWith(preferences, 'exempt'));
+    const dislikes = preferences.dislikes.map(({ name }) => name);
+    const always = new Set(sourcesWith(preferences, 'always shown'));
     const among = (names: readonly string[], said: readonly string[]): string[] =>
         [...new Set(said)].filter((name) => names.includes(name));
     return {

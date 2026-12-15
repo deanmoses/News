@@ -1,7 +1,6 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
-import { ABOUT, KINDS, FILLED, ID } from './settings.ts';
-import { INTEREST_FED_BY, INTEREST_WANTS } from './vocabulary.ts';
+import { ABOUT, DISLIKE_EDIT, DISLIKE_ROW, FILLED, ID, LIKE_EDIT, LIKE_ROW } from './settings.ts';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). The proposal is the text about
 // the reader and each list as they would be, and the trial scores what the reading view could show under it without touching a setting or a live score.
@@ -13,50 +12,19 @@ const ROW = {
     ),
 };
 
-const KINDS_MEANT = valibot.pipe(
-    KINDS,
-    valibot.description(
-        'The kinds of item it is for: read for articles, watch for videos, listen for podcasts. null is every kind, as it is for a new one that does not say.',
-    ),
-);
-
 // What a trial takes for each list. The descriptions are read by a model too: an MCP tool takes these same shapes. A
 // field that may be left out has no default here, so that leaving it out of a row that stays can mean leaving it be
 // (proposalOf() in api/src/trial/proposal.ts). What a new row gets is in TRIAL_PROPOSAL.
 
-const INTEREST_GIVEN = valibot.strictObject({
-    ...ROW,
-    name: valibot.pipe(FILLED, valibot.description('A short name, which no other interest has.')),
-    description: valibot.pipe(FILLED, valibot.description('What they want to read about, in their own words.')),
-    endsOn: valibot.exactOptional(
-        valibot.pipe(
-            valibot.nullable(DAY),
-            valibot.description('The last day it counts, as 2001-06-15; null for one with no end.'),
-        ),
-    ),
-    fedBy: valibot.exactOptional(
-        valibot.pipe(INTEREST_FED_BY, valibot.description('Nothing goes by it yet. Leave it out.')),
-    ),
-    wants: valibot.exactOptional(
-        valibot.pipe(INTEREST_WANTS, valibot.description('Nothing goes by it yet. Leave it out.')),
-    ),
-    note: valibot.exactOptional(
-        valibot.pipe(
-            valibot.nullable(FILLED),
-            valibot.description('Anything else worth keeping about it, which the scoring is not told.'),
-        ),
-    ),
-    kinds: valibot.exactOptional(KINDS_MEANT),
-});
+const { name: LIKE_NAME, description: LIKE_DESCRIPTION } = LIKE_ROW;
+const LIKE_GIVEN = valibot.strictObject({ ...ROW, ...LIKE_EDIT, name: LIKE_NAME, description: LIKE_DESCRIPTION });
 
-const EXCLUSION_GIVEN = valibot.strictObject({
+const { name: DISLIKE_NAME, description: DISLIKE_DESCRIPTION } = DISLIKE_ROW;
+const DISLIKE_GIVEN = valibot.strictObject({
     ...ROW,
-    name: valibot.pipe(FILLED, valibot.description('A short name, which no other exclusion has.')),
-    description: valibot.pipe(
-        FILLED,
-        valibot.description('The kind of coverage to leave out. A bare list of words leaves out too much.'),
-    ),
-    kinds: valibot.exactOptional(KINDS_MEANT),
+    ...DISLIKE_EDIT,
+    name: DISLIKE_NAME,
+    description: DISLIKE_DESCRIPTION,
 });
 
 /**
@@ -72,12 +40,12 @@ export const TRIAL_BODY = valibot.strictObject({
             valibot.description('Who the person is as a reader, in plain English; null to take the text away.'),
         ),
     ),
-    interests: valibot.optional(
-        valibot.pipe(valibot.array(INTEREST_GIVEN), valibot.description('What they like, most liked first.')),
+    likes: valibot.optional(
+        valibot.pipe(valibot.array(LIKE_GIVEN), valibot.description('What they like, most liked first.')),
     ),
-    exclusions: valibot.optional(
+    dislikes: valibot.optional(
         valibot.pipe(
-            valibot.array(EXCLUSION_GIVEN),
+            valibot.array(DISLIKE_GIVEN),
             valibot.description('What they want left out, the most disliked last.'),
         ),
     ),
@@ -92,21 +60,8 @@ export type TrialBody = valibot.InferOutput<typeof TRIAL_BODY>;
  */
 export const TRIAL_PROPOSAL = valibot.object({
     about: valibot.optional(ABOUT),
-    interests: valibot.optional(
-        valibot.array(
-            valibot.object({
-                ...INTEREST_GIVEN.entries,
-                endsOn: valibot.optional(valibot.nullable(DAY), null),
-                fedBy: valibot.optional(INTEREST_FED_BY, 'feeds'),
-                wants: valibot.optional(INTEREST_WANTS, 'trickle'),
-                note: valibot.optional(valibot.nullable(FILLED), null),
-                kinds: valibot.optional(KINDS, null),
-            }),
-        ),
-    ),
-    exclusions: valibot.optional(
-        valibot.array(valibot.object({ ...EXCLUSION_GIVEN.entries, kinds: valibot.optional(KINDS, null) })),
-    ),
+    likes: valibot.optional(valibot.array(valibot.object({ ...ROW, ...LIKE_ROW }))),
+    dislikes: valibot.optional(valibot.array(valibot.object({ ...ROW, ...DISLIKE_ROW }))),
 });
 export type TrialProposal = valibot.InferOutput<typeof TRIAL_PROPOSAL>;
 

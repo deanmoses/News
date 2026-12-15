@@ -49,7 +49,7 @@ Four things make the order of the reading view, each in a place of its own:
    topics. Change it only with evidence, and never to suit one reader: that is what their settings are for.
 3. **The model** reads one item at a time and answers its form, the dislikes it is an instance of, the likes it is about, its
    topic, a line on what it is about, and then a score. The score comes last so that it rests on the rest.
-4. **Code** does what needs no judgment: an item that matches a dislike does not make the cut, and one from an `exempt` source
+4. **Code** does what needs no judgment: an item that matches a dislike does not make the cut, and one from an `always shown` source
    always does (`judgeFor` in `score.ts`). Age and the mix of topics are the layout's, so neither needs a rescore. What is
    stored is the score after this step, not the model's own.
 
@@ -74,7 +74,7 @@ No change to a setting recomputes a stored score, accepting a trial aside. `POST
 `GET /api/runs/rescore` counts the items first, so that the cost can be said:
 
 - `{"rescore": {"sources": [3, 12]}}`, after a change to a source's stance. It covers every feed that shares those sources' names.
-- `{"rescore": "readingView"}`, after a change to the text about the reader, an interest or an exclusion: every item young enough
+- `{"rescore": "readingView"}`, after a change to the text about the reader, a like or a dislike: every item young enough
   to make the cut that the reader has not closed, the ones left out included. It goes by each item's own closing, not its
   story's.
 

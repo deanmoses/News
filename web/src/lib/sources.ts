@@ -22,8 +22,8 @@ export interface KindGroups {
 }
 
 const STANCES: readonly { stance: SourceStance; label: string }[] = [
-    { stance: 'exempt', label: 'Always shown' },
-    { stance: 'favourite', label: 'Favorites' },
+    { stance: 'always shown', label: 'Always shown' },
+    { stance: 'favorite', label: 'Favorites' },
     { stance: 'normal', label: 'Others' },
 ];
 

@@ -174,6 +174,57 @@ export function fillTakenOver(migration: string, before: Snapshot, after: Snapsh
     return [migration, ...fills].join(`${BREAKPOINT}\n`);
 }
 
+/**
+ * The migration with the rows of each table of `renames` copied into the new table it names, under their own ids, in the
+ * columns both have. The old table stays for the Worker that is still running, so this only adds: a later migration
+ * drops it. `before` is the snapshot of the migration before it, `after` its own.
+ */
+export function copyRenamed(
+    migration: string,
+    before: Snapshot,
+    after: Snapshot,
+    renames: ReadonlyMap<string, string>,
+): string {
+    const copies = [...renames].map(([old, table]) => {
+        const from = before.tables[old]?.columns;
+        const into = after.tables[table]?.columns;
+        if (from === undefined || into === undefined || before.tables[table] !== undefined) {
+            throw new Error(`The migration does not make \`${table}\` beside a \`${old}\` that was there.`);
+        }
+        const columns = Object.keys(into)
+            .filter((column) => Object.hasOwn(from, column))
+            .map((column) => `"${column}"`)
+            .join(', ');
+        return `INSERT INTO \`${table}\`(${columns}) SELECT ${columns} FROM \`${old}\`;`;
+    });
+    return [migration, ...copies].join(`${BREAKPOINT}\n`);
+}
+
+/**
+ * The migration with the values of `column` that `words` names respelled as `table` is rebuilt, for a new list of words
+ * in its check. Headed by `-- non-additive: <reason>` unless it is already.
+ */
+export function respell(
+    migration: string,
+    table: string,
+    column: string,
+    words: ReadonlyMap<string, string>,
+    reason: string,
+): string {
+    const copy = `INSERT INTO \`__new_${table}\`(`;
+    const cases = [...words].map(([old, word]) => `WHEN '${old}' THEN '${word}'`).join(' ');
+    const lines = migration.split('\n');
+    const at = lines.findIndex((line) => line.startsWith(copy));
+    const [into, from] = (lines[at] ?? '').split(') SELECT ', 2);
+    if (into === undefined || from?.split(/, | FROM /v).includes(`"${column}"`) !== true) {
+        throw new Error(`The migration does not rebuild \`${table}\` with its \`${column}\`.`);
+    }
+    lines[at] =
+        `${into}) SELECT ${from.replace(`"${column}"`, () => `CASE "${column}" ${cases} ELSE "${column}" END`)}`;
+    const respelled = lines.join('\n');
+    return respelled.startsWith('-- non-additive: ') ? respelled : `-- non-additive: ${reason}\n${respelled}`;
+}
+
 /** Every table others point at, with the foreign keys pointing at it. */
 function pointersByTable(snapshot: Snapshot): Map<string, Snapshot['tables'][string]['foreignKeys'][string][]> {
     const pointers = new Map<string, Snapshot['tables'][string]['foreignKeys'][string][]>();

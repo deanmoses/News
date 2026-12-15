@@ -21,8 +21,8 @@ describe('reading the settings', () => {
         await expect(read()).resolves.toStrictEqual({
             sources: [],
             about: null,
-            interests: [],
-            exclusions: [],
+            likes: [],
+            dislikes: [],
         });
     });
 
@@ -52,7 +52,7 @@ describe('reading the settings', () => {
             ]);
         await addFollows(
             'ada',
-            { sourceId: 1, stance: 'exempt' },
+            { sourceId: 1, stance: 'always shown' },
             { sourceId: 2 },
             { sourceId: 3, active: false, inactiveReason: 'Shorter versions of the magazine.' },
         );
@@ -68,7 +68,7 @@ describe('reading the settings', () => {
                 cadence: 'daily',
                 active: true,
                 inactiveReason: null,
-                stance: 'exempt',
+                stance: 'always shown',
                 applePodcastsId: null,
             },
             {
@@ -99,7 +99,7 @@ describe('reading the settings', () => {
     it('answers each list of preferences in its order', async () => {
         const database = orm(env.DB);
         await addUser();
-        await database.insert(schema.interest).values([
+        await database.insert(schema.readerLike).values([
             {
                 username: 'ada',
                 name: 'Example place',
@@ -115,19 +115,17 @@ describe('reading the settings', () => {
             },
         ]);
         await database
-            .insert(schema.exclusion)
+            .insert(schema.readerDislike)
             .values({ username: 'ada', name: 'Sports', description: 'Scores and teams.', position: 0 });
 
         const settings = await read();
 
-        expect(settings.interests).toStrictEqual([
+        expect(settings.likes).toStrictEqual([
             {
                 id: 2,
                 name: 'Progress',
                 description: 'Things that got better.',
                 endsOn: null,
-                fedBy: 'feeds',
-                wants: 'trickle',
                 note: null,
                 kinds: null,
             },
@@ -136,13 +134,11 @@ describe('reading the settings', () => {
                 name: 'Example place',
                 description: 'Ahead of a trip.',
                 endsOn: '2027-06-30',
-                fedBy: 'feeds',
-                wants: 'trickle',
                 note: null,
                 kinds: null,
             },
         ]);
-        expect(settings.exclusions).toStrictEqual([
+        expect(settings.dislikes).toStrictEqual([
             { id: 1, name: 'Sports', description: 'Scores and teams.', kinds: null },
         ]);
     });

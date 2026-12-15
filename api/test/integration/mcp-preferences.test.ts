@@ -7,7 +7,7 @@ import { addUsers, connect, listTools, publishApp, useTool } from '../mcp';
 import { close, item, sources } from '../reading-view';
 
 const DULL = { name: 'Columns', description: 'One writer on the week.' };
-const PROPOSAL = { about: 'Reads slowly.', exclusions: [DULL], note: 'Fewer columns' };
+const PROPOSAL = { about: 'Reads slowly.', dislikes: [DULL], note: 'Fewer columns' };
 
 /** The scoring model, which scores every item 20 and finds it the dislike the proposals here add. */
 function model(): Response {
@@ -80,7 +80,7 @@ describe('trying a change to the preferences', () => {
         expect(started).toStrictEqual({
             changes: {
                 about: 'added',
-                exclusions: { added: [DULL.name], removed: [], changed: [], reordered: false },
+                dislikes: { added: [DULL.name], removed: [], changed: [], reordered: false },
             },
             items: 2,
             costInCents: 1,
@@ -98,7 +98,7 @@ describe('trying a change to the preferences', () => {
             text: 'There is no trial. try_preferences starts one.',
             isError: true,
         });
-        await expect(orm(env.DB).select().from(schema.exclusion).all()).resolves.toStrictEqual([]);
+        await expect(orm(env.DB).select().from(schema.readerDislike).all()).resolves.toStrictEqual([]);
     });
 
     it('answers one group of items alone, with the reasons, from where it is asked to', async () => {
@@ -141,7 +141,7 @@ describe('trying a change to the preferences', () => {
 
     it('says which rows a change would add, remove, change and reorder', async () => {
         await using scorings = await introspectWorkflow(env.TRIAL);
-        const row = (id: number, name: string): typeof schema.exclusion.$inferInsert => ({
+        const row = (id: number, name: string): typeof schema.readerDislike.$inferInsert => ({
             id,
             username: 'ada',
             name,
@@ -149,11 +149,11 @@ describe('trying a change to the preferences', () => {
             position: id,
         });
         await orm(env.DB)
-            .insert(schema.exclusion)
+            .insert(schema.readerDislike)
             .values([row(1, 'Sport'), row(2, 'Crime'), row(3, 'Weather')]);
 
         const started = await ask(ada, 'try_preferences', {
-            exclusions: [
+            dislikes: [
                 { id: 3, name: 'Weather', description: 'Forecasts' },
                 { id: 1, name: 'Sport', description: 'About Sport' },
                 DULL,
@@ -166,7 +166,7 @@ describe('trying a change to the preferences', () => {
 
         expect(started).toMatchObject({
             changes: {
-                exclusions: {
+                dislikes: {
                     added: ['Columns'],
                     removed: ['Crime'],
                     changed: [{ row: 'Weather', fields: ['description'] }],
@@ -178,8 +178,8 @@ describe('trying a change to the preferences', () => {
 
     it('refuses a row that is not the reader’s', async () => {
         await expect(
-            useTool(ada, 'try_preferences', { exclusions: [{ ...DULL, id: 99 }], note: 'Not mine', agreedCents: 1 }),
-        ).resolves.toStrictEqual({ text: 'No exclusion has the id 99', isError: true });
+            useTool(ada, 'try_preferences', { dislikes: [{ ...DULL, id: 99 }], note: 'Not mine', agreedCents: 1 }),
+        ).resolves.toStrictEqual({ text: 'No dislike has the id 99', isError: true });
     });
 
     it('offers no way to accept a trial', async () => {
@@ -192,14 +192,14 @@ describe('trying a change to the preferences', () => {
 describe('looking up the preferences', () => {
     it('answers those of whoever signed in alone', async () => {
         await orm(env.DB)
-            .insert(schema.exclusion)
+            .insert(schema.readerDislike)
             .values({ username: 'ada', ...DULL, position: 0 });
 
-        await expect(ask(ada, 'get_preferences')).resolves.toMatchObject({ about: null, exclusions: [DULL] });
+        await expect(ask(ada, 'get_preferences')).resolves.toMatchObject({ about: null, dislikes: [DULL] });
         await expect(ask(grace, 'get_preferences')).resolves.toStrictEqual({
             about: null,
-            interests: [],
-            exclusions: [],
+            likes: [],
+            dislikes: [],
             trialCostInCents: 1,
             waitingTrial: null,
         });

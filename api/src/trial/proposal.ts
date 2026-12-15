@@ -49,19 +49,19 @@ function filled<Row extends { id?: number | undefined }, Live extends { id: numb
  * field it leaves out.
  */
 export function proposalOf(live: Settings, body: Omit<TrialBody, 'note'>): TrialProposal {
-    const { about, interests, exclusions } = body;
-    if (interests !== undefined) {
-        refuseStrangers('interest', interests, live.interests);
-        refuseSharedNames('interest', interests);
+    const { about, likes, dislikes } = body;
+    if (likes !== undefined) {
+        refuseStrangers('like', likes, live.likes);
+        refuseSharedNames('like', likes);
     }
-    if (exclusions !== undefined) {
-        refuseStrangers('exclusion', exclusions, live.exclusions);
-        refuseSharedNames('exclusion', exclusions);
+    if (dislikes !== undefined) {
+        refuseStrangers('dislike', dislikes, live.dislikes);
+        refuseSharedNames('dislike', dislikes);
     }
     return valibot.parse(TRIAL_PROPOSAL, {
         ...(about === undefined ? {} : { about }),
-        ...(interests === undefined ? {} : { interests: filled(interests, live.interests) }),
-        ...(exclusions === undefined ? {} : { exclusions: filled(exclusions, live.exclusions) }),
+        ...(likes === undefined ? {} : { likes: filled(likes, live.likes) }),
+        ...(dislikes === undefined ? {} : { dislikes: filled(dislikes, live.dislikes) }),
     });
 }
 
@@ -103,8 +103,8 @@ function listChanges<Row extends { id?: number | undefined }>(
 /** What a proposal would change of the preferences: the text about the reader, and each list it changes. */
 export interface ProposalChanges {
     about?: 'added' | 'changed' | 'removed';
-    interests?: ListChanges;
-    exclusions?: ListChanges;
+    likes?: ListChanges;
+    dislikes?: ListChanges;
 }
 
 /** What a proposed text about the reader does to the live one; undefined is a proposal that says nothing of it. */
@@ -121,12 +121,12 @@ function aboutChange(live: string | null, about: string | null | undefined): Pic
 /** What `proposal` would change of `live`, and nothing of what it leaves as it is. */
 export function changesOf(live: Settings, proposal: TrialProposal): ProposalChanges {
     const named = ({ name }: { name: string }): string => name;
-    const interests = listChanges(proposal.interests ?? live.interests, live.interests, named);
-    const exclusions = listChanges(proposal.exclusions ?? live.exclusions, live.exclusions, named);
+    const likes = listChanges(proposal.likes ?? live.likes, live.likes, named);
+    const dislikes = listChanges(proposal.dislikes ?? live.dislikes, live.dislikes, named);
     return {
         ...aboutChange(live.about, proposal.about),
-        ...(interests === null ? {} : { interests }),
-        ...(exclusions === null ? {} : { exclusions }),
+        ...(likes === null ? {} : { likes }),
+        ...(dislikes === null ? {} : { dislikes }),
     };
 }
 
@@ -135,8 +135,8 @@ function proposed(live: Settings, proposal: TrialProposal): Scorable {
     return {
         sources: live.sources,
         about: proposal.about === undefined ? live.about : proposal.about,
-        interests: proposal.interests ?? live.interests,
-        exclusions: proposal.exclusions ?? live.exclusions,
+        likes: proposal.likes ?? live.likes,
+        dislikes: proposal.dislikes ?? live.dislikes,
     };
 }
 
@@ -163,11 +163,11 @@ export async function underTrial(
  * A trial whose preferences have since changed is one whose scores are no longer those of its proposal.
  */
 export function basis(live: Settings): string {
-    const { about, interests, exclusions } = live;
+    const { about, likes, dislikes } = live;
     return JSON.stringify({
         ...(about === null ? {} : { about }),
-        interests,
-        exclusions,
+        likes,
+        dislikes,
         stances: scoringPreferences(live).sourceStances,
     });
 }

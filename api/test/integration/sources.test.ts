@@ -133,11 +133,11 @@ describe('adding a source', () => {
     it('gives a new feed of a name the stance the name has', async () => {
         world('https://paper.example/science');
         await stored(NEW);
-        await done('PUT', '/1/stance', { stance: 'favourite' });
+        await done('PUT', '/1/stance', { stance: 'favorite' });
 
         const added = await done('POST', '', { ...NEW, feedUrl: 'https://paper.example/science' }, 201);
 
-        expect(added).toMatchObject({ stance: 'favourite' });
+        expect(added).toMatchObject({ stance: 'favorite' });
     });
 
     it.for([
@@ -262,10 +262,10 @@ describe('changing a source', () => {
     });
 
     it('sets a stance on every feed of the name, and clears it from them all', async () => {
-        await done('PUT', '/1/stance', { stance: 'exempt' });
+        await done('PUT', '/1/stance', { stance: 'always shown' });
 
         const set = await sources();
-        expect(set.map(({ stance }) => stance)).toStrictEqual(['exempt', 'normal', 'exempt']);
+        expect(set.map(({ stance }) => stance)).toStrictEqual(['always shown', 'normal', 'always shown']);
         await expect(changes()).resolves.toMatchObject([
             { operation: 'source.set_stance', subjectId: 3 },
             { operation: 'source.set_stance', subjectId: 1 },
@@ -284,10 +284,10 @@ describe('changing a source', () => {
     });
 
     it('keeps the stance its reader gave it when it is renamed, whatever other feeds of the name have', async () => {
-        await done('PUT', '/1/stance', { stance: 'favourite' });
+        await done('PUT', '/1/stance', { stance: 'favorite' });
 
         await expect(done('PUT', '/2/name', { name: 'Paper' })).resolves.toMatchObject({ stance: 'normal' });
-        await expect(done('PUT', '/1/name', { name: 'Gazette' })).resolves.toMatchObject({ stance: 'favourite' });
+        await expect(done('PUT', '/1/name', { name: 'Gazette' })).resolves.toMatchObject({ stance: 'favorite' });
     });
 
     it.for(['/9/name', '/x/name', '/1/colour'])('answers 404 for %s', async (path) => {

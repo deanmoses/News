@@ -1,4 +1,4 @@
-import { FEED_URL, FILLED, SOURCE_CADENCE, SOURCE_KIND, type Source, type SourceStance } from '@news/shared';
+import { FEED_URL, FILLED, SOURCE_CADENCE, SOURCE_KIND, SOURCE_STANCE, type Source } from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { userAgent } from '../../pipeline/http';
@@ -13,23 +13,9 @@ function described({ name, feedUrl, kind, cadence }: Source): Pick<Source, 'feed
     return { source: name, feedUrl, kind, cadence };
 }
 
-/** What the person calls each stance. */
-const STANCE_WORDS = {
-    normal: 'normal',
-    favourite: 'favorite',
-    exempt: 'always shown',
-} as const satisfies Record<SourceStance, string>;
-
-/** Each stance by what the person calls it. */
-const STORED_STANCE = {
-    normal: 'normal',
-    favorite: 'favourite',
-    'always shown': 'exempt',
-} as const satisfies Record<(typeof STANCE_WORDS)[SourceStance], SourceStance>;
-
 /** The person's stance on a feed; nothing for a normal one. */
 function stanceOn({ stance }: Source): { stance?: string } {
-    return stance === 'normal' ? {} : { stance: STANCE_WORDS[stance] };
+    return stance === 'normal' ? {} : { stance };
 }
 
 /** What a tool that changed the person's side of a feed answers: the feed as they now have it. */
@@ -183,7 +169,7 @@ export const setSourceStance = tool({
     input: valibot.strictObject({
         source: valibot.pipe(FILLED, valibot.description('The name of the source, as the reading view shows it.')),
         stance: valibot.pipe(
-            valibot.picklist(['favorite', 'always shown', 'normal']),
+            SOURCE_STANCE,
             valibot.description('What the source is to be for the person. normal takes away either of the others.'),
         ),
         why: valibot.pipe(
@@ -196,7 +182,7 @@ export const setSourceStance = tool({
     run: async ({ source, stance, why }, { env, actor }) => {
         const feeds = await operations.setStanceByName(orm(env.DB), actor, {
             name: source,
-            stance: STORED_STANCE[stance],
+            stance,
             why,
         });
         return { stance, feeds: feeds.map((feed) => ({ ...described(feed), ...stanceOn(feed) })) };

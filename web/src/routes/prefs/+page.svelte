@@ -3,10 +3,10 @@
 
   The preferences page: what the reader has said that their news is chosen by, which is the text about them, what they
   like and what they dislike, in the order of each list. It only shows them; they are changed over MCP. What the scorer
-  is not told is left out: an interest whose last day has passed, and any interest's note
+  is not told is left out: a like whose last day has passed, and any like's note
 -->
 <script lang="ts">
-    import { momentOf, type Exclusion, type Interest } from '@news/shared';
+    import { momentOf, type Dislike, type Like } from '@news/shared';
     import { displayDate, localDay } from '#lib/dates.ts';
     import { KINDS } from '#lib/kinds.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
@@ -17,10 +17,10 @@
 
     let { data }: PageProps = $props();
     const today = localDay(momentOf(new Date()));
-    let likes = $derived(data.interests.filter(({ endsOn }) => endsOn === null || endsOn >= today));
+    let likes = $derived(data.likes.filter(({ endsOn }) => endsOn === null || endsOn >= today));
 
     /** The kinds of item a preference is for, when it is not for all: "articles and videos only". */
-    function only(kinds: Interest['kinds']): string | null {
+    function only(kinds: Like['kinds']): string | null {
         const labels = KINDS.filter(({ kind }) => (kinds ?? []).includes(kind)).map(({ label }) => label.toLowerCase());
         return labels.length === 0 || labels.length === KINDS.length ? null : `${LIST.format(labels)} only`;
     }
@@ -28,7 +28,7 @@
 
 <svelte:head><title>Prefs</title></svelte:head>
 
-{#snippet row({ name, description, kinds }: Interest | Exclusion, until: string | null)}
+{#snippet row({ name, description, kinds }: Like | Dislike, until: string | null)}
     <li>
         {name}
         {#if until !== null}
@@ -70,13 +70,13 @@
     </MaintenanceSection>
 
     <MaintenanceSection icon="dislike" label="Dislikes" open={false}>
-        {#if data.exclusions.length === 0}
+        {#if data.dislikes.length === 0}
             <p>You have named no dislikes yet.</p>
         {:else}
             <p>Most disliked last.</p>
         {/if}
         <ul class="rows">
-            {#each data.exclusions as dislike (dislike.id)}
+            {#each data.dislikes as dislike (dislike.id)}
                 {@render row(dislike, null)}
             {/each}
         </ul>

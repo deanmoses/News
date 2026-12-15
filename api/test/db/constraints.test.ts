@@ -41,9 +41,7 @@ describe('a source row', () => {
         const [row] = await database().insert(schema.source).values(SOURCE).returning();
 
         expect(row).toMatchObject({
-            stance: 'normal',
-            stanceNote: null,
-            active: true,
+            cadence: 'weekly',
             createdAt: expect.stringMatching(TIMESTAMP),
             updatedAt: expect.stringMatching(TIMESTAMP),
         });
@@ -51,28 +49,11 @@ describe('a source row', () => {
 
     it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
         { name: 'an unknown kind', row: { kind: 'smell' }, constraint: 'source_kind_check' },
-        { name: 'an unknown stance', row: { stance: 'adored' }, constraint: 'source_stance_check' },
         { name: 'a blank name', row: { name: ' ' }, constraint: 'source_name_check' },
         {
             name: 'a feed that is not a web address',
             row: { feedUrl: 'example.com/feed' },
             constraint: 'source_feed_url_check',
-        },
-        { name: 'a blank stance note', row: { stanceNote: '' }, constraint: 'source_stance_note_check' },
-        {
-            name: 'a blank reason for being inactive',
-            row: { active: false, inactiveReason: ' ' },
-            constraint: 'source_inactive_reason_check',
-        },
-        {
-            name: 'a reason for being inactive on an active source',
-            row: { inactiveReason: 'Too frequent.' },
-            constraint: 'source_inactive_reason_needs_inactive',
-        },
-        {
-            name: 'a note on a stance of normal',
-            row: { stanceNote: 'Trusted.' },
-            constraint: 'source_stance_note_needs_stance',
         },
         { name: 'an unknown cadence', row: { cadence: 'hourly' }, constraint: 'source_cadence_check' },
         { name: 'a blank ETag', row: { feedEtag: '' }, constraint: 'source_feed_etag_check' },
@@ -244,21 +225,19 @@ describe('a reader’s side of a source', () => {
 });
 
 describe('a preference row', () => {
-    const INTEREST = { name: 'Bridges', description: 'How they are built.', position: 0 } as const;
+    const LIKE = { name: 'Bridges', description: 'How they are built.', position: 0 } as const;
 
     it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
         {
             name: 'an end that is not a day',
             row: { endsOn: 'next spring' },
-            constraint: 'interest_ends_on_format',
+            constraint: 'reader_like_ends_on_format',
         },
-        { name: 'an unknown way of being fed', row: { fedBy: 'rumour' }, constraint: 'interest_fed_by_check' },
-        { name: 'an unknown want', row: { wants: 'flood' }, constraint: 'interest_wants_check' },
-        { name: 'a list of no kinds', row: { kinds: [] }, constraint: 'interest_kinds_check' },
-    ])('refuses an interest with $name', async ({ row, constraint }) => {
+        { name: 'a list of no kinds', row: { kinds: [] }, constraint: 'reader_like_kinds_check' },
+    ])('refuses a like with $name', async ({ row, constraint }) => {
         const insert = database()
-            .insert(schema.interest)
-            .values({ username: 'ada', ...INTEREST, ...row } as schema.NewInterest);
+            .insert(schema.readerLike)
+            .values({ username: 'ada', ...LIKE, ...row } as schema.NewLike);
 
         await expect(insert).rejects.toMatchObject(refusedBy(constraint));
     });
@@ -271,10 +250,10 @@ describe('a preference row', () => {
 
     it.each([-1, 1.5, 'first'])('refuses a position of %s', async (position) => {
         const insert = database()
-            .insert(schema.interest)
-            .values({ username: 'ada', ...INTEREST, position } as schema.NewInterest);
+            .insert(schema.readerLike)
+            .values({ username: 'ada', ...LIKE, position } as schema.NewLike);
 
-        await expect(insert).rejects.toMatchObject(refusedBy('interest_position_check'));
+        await expect(insert).rejects.toMatchObject(refusedBy('reader_like_position_check'));
     });
 
     it('refuses a version whose snapshot is not a JSON object', async () => {

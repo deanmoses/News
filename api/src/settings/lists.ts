@@ -1,10 +1,10 @@
-import type { ChangeSubject, Exclusion, Interest } from '@news/shared';
+import type { ChangeSubject, Dislike, Like } from '@news/shared';
 import { type SQL, asc, eq, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { type Orm, schema } from '../db';
 import { type ReaderActor, Refused, changeRow } from './changes';
 
-// The operations on the two lists of preferences: interests and exclusions. Every list has the
+// The operations on the two lists of preferences: likes and dislikes. Every list has the
 // same four (add a row at the end, edit a row, remove one, put the list in a new order), so they are written once, over
 // what each list says of its own table. A list is one reader's: no operation sees a row of another's. Each stores the change with the row that records it in one batch.
 
@@ -218,55 +218,55 @@ function nameTaken(others: readonly { name: string }[], fields: { name?: string 
     return others.some(({ name }) => name === fields.name) ? `Another ${kind} has that name` : null;
 }
 
-const { exclusion, interest } = schema;
+const { readerDislike, readerLike } = schema;
 
-export const INTERESTS: List<Interest> = {
-    subject: 'interest',
-    newestId: sql`(SELECT max(id) FROM interest)`,
-    rows: async (database, reader) => {
-        const rows = await database
-            .select({
-                id: interest.id,
-                name: interest.name,
-                description: interest.description,
-                endsOn: interest.endsOn,
-                fedBy: interest.fedBy,
-                wants: interest.wants,
-                note: interest.note,
-                kinds: interest.kinds,
-                position: interest.position,
-            })
-            .from(interest)
-            .where(eq(interest.username, reader))
-            .orderBy(asc(interest.position), asc(interest.id))
-            .all();
-        return rows.map(({ position, ...entry }) => ({ position, entry }));
-    },
-    add: (database, username, fields, position) => database.insert(interest).values({ ...fields, username, position }),
-    set: (database, id, fields) => database.update(interest).set(fields).where(eq(interest.id, id)),
-    place: (database, id, position) => database.update(interest).set({ position }).where(eq(interest.id, id)),
-    remove: (database, id) => database.delete(interest).where(eq(interest.id, id)),
-    clash: (others, fields) => nameTaken(others, fields, 'interest'),
-};
+/** A stored row as the list has it: what is its own, and where it sits. */
+function placed<Row extends { position: number; username: string; createdAt: string; updatedAt: string }>({
+    position,
+    username,
+    createdAt,
+    updatedAt,
+    ...entry
+}: Row): { position: number; entry: Omit<Row, 'position' | 'username' | 'createdAt' | 'updatedAt'> } {
+    return { position, entry };
+}
 
-export const EXCLUSIONS: List<Exclusion> = {
-    subject: 'exclusion',
-    newestId: sql`(SELECT max(id) FROM exclusion)`,
+export const LIKES: List<Like> = {
+    subject: 'like',
+    newestId: sql`(SELECT max(id) FROM ${readerLike})`,
     rows: async (database, reader) => {
         const rows = await database
             .select()
-            .from(exclusion)
-            .where(eq(exclusion.username, reader))
-            .orderBy(asc(exclusion.position), asc(exclusion.id))
+            .from(readerLike)
+            .where(eq(readerLike.username, reader))
+            .orderBy(asc(readerLike.position), asc(readerLike.id))
             .all();
-        return rows.map(({ id, name, description, kinds, position }) => ({
-            position,
-            entry: { id, name, description, kinds },
-        }));
+        return rows.map((row) => placed(row));
     },
-    add: (database, username, fields, position) => database.insert(exclusion).values({ ...fields, username, position }),
-    set: (database, id, fields) => database.update(exclusion).set(fields).where(eq(exclusion.id, id)),
-    place: (database, id, position) => database.update(exclusion).set({ position }).where(eq(exclusion.id, id)),
-    remove: (database, id) => database.delete(exclusion).where(eq(exclusion.id, id)),
-    clash: (others, fields) => nameTaken(others, fields, 'exclusion'),
+    add: (database, username, fields, position) =>
+        database.insert(readerLike).values({ ...fields, username, position }),
+    set: (database, id, fields) => database.update(readerLike).set(fields).where(eq(readerLike.id, id)),
+    place: (database, id, position) => database.update(readerLike).set({ position }).where(eq(readerLike.id, id)),
+    remove: (database, id) => database.delete(readerLike).where(eq(readerLike.id, id)),
+    clash: (others, fields) => nameTaken(others, fields, 'like'),
+};
+
+export const DISLIKES: List<Dislike> = {
+    subject: 'dislike',
+    newestId: sql`(SELECT max(id) FROM ${readerDislike})`,
+    rows: async (database, reader) => {
+        const rows = await database
+            .select()
+            .from(readerDislike)
+            .where(eq(readerDislike.username, reader))
+            .orderBy(asc(readerDislike.position), asc(readerDislike.id))
+            .all();
+        return rows.map((row) => placed(row));
+    },
+    add: (database, username, fields, position) =>
+        database.insert(readerDislike).values({ ...fields, username, position }),
+    set: (database, id, fields) => database.update(readerDislike).set(fields).where(eq(readerDislike.id, id)),
+    place: (database, id, position) => database.update(readerDislike).set({ position }).where(eq(readerDislike.id, id)),
+    remove: (database, id) => database.delete(readerDislike).where(eq(readerDislike.id, id)),
+    clash: (others, fields) => nameTaken(others, fields, 'dislike'),
 };

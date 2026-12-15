@@ -139,18 +139,18 @@ describe('what one reader follows', () => {
         await addFollows('ada', { sourceId: 1 });
         await addFollows('grace', { sourceId: 1 });
 
-        await change('PUT', 'sources/1/stance', { stance: 'favourite' }, 'ada');
+        await change('PUT', 'sources/1/stance', { stance: 'favorite' }, 'ada');
         await change('PUT', 'sources/1/inactive', { reason: 'Dull.' }, 'grace');
 
         const [adas, graces] = [await settingsOf('ada'), await settingsOf('grace')];
-        expect(adas.sources[0]).toMatchObject({ active: true, inactiveReason: null, stance: 'favourite' });
+        expect(adas.sources[0]).toMatchObject({ active: true, inactiveReason: null, stance: 'favorite' });
         expect(graces.sources[0]).toMatchObject({ active: false, inactiveReason: 'Dull.', stance: 'normal' });
         await expect(changesOf('ada')).resolves.toStrictEqual(['source.set_stance']);
         await expect(changesOf('grace')).resolves.toStrictEqual(['source.turn_off']);
     });
 
     it('can be a feed the other added, which keeps the details it has', async () => {
-        await addFollows('ada', { sourceId: 1, stance: 'favourite' });
+        await addFollows('ada', { sourceId: 1, stance: 'favorite' });
         const body = { name: 'My paper', feedUrl: FEED, kind: 'watch', cadence: 'daily' };
 
         const added = await change('POST', 'sources', body, 'grace');
@@ -163,12 +163,12 @@ describe('what one reader follows', () => {
     });
 
     it('shares the name, which either can change', async () => {
-        await addFollows('ada', { sourceId: 1, stance: 'favourite' });
+        await addFollows('ada', { sourceId: 1, stance: 'favorite' });
 
         await change('PUT', 'sources/1/name', { name: 'The Paper' }, 'grace');
 
         const { sources: adas } = await settingsOf('ada');
-        expect(adas[0]).toMatchObject({ name: 'The Paper', stance: 'favourite' });
+        expect(adas[0]).toMatchObject({ name: 'The Paper', stance: 'favorite' });
     });
 
     it('is collected while anyone who may log in follows it', async () => {
@@ -197,8 +197,8 @@ describe('setting up', () => {
 
     it.for([
         { path: 'about', method: 'PUT', body: { about: 'Reads slowly.' } },
-        { path: 'interests', method: 'POST', body: { name: 'Canals', description: 'Any.' } },
-        { path: 'exclusions', method: 'POST', body: { name: 'Canals', description: 'Any.' } },
+        { path: 'likes', method: 'POST', body: { name: 'Canals', description: 'Any.' } },
+        { path: 'dislikes', method: 'POST', body: { name: 'Canals', description: 'Any.' } },
     ])('is done once a reader with a source has said anything: $path', async ({ path, method, body }) => {
         await addFollows('ada', { sourceId: 1 });
 
@@ -212,23 +212,23 @@ describe('what one reader prefers', () => {
     const CANALS = { name: 'Canals', description: 'Any canal.' };
 
     it('is nothing to the other: the lists, the text about them and the record of it', async () => {
-        await change('POST', 'exclusions', CANALS, 'ada');
+        await change('POST', 'dislikes', CANALS, 'ada');
         await change('PUT', 'about', { about: 'Reads slowly.' }, 'ada');
         const before = await settingsOf('ada');
 
-        const named = await change('POST', 'exclusions', { ...CANALS, description: 'Mine.' }, 'grace');
+        const named = await change('POST', 'dislikes', { ...CANALS, description: 'Mine.' }, 'grace');
 
         expect(named.status).toBe(201);
         await expect(settingsOf('ada')).resolves.toStrictEqual(before);
         const graces = await settingsOf('grace');
-        expect(graces).toMatchObject({ about: null, exclusions: [{ id: 2, description: 'Mine.' }] });
-        await expect(changesOf('ada')).resolves.toStrictEqual(['about.set', 'exclusion.add']);
-        await expect(changesOf('grace')).resolves.toStrictEqual(['exclusion.add']);
+        expect(graces).toMatchObject({ about: null, dislikes: [{ id: 2, description: 'Mine.' }] });
+        await expect(changesOf('ada')).resolves.toStrictEqual(['about.set', 'dislike.add']);
+        await expect(changesOf('grace')).resolves.toStrictEqual(['dislike.add']);
     });
 
     it.for([
-        { list: 'interests', row: CANALS, edit: { description: 'None.' } },
-        { list: 'exclusions', row: CANALS, edit: { description: 'None.' } },
+        { list: 'likes', row: CANALS, edit: { description: 'None.' } },
+        { list: 'dislikes', row: CANALS, edit: { description: 'None.' } },
     ])(
         'cannot be edited, removed, reordered or proposed in a trial by the other: $list',
         async ({ list, row, edit }) => {

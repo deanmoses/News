@@ -27,8 +27,8 @@ describe(followed, () => {
         const groups = followed([
             source({ name: 'Lock Talk', kind: 'listen' }),
             source({ name: 'Plain' }),
-            source({ name: 'Liked', stance: 'favourite' }),
-            source({ name: 'Sure', stance: 'exempt' }),
+            source({ name: 'Liked', stance: 'favorite' }),
+            source({ name: 'Sure', stance: 'always shown' }),
         ]);
 
         expect(

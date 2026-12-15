@@ -61,11 +61,11 @@ export const API = {
     /** PUT sets the text about the reader that the scorer is told; DELETE takes it away. */
     settingsAbout: '/api/settings/about',
     /**
-     * The four lists of preferences, each with the same operations: POST adds a row at the end, PATCH under a row's id
+     * The two lists of preferences, each with the same operations: POST adds a row at the end, PATCH under a row's id
      * edits it, DELETE under it removes it, and PUT `order` puts the list in a new order.
      */
-    settingsInterests: '/api/settings/interests',
-    settingsExclusions: '/api/settings/exclusions',
+    settingsLikes: '/api/settings/likes',
+    settingsDislikes: '/api/settings/dislikes',
 } as const;
 
 /** Who is logged in: the reader's name, or null for anyone else. */

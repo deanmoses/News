@@ -1,11 +1,11 @@
-import { type Day, SETTINGS, type Settings } from '@news/shared';
+import type { Day, Settings } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import example from '../../settings.example.json';
 import { orm, schema } from '../../src/db';
 import { readSettings } from '../../src/settings/read';
-import { restoreStatements } from '../../src/settings/restore';
+import { BACKUP, restoreStatements } from '../../src/settings/restore';
 import { addFollows, addUser } from '../helpers';
 import { rows, run } from './run';
 
@@ -26,7 +26,7 @@ const SAVED: Settings = {
             name: 'Example Comic',
             feedUrl: 'https://comic.example/rss',
             kind: 'read',
-            stance: 'exempt',
+            stance: 'always shown',
         },
         {
             ...SOURCE,
@@ -47,14 +47,12 @@ const SAVED: Settings = {
         },
     ],
     about: 'Reads slowly. "Less" is the reader\'s word for enough.',
-    interests: [
+    likes: [
         {
             id: 7,
             name: 'Progress',
             description: 'Things that got better.',
             endsOn: null,
-            fedBy: 'feeds',
-            wants: 'trickle',
             note: null,
             kinds: null,
         },
@@ -63,13 +61,11 @@ const SAVED: Settings = {
             name: 'Example game',
             description: 'Thoughtful analysis only.',
             endsOn: '2027-06-30' as Day,
-            fedBy: 'both',
-            wants: 'briefing',
             note: 'Will get old quickly.',
             kinds: ['watch'],
         },
     ],
-    exclusions: [{ id: 2, name: 'Sports', description: 'Scores, teams, leagues, athletes.', kinds: ['read', 'watch'] }],
+    dislikes: [{ id: 2, name: 'Sports', description: 'Scores, teams, leagues, athletes.', kinds: ['read', 'watch'] }],
 };
 
 describe('restoring the settings', () => {
@@ -96,14 +92,16 @@ describe('restoring the settings', () => {
             { id: 10, name: 'Old name', feedUrl: 'https://example.com/feed', kind: 'watch' },
             { id: 11, name: 'Added since', feedUrl: 'https://since.example/feed', kind: 'read' },
         ]);
-        const favourite = { stance: 'favourite' } as const;
-        await addFollows('ada', { sourceId: 10, ...favourite }, { sourceId: 11, ...favourite });
-        await addFollows('grace', { sourceId: 11, ...favourite });
-        await database.insert(schema.interest).values({ username: 'ada', name: 'Gone', description: 'x', position: 0 });
+        const favorite = { stance: 'favorite' } as const;
+        await addFollows('ada', { sourceId: 10, ...favorite }, { sourceId: 11, ...favorite });
+        await addFollows('grace', { sourceId: 11, ...favorite });
+        await database
+            .insert(schema.readerLike)
+            .values({ username: 'ada', name: 'Gone', description: 'x', position: 0 });
 
         await run(restoreStatements('ada', SAVED));
 
-        const { sources, interests } = await readSettings(database, 'ada');
+        const { sources, likes } = await readSettings(database, 'ada');
         expect(sources.slice(0, 2)).toStrictEqual([
             { ...SAVED.sources[0], id: 10 },
             {
@@ -115,10 +113,10 @@ describe('restoring the settings', () => {
                 active: false,
             },
         ]);
-        expect(interests).toStrictEqual(SAVED.interests);
+        expect(likes).toStrictEqual(SAVED.likes);
         // What another reader follows is not this restore's to change.
         const { sources: graces } = await readSettings(database, 'grace');
-        expect(graces.filter(({ active }) => active)).toMatchObject([{ id: 11, stance: 'favourite' }]);
+        expect(graces.filter(({ active }) => active)).toMatchObject([{ id: 11, stance: 'favorite' }]);
     });
 
     it("leaves another reader's preferences alone, and gives a row whose id one of theirs has another", async () => {
@@ -131,26 +129,42 @@ describe('restoring the settings', () => {
         await expect(readSettings(orm(env.DB), 'ada')).resolves.toStrictEqual(before);
         const graces = await readSettings(orm(env.DB), 'grace');
         expect(graces.about).toBeNull();
-        expect(graces.interests.map(({ name }) => name)).toStrictEqual(SAVED.interests.map(({ name }) => name));
-        expect(graces.interests.map(({ id }) => id)).toStrictEqual([8, 9]);
+        expect(graces.likes.map(({ name }) => name)).toStrictEqual(SAVED.likes.map(({ name }) => name));
+        expect(graces.likes.map(({ id }) => id)).toStrictEqual([8, 9]);
     });
 
     it('takes a file from before there was a text about the reader', () => {
         const older = Object.fromEntries(Object.entries(example).filter(([key]) => key !== 'about'));
 
-        expect(valibot.parse(SETTINGS, older).about).toBeNull();
+        expect(valibot.parse(BACKUP, older).about).toBeNull();
     });
 
     it('takes a file from when there were style rules, examples and notes on a stance, and leaves them out', () => {
         const older = {
             ...SAVED,
             sources: SAVED.sources.map((source) => ({ ...source, stanceNote: null })),
-            interests: SAVED.interests.map((row) => ({ ...row, strength: 'boost', itemCap: null })),
+            likes: SAVED.likes.map((row) => ({ ...row, strength: 'boost', itemCap: null })),
             styleRules: [{ id: 1, body: 'Calm.' }],
             examples: [],
         };
 
-        expect(valibot.parse(SETTINGS, older)).toStrictEqual(SAVED);
+        expect(valibot.parse(BACKUP, older)).toStrictEqual(SAVED);
+    });
+
+    it('takes a file from when likes were called interests, and a stance was called another word', () => {
+        const { likes, dislikes, ...rest } = SAVED;
+        const [magazine, comic, ...others] = SAVED.sources;
+        const older = {
+            ...rest,
+            sources: [{ ...magazine, stance: 'favourite' }, { ...comic, stance: 'exempt' }, ...others],
+            interests: likes.map((row) => ({ ...row, fedBy: 'both', wants: 'briefing' })),
+            exclusions: dislikes,
+        };
+
+        expect(valibot.parse(BACKUP, older)).toStrictEqual({
+            ...SAVED,
+            sources: [{ ...magazine, stance: 'favorite' }, comic, ...others],
+        });
     });
 
     it('refuses a file that lists a feed twice', () => {
@@ -160,7 +174,7 @@ describe('restoring the settings', () => {
     });
 
     it('loads the example file', async () => {
-        const settings = valibot.parse(SETTINGS, example);
+        const settings = valibot.parse(BACKUP, example);
 
         await run(restoreStatements('ada', settings));
 
@@ -176,6 +190,6 @@ describe('a settings file', () => {
     ])('is refused with $name', ({ change }) => {
         const settings = { ...SAVED, sources: [{ ...SAVED.sources[0], ...change }] };
 
-        expect(valibot.safeParse(SETTINGS, settings).success).toBe(false);
+        expect(valibot.safeParse(BACKUP, settings).success).toBe(false);
     });
 });

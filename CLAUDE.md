@@ -30,7 +30,7 @@ anything there, unless it is already in context.**
 ## Standing rules
 
 - **The repo is public, so no personal details in git:** not in code, example data, fixtures, docs, tests,
-  commit messages, pull requests, issues or CI logs. The reader's preferences, interests and source list live only in
+  commit messages, pull requests, issues or CI logs. The reader's preferences and source list live only in
   D1; `private/` (git-ignored) is where a copy goes.
 - **Commit and push to `main` without asking,** once the work is done. No pull request: that is explicit permission, for
   a cloud session too. The push deploys.
@@ -50,6 +50,8 @@ Use these everywhere: code, API, docs and what the reader sees.
 - **The cut** is a score of 50 (`CUT`). An item that **made the cut** is in a tab until he closes it or it ages out.
 - **Left out** is what did not make the cut. **Aged out** is what made it and has since faded below it; the
   reading view lists both under "Left out".
+- **Likes** and **dislikes** are the two lists of preferences, beside the text about the reader. A source is a **favorite**,
+  **always shown** or normal. The scoring prompt alone keeps some older words (`api/src/pipeline/prompt.ts`).
 - **Closing** an item is saying "I've read it" or "I won't read it".
 
 ## What the product is

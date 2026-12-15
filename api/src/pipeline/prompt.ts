@@ -9,18 +9,18 @@ export interface ScoringPreferences {
     about?: string | undefined;
     /** Sources that are not `normal`. */
     sourceStances: readonly { source: string; stance: SourceStance }[];
-    interests: readonly {
+    likes: readonly {
         name: string;
         description: string;
-        /** The last day the interest counts, as `2001-06-15`. */
+        /** The last day the like counts, as `2001-06-15`. */
         endsOn?: string | undefined;
         /** The kinds of item it is for; every kind when not given. */
         kinds?: readonly SourceKind[] | undefined;
     }[];
-    exclusions: readonly {
+    dislikes: readonly {
         name: string;
         description: string;
-        /** As an interest's. */
+        /** As a like's. */
         kinds?: readonly SourceKind[] | undefined;
     }[];
 }
@@ -60,40 +60,41 @@ export function sourcesWith({ sourceStances }: ScoringPreferences, stance: Sourc
  * The likes that count on `today`, most liked first. One whose last day has passed is left out, so the model is never
  * asked to work out whether a date has gone by.
  */
-export function currentLikes({ interests }: ScoringPreferences, today: string): ScoringPreferences['interests'] {
-    return interests.filter(({ endsOn }) => endsOn === undefined || endsOn >= today);
+export function currentLikes({ likes }: ScoringPreferences, today: string): ScoringPreferences['likes'] {
+    return likes.filter(({ endsOn }) => endsOn === undefined || endsOn >= today);
 }
 
-/** The preferences an item of `kind` is scored by: an interest or exclusion not for that kind is not among them. */
+/** The preferences an item of `kind` is scored by: a like or dislike not for that kind is not among them. */
 export function preferencesFor(preferences: ScoringPreferences, kind: SourceKind): ScoringPreferences {
     const isFor = ({ kinds }: { kinds?: readonly SourceKind[] | undefined }): boolean =>
         kinds === undefined || kinds.includes(kind);
     return {
         ...preferences,
-        interests: preferences.interests.filter(isFor),
-        exclusions: preferences.exclusions.filter(isFor),
+        likes: preferences.likes.filter(isFor),
+        dislikes: preferences.dislikes.filter(isFor),
     };
 }
 
 /**
- * The system prompt for scoring one item. It is told the text about the reader, their interests as likes, their
- * exclusions as dislikes and the names of their favourite sources.
+ * The system prompt for scoring one item. It is told the text about the reader, their likes, their dislikes and
+ * the names of their favorite and always shown sources. Its wording has a few older names, such as `exclusions` for the
+ * dislikes an item matches: they are what its scores were measured with.
  *
  * @param today - The day of the scoring, as `2001-06-15`.
  */
 export function scoringPrompt(preferences: ScoringPreferences, today: string): string {
-    const always = sourcesWith(preferences, 'exempt');
+    const always = sourcesWith(preferences, 'always shown');
     return [
         `You choose what one reader is shown, and how high. The reader wants the few pieces most worth reading at the \
 top, and what they dislike left out. Showing something they have asked not to see costs far more than missing \
 something good.`,
         ...part('reader', null, preferences.about === undefined ? [] : [preferences.about]),
         ...part('likes', 'Most liked first.', listed(currentLikes(preferences, today))),
-        ...part('dislikes', null, listed(preferences.exclusions)),
+        ...part('dislikes', null, listed(preferences.dislikes)),
         ...part(
             'favourite_sources',
             null,
-            [sourcesWith(preferences, 'favourite').join(', ')].filter((names) => names !== ''),
+            [sourcesWith(preferences, 'favorite').join(', ')].filter((names) => names !== ''),
         ),
         ...part(
             'always_shown_sources',

@@ -1,14 +1,27 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import * as valibot from 'valibot';
-import { fillOwners, fillTakenOver, rewriteRebuilds, SNAPSHOT, type Snapshot } from '../src/db/rebuild.ts';
+import {
+    copyRenamed,
+    fillOwners,
+    fillTakenOver,
+    respell,
+    rewriteRebuilds,
+    SNAPSHOT,
+    type Snapshot,
+} from '../src/db/rebuild.ts';
 
 // Rewrites the newest migration in place when drizzle-kit rebuilt a table that other tables point at, such as `source`,
 // into the order D1 can run, and when it rebuilt one to add a `username`, so that the rows there go to the first user.
 // It also fills a new table of the readers' that takes over columns of another, from that one: see src/db/rebuild.ts. Run it right after `npm run db:generate`, with the reason the
 // migration's `-- non-additive:` line gives; it leaves any other migration as it is.
 //
-// Usage, from api/: node scripts/rebuild-migration.ts '<reason>'
+// What cannot be seen from the schema is asked for: `--copy` fills a table that takes the place of another, and `--respell`
+// changes a word in a column whose check has a new list of them. Either can be given more than once.
+//
+// Usage, from api/: node scripts/rebuild-migration.ts '<reason>' [--copy=<old table>:<new table>]
+//     [--respell=<table>.<column>:<old word>:<new word>]
 
 const MIGRATIONS = path.resolve(import.meta.dirname, '../migrations');
 const read = (file: string): string => readFileSync(path.join(MIGRATIONS, file), 'utf8');
@@ -23,12 +36,20 @@ if (previous === undefined || newest === undefined) {
 }
 const file = `${newest}.sql`;
 const migration = read(file);
-const reason = process.argv.slice(2).join(' ').trim();
+const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: {
+        copy: { type: 'string', multiple: true, default: [] },
+        respell: { type: 'string', multiple: true, default: [] },
+    },
+});
+const reason = positionals.join(' ').trim();
 // The reason goes only into the header, so a stand-in shows whether there is anything to rewrite.
 const snapshots = [snapshot(previous), snapshot(newest)] as const;
 const why = reason || 'none given';
-const filled = fillTakenOver(migration, ...snapshots);
-const rewritten = fillOwners(rewriteRebuilds(filled, ...snapshots, why), ...snapshots, why);
+const renames = new Map(values.copy.map((given) => parts(given, 2)));
+const filled = copyRenamed(fillTakenOver(migration, ...snapshots), ...snapshots, renames);
+const rewritten = respelled(fillOwners(rewriteRebuilds(filled, ...snapshots, why), ...snapshots, why));
 
 if (rewritten === migration) {
     console.log(`${file} has nothing that needs rewriting; left as it is.`);
@@ -42,4 +63,26 @@ if (rewritten === migration) {
 } else {
     writeFileSync(path.join(MIGRATIONS, file), rewritten);
     console.log(`Rewrote ${file}. Try it on a local database with rows in every table before pushing.`);
+}
+
+/** The parts of an option's value, of which there have to be `count`. */
+function parts(given: string, count: 2): [string, string];
+function parts(given: string, count: 3): [string, string, string];
+function parts(given: string, count: number): string[] {
+    const found = given.split(':');
+    if (found.length !== count || found.includes('')) {
+        throw new Error(`Not ${String(count)} parts with a colon between: ${given}`);
+    }
+    return found;
+}
+
+function respelled(sql: string): string {
+    const columns = Map.groupBy(
+        values.respell.map((given) => parts(given, 3)),
+        ([column]) => column,
+    );
+    return [...columns].reduce((text, [column, words]) => {
+        const [table = '', name = ''] = column.split('.', 2);
+        return respell(text, table, name, new Map(words.map(([, old, word]) => [old, word])), why);
+    }, sql);
 }

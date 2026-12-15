@@ -32,7 +32,7 @@ export interface Rescore {
     /** The names of sources whose items are all scored again, as after a change to their stance. */
     sources?: readonly string[] | undefined;
     /**
-     * The reader whose reading view is scored again, as after a change to the text about them, an interest or an exclusion:
+     * The reader whose reading view is scored again, as after a change to the text about them, a like or a dislike:
      * every item young enough to make the cut that they have not closed, the ones left out included, since the change
      * may bring one in.
      */

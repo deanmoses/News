@@ -259,7 +259,7 @@ describe('the assistant page', () => {
 
 type Settings = InferInput<typeof SETTINGS>;
 
-const NONE: Settings = { sources: [], about: null, interests: [], exclusions: [] };
+const NONE: Settings = { sources: [], about: null, likes: [], dislikes: [] };
 
 describe('the sources page', () => {
     const SOURCE = {
@@ -276,8 +276,8 @@ describe('the sources page', () => {
 
     it('shows what the reader follows in its groups, each linked to the search for it', async () => {
         const sources: Settings['sources'] = [
-            { ...SOURCE, id: 1, stance: 'exempt' },
-            { ...SOURCE, id: 2, name: 'Bridge Review', stance: 'favourite' },
+            { ...SOURCE, id: 1, stance: 'always shown' },
+            { ...SOURCE, id: 2, name: 'Bridge Review', stance: 'favorite' },
             { ...SOURCE, id: 3, name: 'Paper', feedUrl: 'https://paper.example/tea/rss.xml' },
             { ...SOURCE, id: 4, name: 'Paper', feedUrl: 'https://paper.example/boats/rss.xml' },
             { ...SOURCE, id: 5, name: 'Lock Talk', kind: 'listen' },
@@ -316,23 +316,21 @@ describe('the preferences page', () => {
         name: 'Canals',
         description: 'How they are dug',
         endsOn: null,
-        fedBy: 'feeds',
-        wants: 'trickle',
         note: null,
         kinds: null,
-    } satisfies Settings['interests'][number];
+    } satisfies Settings['likes'][number];
 
     it('shows what the news is chosen by, and nothing that it is not', async () => {
         answering({
             [API.settings]: {
                 ...NONE,
                 about: 'I live on a boat.',
-                interests: [
+                likes: [
                     { ...LIKE, note: 'A private note' },
                     { ...LIKE, id: 2, name: 'Regattas', endsOn: '2999-02-28', kinds: ['watch'] },
                     { ...LIKE, id: 3, name: 'Last summer', endsOn: '2001-06-15' },
                 ],
-                exclusions: [
+                dislikes: [
                     { id: 1, name: 'Weather', description: 'Even local', kinds: ['read', 'watch'] },
                     { id: 2, name: 'Adverts', description: 'In disguise', kinds: ['read', 'watch', 'listen'] },
                 ],

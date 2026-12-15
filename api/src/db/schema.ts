@@ -2,8 +2,6 @@ import {
     CHANGE_SUBJECT,
     CHANGE_VIA,
     type Day,
-    INTEREST_FED_BY,
-    INTEREST_WANTS,
     ITEM_STATE,
     type Moment,
     RUN_STARTER,
@@ -26,7 +24,7 @@ import { check, index, integer, primaryKey, sqliteTable, text, unique } from 'dr
 // that copies the rows into a new table, drops the old and renames the new. That is safe only for a table nothing
 // points at, and lint refuses it for any other; see .claude/rules/database.md before changing a check on such a table.
 //
-// A reader's preferences are rows, not a document: `interest` and `exclusion`, plus the text
+// A reader's preferences are rows, not a document: `reader_like` and `reader_dislike`, plus the text
 // in `about_reader` and the stance each `follow` gives a source. Each row is one reader's. The scoring prompt is
 // assembled from them, and `preferences_version` records each state they have been in. The rows themselves are personal and are never in a migration; api/src/settings/ reads and changes them.
 
@@ -100,7 +98,7 @@ function timestampChecks(table: string): ReturnType<typeof check>[] {
 const position = integer('position').notNull();
 
 /**
- * The kinds of item an interest or an exclusion is for, as a JSON list; null for every kind. Which words may be in it is
+ * The kinds of item a like or a dislike is for, as a JSON list; null for every kind. Which words may be in it is
  * held by `KINDS` in shared/src/settings.ts, since a check cannot look inside a list.
  */
 const kinds = text('kinds', { mode: 'json' }).$type<SourceKind[]>();
@@ -146,14 +144,6 @@ export const source = sqliteTable(
          */
         cadence: text('cadence', { enum: SOURCE_CADENCE.options }).notNull().default('weekly'),
         /**
-         * These four moved to `follow` and nothing reads or writes them. They are here for the Worker that was running
-         * as that landed, and a later release removes them.
-         */
-        stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
-        stanceNote: text('stance_note'),
-        active: integer('active', { mode: 'boolean' }).notNull().default(true),
-        inactiveReason: text('inactive_reason'),
-        /**
          * The `ETag` and `Last-Modified` the site gave the copy of the feed last collected. A run sends them back, so a
          * feed that has not changed since is not sent again. Null until a run has stored the feed's items, and when
          * the site gives none.
@@ -184,12 +174,6 @@ export const source = sqliteTable(
         check('source_feed_url_check', sql.raw(`feed_url GLOB 'http://?*' OR feed_url GLOB 'https://?*'`)),
         check('source_kind_check', sql.raw(`kind IN (${sqlList(SOURCE_KIND.options)})`)),
         check('source_cadence_check', sql.raw(`cadence IN (${sqlList(SOURCE_CADENCE.options)})`)),
-        check('source_stance_check', sql.raw(`stance IN (${sqlList(SOURCE_STANCE.options)})`)),
-        check('source_stance_note_check', sql.raw(filledOrNullSql('stance_note'))),
-        check('source_stance_note_needs_stance', sql.raw(`stance_note IS NULL OR stance <> 'normal'`)),
-        check('source_active_check', sql.raw('active IN (0, 1)')),
-        check('source_inactive_reason_check', sql.raw(filledOrNullSql('inactive_reason'))),
-        check('source_inactive_reason_needs_inactive', sql.raw('inactive_reason IS NULL OR active = 0')),
         check('source_feed_etag_check', sql.raw(filledOrNullSql('feed_etag'))),
         check('source_feed_last_modified_check', sql.raw(filledOrNullSql('feed_last_modified'))),
         check('source_feed_parser_check', sql.raw(`feed_parser IS NULL OR (${wholeSql('feed_parser', 0)})`)),
@@ -595,7 +579,67 @@ export const aboutReader = sqliteTable(
     () => [check('about_reader_body_check', sql.raw(filledSql('body'))), ...timestampChecks('about_reader')],
 );
 
-/** Something the reader wants to read about. Interests come and go, some within weeks. */
+/** Something the reader wants to read about: `like` is a word of SQL's. Likes come and go, some within weeks. */
+export const readerLike = sqliteTable(
+    'reader_like',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        name: text('name').notNull(),
+        /** The like in the reader's own words, nuance included; the prompt carries it verbatim. */
+        description: text('description').notNull(),
+        position,
+        /** The last day the like counts; null for one with no end. */
+        endsOn: text('ends_on').$type<Day>(),
+        /** Anything else worth keeping about the like that is not for the scorer. */
+        note: text('note'),
+        kinds,
+        ...timestamps,
+    },
+    (table) => [
+        unique('reader_like_username_name').on(table.username, table.name),
+        readerCheck('reader_like'),
+        check('reader_like_name_check', sql.raw(filledSql('name'))),
+        check('reader_like_description_check', sql.raw(filledSql('description'))),
+        check('reader_like_ends_on_format', sql.raw(daySql('ends_on', { nullable: true }))),
+        check('reader_like_note_check', sql.raw(filledOrNullSql('note'))),
+        kindsCheck('reader_like'),
+        positionCheck('reader_like'),
+        ...timestampChecks('reader_like'),
+    ],
+);
+
+/** A kind of piece the reader does not want shown. */
+export const readerDislike = sqliteTable(
+    'reader_dislike',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        name: text('name').notNull(),
+        description: text('description').notNull(),
+        kinds,
+        position,
+        ...timestamps,
+    },
+    (table) => [
+        unique('reader_dislike_username_name').on(table.username, table.name),
+        readerCheck('reader_dislike'),
+        check('reader_dislike_name_check', sql.raw(filledSql('name'))),
+        check('reader_dislike_description_check', sql.raw(filledSql('description'))),
+        kindsCheck('reader_dislike'),
+        positionCheck('reader_dislike'),
+        ...timestampChecks('reader_dislike'),
+    ],
+);
+
+/**
+ * The likes and dislikes were kept in these two until December 2026. Nothing reads or writes them. They are here for the
+ * Worker that was running as their rows were copied, and the next release removes them.
+ */
 export const interest = sqliteTable(
     'interest',
     {
@@ -604,14 +648,11 @@ export const interest = sqliteTable(
             .notNull()
             .references(() => user.username),
         name: text('name').notNull(),
-        /** The interest in the reader's own words, nuance included; the prompt carries it verbatim. */
         description: text('description').notNull(),
         position,
-        /** The last day the interest counts; null for one with no end. */
-        endsOn: text('ends_on').$type<Day>(),
-        fedBy: text('fed_by', { enum: INTEREST_FED_BY.options }).notNull().default('feeds'),
-        wants: text('wants', { enum: INTEREST_WANTS.options }).notNull().default('trickle'),
-        /** Anything else worth keeping about the interest that is not for the scorer. */
+        endsOn: text('ends_on'),
+        fedBy: text('fed_by').notNull().default('feeds'),
+        wants: text('wants').notNull().default('trickle'),
         note: text('note'),
         kinds,
         ...timestamps,
@@ -622,16 +663,14 @@ export const interest = sqliteTable(
         check('interest_name_check', sql.raw(filledSql('name'))),
         check('interest_description_check', sql.raw(filledSql('description'))),
         check('interest_ends_on_format', sql.raw(daySql('ends_on', { nullable: true }))),
-        check('interest_fed_by_check', sql.raw(`fed_by IN (${sqlList(INTEREST_FED_BY.options)})`)),
-        check('interest_wants_check', sql.raw(`wants IN (${sqlList(INTEREST_WANTS.options)})`)),
+        check('interest_fed_by_check', sql.raw(`fed_by IN ('feeds', 'search', 'both')`)),
+        check('interest_wants_check', sql.raw(`wants IN ('trickle', 'briefing')`)),
         check('interest_note_check', sql.raw(filledOrNullSql('note'))),
         kindsCheck('interest'),
         positionCheck('interest'),
         ...timestampChecks('interest'),
     ],
 );
-
-/** A kind of piece the reader does not want shown. */
 export const exclusion = sqliteTable(
     'exclusion',
     {
@@ -797,7 +836,7 @@ export type NewSource = typeof source.$inferInsert;
 export type NewItem = typeof item.$inferInsert;
 export type NewFollow = typeof follow.$inferInsert;
 export type NewItemState = typeof itemState.$inferInsert;
-export type NewInterest = typeof interest.$inferInsert;
+export type NewLike = typeof readerLike.$inferInsert;
 
 /**
  * Each run of the pipeline, so that what one did outlives its log line and a run that failed or never started can be

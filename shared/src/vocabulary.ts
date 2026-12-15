@@ -15,10 +15,10 @@ export const SOURCE_CADENCE = valibot.picklist(['daily', 'weekly', 'monthly']);
 export type SourceCadence = valibot.InferOutput<typeof SOURCE_CADENCE>;
 
 /**
- * How the reader regards a source before any one item is judged: `favourite` starts with the benefit of the doubt, and
- * everything from an `exempt` one is shown, whatever else applies.
+ * How the reader regards a source before any one item is judged: a `favorite` starts with the benefit of the doubt, and
+ * everything from an `always shown` one is shown, whatever else applies.
  */
-export const SOURCE_STANCE = valibot.picklist(['normal', 'favourite', 'exempt']);
+export const SOURCE_STANCE = valibot.picklist(['normal', 'favorite', 'always shown']);
 export type SourceStance = valibot.InferOutput<typeof SOURCE_STANCE>;
 
 /** What the reader did with an item: "I've read it", or "I won't read it". */
@@ -31,14 +31,6 @@ export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
  */
 export const RUN_STARTER = valibot.picklist(['schedule', 'reader', 'hand']);
 export type RunStarter = valibot.InferOutput<typeof RUN_STARTER>;
-
-/** Where an interest's items come from: the feeds, a periodic web search, or both. */
-export const INTEREST_FED_BY = valibot.picklist(['feeds', 'search', 'both']);
-export type InterestFedBy = valibot.InferOutput<typeof INTEREST_FED_BY>;
-
-/** What an interest asks for: pieces as they appear, or one briefing and then silence. */
-export const INTEREST_WANTS = valibot.picklist(['trickle', 'briefing']);
-export type InterestWants = valibot.InferOutput<typeof INTEREST_WANTS>;
 
 /**
  * What an access token may do: `read` asks for anything and changes nothing; `full` does whatever its user could do
@@ -56,11 +48,14 @@ export type ChangeVia = valibot.InferOutput<typeof CHANGE_VIA>;
 
 /**
  * What kind of row a change to the settings changed; `settings` is all of them at once, as a restore changes them. There
- * are no style rules or examples any more, but the record still holds the changes made to them.
+ * are no style rules or examples any more, and a like was once an `interest` and a dislike an `exclusion`, but the record still holds
+ * the changes made under those names.
  */
 export const CHANGE_SUBJECT = valibot.picklist([
     'source',
     'about',
+    'like',
+    'dislike',
     'interest',
     'exclusion',
     'style_rule',

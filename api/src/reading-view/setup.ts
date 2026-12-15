@@ -5,7 +5,7 @@ import { readAbout } from '../settings/about';
 
 /** What `reader` has yet to do to be set up. A new one has neither sources nor preferences, and sets up by MCP. */
 export async function setupOf(database: Orm, reader: string): Promise<ReadingView['setup']> {
-    const { exclusion, follow, interest } = schema;
+    const { readerDislike, follow, readerLike } = schema;
     const [followed, about, like, dislike] = await Promise.all([
         database
             .select({ id: follow.sourceId })
@@ -14,8 +14,13 @@ export async function setupOf(database: Orm, reader: string): Promise<ReadingVie
             .limit(1)
             .get(),
         readAbout(database, reader),
-        database.select({ id: interest.id }).from(interest).where(eq(interest.username, reader)).limit(1).get(),
-        database.select({ id: exclusion.id }).from(exclusion).where(eq(exclusion.username, reader)).limit(1).get(),
+        database.select({ id: readerLike.id }).from(readerLike).where(eq(readerLike.username, reader)).limit(1).get(),
+        database
+            .select({ id: readerDislike.id })
+            .from(readerDislike)
+            .where(eq(readerDislike.username, reader))
+            .limit(1)
+            .get(),
     ]);
     if (followed === undefined) {
         return 'sources';

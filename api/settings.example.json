@@ -8,7 +8,7 @@
             "cadence": "weekly",
             "active": true,
             "inactiveReason": null,
-            "stance": "favourite",
+            "stance": "favorite",
             "applePodcastsId": null
         },
         {
@@ -41,7 +41,7 @@
             "cadence": "daily",
             "active": true,
             "inactiveReason": null,
-            "stance": "exempt",
+            "stance": "always shown",
             "applePodcastsId": null
         },
         {
@@ -57,14 +57,12 @@
         }
     ],
     "about": "Reads slowly and by choice, and would rather miss a good piece than be shown an unwanted one.",
-    "interests": [
+    "likes": [
         {
             "id": 1,
             "name": "Real progress that most people haven't heard about",
             "description": "Well-grounded good news told as one story.",
             "endsOn": null,
-            "fedBy": "feeds",
-            "wants": "trickle",
             "note": null
         },
         {
@@ -72,8 +70,6 @@
             "name": "In-depth explanation for a general reader",
             "description": "How something works, why it matters, where it's going.",
             "endsOn": null,
-            "fedBy": "feeds",
-            "wants": "trickle",
             "note": null
         },
         {
@@ -81,8 +77,6 @@
             "name": "Example place",
             "description": "Anything substantive about it, ahead of a trip.",
             "endsOn": "2027-06-30",
-            "fedBy": "feeds",
-            "wants": "trickle",
             "note": null
         },
         {
@@ -90,12 +84,10 @@
             "name": "Example subject",
             "description": "Thoughtful analysis only.",
             "endsOn": null,
-            "fedBy": "both",
-            "wants": "briefing",
             "note": "Will get old quickly."
         }
     ],
-    "exclusions": [
+    "dislikes": [
         { "id": 1, "name": "National politics", "description": "Parties, elections and government disputes." },
         { "id": 2, "name": "Fast news", "description": "Round-ups, daily briefings and same-week reactions." }
     ]

@@ -1,10 +1,35 @@
-import type { Exclusion, Settings, Source } from '@news/shared';
+import { type Dislike, type Like, SETTINGS, type Settings, type Source } from '@news/shared';
+import { getTableColumns, getTableName } from 'drizzle-orm';
+import * as valibot from 'valibot';
+import * as schema from '../db/schema.ts';
 import { NOW_SQL, insert, literal } from '../seed/sql.ts';
 
 // Restoring the settings from a backup: the one change to them that no operation makes, because it has to work on a
 // database the Worker cannot serve yet. api/scripts/restore.ts runs these statements through Wrangler. The file is a
 // settings backup (api/src/pipeline/backup.ts), which is what `GET /api/settings` answers; api/settings.example.json
 // shows one.
+
+/** What a backup from before December 2026 calls what has been renamed since. */
+const ONCE_STANCES = new Map<unknown, string>([
+    ['favourite', 'favorite'],
+    ['exempt', 'always shown'],
+]);
+
+/** A settings backup of any age: what it has that there no longer is, such as style rules, is left out. */
+export const BACKUP = valibot.pipe(
+    valibot.looseObject({
+        sources: valibot.array(valibot.looseObject({ stance: valibot.unknown() })),
+        interests: valibot.optional(valibot.unknown()),
+        exclusions: valibot.optional(valibot.unknown()),
+    }),
+    valibot.transform(({ sources, interests, exclusions, ...file }) => ({
+        likes: interests,
+        dislikes: exclusions,
+        ...file,
+        sources: sources.map((source) => ({ ...source, stance: ONCE_STANCES.get(source.stance) ?? source.stance })),
+    })),
+    SETTINGS,
+);
 
 /**
  * The statements that make the database's feeds, and `reader`'s settings, match `settings`, in the order to run them.
@@ -15,7 +40,7 @@ import { NOW_SQL, insert, literal } from '../seed/sql.ts';
  * Throws when the file lists a feed twice. `reader` has to be a user already.
  */
 export function restoreStatements(reader: string, settings: Settings): string[] {
-    const { sources, about, interests, exclusions } = settings;
+    const { sources, about, likes, dislikes } = settings;
     if (new Set(sources.map(({ feedUrl }) => feedUrl)).size < sources.length) {
         throw new Error('The file lists a feed twice');
     }
@@ -51,32 +76,10 @@ export function restoreStatements(reader: string, settings: Settings): string[] 
         ),
         `DELETE FROM about_reader WHERE username = ${username}`,
         ...(about === null ? [] : [insert('about_reader', { username: reader, body: about })]),
-        `DELETE FROM interest WHERE username = ${username}`,
-        ...interests.map((row, index) =>
-            insert('interest', {
-                id: freeId('interest', row.id),
-                username: reader,
-                name: row.name,
-                description: row.description,
-                position: index,
-                ends_on: row.endsOn,
-                fed_by: row.fedBy,
-                wants: row.wants,
-                note: row.note,
-                kinds: kindsOf(row),
-            }),
-        ),
-        `DELETE FROM exclusion WHERE username = ${username}`,
-        ...exclusions.map((row, index) =>
-            insert('exclusion', {
-                id: freeId('exclusion', row.id),
-                username: reader,
-                name: row.name,
-                description: row.description,
-                kinds: kindsOf(row),
-                position: index,
-            }),
-        ),
+        `DELETE FROM reader_like WHERE username = ${username}`,
+        ...likes.map((row, index) => preferenceRow(schema.readerLike, reader, row, index)),
+        `DELETE FROM reader_dislike WHERE username = ${username}`,
+        ...dislikes.map((row, index) => preferenceRow(schema.readerDislike, reader, row, index)),
         insert('settings_change', { via: 'restore', operation: 'settings.restore', subject: 'settings' }),
     ];
 }
@@ -89,9 +92,23 @@ function freeId(table: string, id: number): { raw: string } {
     return { raw: `(SELECT ${literal(id)} WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ${literal(id)}))` };
 }
 
-/** The kinds a row of the file is for, as the database keeps them. */
-function kindsOf({ kinds }: Pick<Exclusion, 'kinds'>): string | null {
-    return kinds === null ? null : JSON.stringify(kinds);
+/** The statement that puts a row of the file in its list, every field in the column that keeps it. */
+function preferenceRow(
+    table: typeof schema.readerLike | typeof schema.readerDislike,
+    reader: string,
+    { id, ...fields }: Like | Dislike,
+    position: number,
+): string {
+    const name = getTableName(table);
+    const columns = new Map(Object.entries<{ name: string }>(getTableColumns(table)));
+    const kept = Object.entries<string | string[] | null>(fields).map(([field, value]) => {
+        const column = columns.get(field);
+        if (column === undefined) {
+            throw new Error(`${name} has no column for ${field}`);
+        }
+        return [column.name, typeof value === 'object' && value !== null ? JSON.stringify(value) : value] as const;
+    });
+    return insert(name, { id: freeId(name, id), username: reader, position, ...Object.fromEntries(kept) });
 }
 
 /** Whether the file says anything of the reader's about a feed, and does not only list it as one there is. */

@@ -1,14 +1,6 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
-import {
-    CHANGE_SUBJECT,
-    CHANGE_VIA,
-    INTEREST_FED_BY,
-    INTEREST_WANTS,
-    SOURCE_CADENCE,
-    SOURCE_KIND,
-    SOURCE_STANCE,
-} from './vocabulary.ts';
+import { CHANGE_SUBJECT, CHANGE_VIA, SOURCE_CADENCE, SOURCE_KIND, SOURCE_STANCE } from './vocabulary.ts';
 
 // The reader's settings: the sources the pipeline collects from and the preferences the scorer is told. Each field is
 // described here once, and what answers `GET /api/settings`, what an operation that changes a setting takes and what
@@ -66,39 +58,78 @@ export type Source = valibot.InferOutput<typeof SOURCE>;
  */
 export const ABOUT = valibot.nullable(FILLED);
 
-/** The kinds of item an interest or an exclusion is for; null for every kind. A backup from before they could be for some has none. */
-export const KINDS = valibot.nullable(
-    valibot.pipe(
-        valibot.array(SOURCE_KIND),
-        valibot.minLength(1, 'Name a kind, or give null for every kind'),
-        valibot.checkItems((kind, index, kinds) => kinds.indexOf(kind) === index, 'A kind is named twice'),
+// The rows of the two lists of preferences. Each field is said once, with what a model that proposes one is told of it:
+// what a list holds, what a new row gives, what an edit takes and what a trial takes (trial.ts) are made of these. The
+// columns that keep them are in api/src/db/schema.ts.
+
+type Fields = Record<string, valibot.GenericSchema>;
+
+/** `fields` with each one free to be left out, which an edit takes to mean leaving it as it is. */
+function editing<Given extends Fields>(
+    fields: Given,
+): { [Field in keyof Given]: valibot.ExactOptionalSchema<Given[Field], undefined> };
+function editing(fields: Fields): Fields {
+    return Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, valibot.exactOptional(field)]));
+}
+
+/** The kinds of item a like or a dislike is for; null for every kind. */
+const KINDS = valibot.pipe(
+    valibot.nullable(
+        valibot.pipe(
+            valibot.array(SOURCE_KIND),
+            valibot.minLength(1, 'Name a kind, or give null for every kind'),
+            valibot.checkItems((kind, index, kinds) => kinds.indexOf(kind) === index, 'A kind is named twice'),
+        ),
+    ),
+    valibot.description(
+        'The kinds of item it is for: read for articles, watch for videos, listen for podcasts. null is every kind, as it is for a new one that does not say.',
     ),
 );
 
+const DISLIKE_FIELDS = {
+    name: valibot.pipe(FILLED, valibot.description('A short name, which no other dislike has.')),
+    description: valibot.pipe(
+        FILLED,
+        valibot.description('The kind of coverage to leave out. A bare list of words leaves out too much.'),
+    ),
+    kinds: KINDS,
+};
+
+const LIKE_FIELDS = {
+    name: valibot.pipe(FILLED, valibot.description('A short name, which no other like has.')),
+    /** In the reader's own words, which the scorer reads as written. */
+    description: valibot.pipe(FILLED, valibot.description('What they want to read about, in their own words.')),
+    endsOn: valibot.pipe(
+        valibot.nullable(DAY),
+        valibot.description('The last day it counts, as 2001-06-15; null for one with no end.'),
+    ),
+    note: valibot.pipe(
+        valibot.nullable(FILLED),
+        valibot.description('Anything else worth keeping about it, which the scoring is not told.'),
+    ),
+    kinds: KINDS,
+};
+
+/** The fields of a whole row, with what one has that does not say: a new row, or one in a backup from before the field. */
+export const DISLIKE_ROW = { ...DISLIKE_FIELDS, kinds: valibot.optional(DISLIKE_FIELDS.kinds, null) };
+export const LIKE_ROW = {
+    ...LIKE_FIELDS,
+    endsOn: valibot.optional(LIKE_FIELDS.endsOn, null),
+    note: valibot.optional(LIKE_FIELDS.note, null),
+    kinds: valibot.optional(LIKE_FIELDS.kinds, null),
+};
+
+/** The fields of an edit. */
+export const DISLIKE_EDIT = editing(DISLIKE_FIELDS);
+export const LIKE_EDIT = editing(LIKE_FIELDS);
+
 /** Something the reader wants to read about. */
-export const INTEREST = valibot.object({
-    id: ID,
-    name: FILLED,
-    /** The interest in the reader's own words, which the scorer reads as written. */
-    description: FILLED,
-    /** The last day the interest counts; null for one with no end. */
-    endsOn: valibot.nullable(DAY),
-    fedBy: INTEREST_FED_BY,
-    wants: INTEREST_WANTS,
-    /** Anything else worth keeping about the interest, which the scorer is not told. */
-    note: valibot.nullable(FILLED),
-    kinds: valibot.optional(KINDS, null),
-});
-export type Interest = valibot.InferOutput<typeof INTEREST>;
+const LIKE = valibot.object({ id: ID, ...LIKE_ROW });
+export type Like = valibot.InferOutput<typeof LIKE>;
 
 /** A kind of piece the reader does not want shown. */
-export const EXCLUSION = valibot.object({
-    id: ID,
-    name: FILLED,
-    description: FILLED,
-    kinds: valibot.optional(KINDS, null),
-});
-export type Exclusion = valibot.InferOutput<typeof EXCLUSION>;
+const DISLIKE = valibot.object({ id: ID, ...DISLIKE_ROW });
+export type Dislike = valibot.InferOutput<typeof DISLIKE>;
 
 /**
  * Everything a reader has set: every source, the ones they do not follow included, in the order they were added, the
@@ -108,8 +139,8 @@ export const SETTINGS = valibot.object({
     sources: valibot.array(SOURCE),
     /** A backup from before there was such a text has none. */
     about: valibot.optional(ABOUT, null),
-    interests: valibot.array(INTEREST),
-    exclusions: valibot.array(EXCLUSION),
+    likes: valibot.array(LIKE),
+    dislikes: valibot.array(DISLIKE),
 });
 export type Settings = valibot.InferOutput<typeof SETTINGS>;
 
@@ -142,7 +173,7 @@ export const SOURCE_APPLE_BODY = valibot.strictObject({ applePodcastsId: COUNT, 
 export const SOURCE_INACTIVE_BODY = valibot.strictObject({ reason: FILLED });
 /** Sets a stance that is not `normal`; deleting the stance is how a source goes back to normal. */
 export const SOURCE_STANCE_BODY = valibot.strictObject({
-    stance: valibot.picklist(['favourite', 'exempt']),
+    stance: valibot.picklist(['favorite', 'always shown']),
     why: WHY,
 });
 /** What an operation that only undoes takes: turning a source back on, or clearing a stance or an Apple Podcasts id. */
@@ -154,39 +185,10 @@ export const ABOUT_BODY = valibot.strictObject({ about: FILLED, why: WHY });
 // What each operation on a list of preferences takes. An edit takes any of the row's fields and leaves the rest as they
 // are; null clears a field that can be empty.
 
-export const ADD_INTEREST_BODY = valibot.strictObject({
-    name: FILLED,
-    description: FILLED,
-    endsOn: valibot.optional(DAY),
-    fedBy: valibot.optional(INTEREST_FED_BY, 'feeds'),
-    wants: valibot.optional(INTEREST_WANTS, 'trickle'),
-    note: valibot.optional(FILLED),
-    kinds: valibot.optional(KINDS, null),
-    why: WHY,
-});
-export const EDIT_INTEREST_BODY = valibot.strictObject({
-    name: valibot.exactOptional(FILLED),
-    description: valibot.exactOptional(FILLED),
-    endsOn: valibot.exactOptional(valibot.nullable(DAY)),
-    fedBy: valibot.exactOptional(INTEREST_FED_BY),
-    wants: valibot.exactOptional(INTEREST_WANTS),
-    note: valibot.exactOptional(valibot.nullable(FILLED)),
-    kinds: valibot.exactOptional(KINDS),
-    why: WHY,
-});
-
-export const ADD_EXCLUSION_BODY = valibot.strictObject({
-    name: FILLED,
-    description: FILLED,
-    kinds: valibot.optional(KINDS, null),
-    why: WHY,
-});
-export const EDIT_EXCLUSION_BODY = valibot.strictObject({
-    name: valibot.exactOptional(FILLED),
-    description: valibot.exactOptional(FILLED),
-    kinds: valibot.exactOptional(KINDS),
-    why: WHY,
-});
+export const ADD_LIKE_BODY = valibot.strictObject({ ...LIKE_ROW, why: WHY });
+export const EDIT_LIKE_BODY = valibot.strictObject({ ...LIKE_EDIT, why: WHY });
+export const ADD_DISLIKE_BODY = valibot.strictObject({ ...DISLIKE_ROW, why: WHY });
+export const EDIT_DISLIKE_BODY = valibot.strictObject({ ...DISLIKE_EDIT, why: WHY });
 
 /** Puts a list in a new order: the id of every row of the list, each once. */
 export const ORDER_BODY = valibot.strictObject({ ids: valibot.array(ID), why: WHY });
@@ -200,7 +202,7 @@ export const SETTINGS_CHANGE = valibot.object({
     via: CHANGE_VIA,
     /** The name of the access token it came in with, when it came in with one. */
     tokenName: valibot.nullable(valibot.string()),
-    /** The operation's name, such as `source.turn_off` or `interest.edit`. */
+    /** The operation's name, such as `source.turn_off` or `like.edit`. */
     operation: valibot.string(),
     subject: CHANGE_SUBJECT,
     /** Which row; null when the change is to a whole list or to everything. */

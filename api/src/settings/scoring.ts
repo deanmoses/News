@@ -1,12 +1,12 @@
-import type { Exclusion, Interest, Source } from '@news/shared';
+import type { Dislike, Like, Source } from '@news/shared';
 import type { ScoringPreferences } from '../pipeline/prompt.ts';
 
 /** The settings the scorer is told of. Their rows need no id, so that lists which are only proposed can be given. */
 export interface Scorable {
     sources: readonly Pick<Source, 'name' | 'stance'>[];
     about: string | null;
-    interests: readonly Omit<Interest, 'id'>[];
-    exclusions: readonly Omit<Exclusion, 'id'>[];
+    likes: readonly Omit<Like, 'id'>[];
+    dislikes: readonly Omit<Dislike, 'id'>[];
 }
 
 /**
@@ -24,13 +24,13 @@ export function scoringPreferences(settings: Scorable): ScoringPreferences {
         // Left out when there is none, so that what a reader without one is told is what earlier versions hold.
         ...(settings.about === null ? {} : { about: settings.about }),
         sourceStances: [...stances.values()],
-        interests: settings.interests.map((row) => ({
+        likes: settings.likes.map((row) => ({
             name: row.name,
             description: row.description,
             endsOn: row.endsOn ?? undefined,
             kinds: row.kinds ?? undefined,
         })),
-        exclusions: settings.exclusions.map(({ name, description, kinds }) => ({
+        dislikes: settings.dislikes.map(({ name, description, kinds }) => ({
             name,
             description,
             kinds: kinds ?? undefined,

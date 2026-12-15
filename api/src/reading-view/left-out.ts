@@ -21,8 +21,8 @@ function placeOf(reason: string, dislikes: readonly string[]): number {
 /** The names of the reader's dislikes in their order, or as `trialId` proposes them. */
 export async function dislikesOf(database: Orm, reader: string, trialId: number | null = null): Promise<string[]> {
     const under = trialId === null ? null : await underTrial(database, trialId);
-    const { exclusions } = under?.settings ?? (await readSettings(database, reader));
-    return exclusions.map(({ name }) => name);
+    const { dislikes } = under?.settings ?? (await readSettings(database, reader));
+    return dislikes.map(({ name }) => name);
 }
 
 /**

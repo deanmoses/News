@@ -1,6 +1,6 @@
 ---
 name: tune-preferences
-description: Change what the reader is shown in News by trying a change to their preferences (the text about them, interests, exclusions) as a trial, before it is made. Use when they say something was ranked too high or too low, should not have been shown, or was wrongly left out, or ask to add, reword, reorder or remove a preference.
+description: Change what the reader is shown in News by trying a change to their preferences (the text about them, likes, dislikes) as a trial, before it is made. Use when they say something was ranked too high or too low, should not have been shown, or was wrongly left out, or ask to add, reword, reorder or remove a preference.
 ---
 
 # Tuning the preferences
@@ -12,10 +12,10 @@ personal: never paste it into anything git or GitHub keeps.
    favorite or always shown (`set_source_stance` over MCP), than worded around.
 2. **Write the preferences as they are:** `npm run trial --workspace api -- settings private/proposal.json`.
 3. **Edit that file.** Each list is the whole list as it would be: a row with an `id` is that row, one without is new, one left out is
-   removed. A row that stays keeps what it has of a field left out; null clears it. Interests go most liked first, exclusions most disliked last.
+   removed. A row that stays keeps what it has of a field left out; null clears it. Likes go most liked first, dislikes most disliked last.
     - Keep the reader's own words: they carry more than a polished portrait does.
-    - An interest or exclusion that is only for articles, videos or podcasts names those in `kinds`: `["read", "watch"]`.
-    - Say what kind of coverage an exclusion means. A bare list of nouns gets pieces left out because a word comes up in them.
+    - A like or dislike that is only for articles, videos or podcasts names those in `kinds`: `["read", "watch"]`.
+    - Say what kind of coverage a dislike means. A bare list of nouns gets pieces left out because a word comes up in them.
 4. **Say what the trial will cost** and get a yes. `.claude/rules/pipeline.md` has the figure, under Scoring.
 5. **Start it:** `npm run trial --workspace api -- private/proposal.json --note='<why>'`. It waits, up to a quarter of an hour, and prints
    what would now make the cut, no longer make it, and move.

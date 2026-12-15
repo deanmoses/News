@@ -37,31 +37,29 @@ async function changes(): Promise<SettingsChange[]> {
 }
 
 const PROGRESS = { name: 'Progress', description: 'Things that got better.' } as const;
-const DEFAULTS = { endsOn: null, fedBy: 'feeds', wants: 'trickle', note: null, kinds: null } as const;
+const DEFAULTS = { endsOn: null, note: null, kinds: null } as const;
 
 beforeEach(async () => {
     await orm(env.DB).insert(schema.user).values({ username: 'ada' });
 });
 
-describe('the interests', () => {
+describe('the likes', () => {
     it('need the reader', async () => {
-        const response = await call('/api/settings/interests', { method: 'POST', body: JSON.stringify(PROGRESS) });
+        const response = await call('/api/settings/likes', { method: 'POST', body: JSON.stringify(PROGRESS) });
 
         expect(response.status).toBe(401);
     });
 
     it('gain one at the end of the list, with the defaults filled in and the change recorded', async () => {
-        await done('POST', 'interests', PROGRESS, 201);
+        await done('POST', 'likes', PROGRESS, 201);
 
         const added = await done(
             'POST',
-            'interests',
+            'likes',
             {
                 name: 'Example place',
                 description: 'Ahead of a trip.',
                 endsOn: '2027-06-30',
-                fedBy: 'both',
-                wants: 'briefing',
                 note: 'Will pass.',
                 why: 'Trip booked for June.',
             },
@@ -73,37 +71,35 @@ describe('the interests', () => {
             name: 'Example place',
             description: 'Ahead of a trip.',
             endsOn: '2027-06-30',
-            fedBy: 'both',
-            wants: 'briefing',
             note: 'Will pass.',
             kinds: null,
         };
         expect(added).toStrictEqual(place);
-        await expect(settings()).resolves.toMatchObject({ interests: [{ id: 1, ...PROGRESS, ...DEFAULTS }, place] });
+        await expect(settings()).resolves.toMatchObject({ likes: [{ id: 1, ...PROGRESS, ...DEFAULTS }, place] });
         await expect(changes()).resolves.toMatchObject([
             {
                 reader: 'ada',
-                operation: 'interest.add',
-                subject: 'interest',
+                operation: 'like.add',
+                subject: 'like',
                 subjectId: 2,
                 before: null,
                 after: { name: 'Example place' },
                 why: 'Trip booked for June.',
             },
-            { operation: 'interest.add', subjectId: 1, why: null },
+            { operation: 'like.add', subjectId: 1, why: null },
         ]);
     });
 
     it('have one edited: the fields given change, null clears one, and the rest stay', async () => {
-        await done('POST', 'interests', { ...PROGRESS, endsOn: '2027-06-30', note: 'Mine.' }, 201);
+        await done('POST', 'likes', { ...PROGRESS, endsOn: '2027-06-30', note: 'Mine.' }, 201);
 
-        const edited = await done('PATCH', 'interests/1', { description: 'Real progress.', endsOn: null });
+        const edited = await done('PATCH', 'likes/1', { description: 'Real progress.', endsOn: null });
 
         expect(edited).toStrictEqual({ id: 1, ...PROGRESS, ...DEFAULTS, description: 'Real progress.', note: 'Mine.' });
-        await expect(settings()).resolves.toMatchObject({ interests: [edited] });
+        await expect(settings()).resolves.toMatchObject({ likes: [edited] });
         const [change] = await changes();
         expect(change).toMatchObject({
-            operation: 'interest.edit',
+            operation: 'like.edit',
             subjectId: 1,
             before: { description: 'Things that got better.', endsOn: '2027-06-30' },
             after: { description: 'Real progress.', endsOn: null },
@@ -111,50 +107,50 @@ describe('the interests', () => {
     });
 
     it('record nothing for an edit that changes nothing', async () => {
-        await done('POST', 'interests', PROGRESS, 201);
+        await done('POST', 'likes', PROGRESS, 201);
 
-        await done('PATCH', 'interests/1', { description: PROGRESS.description });
-        await done('PUT', 'interests/order', { ids: [1] });
+        await done('PATCH', 'likes/1', { description: PROGRESS.description });
+        await done('PUT', 'likes/order', { ids: [1] });
 
         await expect(changes()).resolves.toHaveLength(1);
     });
 
     it.for([
-        { name: 'a name another has', method: 'POST', path: 'interests', body: PROGRESS, status: 409 },
-        { name: 'no description', method: 'POST', path: 'interests', body: { name: 'A' }, status: 400 },
-        { name: 'a key it does not know', method: 'POST', path: 'interests', body: { ...PROGRESS, x: 1 }, status: 400 },
+        { name: 'a name another has', method: 'POST', path: 'likes', body: PROGRESS, status: 409 },
+        { name: 'no description', method: 'POST', path: 'likes', body: { name: 'A' }, status: 400 },
+        { name: 'a key it does not know', method: 'POST', path: 'likes', body: { ...PROGRESS, x: 1 }, status: 400 },
         {
             name: 'a day that is not one',
             method: 'PATCH',
-            path: 'interests/1',
+            path: 'likes/1',
             body: { endsOn: 'June' },
             status: 400,
         },
-        { name: 'a blank name', method: 'PATCH', path: 'interests/1', body: { name: ' ' }, status: 400 },
+        { name: 'a blank name', method: 'PATCH', path: 'likes/1', body: { name: ' ' }, status: 400 },
         {
             name: 'a rename to a name another has',
             method: 'PATCH',
-            path: 'interests/2',
+            path: 'likes/2',
             body: { name: 'Progress' },
             status: 409,
         },
         {
             name: 'an edit of one that is not there',
             method: 'PATCH',
-            path: 'interests/9',
+            path: 'likes/9',
             body: { name: 'A' },
             status: 404,
         },
         {
             name: 'a removal of one that is not there',
             method: 'DELETE',
-            path: 'interests/9',
+            path: 'likes/9',
             body: undefined,
             status: 404,
         },
     ])('refuse $name', async ({ method, path, body, status }) => {
-        await done('POST', 'interests', PROGRESS, 201);
-        await done('POST', 'interests', { ...PROGRESS, name: 'Other' }, 201);
+        await done('POST', 'likes', PROGRESS, 201);
+        await done('POST', 'likes', { ...PROGRESS, name: 'Other' }, 201);
 
         await expect(refused(method, path, body)).resolves.toBe(status);
         await expect(changes()).resolves.toHaveLength(2);
@@ -162,16 +158,16 @@ describe('the interests', () => {
 
     it('lose one, and the rest keep their order', async () => {
         for (const name of ['First', 'Second', 'Third']) {
-            await done('POST', 'interests', { ...PROGRESS, name }, 201);
+            await done('POST', 'likes', { ...PROGRESS, name }, 201);
         }
 
-        await done('DELETE', 'interests/2', { why: 'Passed.' }, 204);
+        await done('DELETE', 'likes/2', { why: 'Passed.' }, 204);
 
-        const { interests } = await settings();
-        expect(interests.map(({ name }) => name)).toStrictEqual(['First', 'Third']);
+        const { likes } = await settings();
+        expect(likes.map(({ name }) => name)).toStrictEqual(['First', 'Third']);
         const [change] = await changes();
         expect(change).toMatchObject({
-            operation: 'interest.remove',
+            operation: 'like.remove',
             subjectId: 2,
             before: { name: 'Second' },
             after: null,
@@ -181,18 +177,18 @@ describe('the interests', () => {
 
     it('take a new order, and a row added afterwards goes last', async () => {
         for (const name of ['First', 'Second', 'Third']) {
-            await done('POST', 'interests', { ...PROGRESS, name }, 201);
+            await done('POST', 'likes', { ...PROGRESS, name }, 201);
         }
 
-        const ordered = await done('PUT', 'interests/order', { ids: [3, 1, 2] });
-        await done('POST', 'interests', { ...PROGRESS, name: 'Fourth' }, 201);
+        const ordered = await done('PUT', 'likes/order', { ids: [3, 1, 2] });
+        await done('POST', 'likes', { ...PROGRESS, name: 'Fourth' }, 201);
 
         expect(ordered).toMatchObject([{ name: 'Third' }, { name: 'First' }, { name: 'Second' }]);
-        const { interests } = await settings();
-        expect(interests.map(({ name }) => name)).toStrictEqual(['Third', 'First', 'Second', 'Fourth']);
+        const { likes } = await settings();
+        expect(likes.map(({ name }) => name)).toStrictEqual(['Third', 'First', 'Second', 'Fourth']);
         const recorded = await changes();
         expect(recorded[1]).toMatchObject({
-            operation: 'interest.reorder',
+            operation: 'like.reorder',
             subjectId: null,
             before: [1, 2, 3],
             after: [3, 1, 2],
@@ -205,45 +201,45 @@ describe('the interests', () => {
         { name: 'one that is not of the list', ids: [1, 2, 9] },
     ])('refuse an order with $name', async ({ ids }) => {
         for (const name of ['First', 'Second', 'Third']) {
-            await done('POST', 'interests', { ...PROGRESS, name }, 201);
+            await done('POST', 'likes', { ...PROGRESS, name }, 201);
         }
 
-        await expect(refused('PUT', 'interests/order', { ids })).resolves.toBe(409);
+        await expect(refused('PUT', 'likes/order', { ids })).resolves.toBe(409);
     });
 });
 
-describe('the exclusions', () => {
+describe('the dislikes', () => {
     it('are added, edited, put in order and removed', async () => {
-        await done('POST', 'exclusions', { name: 'Sports', description: 'Scores and teams.' }, 201);
-        await done('POST', 'exclusions', { name: 'Fast news', description: 'Round-ups.' }, 201);
+        await done('POST', 'dislikes', { name: 'Sports', description: 'Scores and teams.' }, 201);
+        await done('POST', 'dislikes', { name: 'Fast news', description: 'Round-ups.' }, 201);
 
-        await done('PATCH', 'exclusions/1', { description: 'Scores, teams, leagues.', kinds: ['read', 'watch'] });
-        await done('PUT', 'exclusions/order', { ids: [2, 1] });
+        await done('PATCH', 'dislikes/1', { description: 'Scores, teams, leagues.', kinds: ['read', 'watch'] });
+        await done('PUT', 'dislikes/order', { ids: [2, 1] });
 
         await expect(settings()).resolves.toMatchObject({
-            exclusions: [
+            dislikes: [
                 { id: 2, name: 'Fast news', description: 'Round-ups.', kinds: null },
                 { id: 1, name: 'Sports', description: 'Scores, teams, leagues.', kinds: ['read', 'watch'] },
             ],
         });
 
-        await done('DELETE', 'exclusions/2', undefined, 204);
+        await done('DELETE', 'dislikes/2', undefined, 204);
 
-        await expect(settings()).resolves.toMatchObject({ exclusions: [{ id: 1 }] });
+        await expect(settings()).resolves.toMatchObject({ dislikes: [{ id: 1 }] });
         const recorded = await changes();
         expect(recorded.map(({ operation }) => operation)).toStrictEqual([
-            'exclusion.remove',
-            'exclusion.reorder',
-            'exclusion.edit',
-            'exclusion.add',
-            'exclusion.add',
+            'dislike.remove',
+            'dislike.reorder',
+            'dislike.edit',
+            'dislike.add',
+            'dislike.add',
         ]);
     });
 
     it('refuse a name another has', async () => {
-        await done('POST', 'exclusions', { name: 'Sports', description: 'Scores and teams.' }, 201);
+        await done('POST', 'dislikes', { name: 'Sports', description: 'Scores and teams.' }, 201);
 
-        await expect(refused('POST', 'exclusions', { name: 'Sports', description: 'Again.' })).resolves.toBe(409);
+        await expect(refused('POST', 'dislikes', { name: 'Sports', description: 'Again.' })).resolves.toBe(409);
     });
 
     it.for([
@@ -253,8 +249,8 @@ describe('the exclusions', () => {
     ])('refuse $name', async ({ kinds }) => {
         const row = { name: 'Sports', description: 'Scores.', kinds };
 
-        await expect(refused('POST', 'exclusions', row)).resolves.toBe(400);
-        await expect(refused('POST', 'interests', row)).resolves.toBe(400);
+        await expect(refused('POST', 'dislikes', row)).resolves.toBe(400);
+        await expect(refused('POST', 'likes', row)).resolves.toBe(400);
     });
 });
 

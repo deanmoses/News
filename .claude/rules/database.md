@@ -30,6 +30,8 @@ others point at (`api/src/db/rebuild.ts` says why). Lint refuses it:
 - **The same command is needed** for a table that gains a `username` (give it `readerCheck()` in the schema, or drizzle-kit adds
   the column in place, which SQLite refuses) and, without a reason, for a new table that takes over columns of another for
   each reader, as `follow` did of `source`. Both give the existing rows to the first user.
+- **To rename a table,** add the new one beside the old, with `--copy=<old>:<new>` on that command, and drop the old one in the next
+  release. To change a word in a checked column, add `--respell=<table>.<column>:<old>:<new>`.
 
 **When a rebase stops on `api/migrations/meta/_journal.json`,** another session pushed a migration first. Settle
 `api/src/db/schema.ts` to hold both changes, run `npm run db:regenerate --workspace api`, which makes this change's migration

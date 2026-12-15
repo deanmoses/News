@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { SETTINGS } from '@news/shared';
 import * as valibot from 'valibot';
-import { restoreStatements } from '../src/settings/restore.ts';
+import { BACKUP, restoreStatements } from '../src/settings/restore.ts';
 import { literal } from '../src/seed/sql.ts';
 import { execute, query } from './d1.ts';
 
@@ -21,7 +20,7 @@ if (query(`SELECT username FROM user WHERE username = ${literal(reader)} AND rem
 }
 // npm runs a script from its package's folder; the file is named from where the command was typed.
 const settings = valibot.parse(
-    SETTINGS,
+    BACKUP,
     JSON.parse(readFileSync(path.resolve(process.env['INIT_CWD'] ?? process.cwd(), file), 'utf8')),
 );
 execute(restoreStatements(reader, settings), where);

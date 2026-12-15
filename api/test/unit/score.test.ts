@@ -14,12 +14,12 @@ const ITEM: ScorableItem = {
 
 const PREFERENCES: ScoringPreferences = {
     about: 'Reads slowly.',
-    sourceStances: [{ source: 'A Comic', stance: 'exempt' }],
-    interests: [
+    sourceStances: [{ source: 'A Comic', stance: 'always shown' }],
+    likes: [
         { name: 'Bridges', description: 'Built.' },
         { name: 'Lighthouses', description: 'Kept.', endsOn: '2001-05-01' },
     ],
-    exclusions: [
+    dislikes: [
         { name: 'Sport', description: 'Scores.' },
         { name: 'Weather', description: 'Forecasts.' },
     ],
@@ -149,7 +149,7 @@ describe(judgeFor, () => {
                 interests: { items: { enum: ['Bridges'] } },
             },
         });
-        expect(judgeFor({ ...PREFERENCES, exclusions: [] }, '2001-06-01').schema).toMatchObject({
+        expect(judgeFor({ ...PREFERENCES, dislikes: [] }, '2001-06-01').schema).toMatchObject({
             properties: { exclusions: { items: { type: 'string' } } },
         });
     });

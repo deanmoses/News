@@ -94,7 +94,7 @@ beforeEach(async () => {
     await database.insert(schema.user).values({ username: 'ada' });
     await sources();
     await database
-        .insert(schema.exclusion)
+        .insert(schema.readerDislike)
         .values({ username: 'ada', id: 1, name: 'Sport', description: 'Any of it.', position: 0 });
 });
 
@@ -108,13 +108,13 @@ describe('starting a trial', () => {
     it.each([
         { name: 'no note', body: { note: undefined }, status: 400 },
         { name: 'a blank note', body: { note: ' ' }, status: 400 },
-        { name: 'a key it does not know', body: { exclusion: [] }, status: 400 },
-        { name: 'a row with a key it does not know', body: { exclusions: [{ ...DULL, rank: 1 }] }, status: 400 },
-        { name: 'a row the list does not have', body: { exclusions: [{ id: 7, ...DULL }] }, status: 400 },
+        { name: 'a key it does not know', body: { dislike: [] }, status: 400 },
+        { name: 'a row with a key it does not know', body: { dislikes: [{ ...DULL, rank: 1 }] }, status: 400 },
+        { name: 'a row the list does not have', body: { dislikes: [{ id: 7, ...DULL }] }, status: 400 },
         {
             name: 'a row named twice',
             body: {
-                exclusions: [
+                dislikes: [
                     { id: 1, ...DULL },
                     { id: 1, name: 'Sport', description: 'x' },
                 ],
@@ -122,7 +122,7 @@ describe('starting a trial', () => {
             status: 400,
         },
         { name: 'a way of scoring it does not know', body: { scoring: 'pairs' }, status: 400 },
-        { name: 'two rows by one name', body: { exclusions: [DULL, DULL] }, status: 409 },
+        { name: 'two rows by one name', body: { dislikes: [DULL, DULL] }, status: 409 },
     ])('refuses $name', async ({ body, status }) => {
         await expect(refused('POST', '/api/trial', { note: NOTE, ...body })).resolves.toBe(status);
         await expect(orm(env.DB).select().from(schema.trial).all()).resolves.toStrictEqual([]);
@@ -137,14 +137,14 @@ describe('starting a trial', () => {
 
         const response = await send('POST', '/api/trial', {
             note: 'Fewer columns.',
-            exclusions: [DULL],
+            dislikes: [DULL],
         });
 
         expect(response.status).toBe(202);
         expect(valibot.parse(TRIAL, await response.json())).toMatchObject({
             state: 'scoring',
             note: 'Fewer columns.',
-            proposal: { exclusions: [DULL] },
+            proposal: { dislikes: [DULL] },
             comparison: null,
         });
         const [scoring] = await scorings.get();
@@ -157,12 +157,10 @@ describe('starting a trial', () => {
         const said = { name: 'Rivers' } as const;
         const held = {
             endsOn: '2027-06-15' as Day,
-            fedBy: 'both',
-            wants: 'briefing',
             note: 'Since the trip.',
             kinds: ['read'],
         } as const;
-        await database.insert(schema.interest).values({
+        await database.insert(schema.readerLike).values({
             ...said,
             ...held,
             kinds: [...held.kinds],
@@ -172,33 +170,31 @@ describe('starting a trial', () => {
             position: 0,
         });
         await database
-            .update(schema.exclusion)
+            .update(schema.readerDislike)
             .set({ kinds: ['watch'] })
-            .where(eq(schema.exclusion.id, 1));
+            .where(eq(schema.readerDislike.id, 1));
 
         const response = await send('POST', '/api/trial', {
             note: NOTE,
-            interests: [
+            likes: [
                 { id: 1, ...said, description: 'Long ones.' },
                 { name: 'Maps', description: 'Old ones.' },
             ],
-            exclusions: [{ id: 1, name: 'Sport', description: 'All of it.' }],
+            dislikes: [{ id: 1, name: 'Sport', description: 'All of it.' }],
         });
 
         const { proposal } = valibot.parse(TRIAL, await response.json());
-        expect(proposal.interests).toStrictEqual([
+        expect(proposal.likes).toStrictEqual([
             { id: 1, ...said, ...held, description: 'Long ones.' },
             {
                 name: 'Maps',
                 description: 'Old ones.',
                 endsOn: null,
-                fedBy: 'feeds',
-                wants: 'trickle',
                 note: null,
                 kinds: null,
             },
         ]);
-        expect(proposal.exclusions).toStrictEqual([
+        expect(proposal.dislikes).toStrictEqual([
             { id: 1, name: 'Sport', description: 'All of it.', kinds: ['watch'] },
         ]);
         const [scoring] = await scorings.get();
@@ -208,16 +204,16 @@ describe('starting a trial', () => {
     it('clears a field of a row that stays when the proposal gives null for it', async () => {
         await using scorings = await introspectWorkflow(env.TRIAL);
         await orm(env.DB)
-            .update(schema.exclusion)
+            .update(schema.readerDislike)
             .set({ kinds: ['watch'] })
-            .where(eq(schema.exclusion.id, 1));
+            .where(eq(schema.readerDislike.id, 1));
 
         const response = await send('POST', '/api/trial', {
             note: NOTE,
-            exclusions: [{ id: 1, name: 'Sport', description: 'Any of it.', kinds: null }],
+            dislikes: [{ id: 1, name: 'Sport', description: 'Any of it.', kinds: null }],
         });
 
-        expect(valibot.parse(TRIAL, await response.json()).proposal.exclusions).toMatchObject([{ kinds: null }]);
+        expect(valibot.parse(TRIAL, await response.json()).proposal.dislikes).toMatchObject([{ kinds: null }]);
         const [scoring] = await scorings.get();
         await scoring?.waitForStatus('complete');
     });
@@ -304,13 +300,13 @@ describe('a trial that has been scored', () => {
         const asked = model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
         const before = await readingView();
 
-        await tried({ exclusions: [{ id: 1, name: 'Sport', description: 'Any of it.' }, DULL] });
+        await tried({ dislikes: [{ id: 1, name: 'Sport', description: 'Any of it.' }, DULL] });
 
         expect(asked.prompts).toHaveLength(4);
         expect(asked.prompts[0]).toContain('**Columns**: One writer on the week.');
         await expect(readingView()).resolves.toStrictEqual(before);
         const database = orm(env.DB);
-        await expect(database.select().from(schema.exclusion).all()).resolves.toHaveLength(1);
+        await expect(database.select().from(schema.readerDislike).all()).resolves.toHaveLength(1);
         await expect(database.select().from(schema.settingsChange).all()).resolves.toStrictEqual([]);
         await expect(database.select().from(schema.preferencesVersion).all()).resolves.toHaveLength(1);
         const scored = await database.select({ id: schema.trialScore.itemId }).from(schema.trialScore).all();
@@ -337,7 +333,7 @@ describe('a trial that has been scored', () => {
         // For videos alone, and every item here is an article.
         const trailers = { name: 'Trailers', description: 'For films.', kinds: ['watch'] };
 
-        await tried({ about: 'Reads slowly.', exclusions: [weather, trailers, DULL] });
+        await tried({ about: 'Reads slowly.', dislikes: [weather, trailers, DULL] });
 
         expect(asked.messages).toHaveLength(4);
         expect(asked.prompts[0]).toContain('- **Weather**: Forecasts.\n- **Columns**: One writer on the week.');
@@ -367,7 +363,7 @@ describe('a trial that has been scored', () => {
     it('says what would now make the cut, what no longer would and what would move', async () => {
         model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
 
-        await tried({ exclusions: [DULL] });
+        await tried({ dislikes: [DULL] });
 
         const { comparison, ...rest } = await trial();
         expect(rest).toMatchObject({ state: 'ready', error: null, scored: 4, unscored: 0, stopped: [] });
@@ -409,7 +405,7 @@ describe('a trial that has been scored', () => {
     it('shows the reading view as it would be', async () => {
         model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
 
-        await tried({ exclusions: [DULL] });
+        await tried({ dislikes: [DULL] });
 
         const under = await trialReadingView();
         expect(under.items.map(({ id, why }) => [id, why])).toStrictEqual([
@@ -426,7 +422,7 @@ describe('a trial that has been scored', () => {
             return Response.json({ type: 'error', error }, { status: 401 });
         });
 
-        await tried({ exclusions: [DULL] });
+        await tried({ dislikes: [DULL] });
 
         await expect(trial()).resolves.toMatchObject({ state: 'failed', scored: 0, unscored: 4, comparison: null });
         expect((await trial()).error).toContain('invalid x-api-key');
@@ -434,7 +430,7 @@ describe('a trial that has been scored', () => {
 
     it('is removed with its scores when it is rejected', async () => {
         model();
-        await tried({ exclusions: [DULL] });
+        await tried({ dislikes: [DULL] });
 
         await expect(refused('DELETE', '/api/trial')).resolves.toBe(204);
 
@@ -468,7 +464,7 @@ describe('accepting a trial', () => {
         model({ [STAYS]: 72, [LEAVES]: 20 });
         await tried({
             note: 'Fewer columns.',
-            exclusions: [DULL, { id: 1, name: 'Sport', description: 'All of it.' }],
+            dislikes: [DULL, { id: 1, name: 'Sport', description: 'All of it.' }],
         });
         const shown = await trialReadingView();
 
@@ -477,16 +473,20 @@ describe('accepting a trial', () => {
         await expect(readingView()).resolves.toStrictEqual(shown);
         await expect(refused('GET', '/api/trial')).resolves.toBe(404);
         const database = orm(env.DB);
-        const exclusions = await database.select().from(schema.exclusion).orderBy(schema.exclusion.position).all();
-        expect(exclusions).toMatchObject([
+        const dislikes = await database
+            .select()
+            .from(schema.readerDislike)
+            .orderBy(schema.readerDislike.position)
+            .all();
+        expect(dislikes).toMatchObject([
             { name: 'Columns', description: 'One writer on the week.', position: 0 },
             { id: 1, name: 'Sport', description: 'All of it.', position: 1 },
         ]);
         const changes = await database.select().from(schema.settingsChange).orderBy(schema.settingsChange.id).all();
         expect(changes.map(({ operation, username, via, why }) => [operation, username, via, why])).toStrictEqual([
-            ['exclusion.add', 'ada', 'session', 'Fewer columns.'],
-            ['exclusion.edit', 'ada', 'session', 'Fewer columns.'],
-            ['exclusion.reorder', 'ada', 'session', 'Fewer columns.'],
+            ['dislike.add', 'ada', 'session', 'Fewer columns.'],
+            ['dislike.edit', 'ada', 'session', 'Fewer columns.'],
+            ['dislike.reorder', 'ada', 'session', 'Fewer columns.'],
         ]);
         const versions = await database.select().from(schema.preferencesVersion).all();
         expect(versions).toHaveLength(2);
@@ -514,19 +514,19 @@ describe('accepting a trial', () => {
         await expect(database.select().from(schema.settingsChange).all()).resolves.toMatchObject([
             { operation: 'about.set', why: 'Their own words.' },
         ]);
-        await expect(database.select().from(schema.exclusion).all()).resolves.toHaveLength(1);
+        await expect(database.select().from(schema.readerDislike).all()).resolves.toHaveLength(1);
     });
 
     it('removes a row the proposal leaves out', async () => {
         model();
-        await tried({ exclusions: [] });
+        await tried({ dislikes: [] });
 
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
 
         const database = orm(env.DB);
-        await expect(database.select().from(schema.exclusion).all()).resolves.toStrictEqual([]);
+        await expect(database.select().from(schema.readerDislike).all()).resolves.toStrictEqual([]);
         await expect(database.select().from(schema.settingsChange).all()).resolves.toMatchObject([
-            { operation: 'exclusion.remove', subjectId: 1 },
+            { operation: 'dislike.remove', subjectId: 1 },
         ]);
     });
 
@@ -540,15 +540,15 @@ describe('accepting a trial', () => {
 
     it('is refused once the preferences are not what they were as it started', async () => {
         model({ [LEAVES]: 20 });
-        await tried({ exclusions: [DULL] });
+        await tried({ dislikes: [DULL] });
         const database = orm(env.DB);
         await database
-            .insert(schema.exclusion)
+            .insert(schema.readerDislike)
             .values({ username: 'ada', name: 'Weather', description: 'Forecasts.', position: 1 });
 
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(409);
 
-        await expect(database.select().from(schema.exclusion).all()).resolves.toHaveLength(2);
+        await expect(database.select().from(schema.readerDislike).all()).resolves.toHaveLength(2);
         await expect(trial()).resolves.toMatchObject({ state: 'ready' });
         await expect(database.select({ score: schema.score.score }).from(schema.score).all()).resolves.toStrictEqual([
             { score: 70 },

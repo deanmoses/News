@@ -1,11 +1,11 @@
 import {
     ABOUT_BODY,
-    ADD_EXCLUSION_BODY,
-    ADD_INTEREST_BODY,
+    ADD_DISLIKE_BODY,
+    ADD_LIKE_BODY,
     ADD_SOURCE_BODY,
     API,
-    EDIT_EXCLUSION_BODY,
-    EDIT_INTEREST_BODY,
+    EDIT_DISLIKE_BODY,
+    EDIT_LIKE_BODY,
     ORDER_BODY,
     SOURCE_APPLE_BODY,
     SOURCE_CADENCE_BODY,
@@ -24,7 +24,7 @@ import { failure, json } from '../http/responses';
 import { userAgent } from '../pipeline/http';
 import { setAbout } from '../settings/about';
 import { type ReaderActor, Refused, readChanges } from '../settings/changes';
-import { EXCLUSIONS, INTERESTS, addRow, editRow, removeRow, reorderRows } from '../settings/lists';
+import { DISLIKES, LIKES, addRow, editRow, removeRow, reorderRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
 import {
     addSource,
@@ -174,50 +174,45 @@ function aboutRoutes(): Route[] {
  * order answers the list, and removing answers nothing.
  */
 function preferenceRoutes(): Route[] {
-    const interests = API.settingsInterests;
-    const exclusions = API.settingsExclusions;
+    const likes = API.settingsLikes;
+    const dislikes = API.settingsDislikes;
     return [
         route(
             'POST',
-            interests,
-            ADD_INTEREST_BODY,
-            async ({ database, actor, body: { why, endsOn = null, note = null, ...fields } }) =>
-                addRow(INTERESTS, database, actor, { ...fields, endsOn, note }, why),
+            likes,
+            ADD_LIKE_BODY,
+            async ({ database, actor, body: { why, ...fields } }) => addRow(LIKES, database, actor, fields, why),
             201,
         ),
-        route(
-            'PATCH',
-            `${interests}/:id`,
-            EDIT_INTEREST_BODY,
-            async ({ database, actor, id, body: { why, ...fields } }) =>
-                editRow(INTERESTS, database, actor, id, fields, why),
+        route('PATCH', `${likes}/:id`, EDIT_LIKE_BODY, async ({ database, actor, id, body: { why, ...fields } }) =>
+            editRow(LIKES, database, actor, id, fields, why),
         ),
-        route('DELETE', `${interests}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
-            removeRow(INTERESTS, database, actor, id, body.why),
+        route('DELETE', `${likes}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
+            removeRow(LIKES, database, actor, id, body.why),
         ),
-        route('PUT', `${interests}/order`, ORDER_BODY, async ({ database, actor, body }) =>
-            reorderRows(INTERESTS, database, actor, body.ids, body.why),
+        route('PUT', `${likes}/order`, ORDER_BODY, async ({ database, actor, body }) =>
+            reorderRows(LIKES, database, actor, body.ids, body.why),
         ),
 
         route(
             'POST',
-            exclusions,
-            ADD_EXCLUSION_BODY,
-            async ({ database, actor, body: { why, ...fields } }) => addRow(EXCLUSIONS, database, actor, fields, why),
+            dislikes,
+            ADD_DISLIKE_BODY,
+            async ({ database, actor, body: { why, ...fields } }) => addRow(DISLIKES, database, actor, fields, why),
             201,
         ),
         route(
             'PATCH',
-            `${exclusions}/:id`,
-            EDIT_EXCLUSION_BODY,
+            `${dislikes}/:id`,
+            EDIT_DISLIKE_BODY,
             async ({ database, actor, id, body: { why, ...fields } }) =>
-                editRow(EXCLUSIONS, database, actor, id, fields, why),
+                editRow(DISLIKES, database, actor, id, fields, why),
         ),
-        route('DELETE', `${exclusions}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
-            removeRow(EXCLUSIONS, database, actor, id, body.why),
+        route('DELETE', `${dislikes}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
+            removeRow(DISLIKES, database, actor, id, body.why),
         ),
-        route('PUT', `${exclusions}/order`, ORDER_BODY, async ({ database, actor, body }) =>
-            reorderRows(EXCLUSIONS, database, actor, body.ids, body.why),
+        route('PUT', `${dislikes}/order`, ORDER_BODY, async ({ database, actor, body }) =>
+            reorderRows(DISLIKES, database, actor, body.ids, body.why),
         ),
     ];
 }

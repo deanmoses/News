@@ -4,15 +4,15 @@ import { type ScoringPreferences, preferencesFor, scoringPrompt } from '../../sr
 const PREFERENCES: ScoringPreferences = {
     about: 'Reads slowly and dislikes alarm.',
     sourceStances: [
-        { source: 'The Gazette', stance: 'favourite' },
-        { source: 'The Letter', stance: 'favourite' },
-        { source: 'A Comic', stance: 'exempt' },
+        { source: 'The Gazette', stance: 'favorite' },
+        { source: 'The Letter', stance: 'favorite' },
+        { source: 'A Comic', stance: 'always shown' },
     ],
-    interests: [
+    likes: [
         { name: 'Bridges', description: 'How they are built.' },
         { name: 'Lighthouses', description: 'Their keepers.', endsOn: '2001-06-15' },
     ],
-    exclusions: [
+    dislikes: [
         { name: 'Sport', description: 'Scores and transfers.' },
         { name: 'Weather', description: 'Forecasts.' },
     ],
@@ -35,7 +35,7 @@ describe(scoringPrompt, () => {
     });
 
     it('says nothing of any reader in its own words', () => {
-        const nobody = { sourceStances: [], interests: [], exclusions: [] };
+        const nobody = { sourceStances: [], likes: [], dislikes: [] };
 
         const prompt = scoringPrompt(nobody, '2001-06-01');
 
@@ -58,16 +58,16 @@ describe(scoringPrompt, () => {
     it('has only the likes and dislikes that are for the kind of item', () => {
         const some = {
             ...PREFERENCES,
-            interests: [{ name: 'Bridges', description: 'Built.', kinds: ['read' as const] }],
-            exclusions: [
-                ...PREFERENCES.exclusions,
+            likes: [{ name: 'Bridges', description: 'Built.', kinds: ['read' as const] }],
+            dislikes: [
+                ...PREFERENCES.dislikes,
                 { name: 'Recipes', description: 'Any.', kinds: ['read', 'watch'] as const },
             ],
         };
 
         const names = (kind: 'read' | 'watch' | 'listen'): string[] => {
-            const { interests, exclusions } = preferencesFor(some, kind);
-            return [...interests, ...exclusions].map(({ name }) => name);
+            const { likes, dislikes } = preferencesFor(some, kind);
+            return [...likes, ...dislikes].map(({ name }) => name);
         };
 
         expect(names('read')).toStrictEqual(['Bridges', 'Sport', 'Weather', 'Recipes']);

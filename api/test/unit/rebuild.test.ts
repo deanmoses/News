@@ -16,7 +16,7 @@ import rawTiresome from '../fixtures/drizzle/20261215054849_tiresome_bug.sql?raw
 import waspAfter from '../../migrations/meta/20261215072036_snapshot.json';
 import wasp from '../../migrations/20261215072036_complete_wasp.sql?raw';
 import rawWasp from '../fixtures/drizzle/20261215072036_complete_wasp.sql?raw';
-import { fillOwners, fillTakenOver, rewriteRebuilds } from '../../src/db/rebuild';
+import { copyRenamed, fillOwners, fillTakenOver, respell, rewriteRebuilds } from '../../src/db/rebuild';
 import rawViolet from '../fixtures/drizzle/20261214070307_violet_impossible_man.sql?raw';
 import rawMongoose from '../fixtures/drizzle/20261214202957_next_mongoose.sql?raw';
 import rawOzymandias from '../fixtures/drizzle/20261215050918_abandoned_ozymandias.sql?raw';
@@ -118,5 +118,45 @@ describe(fillTakenOver, () => {
     it('leaves alone a migration that makes no such table', () => {
         expect(fillTakenOver(rawOzymandias, rictorAfter, ozymandiasAfter)).toBe(rawOzymandias);
         expect(fillTakenOver(rawMongoose, mongooseBefore, mongooseAfter)).toBe(rawMongoose);
+    });
+});
+
+describe(copyRenamed, () => {
+    const old = { columns: { id: {}, name: {}, gone: {} }, foreignKeys: {} };
+    const renamed = { columns: { id: {}, name: {} }, foreignKeys: {} };
+
+    it('copies the columns both tables have', () => {
+        const copied = copyRenamed(
+            'CREATE TABLE `to`;',
+            { tables: { from: old } },
+            { tables: { from: old, to: renamed } },
+            new Map([['from', 'to']]),
+        );
+
+        expect(copied.split('--> statement-breakpoint\n')).toStrictEqual([
+            'CREATE TABLE `to`;',
+            'INSERT INTO `to`("id", "name") SELECT "id", "name" FROM `from`;',
+        ]);
+    });
+
+    it('refuses a table that the migration does not make', () => {
+        const tables = { tables: { from: old, to: renamed } };
+
+        expect(() => copyRenamed('', tables, tables, new Map([['from', 'to']]))).toThrow('does not make `to`');
+    });
+});
+
+describe(respell, () => {
+    const rebuild = 'INSERT INTO `__new_pet`("id", "size") SELECT "id", "size" FROM `pet`;';
+
+    it('changes the words named as the rows are copied, and leaves the others', () => {
+        expect(respell(rebuild, 'pet', 'size', new Map([['wee', 'small']]), 'why')).toBe(
+            '-- non-additive: why\nINSERT INTO `__new_pet`("id", "size") ' +
+                `SELECT "id", CASE "size" WHEN 'wee' THEN 'small' ELSE "size" END FROM \`pet\`;`,
+        );
+    });
+
+    it('refuses a column that the migration does not copy', () => {
+        expect(() => respell(rebuild, 'pet', 'age', new Map(), 'why')).toThrow('does not rebuild `pet`');
     });
 });

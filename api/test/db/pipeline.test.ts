@@ -82,11 +82,11 @@ async function seed(): Promise<void> {
     ]);
     await addFollows(
         'ada',
-        { sourceId: 1, stance: 'favourite' },
-        { sourceId: 2, stance: 'favourite' },
+        { sourceId: 1, stance: 'favorite' },
+        { sourceId: 2, stance: 'favorite' },
         { sourceId: 3, active: false },
     );
-    await database.insert(schema.interest).values([
+    await database.insert(schema.readerLike).values([
         {
             username: 'ada',
             name: 'Canals',
@@ -97,7 +97,7 @@ async function seed(): Promise<void> {
         { username: 'ada', name: 'Bridges', description: 'How they stand.', position: 0 },
     ]);
     await database
-        .insert(schema.exclusion)
+        .insert(schema.readerDislike)
         .values({ username: 'ada', name: 'Sport', description: 'All of it.', position: 0 });
     await database.insert(schema.preferencesVersion).values([
         { username: 'ada', id: 1, note: 'first', snapshot: '{}' },

@@ -125,8 +125,8 @@ describe('setting a stance on a source', () => {
     }
 
     it.each([
-        { stance: 'favorite', stored: 'favourite' },
-        { stance: 'always shown', stored: 'exempt' },
+        { stance: 'favorite', stored: 'favorite' },
+        { stance: 'always shown', stored: 'always shown' },
     ])('makes a source $stance by its name, for whoever signed in alone', async ({ stance, stored }) => {
         await addSource('A journal', 'https://journal.example.com/1');
         await addFollows('grace', { sourceId: 1 });
@@ -167,7 +167,7 @@ describe('setting a stance on a source', () => {
                 { ...said, feedUrl: 'https://journal.example.com/3' },
             ],
         });
-        expect(afterSetting).toStrictEqual(['favourite', 'favourite', 'favourite', 'normal']);
+        expect(afterSetting).toStrictEqual(['favorite', 'favorite', 'favorite', 'normal']);
         expect(cleared.isError).toBe(false);
         await expect(stances()).resolves.toStrictEqual(Array.from({ length: 4 }, () => 'normal'));
     });
@@ -232,8 +232,8 @@ describe('listing the sources', () => {
         await addSource(DIGEST.source, DIGEST.feedUrl);
         const { follow } = schema;
         const database = orm(env.DB);
-        await database.update(follow).set({ stance: 'favourite' }).where(eq(follow.sourceId, 1));
-        await database.update(follow).set({ stance: 'exempt' }).where(eq(follow.sourceId, 2));
+        await database.update(follow).set({ stance: 'favorite' }).where(eq(follow.sourceId, 1));
+        await database.update(follow).set({ stance: 'always shown' }).where(eq(follow.sourceId, 2));
         const tokens = await connect('ada', 'read');
 
         const { text } = await useTool(tokens.access_token, 'list_sources');

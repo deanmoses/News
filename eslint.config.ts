@@ -219,6 +219,8 @@ export default defineConfig(
             ...allRules('@eslint-community/eslint-comments', comments, ['no-use', 'no-restricted-disable']),
             ...PICKED_RULES,
             ...UNICORN_BUG_RULES,
+            // Naming a field is how `{ dropped, ...rest }` leaves it out.
+            '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
         },
         languageOptions: {
             parserOptions: {
