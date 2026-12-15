@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { type SQL, and, asc, count, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
+import { seenSince } from '../page/layout';
 import { scoringVersion } from '../settings/version';
 import { chunks, pooled } from './pool';
 import { scoringPrompt } from './prompt';
@@ -28,21 +29,55 @@ export interface ScoringOutcome {
     outputTokens: number;
 }
 
+/** Which items that have a score are scored again. */
+export interface Rescore {
+    /** The names of sources whose items are all scored again, as after a change to their stance. */
+    sources?: readonly string[] | undefined;
+    /**
+     * Whether everything the page could still show is scored again, as after a change to an interest, an exclusion or a
+     * style rule: every item young enough to reach the page that the reader has not closed, the ones left out included,
+     * since the change may bring one in.
+     */
+    page?: boolean | undefined;
+}
+
+/** The items `rescore` names, as a condition on `item` joined to `source` and to the item's state. */
+function rescored({ sources = [], page = false }: Rescore, now: Date): SQL | undefined {
+    const { item, itemState, source } = schema;
+    return or(
+        inArray(source.name, [...sources]),
+        page ? and(gte(item.createdAt, seenSince(now)), isNull(itemState.itemId)) : undefined,
+    );
+}
+
+/** How many items `rescore` would score again, so that what it costs can be said before it is asked for. */
+export async function countRescored(database: Orm, rescore: Rescore, now: Date): Promise<number> {
+    const { item, itemState, source } = schema;
+    const counted = await database
+        .select({ items: count() })
+        .from(item)
+        .innerJoin(source, eq(source.id, item.sourceId))
+        .leftJoin(itemState, eq(itemState.itemId, item.id))
+        .where(rescored(rescore, now) ?? sql`false`)
+        .get();
+    return counted?.items ?? 0;
+}
+
 /**
  * Scores every item that has no score against the preferences as they are now, and stores the scores. An item with a
- * score is scored again only when its source is named, as after a change to the preferences that bears on it; otherwise
+ * score is scored again only when `rescore` names it, as after a change to the preferences that bears on it; otherwise
  * what the page shows holds still. A request that fails leaves its items as they were for the next run.
  *
- * @param today - The day of the run, as `2001-06-15`.
- * @param rescoreSources - The names of the sources whose items are all scored again.
+ * @param now - The moment of the run.
  */
 export async function scoreItems(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
-    today: string,
-    rescoreSources: readonly string[] = [],
+    now: Date,
+    rescore: Rescore = {},
 ): Promise<ScoringOutcome> {
-    const { item, score, source } = schema;
+    const { item, itemState, score, source } = schema;
+    const today = now.toISOString().slice(0, 10);
     const unscored: ScorableItem[] = await database
         .select({
             id: item.id,
@@ -55,7 +90,8 @@ export async function scoreItems(
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(score, eq(score.itemId, item.id))
-        .where(or(isNull(score.itemId), inArray(source.name, [...rescoreSources])))
+        .leftJoin(itemState, eq(itemState.itemId, item.id))
+        .where(or(isNull(score.itemId), rescored(rescore, now)))
         .orderBy(asc(item.id))
         .all();
     const outcome: ScoringOutcome = {

@@ -197,12 +197,17 @@ export class AlreadyRunning extends Error {}
  * Starts a run, having first written its row, so that a run which dies before any of its code runs is still on record.
  *
  * @param cron - The cron expression that fired, for a scheduled run.
+ * @param rescore - What the run is to score again, when the reader asks for that; nothing otherwise.
  * @throws AlreadyRunning when the reader asks for a run while one is going, so that two taps start one run.
  */
 export async function startRun(
     env: Pick<Env, 'DB' | 'PIPELINE'>,
     startedBy: RunStarter,
-    { cron = null, now = new Date() }: { cron?: string | null; now?: Date } = {},
+    {
+        cron = null,
+        now = new Date(),
+        rescore = {},
+    }: { cron?: string | null; now?: Date; rescore?: { rescoreSources?: string[]; rescorePage?: boolean } } = {},
 ): Promise<string> {
     const database = orm(env.DB);
     const [latest] = await latestRuns(database, 1);
@@ -212,7 +217,7 @@ export async function startRun(
     const instanceId = crypto.randomUUID();
     await database.insert(schema.run).values({ instanceId, startedBy, cron });
     try {
-        await env.PIPELINE.create({ id: instanceId });
+        await env.PIPELINE.create({ id: instanceId, params: rescore });
     } catch (error) {
         await recordEnd(database, instanceId, {}, `The run could not be started: ${String(error)}`);
         throw error;
