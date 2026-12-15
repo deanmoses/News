@@ -1,4 +1,5 @@
 import * as valibot from 'valibot';
+import { MOMENT } from './dates.ts';
 
 // What connecting another app, such as Claude, to the MCP endpoint takes: docs/mcp.md is the guide.
 
@@ -14,8 +15,8 @@ export const CONNECTION = valibot.object({
     app: valibot.string(),
     /** Whether it only reads, or may also change what the reader could. */
     access: valibot.picklist(['read', 'full']),
-    /** When it was let in, as `2001-06-15T12:34:56.789Z`. */
-    since: valibot.string(),
+    /** When it was let in. */
+    since: MOMENT,
 });
 export type Connection = valibot.InferOutput<typeof CONNECTION>;
 

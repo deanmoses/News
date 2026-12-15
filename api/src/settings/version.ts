@@ -1,3 +1,4 @@
+import type { Moment } from '@news/shared';
 import { desc, gt } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import type { ScoringPreferences } from '../pipeline/prompt';
@@ -11,7 +12,7 @@ const UNRECORDED = 'Changed outside the app';
  * The latest version of the preferences. There is one reader's worth of versions today; this is the one place that
  * takes the newest to be the reader's.
  */
-async function latestVersion(database: Orm): Promise<{ id: number; snapshot: string; createdAt: string } | undefined> {
+async function latestVersion(database: Orm): Promise<{ id: number; snapshot: string; createdAt: Moment } | undefined> {
     const { preferencesVersion } = schema;
     return database
         .select({
@@ -26,7 +27,7 @@ async function latestVersion(database: Orm): Promise<{ id: number; snapshot: str
 }
 
 /** What a new version changed, in a line: the operations recorded since the version before it. */
-async function noteSince(database: Orm, since: string | undefined): Promise<string> {
+async function noteSince(database: Orm, since: Moment | undefined): Promise<string> {
     const { settingsChange } = schema;
     const changes = await database
         .selectDistinct({ operation: settingsChange.operation })

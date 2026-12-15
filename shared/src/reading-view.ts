@@ -1,4 +1,5 @@
 import * as valibot from 'valibot';
+import { DAY, MOMENT } from './dates.ts';
 import { RUN_HEALTH } from './runs.ts';
 import { ITEM_STATE, SOURCE_KIND } from './vocabulary.ts';
 
@@ -17,8 +18,7 @@ export const TAB_ITEM = valibot.object({
     /** The one line on why it is here. */
     why: valibot.string(),
     source: valibot.string(),
-    /** A calendar day, as `2026-12-07`. */
-    publishedOn: valibot.string(),
+    publishedOn: DAY,
     image: valibot.nullable(valibot.string()),
     /** Where the site's icon is served, when it has one. */
     icon: valibot.nullable(valibot.string()),
@@ -40,7 +40,7 @@ const LEFT_OUT = valibot.object({
             link: valibot.string(),
             title: valibot.string(),
             source: valibot.string(),
-            publishedOn: valibot.string(),
+            publishedOn: DAY,
             /** Why it was left out, in a line, or empty. */
             why: valibot.string(),
             /** For a duplicate, the item that covers its story better, when it made the cut or was left out. */
@@ -82,11 +82,9 @@ export const CLOSED_ITEM = valibot.object({
     link: valibot.string(),
     title: valibot.string(),
     source: valibot.string(),
-    /** A calendar day, as `2026-12-07`. */
-    publishedOn: valibot.string(),
+    publishedOn: DAY,
     state: ITEM_STATE,
-    /** When it was closed, as `2026-12-07T12:34:56.789Z`. */
-    closedAt: valibot.string(),
+    closedAt: MOMENT,
 });
 export type ClosedItem = valibot.InferOutput<typeof CLOSED_ITEM>;
 
@@ -105,8 +103,7 @@ export const FOUND_ITEM = valibot.object({
     link: valibot.string(),
     title: valibot.string(),
     source: valibot.string(),
-    /** A calendar day, as `2026-12-07`. */
-    publishedOn: valibot.string(),
+    publishedOn: DAY,
 });
 export type FoundItem = valibot.InferOutput<typeof FOUND_ITEM>;
 

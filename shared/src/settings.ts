@@ -1,4 +1,5 @@
 import * as valibot from 'valibot';
+import { DAY, MOMENT } from './dates.ts';
 import {
     CHANGE_SUBJECT,
     CHANGE_VIA,
@@ -17,9 +18,6 @@ import {
 
 /** Text with something in it, its edges trimmed. */
 export const FILLED = valibot.pipe(valibot.string(), valibot.trim(), valibot.nonEmpty());
-
-/** A calendar day, as `2001-06-15`. */
-export const DAY = valibot.pipe(valibot.string(), valibot.isoDate());
 
 /** A whole number of at least one. */
 export const COUNT = valibot.pipe(valibot.number(), valibot.integer(), valibot.minValue(1));
@@ -210,8 +208,7 @@ export const ORDER_BODY = valibot.strictObject({ ids: valibot.array(ID), why: WH
 /** One change to the settings: what changed, who was acting and why. */
 export const SETTINGS_CHANGE = valibot.object({
     id: ID,
-    /** When, as `2001-06-15T12:34:56.789Z`. */
-    at: valibot.string(),
+    at: MOMENT,
     /** The reader whose settings changed; null for a change the pipeline or a restore made. */
     reader: valibot.nullable(valibot.string()),
     via: CHANGE_VIA,

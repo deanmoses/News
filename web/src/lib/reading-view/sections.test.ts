@@ -1,4 +1,4 @@
-import type { TabItem } from '@news/shared';
+import type { Day, TabItem } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { sections } from './sections.ts';
 
@@ -14,7 +14,7 @@ function items(count: number, tab: TabItem['tab']): TabItem[] {
             summary: '',
             why: '',
             source: 'Source',
-            publishedOn: '2026-12-07',
+            publishedOn: '2026-12-07' as Day,
             image: null,
             icon: null,
             also: [],

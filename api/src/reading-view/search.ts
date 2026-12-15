@@ -1,4 +1,4 @@
-import type { ClosedItem, Found, ItemState } from '@news/shared';
+import type { ClosedItem, Day, Found, ItemState, Moment } from '@news/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { shownItems } from './link';
@@ -150,9 +150,9 @@ interface Shut {
     link: string;
     title: string;
     source: string;
-    publishedOn: string;
+    publishedOn: Day;
     state: ItemState;
-    closedAt: string;
+    closedAt: Moment;
     storyId: number | null;
 }
 

@@ -1,4 +1,4 @@
-import type { SourceCadence, SourceKind, TabItem } from '@news/shared';
+import { type Day, type Moment, momentOf, type SourceCadence, type SourceKind, type TabItem } from '@news/shared';
 import { versionIds } from './versions';
 
 // Ordering is separate from scoring: this decides which scored items can make the cut and in what order. It never
@@ -20,9 +20,9 @@ const TOP_SCORE = 100;
  */
 const LONGEST_SHOWN_DAYS = Math.max(...Object.values(FULL_DAYS)) + Math.floor((TOP_SCORE - CUT) / FADE_PER_DAY) + 1;
 
-/** When an item must have been first seen, as an ISO timestamp, to have any chance of making the cut at `now`. */
-export function seenSince(now: Date): string {
-    return new Date(now.getTime() - LONGEST_SHOWN_DAYS * DAY_MS).toISOString();
+/** When an item must have been first seen, to have any chance of making the cut at `now`. */
+export function seenSince(now: Date): Moment {
+    return momentOf(new Date(now.getTime() - LONGEST_SHOWN_DAYS * DAY_MS));
 }
 // To keep a mix, an item loses points for each of the items just placed in its tab on its topic or from its source.
 const TOPIC_PENALTY = 5;
@@ -39,7 +39,7 @@ export interface Scored {
     summary: string;
     why: string;
     source: string;
-    publishedOn: string;
+    publishedOn: Day;
     image: string | null;
     icon: string | null;
     score: number;

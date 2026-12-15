@@ -1,3 +1,4 @@
+import type { Day, Moment } from '@news/shared';
 import type Anthropic from '@anthropic-ai/sdk';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
@@ -87,7 +88,14 @@ async function seed(): Promise<void> {
         { id: 3, name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read', active: false },
     ]);
     await database.insert(schema.interest).values([
-        { name: 'Canals', description: 'Any canal.', strength: 'boost', position: 1, endsOn: '2001-08-01', itemCap: 2 },
+        {
+            name: 'Canals',
+            description: 'Any canal.',
+            strength: 'boost',
+            position: 1,
+            endsOn: '2001-08-01' as Day,
+            itemCap: 2,
+        },
         { name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0 },
     ]);
     await database.insert(schema.exclusion).values({ name: 'Sport', description: 'All of it.', position: 0 });
@@ -108,7 +116,7 @@ describe(storeItems, () => {
             title: `Piece ${String(index)}`,
             link: `https://paper.example/${String(index)}`,
             summary: '',
-            publishedOn: '2001-06-15',
+            publishedOn: '2001-06-15' as Day,
             imageUrl: null,
         }));
 
@@ -134,7 +142,7 @@ describe(storeItems, () => {
             title: path,
             link: `https://paper.example/${path}`,
             summary: '',
-            publishedOn: '2001-06-15',
+            publishedOn: '2001-06-15' as Day,
             imageUrl: null,
         });
 
@@ -367,7 +375,7 @@ describe(runPipeline, () => {
             sourceId: 3,
             title: 'An old piece',
             link: 'https://gone.example/old',
-            publishedOn: '2001-06-01',
+            publishedOn: '2001-06-01' as Day,
         });
         await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55, 'An old piece': 70 }).client });
         const { create, client } = model({ 'A bridge': 90, 'An old piece': 5 });
@@ -402,9 +410,9 @@ describe(runPipeline, () => {
             sourceId: 3,
             title: 'An old piece',
             link: 'https://gone.example/old',
-            publishedOn: '2001-01-01',
-            createdAt: '2001-01-01T00:00:00.000Z',
-            updatedAt: '2001-01-01T00:00:00.000Z',
+            publishedOn: '2001-01-01' as Day,
+            createdAt: '2001-01-01T00:00:00.000Z' as Moment,
+            updatedAt: '2001-01-01T00:00:00.000Z' as Moment,
         });
         await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55, 'An old piece': 70 }).client });
         const canal = await database.select().from(schema.item).where(eq(schema.item.title, 'A canal')).get();

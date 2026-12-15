@@ -1,11 +1,13 @@
 import {
     CHANGE_SUBJECT,
     CHANGE_VIA,
+    type Day,
     EXAMPLE_VERDICT,
     INTEREST_FED_BY,
     INTEREST_STRENGTH,
     INTEREST_WANTS,
     ITEM_STATE,
+    type Moment,
     RUN_STARTER,
     SOURCE_CADENCE,
     SOURCE_KIND,
@@ -78,8 +80,9 @@ function wholeSql(column: string, least: number): string {
  * own; an upsert sets it in its conflict clause.
  */
 const timestamps = {
-    createdAt: text('created_at').notNull().default(NOW),
+    createdAt: text('created_at').$type<Moment>().notNull().default(NOW),
     updatedAt: text('updated_at')
+        .$type<Moment>()
         .notNull()
         .default(NOW)
         .$onUpdate(() => NOW),
@@ -148,7 +151,7 @@ export const source = sqliteTable(
          * When the feed last answered, with a new copy or word that it had not changed, as `2001-06-15T12:34:56.789Z`.
          * Null until it has. A run says it of each feed that fails, which tells a bad day from a feed that is gone.
          */
-        feedCollectedAt: text('feed_collected_at'),
+        feedCollectedAt: text('feed_collected_at').$type<Moment>(),
         /**
          * A podcast's id in Apple Podcasts, the number after `id` in its address there. A run asks Apple for its latest
          * episodes, so an episode opens in the Podcasts app. A run finds the id of an active podcast that
@@ -217,7 +220,7 @@ export const item = sqliteTable(
         /** Empty when the feed gave nothing worth showing. */
         summary: text('summary').notNull().default(''),
         /** The day the source published it. Shown in the reading view, never sorted by. */
-        publishedOn: text('published_on').notNull(),
+        publishedOn: text('published_on').$type<Day>().notNull(),
         imageUrl: text('image_url'),
         /** Whether the article page has been asked for an image, which happens at most once. */
         imageLookedUp: integer('image_looked_up', { mode: 'boolean' }).notNull().default(false),
@@ -401,7 +404,7 @@ export const trial = sqliteTable(
         /**
          * When scoring ended, well or badly, as `2001-06-15T12:34:56.789Z`. Null while it scores, and if it never said.
          */
-        finishedAt: text('finished_at'),
+        finishedAt: text('finished_at').$type<Moment>(),
         /** What scoring did, as the ScoringOutcome of api/src/pipeline/scoring.ts. */
         outcome: text('outcome'),
         /** Why scoring stopped, when it did. */
@@ -509,7 +512,7 @@ export const interest = sqliteTable(
         strength: text('strength', { enum: INTEREST_STRENGTH.options }).notNull(),
         position,
         /** The last day the interest counts; null for one with no end. */
-        endsOn: text('ends_on'),
+        endsOn: text('ends_on').$type<Day>(),
         /** At most this many of its items are to make the cut at once; null for no limit. */
         itemCap: integer('item_cap'),
         fedBy: text('fed_by', { enum: INTEREST_FED_BY.options }).notNull().default('feeds'),
@@ -755,7 +758,7 @@ export const run = sqliteTable(
          */
         cron: text('cron'),
         /** When it ended, well or badly, as `2001-06-15T12:34:56.789Z`. Null while it runs, and if it never said. */
-        finishedAt: text('finished_at'),
+        finishedAt: text('finished_at').$type<Moment>(),
         /** What its stages did, as the RunSummary of api/src/pipeline/run.ts: only the stages that finished. */
         summary: text('summary'),
         /** Why the run as a whole stopped. Null for a run that got through every stage, whatever failed within them. */

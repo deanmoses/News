@@ -1,4 +1,4 @@
-import type { ClosedItem } from '@news/shared';
+import { type ClosedItem, type Day, momentOf } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { closedDays } from './closed.ts';
 
@@ -10,9 +10,9 @@ function closed(id: string, day: number, hour: number, ids: string[] = [id]): Cl
         link: `https://example.com/${id}`,
         title: id,
         source: 'Source',
-        publishedOn: '2026-12-07',
+        publishedOn: '2026-12-07' as Day,
         state: 'read',
-        closedAt: new Date(2026, 11, day, hour).toISOString(),
+        closedAt: momentOf(new Date(2026, 11, day, hour)),
     };
 }
 

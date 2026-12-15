@@ -47,9 +47,7 @@
                     <div>
                         {app}
                         <div class="meta">
-                            {access === 'full' ? 'Reads and makes changes' : 'Only reads'} • since {dayAndTime(
-                                new Date(since),
-                            )}
+                            {access === 'full' ? 'Reads and makes changes' : 'Only reads'} • since {dayAndTime(since)}
                         </div>
                     </div>
                     <button disabled={ending === id} onclick={() => void disconnect(id)} type="button">

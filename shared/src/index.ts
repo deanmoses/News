@@ -9,6 +9,7 @@ export {
     INVITE_STATUS,
 } from './api.ts';
 export { AUTHORIZE_PATH, CONNECTION, type Connection, CONNECTIONS, type Connections, MCP_PATH } from './connections.ts';
+export { DAY, type Day, dayOf, MOMENT, type Moment, momentOf } from './dates.ts';
 export { HEALTH, type Health } from './health.ts';
 export {
     CLOSED,
@@ -48,7 +49,6 @@ export {
     ADD_SOURCE_BODY,
     type AddSourceBody,
     COUNT,
-    DAY,
     EDIT_EXAMPLE_BODY,
     EDIT_EXCLUSION_BODY,
     EDIT_INTEREST_BODY,

@@ -1,3 +1,4 @@
+import type { Day } from '@news/shared';
 import type Anthropic from '@anthropic-ai/sdk';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,7 +31,7 @@ async function items(letters: string, score = 70, link = (letter: string) => `ht
             sourceId: 1,
             title: `Piece ${letter}`,
             link: link(letter),
-            publishedOn: '2001-06-15',
+            publishedOn: '2001-06-15' as Day,
         });
         await database.insert(schema.score).values({
             itemId: id(letter),

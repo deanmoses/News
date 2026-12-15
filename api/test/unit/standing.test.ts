@@ -1,3 +1,4 @@
+import type { Moment } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { type Stood, standings } from '../../src/reading-view/standing';
 
@@ -38,7 +39,7 @@ describe(standings, () => {
     });
 
     it('puts a closed item where the reader put it, however it scored and however old it is', () => {
-        const at = '2026-12-10T08:00:00.000Z';
+        const at = '2026-12-10T08:00:00.000Z' as Moment;
         const where = standings(
             [
                 stood({ id: 'read', state: 'read', closedAt: at }),
@@ -58,13 +59,13 @@ describe(standings, () => {
     it('closes a story as one, as its version closed last was, even once that version has aged out', () => {
         const where = standings(
             [
-                stood({ id: 'first', storyId: 1, state: 'read', closedAt: '2026-12-10T08:00:00.000Z' }),
+                stood({ id: 'first', storyId: 1, state: 'read', closedAt: '2026-12-10T08:00:00.000Z' as Moment }),
                 stood({
                     id: 'last',
                     storyId: 1,
                     seenAt: daysAgo(60),
                     state: 'skipped',
-                    closedAt: '2026-12-11T08:00:00.000Z',
+                    closedAt: '2026-12-11T08:00:00.000Z' as Moment,
                 }),
                 stood({ id: 'joined-later', storyId: 1 }),
                 stood({ id: 'another-story', storyId: 2 }),
@@ -78,7 +79,7 @@ describe(standings, () => {
     });
 
     it('closes every version of a story whichever is closed, whether or not either made the cut', () => {
-        const at = '2026-12-10T08:00:00.000Z';
+        const at = '2026-12-10T08:00:00.000Z' as Moment;
         const where = placed([
             stood({ id: 'low-closed', storyId: 1, score: 20, state: 'skipped', closedAt: at }),
             stood({ id: 'good', storyId: 1 }),

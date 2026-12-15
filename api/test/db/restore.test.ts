@@ -1,4 +1,4 @@
-import { SETTINGS, type Settings } from '@news/shared';
+import { type Day, SETTINGS, type Settings } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { describe, expect, it } from 'vitest';
@@ -64,7 +64,7 @@ const SAVED: Settings = {
             name: 'Example game',
             description: 'Thoughtful analysis only.',
             strength: 'boost',
-            endsOn: '2027-06-30',
+            endsOn: '2027-06-30' as Day,
             itemCap: 1,
             fedBy: 'both',
             wants: 'briefing',
@@ -134,7 +134,7 @@ describe('restoring the settings', () => {
             sourceId: 1,
             title: 'A',
             link: 'https://paper.example/a',
-            publishedOn: '2026-12-01',
+            publishedOn: '2026-12-01' as Day,
         });
         const examples = [
             { id: 1, title: 'Held', verdict: 'liked', note: null, itemId: '0123456789' },

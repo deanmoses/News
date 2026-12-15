@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import type { Day, Moment } from '@news/shared';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
@@ -42,12 +43,18 @@ async function seed(): Promise<void> {
             // No longer collected, so it is not looked for in Apple Podcasts.
             { id: 2, name: 'Other show', feedUrl: 'https://other.example/feed', kind: 'listen', active: false },
         ]);
-    const item = (id: string, sourceId: number, title: string, link: string, seenAt = '2001-06-30T13:00:00.000Z') => ({
+    const item = (
+        id: string,
+        sourceId: number,
+        title: string,
+        link: string,
+        seenAt = '2001-06-30T13:00:00.000Z' as Moment,
+    ) => ({
         id,
         sourceId,
         title,
         link,
-        publishedOn: '2001-06-30',
+        publishedOn: '2001-06-30' as Day,
         createdAt: seenAt,
         updatedAt: seenAt,
     });
@@ -57,7 +64,7 @@ async function seed(): Promise<void> {
             item('aaaaaaaaa1', 1, 'Canals', 'https://show.example/canals'),
             item('aaaaaaaaa2', 1, 'Episode 2', 'https://cdn.example/2.mp3'),
             item('aaaaaaaaa3', 1, 'Not out yet on Apple', 'https://show.example/tunnels'),
-            item('aaaaaaaaa4', 1, 'Old canals', 'https://show.example/old', '2000-01-01T13:00:00.000Z'),
+            item('aaaaaaaaa4', 1, 'Old canals', 'https://show.example/old', '2000-01-01T13:00:00.000Z' as Moment),
             item('aaaaaaaaa5', 2, 'Canals', 'https://other.example/canals'),
         ]);
 }
@@ -178,7 +185,7 @@ async function appleIds(): Promise<Record<string, number | null>> {
 
 describe('finding a podcast in Apple Podcasts', () => {
     beforeEach(async () => {
-        const seenAt = '2001-06-30T13:00:00.000Z';
+        const seenAt = '2001-06-30T13:00:00.000Z' as Moment;
         await orm(env.DB)
             .insert(schema.source)
             .values([
@@ -195,20 +202,22 @@ describe('finding a podcast in Apple Podcasts', () => {
                     sourceId: 3,
                     title,
                     link: `https://new.example/${title}`,
-                    publishedOn: `2001-06-${String(28 + index)}`,
+                    publishedOn: `2001-06-${String(28 + index)}` as Day,
                     createdAt: seenAt,
                     updatedAt: seenAt,
                 })),
             );
-        await orm(env.DB).insert(schema.item).values({
-            id: 'ccccccccc1',
-            sourceId: 5,
-            title: 'Locks',
-            link: 'https://magazine.example/locks',
-            publishedOn: '2001-06-30',
-            createdAt: seenAt,
-            updatedAt: seenAt,
-        });
+        await orm(env.DB)
+            .insert(schema.item)
+            .values({
+                id: 'ccccccccc1',
+                sourceId: 5,
+                title: 'Locks',
+                link: 'https://magazine.example/locks',
+                publishedOn: '2001-06-30' as Day,
+                createdAt: seenAt,
+                updatedAt: seenAt,
+            });
     });
 
     it('gives a podcast the id of the show that lists its episodes, and links them in the same run', async () => {

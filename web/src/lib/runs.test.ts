@@ -1,12 +1,12 @@
-import type { Run } from '@news/shared';
+import type { Moment, Run } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { markOf, went } from './runs.ts';
 
 function run(changes: Partial<Run>): Run {
     return {
         id: 1,
-        startedAt: '2026-12-07T13:00:00.000Z',
-        finishedAt: '2026-12-07T13:00:30.000Z',
+        startedAt: '2026-12-07T13:00:00.000Z' as Moment,
+        finishedAt: '2026-12-07T13:00:30.000Z' as Moment,
         startedBy: 'schedule',
         state: 'failed',
         error: null,

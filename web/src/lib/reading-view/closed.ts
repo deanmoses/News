@@ -1,4 +1,4 @@
-import type { ClosedItem, ItemState, TabItem } from '@news/shared';
+import { type ClosedItem, type Day, type ItemState, momentOf, type TabItem } from '@news/shared';
 import { localDay } from '#lib/dates.ts';
 
 /** The two lists of what the reader closed, in the reading view's order, with what each is called. */
@@ -9,8 +9,7 @@ export const CLOSED = [
 
 /** The closed items of one day where the reader is. */
 export interface ClosedDay {
-    /** A calendar day, as `2026-12-07`. */
-    day: string;
+    day: Day;
     items: ClosedItem[];
 }
 
@@ -20,7 +19,7 @@ export type Closable = Pick<TabItem, 'id' | 'ids' | 'link' | 'title' | 'source' 
 /** An item closed just now, as the closed list shows it before the server has answered it. */
 export function justClosed(item: Closable, state: ItemState): ClosedItem {
     const { id, ids, link, title, source, publishedOn } = item;
-    return { id, ids, link, title, source, publishedOn, state, closedAt: new Date().toISOString() };
+    return { id, ids, link, title, source, publishedOn, state, closedAt: momentOf(new Date()) };
 }
 
 /**
@@ -41,7 +40,7 @@ export function closedDays(
             all.set(item.id, item);
         }
     }
-    return [...Map.groupBy(all.values(), (item) => localDay(new Date(item.closedAt)))].map(([day, items]) => ({
+    return [...Map.groupBy(all.values(), (item) => localDay(item.closedAt))].map(([day, items]) => ({
         day,
         items,
     }));

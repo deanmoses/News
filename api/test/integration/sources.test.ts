@@ -1,4 +1,4 @@
-import { SETTINGS, SETTINGS_CHANGES, SOURCE, type SettingsChange, type Source } from '@news/shared';
+import { type Moment, SETTINGS, SETTINGS_CHANGES, type SettingsChange, SOURCE, type Source } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -172,7 +172,7 @@ describe('adding a source', () => {
 describe('changing a source', () => {
     beforeEach(async () => {
         await stored(
-            { ...NEW, feedEtag: '"1"', feedParser: 1, feedCollectedAt: '2026-12-01T13:00:00.000Z' },
+            { ...NEW, feedEtag: '"1"', feedParser: 1, feedCollectedAt: '2026-12-01T13:00:00.000Z' as Moment },
             {
                 name: 'Show',
                 feedUrl: 'https://show.example/feed',

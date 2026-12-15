@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import type { Day } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { scoringVersion } from '../../src/settings/version';
@@ -24,7 +25,14 @@ async function preferences(): Promise<void> {
         { name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read', active: false },
     ]);
     await database.insert(schema.interest).values([
-        { name: 'Canals', description: 'Any canal.', strength: 'boost', position: 1, endsOn: '2001-08-01', itemCap: 2 },
+        {
+            name: 'Canals',
+            description: 'Any canal.',
+            strength: 'boost',
+            position: 1,
+            endsOn: '2001-08-01' as Day,
+            itemCap: 2,
+        },
         { name: 'Bridges', description: 'How they stand.', strength: 'priority', position: 0, note: 'Mine alone.' },
     ]);
     await database.insert(schema.exclusion).values({ name: 'Sport', description: 'All of it.', position: 0 });

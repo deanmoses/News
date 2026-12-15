@@ -1,4 +1,4 @@
-import { READING_VIEW, type ReadingView, TRIAL, type Trial } from '@news/shared';
+import { type Moment, momentOf, READING_VIEW, type ReadingView, TRIAL, type Trial } from '@news/shared';
 import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
@@ -185,7 +185,7 @@ describe('starting a trial', () => {
 
         await expect(refused('POST', '/api/trial', {})).resolves.toBe(409);
 
-        await database.update(schema.trial).set({ finishedAt: '2026-12-07T08:00:00.000Z', outcome: '{}' });
+        await database.update(schema.trial).set({ finishedAt: '2026-12-07T08:00:00.000Z' as Moment, outcome: '{}' });
         await database.insert(schema.trialScore).values({
             trialId: 1,
             itemId: STAYS,
@@ -340,7 +340,7 @@ describe('a trial that has been scored', () => {
 
 describe('a trial that never said how its scoring ended', () => {
     it('has failed once it has been silent for a quarter of an hour', async () => {
-        const at = new Date(Date.now() - 16 * 60 * 1000).toISOString();
+        const at = momentOf(new Date(Date.now() - 16 * 60 * 1000));
         await orm(env.DB)
             .insert(schema.trial)
             .values({ username: 'ada', proposal: '{}', base: '{}', createdAt: at, updatedAt: at });

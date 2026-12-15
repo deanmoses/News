@@ -1,4 +1,4 @@
-import type { Connection } from '@news/shared';
+import { type Connection, momentOf } from '@news/shared';
 import * as valibot from 'valibot';
 import { accessOf, oauthHelpers } from './oauth';
 
@@ -19,7 +19,7 @@ export async function readConnections(request: Request, env: Env, reader: string
                 id,
                 app: kept.success ? kept.output.app : 'An app',
                 access: accessOf(scope),
-                since: new Date(createdAt * 1000).toISOString(),
+                since: momentOf(new Date(createdAt * 1000)),
             });
         }
         cursor = next;

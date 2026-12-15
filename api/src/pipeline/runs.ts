@@ -1,4 +1,4 @@
-import type { Run, RunHealth, RunStarter, Runs } from '@news/shared';
+import { DAY, momentOf, type Run, type RunHealth, type RunStarter, type Runs } from '@news/shared';
 import { and, desc, eq, isNotNull, isNull, lt, ne } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
@@ -26,7 +26,7 @@ const SUMMARY = valibot.object({
             valibot.object({
                 source: valibot.string(),
                 error: valibot.string(),
-                lastCollected: valibot.optional(valibot.nullable(valibot.string()), null),
+                lastCollected: valibot.optional(valibot.nullable(DAY), null),
             }),
         ),
     ),
@@ -187,7 +187,7 @@ export async function readRuns(env: Pick<Env, 'DB' | 'PIPELINE'>, now: Date): Pr
         }),
     );
     const missed = await missedRun(database, rows[0], now);
-    return { runs, missed: missed?.toISOString() ?? null };
+    return { runs, missed: missed === null ? null : momentOf(missed) };
 }
 
 /** Thrown for a run asked for while another is going. */
@@ -243,11 +243,11 @@ export async function recordStart(env: Pick<Env, 'DB' | 'PIPELINE'>, instanceId:
         if (ending !== null) {
             await database
                 .update(run)
-                .set({ finishedAt: now.toISOString(), error: ending.error ?? 'The run did not record how it ended' })
+                .set({ finishedAt: momentOf(now), error: ending.error ?? 'The run did not record how it ended' })
                 .where(eq(run.instanceId, earlier.instanceId));
         }
     }
-    await database.delete(run).where(lt(run.createdAt, new Date(now.getTime() - KEPT_MS).toISOString()));
+    await database.delete(run).where(lt(run.createdAt, momentOf(new Date(now.getTime() - KEPT_MS))));
 }
 
 /**
@@ -264,6 +264,6 @@ export async function recordEnd(
 ): Promise<void> {
     await database
         .update(schema.run)
-        .set({ finishedAt: new Date().toISOString(), summary: JSON.stringify(summary), error })
+        .set({ finishedAt: momentOf(new Date()), summary: JSON.stringify(summary), error })
         .where(eq(schema.run.instanceId, instanceId));
 }

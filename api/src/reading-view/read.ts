@@ -1,4 +1,4 @@
-import { API, type ItemState, type LeftOut, type ReadingView } from '@news/shared';
+import { API, type Day, type ItemState, type LeftOut, type ReadingView } from '@news/shared';
 import { type AnyColumn, type SQL, and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
@@ -112,7 +112,7 @@ interface Candidate {
     link: string;
     title: string;
     source: string;
-    publishedOn: string;
+    publishedOn: Day;
     score: number;
     category: string;
     why: string;

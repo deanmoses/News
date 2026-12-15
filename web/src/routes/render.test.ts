@@ -1,0 +1,400 @@
+// @vitest-environment happy-dom
+import {
+    API,
+    type CLOSED,
+    type CONNECTIONS,
+    type FOUND,
+    type READING_VIEW,
+    type RUNS,
+    type SourceKind,
+    type TRIAL,
+} from '@news/shared';
+import { type Component, mount, onMount, unmount } from 'svelte';
+import type { InferInput } from 'valibot';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import ReadingViewPage from './+page.svelte';
+import { load as loadReadingViewPage } from './+page.ts';
+import InvitePage from './invite/[token]/+page.svelte';
+import LoginPage from './login/+page.svelte';
+import StatusPage from './status/+page.svelte';
+import { load as loadStatusPage } from './status/+page.ts';
+
+// Every page, drawn in a stand-in for a browser from what the Worker would answer. A push to main deploys, and a page
+// that throws while it draws passes the type check, the lint and the tests of the logic under it. These ask only that
+// each page draws and shows what it was given; what the logic does has tests of its own. All of the data is made up.
+
+const ORIGIN = 'https://news.example';
+
+/** The address the page is drawn at, as SvelteKit would tell it. */
+const { page } = vi.hoisted(() => ({
+    page: { url: new URL('https://news.example/'), params: {}, state: {} },
+}));
+
+vi.mock(import('$app/state'), () => ({ page }) as object);
+// Arriving at a page is a navigation too, which the reading view learns what to search for from.
+vi.mock(
+    import('$app/navigation'),
+    () =>
+        ({
+            afterNavigate: (callback: (navigation: object) => void) => {
+                onMount(() => {
+                    callback({ type: 'enter', to: { url: page.url } });
+                });
+            },
+            goto: vi.fn<() => Promise<void>>(),
+            refreshAll: vi.fn<() => Promise<void>>(),
+        }) as object,
+);
+
+beforeEach(() => {
+    visit('/');
+});
+
+function visit(address: string, params: Record<string, string> = {}): void {
+    page.url = new URL(address, ORIGIN);
+    page.params = params;
+}
+
+/** Has the Worker answer each path with what `answers` holds for it, and anything else with a 404. */
+function answering(answers: Record<string, unknown>): void {
+    vi.stubGlobal('fetch', async (address: string) => {
+        const { pathname } = new URL(address, ORIGIN);
+        const answer = answers[pathname];
+        return answer === undefined
+            ? Response.json({ errorMessage: `Nothing at ${pathname}` }, { status: 404 })
+            : Response.json(answer);
+    });
+}
+
+/** Draws a page until the test ends, given what its loader answered when it has one. */
+async function draw(component: unknown, load?: unknown): Promise<void> {
+    const event = { url: page.url, params: page.params, untrack: <Value>(read: () => Value) => read() };
+    const data = load === undefined ? undefined : await (load as (given: object) => Promise<object>)(event);
+    const drawn = mount(component as Component<{ data: unknown }>, { target: document.body, props: { data } });
+    onTestFinished(async () => unmount(drawn));
+}
+
+/** What the page says, its white space evened out. */
+function said(): string {
+    return document.body.textContent.replaceAll(/\s+/gv, ' ');
+}
+
+/**
+ * Which of `texts` the page does not say, to be polled until it is none of them, since a page asks for some of what it
+ * shows only once it is there.
+ */
+function missing(...texts: string[]): () => string[] {
+    return () => texts.filter((text) => !said().includes(text));
+}
+
+describe('the status page', () => {
+    const RUN = {
+        id: 1,
+        startedAt: '2026-12-07T12:00:00.000Z',
+        finishedAt: '2026-12-07T12:00:30.000Z',
+        startedBy: 'schedule',
+        state: 'good',
+        error: null,
+        feeds: 12,
+        newItems: 5,
+        scored: 5,
+        unscored: 0,
+        failedFeeds: [],
+        stopped: [],
+        groupingStopped: null,
+        appleFailed: [],
+    } satisfies InferInput<typeof RUNS>['runs'][number];
+
+    it('shows runs of every kind, and what went wrong in each', async () => {
+        const runs: InferInput<typeof RUNS> = {
+            runs: [
+                { ...RUN, id: 4, startedBy: 'reader', state: 'running', finishedAt: null, newItems: null },
+                {
+                    ...RUN,
+                    id: 3,
+                    startedBy: 'hand',
+                    state: 'failed',
+                    unscored: 2,
+                    failedFeeds: [
+                        { source: 'Canal Weekly', error: 'HTTP 503', lastCollected: '2026-12-05' },
+                        { source: 'Bridge Review', error: 'HTTP 404', lastCollected: null },
+                    ],
+                    stopped: ['overloaded'],
+                    groupingStopped: 'no answer',
+                    appleFailed: [{ source: 'Lock Talk', error: 'not found' }],
+                },
+                { ...RUN, id: 2, state: 'failed', error: 'The database is away', scored: null },
+                RUN,
+            ],
+            missed: '2026-12-08T12:00:00.000Z',
+        };
+        answering({ [API.runs]: runs, [API.connections]: { connections: [] } });
+
+        await draw(StatusPage, loadStatusPage);
+
+        await expect
+            .poll(
+                missing(
+                    'No run started at the scheduled time, Tue, Dec 8 @',
+                    'Mon, Dec 7 @',
+                    'Running…',
+                    '2 of 12 feeds failed',
+                    'Canal Weekly: HTTP 503 last answered Dec 5',
+                    'Bridge Review: HTTP 404 has never answered',
+                    'Scoring: overloaded',
+                    'Grouping: no answer',
+                    'Apple Podcasts, Lock Talk: not found',
+                    'The database is away',
+                    'All feeds retrieved, 5 new items',
+                ),
+            )
+            .toStrictEqual([]);
+    });
+
+    it('shows the connected apps', async () => {
+        const connections: InferInput<typeof CONNECTIONS> = {
+            connections: [
+                { id: 'a', app: 'Example Assistant', access: 'full', since: '2026-12-02T12:00:00.000Z' },
+                { id: 'b', app: 'Example Reader', access: 'read', since: '2026-12-01T12:00:00.000Z' },
+            ],
+        };
+        answering({ [API.runs]: { runs: [RUN], missed: null }, [API.connections]: connections });
+
+        await draw(StatusPage, loadStatusPage);
+
+        await expect
+            .poll(
+                missing(
+                    'Connected apps',
+                    'Example Assistant Reads and makes changes • since Wed, Dec 2 @',
+                    'Example Reader Only reads • since Tue, Dec 1 @',
+                ),
+            )
+            .toStrictEqual([]);
+    });
+
+    it('says there has been no run, and nothing of apps when none is connected', async () => {
+        answering({ [API.runs]: { runs: [], missed: null }, [API.connections]: { connections: [] } });
+
+        await draw(StatusPage, loadStatusPage);
+
+        await expect.poll(missing('Run now', 'There has been no run yet.')).toStrictEqual([]);
+        expect(said()).not.toContain('Connected apps');
+    });
+});
+
+describe('the reading view', () => {
+    type View = InferInput<typeof READING_VIEW>;
+
+    const LINE = {
+        ids: ['line'],
+        link: 'https://paper.example/line',
+        title: 'A line',
+        source: 'Paper',
+        publishedOn: '2026-12-07',
+    };
+    const LEFT_OUT: View['leftOut'] = [
+        {
+            reason: 'Lower ranked',
+            items: [
+                { ...LINE, id: 'low', title: 'A dull canal', why: 'Nothing new in it', duplicateOf: null },
+                {
+                    ...LINE,
+                    id: 'again',
+                    title: 'The bridge once more',
+                    why: '',
+                    duplicateOf: { link: 'https://paper.example/first', title: 'The bridge first', source: 'Letter' },
+                },
+            ],
+        },
+    ];
+
+    /** Items of one tab, each with all that an item can have. */
+    function items(tab: SourceKind, count: number): View['items'] {
+        return Array.from({ length: count }, (_unused, index) => {
+            const id = `${tab}-${String(index)}`;
+            return {
+                id,
+                ids: [id],
+                tab,
+                link: `https://paper.example/${id}`,
+                title: `Title of ${id}.`,
+                summary: `Summary of ${id}.`,
+                why: `Why ${id}.`,
+                source: 'Paper',
+                publishedOn: '2025-12-07',
+                image: 'https://paper.example/image.jpg',
+                icon: '/api/icon/paper.example',
+                also: [{ source: 'Channel', link: `https://channel.example/${id}`, tab: 'watch' }],
+            };
+        });
+    }
+
+    const VIEW: View = {
+        // Enough articles for cards, rows and the compact list under them.
+        items: [...items('read', 40), ...items('watch', 4), ...items('listen', 2)],
+        leftOut: LEFT_OUT,
+        run: { at: '2026-12-07T12:00:00.000Z', health: 'warning' },
+    };
+    const EMPTY: View = { items: [], leftOut: [], run: null };
+
+    it('shows the items of every tab in every shape, and what was left out', async () => {
+        answering({ [API.readingView]: VIEW });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+
+        await expect
+            .poll(
+                missing(
+                    'Title of read-0.',
+                    'Summary of read-0.',
+                    'Title of read-39.',
+                    'Title of watch-3.',
+                    'Title of listen-1.',
+                    'Paper · Dec 7, 2025',
+                    'Also: ▶ Channel',
+                    'Left out',
+                    'Nothing new in it',
+                    'Same story as The bridge first',
+                ),
+            )
+            .toStrictEqual([]);
+        expect(document.querySelector('a[href="/status"]')?.getAttribute('title')).toBe(
+            'Latest run: Monday, December 7',
+        );
+    });
+
+    it('says so when there is nothing in it', async () => {
+        answering({ [API.readingView]: EMPTY });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+
+        await expect
+            .poll(
+                missing(
+                    "That's everything.",
+                    'Nothing to watch.',
+                    'Nothing to listen to.',
+                    "I've read",
+                    "I won't read",
+                ),
+            )
+            .toStrictEqual([]);
+    });
+
+    it('shows what the reader closed, under its day, once its section is opened', async () => {
+        const closed: InferInput<typeof CLOSED> = {
+            items: [{ ...LINE, id: 'closed', state: 'read', closedAt: '2026-12-08T12:00:00.000Z' }],
+            next: null,
+        };
+        answering({ [API.readingView]: EMPTY, [API.closed]: closed });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+        [...document.querySelectorAll('details')]
+            .find((section) => section.textContent.includes("I've read"))
+            ?.toggleAttribute('open', true);
+
+        await expect.poll(missing('Dec 8', 'A line Paper · Dec 7')).toStrictEqual([]);
+    });
+
+    it('shows what a search found, in each of its sections', async () => {
+        const found: InferInput<typeof FOUND> = {
+            items: [{ ...LINE, id: 'found', title: 'A canal that made the cut' }],
+            leftOut: LEFT_OUT,
+            read: [{ ...LINE, id: 'r', title: 'A canal read', state: 'read', closedAt: '2026-12-08T12:00:00.000Z' }],
+            skipped: [
+                { ...LINE, id: 's', title: 'A canal skipped', state: 'skipped', closedAt: '2026-12-09T12:00:00.000Z' },
+            ],
+            more: true,
+        };
+        visit('/?q=canal');
+        answering({ [API.readingView]: EMPTY, [API.search]: found });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+
+        await expect
+            .poll(
+                missing(
+                    'A canal that made the cut',
+                    'A dull canal',
+                    'Dec 8',
+                    'A canal read',
+                    'Dec 9',
+                    'A canal skipped',
+                    'There are more.',
+                ),
+            )
+            .toStrictEqual([]);
+    });
+
+    it('shows a trial over the reading view as it would be', async () => {
+        const trial: InferInput<typeof TRIAL> = {
+            id: 3,
+            state: 'ready',
+            startedAt: '2026-12-07T12:00:00.000Z',
+            note: 'More canals',
+            proposal: {},
+            error: null,
+            scored: 46,
+            unscored: 0,
+            scoring: 'batches',
+            stopped: [],
+            comparison: null,
+        };
+        visit('/?trial=3');
+        answering({ [API.trial]: trial, [API.trialReadingView]: VIEW });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+
+        await expect.poll(missing('Trial More canals', 'Accept', 'Title of read-0.')).toStrictEqual([]);
+    });
+
+    it('says when the trial its address names is gone', async () => {
+        visit('/?trial=3');
+        answering({ [API.readingView]: VIEW });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+
+        await expect.poll(missing('That trial is no longer there.', 'Title of read-0.')).toStrictEqual([]);
+    });
+});
+
+describe('the login page', () => {
+    it('offers to log in', async () => {
+        visit('/login');
+        answering({ [API.authStatus]: { reader: null } });
+
+        await draw(LoginPage);
+
+        await expect.poll(missing('Log in with passkey')).toStrictEqual([]);
+    });
+
+    it('offers to log out to one who is logged in', async () => {
+        visit('/login');
+        answering({ [API.authStatus]: { reader: 'ada' } });
+
+        await draw(LoginPage);
+
+        await expect.poll(missing("You're logged in.", 'Log out')).toStrictEqual([]);
+    });
+});
+
+describe('the invite page', () => {
+    it('offers to create a passkey for the one invited', async () => {
+        visit('/invite/abc', { token: 'abc' });
+        answering({ [API.checkInvite]: { username: 'ada' } });
+
+        await draw(InvitePage);
+
+        await expect.poll(missing('log in as ada', 'Create passkey')).toStrictEqual([]);
+    });
+
+    it('says why an invite is no good', async () => {
+        visit('/invite/abc', { token: 'abc' });
+        answering({});
+
+        await draw(InvitePage);
+
+        await expect.poll(missing(`Nothing at ${API.checkInvite}`, 'log in with it')).toStrictEqual([]);
+    });
+});

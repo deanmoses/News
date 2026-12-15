@@ -1,5 +1,6 @@
-import type { Closed, ItemState } from '@news/shared';
+import { type Closed, type ItemState, MOMENT, type Moment } from '@news/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { shownItems } from './link';
 
@@ -8,7 +9,7 @@ const CLOSED_MAX = 100;
 
 /** A place in the list of closed items: the last one already answered. */
 export interface Cursor {
-    closedAt: string;
+    closedAt: Moment;
     id: string;
 }
 
@@ -17,7 +18,8 @@ const CURSOR = /^(?<closedAt>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)_(?<id>
 /** The place `before` names, or undefined when it names none. */
 export function parsedCursor(before: string): Cursor | undefined {
     const { closedAt, id } = CURSOR.exec(before)?.groups ?? {};
-    return closedAt === undefined || id === undefined ? undefined : { closedAt, id };
+    const moment = valibot.safeParse(MOMENT, closedAt);
+    return id === undefined || !moment.success ? undefined : { closedAt: moment.output, id };
 }
 
 /**

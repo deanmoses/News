@@ -1,4 +1,4 @@
-import type { ItemState, SourceCadence } from '@news/shared';
+import type { ItemState, Moment, SourceCadence } from '@news/shared';
 import { CUT, faded } from './layout';
 
 /** What deciding where a scored item stands needs to know of it. */
@@ -13,7 +13,7 @@ export interface Stood {
     /** What the reader did with it; null when they did nothing. */
     state: ItemState | null;
     /** When they did, as an ISO timestamp; null when they did nothing. */
-    closedAt: string | null;
+    closedAt: Moment | null;
 }
 
 /**
@@ -28,7 +28,7 @@ export type Standing = ItemState | 'leftOut' | 'madeCut' | 'agedOut';
 /** Where an item stands, and when it was closed if it was: for one closed with its story, when that version was. */
 export interface Stand {
     is: Standing;
-    closedAt: string | null;
+    closedAt: Moment | null;
 }
 
 /**
@@ -37,7 +37,7 @@ export interface Stand {
  * hold every version of a story for its items to be placed rightly.
  */
 export function standings(rows: readonly Stood[], now: Date): Map<string, Stand> {
-    const closed = new Map<number, { is: ItemState; closedAt: string }>();
+    const closed = new Map<number, { is: ItemState; closedAt: Moment }>();
     for (const { storyId, state, closedAt } of rows) {
         if (storyId === null || state === null || closedAt === null) {
             continue;

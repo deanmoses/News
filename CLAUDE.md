@@ -66,7 +66,11 @@ gallery.
 - Node 26. Browsers: the latest Safari, Firefox and Chrome only.
 - Models: `claude-haiku-5-5` for scoring and grouping; `claude-opus-5-5` only as an occasional check.
 - Tests are Vitest: the Worker's run inside workerd against a local D1. No browser tests, no staging, no
-  OpenTofu.
+  OpenTofu. `web/src/routes/render.test.ts` draws every page in happy-dom, a stand-in for a browser, from made-up
+  answers of the Worker: give it a new page, and whatever an answer newly holds.
+- A date that crosses the API is a `Day` (`2001-06-15`) or a `Moment` (a UTC timestamp), types of their own in
+  `shared/src/dates.ts`, so that one given where the other belongs does not type-check. The columns that reach an
+  answer are typed the same way. Make one with `momentOf` or `dayOf`; only a test writes `'2001-06-15' as Day`.
 
 `~/dev/tacocat-gallery-cloudflare` is the reference for approach; read it, never change it.
 

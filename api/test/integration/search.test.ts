@@ -1,4 +1,4 @@
-import { FOUND, type Found } from '@news/shared';
+import { FOUND, type Found, type Moment } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -44,7 +44,7 @@ describe('GET /api/search', () => {
             category: 'Opinion or column',
             reason: 'A column.',
         });
-        await item('aaaaaaaaa6', 1, 99, { title: 'Canal aged out', seenAt: '2020-01-01T00:00:00.000Z' });
+        await item('aaaaaaaaa6', 1, 99, { title: 'Canal aged out', seenAt: '2020-01-01T00:00:00.000Z' as Moment });
         await item('aaaaaaaaa7', 1, 20, { title: 'Canal left out and read' });
         await item('aaaaaaaaa8', 1, 40, { title: 'Canal again', category: 'Duplicate', duplicateOf: 'aaaaaaaaa4' });
         await item('aaaaaaaaa9', 1, 45, { title: 'Canal lower ranked', category: 'Lower ranked', reason: '' });

@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import type { Day, Moment } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { type Orm, orm, schema } from '../../src/db';
 
@@ -15,7 +16,7 @@ const ITEM = {
     sourceId: 1,
     title: 'How bridges are built',
     link: 'https://example.com/bridges',
-    publishedOn: '2026-12-07',
+    publishedOn: '2026-12-07' as Day,
 } as const;
 const ACCESS_TOKEN = { tokenHash: 'a'.repeat(64), username: 'ada', name: 'scripts', scope: 'full' } as const;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/v;
@@ -202,7 +203,11 @@ describe('a preference row', () => {
 
     it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
         { name: 'an unknown strength', row: { strength: 'mild' }, constraint: 'interest_strength_check' },
-        { name: 'an end that is not a day', row: { endsOn: 'next spring' }, constraint: 'interest_ends_on_format' },
+        {
+            name: 'an end that is not a day',
+            row: { endsOn: 'next spring' },
+            constraint: 'interest_ends_on_format',
+        },
         { name: 'a cap of none', row: { itemCap: 0 }, constraint: 'interest_item_cap_check' },
         { name: 'an unknown way of being fed', row: { fedBy: 'rumour' }, constraint: 'interest_fed_by_check' },
         { name: 'an unknown want', row: { wants: 'flood' }, constraint: 'interest_wants_check' },
@@ -231,7 +236,7 @@ describe('a preference row', () => {
 
 describe('a run row', () => {
     const RUN = { instanceId: 'a-run', startedBy: 'hand' } as const;
-    const FINISHED = '2026-12-07T08:00:00.000Z';
+    const FINISHED = '2026-12-07T08:00:00.000Z' as Moment;
 
     it.each<{ name: string; row: Partial<typeof schema.run.$inferInsert>; constraint: string }>([
         {
@@ -390,7 +395,7 @@ describe('a settings change row', () => {
 
 describe('a trial row', () => {
     const TRIAL = { username: 'ada', proposal: '{}', base: '{}' } as const;
-    const FINISHED = '2026-12-07T08:00:00.000Z';
+    const FINISHED = '2026-12-07T08:00:00.000Z' as Moment;
 
     async function withReader(): Promise<Orm> {
         const db = await withItem();

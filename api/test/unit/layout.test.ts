@@ -1,3 +1,4 @@
+import type { Day } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { type Scored, layOut, seenSince } from '../../src/reading-view/layout';
 
@@ -18,7 +19,7 @@ function scored(fields: Partial<Scored> & { id: string }): Scored {
         summary: '',
         why: '',
         source: `Source of ${id}`,
-        publishedOn: '2026-12-01',
+        publishedOn: '2026-12-01' as Day,
         image: null,
         icon: null,
         score: 80,

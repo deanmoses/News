@@ -1,4 +1,4 @@
-import { CLOSED, type Closed, type ItemState } from '@news/shared';
+import { CLOSED, type Closed, type ItemState, type Moment } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -62,7 +62,7 @@ describe('GET /api/closed', () => {
     });
 
     it('still answers an item too old to make the cut', async () => {
-        await item('aaaaaaaaa1', 1, 90, { seenAt: '2020-01-01T00:00:00.000Z' });
+        await item('aaaaaaaaa1', 1, 90, { seenAt: '2020-01-01T00:00:00.000Z' as Moment });
         await close('aaaaaaaaa1', 1);
         const { items } = await closed();
 

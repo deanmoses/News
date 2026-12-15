@@ -1,5 +1,6 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { defaultClientConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { LOCAL_WORKER, VITE_PORT } from '@news/api/scripts/local.ts';
 import { compilerOptions } from './svelte-options.ts';
@@ -8,6 +9,8 @@ export default defineConfig({
     plugins: [sveltekit({ compilerOptions, adapter: adapter({ fallback: 'index.html' }) })],
     // The reader's browsers are current ones, so nothing is lowered for older ones.
     build: { target: 'esnext' },
+    // The render tests mount components, which Svelte's build for the browser can do and the one Node picks cannot.
+    ...(process.env['VITEST'] === undefined ? {} : { resolve: { conditions: [...defaultClientConditions] } }),
     // `vite dev` serves the app with hot reloading, and passes the Worker's own routes through to this checkout's, which
     // `npm run dev --workspace api` serves. The Worker accepts a login or a write only from the port it was told of, so
     // a port in use is an error.

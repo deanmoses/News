@@ -1,5 +1,7 @@
+import { DAY, type Day } from '@news/shared';
 import { decodeHTML, decodeXML } from 'entities';
 import { XMLParser } from 'fast-xml-parser';
+import * as valibot from 'valibot';
 
 // Reads an RSS or Atom feed into the items worth keeping, as the Python prototype did. Each oddity handled here is one a
 // real feed showed the prototype; docs/pipeline.md lists them. Tag names are matched with the prefixes feeds
@@ -29,8 +31,8 @@ export interface FeedItem {
     link: string;
     /** Plain text, empty when the feed gave nothing worth showing. */
     summary: string;
-    /** The day it was published where it was published, as `2001-06-15`. */
-    publishedOn: string;
+    /** The day it was published where it was published. */
+    publishedOn: Day;
     imageUrl: string | null;
 }
 
@@ -133,7 +135,7 @@ const ZONE_MINUTES: Record<string, number> = {
 };
 
 /** When a feed's date is, and the day it names in its own time zone. Null for text that is not a date. */
-function published(raw = ''): { at: number; day: string } | null {
+function published(raw = ''): { at: number; day: Day } | null {
     const date = raw.trim();
     if (date === '') {
         return null;
@@ -151,7 +153,9 @@ function published(raw = ''): { at: number; day: string } | null {
         numeric === undefined
             ? (ZONE_MINUTES[named ?? ''] ?? 0)
             : (numeric['sign'] === '-' ? -1 : 1) * (Number(numeric['hours']) * 60 + Number(numeric['minutes']));
-    return { at, day: new Date(at + offset * 60_000).toISOString().slice(0, 10) };
+    // A year past 9999 is a date to JavaScript, though not a day anything here can hold.
+    const day = valibot.safeParse(DAY, new Date(at + offset * 60_000).toISOString().slice(0, 10));
+    return day.success ? { at, day: day.output } : null;
 }
 
 /** A line of a video description that starts the channel's standing links and promotions. */
@@ -205,7 +209,7 @@ interface Draft {
     title: string;
     link: string;
     summary: string;
-    published: { at: number; day: string } | null;
+    published: { at: number; day: Day } | null;
     image: string | undefined;
 }
 

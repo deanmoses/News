@@ -1,5 +1,6 @@
 import * as valibot from 'valibot';
-import { COUNT, DAY, FILLED, ID } from './settings.ts';
+import { DAY, MOMENT } from './dates.ts';
+import { COUNT, FILLED, ID } from './settings.ts';
 import { EXAMPLE_VERDICT, INTEREST_FED_BY, INTEREST_STRENGTH, INTEREST_WANTS } from './vocabulary.ts';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). The proposal is each list as it
@@ -85,8 +86,7 @@ const COMPARED = valibot.object({
     id: valibot.string(),
     title: valibot.string(),
     source: valibot.string(),
-    /** A calendar day, as `2026-12-07`. */
-    publishedOn: valibot.string(),
+    publishedOn: DAY,
     now: JUDGMENT,
     trial: JUDGMENT,
 });
@@ -113,8 +113,7 @@ export const TRIAL = valibot.object({
     id: ID,
     /** `scoring` until every item has been asked about; `failed` when that stopped, or scored nothing. */
     state: valibot.picklist(['scoring', 'ready', 'failed']),
-    /** As `2001-06-15T12:34:56.789Z`. */
-    startedAt: valibot.string(),
+    startedAt: MOMENT,
     note: valibot.nullable(valibot.string()),
     proposal: TRIAL_PROPOSAL,
     /** Why it failed, when it did. */

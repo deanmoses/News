@@ -1,3 +1,4 @@
+import { momentOf } from '@news/shared';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { type FeedItem, PARSER_VERSION } from './feed';
@@ -69,7 +70,7 @@ export async function storeFeed(database: Orm, sourceId: number, feed: Collected
     await database
         .update(schema.source)
         .set({
-            feedCollectedAt: now.toISOString(),
+            feedCollectedAt: momentOf(now),
             ...(feed.changed && {
                 feedEtag: feed.validators.etag,
                 feedLastModified: feed.validators.lastModified,

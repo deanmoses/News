@@ -36,7 +36,7 @@
     <Logo
         href="/status"
         label={isUnwell ? 'Something went wrong with the latest run. See the runs.' : 'See the runs'}
-        title={run === null ? 'No run yet' : `Latest run: ${longDay(new Date(run.at))}`}
+        title={run === null ? 'No run yet' : `Latest run: ${longDay(run.at)}`}
     >
         {#if isUnwell}
             <span class={['warning', run?.health]}><Icon name="warning" size={16} /></span>

@@ -1,4 +1,4 @@
-import { TRIAL_PROPOSAL, TRIAL_SCORING, type Trial, type TrialBody, type TrialScoring } from '@news/shared';
+import { momentOf, TRIAL_PROPOSAL, TRIAL_SCORING, type Trial, type TrialBody, type TrialScoring } from '@news/shared';
 import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
@@ -256,7 +256,7 @@ export async function recordEnd(
     await database
         .update(schema.trial)
         .set({
-            finishedAt: new Date().toISOString(),
+            finishedAt: momentOf(new Date()),
             outcome: outcome === null ? null : JSON.stringify(outcome),
             error,
         })

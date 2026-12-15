@@ -1,4 +1,4 @@
-import { SETTINGS, SETTINGS_CHANGES, type Settings, type SettingsChanges } from '@news/shared';
+import { type Day, SETTINGS, type Settings, SETTINGS_CHANGES, type SettingsChanges } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { describe, expect, it } from 'vitest';
@@ -106,7 +106,7 @@ describe('reading the settings', () => {
                 description: 'Ahead of a trip.',
                 strength: 'boost',
                 position: 1,
-                endsOn: '2027-06-30',
+                endsOn: '2027-06-30' as Day,
             },
             { name: 'Progress', description: 'Things that got better.', strength: 'priority', position: 0 },
         ]);

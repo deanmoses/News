@@ -1,4 +1,4 @@
-import { READING_VIEW, RUNS, type Runs } from '@news/shared';
+import { type Moment, momentOf, READING_VIEW, RUNS, type Runs } from '@news/shared';
 import { createScheduledController, introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
@@ -73,7 +73,7 @@ async function health(): Promise<valibot.InferOutput<typeof READING_VIEW>['run']
 
 /** A run's row as it would be after starting `minutesAgo`, finished or not. */
 async function row(minutesAgo: number, fields: Partial<typeof schema.run.$inferInsert> = {}): Promise<void> {
-    const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    const at = momentOf(new Date(Date.now() - minutesAgo * 60_000));
     await orm(env.DB)
         .insert(schema.run)
         .values({
@@ -197,16 +197,18 @@ describe('the health of the pipeline', () => {
 
     it('is not well when a scheduled run is more than ten minutes overdue', async () => {
         vi.setSystemTime(new Date('2001-06-16T13:11:00Z'));
-        const yesterday = '2001-06-15T13:00:00.000Z';
-        await orm(env.DB).insert(schema.run).values({
-            instanceId: 'yesterday',
-            startedBy: 'schedule',
-            cron: CRON,
-            createdAt: yesterday,
-            updatedAt: yesterday,
-            finishedAt: '2001-06-15T13:00:30.000Z',
-            summary: GOOD,
-        });
+        const yesterday = '2001-06-15T13:00:00.000Z' as Moment;
+        await orm(env.DB)
+            .insert(schema.run)
+            .values({
+                instanceId: 'yesterday',
+                startedBy: 'schedule',
+                cron: CRON,
+                createdAt: yesterday,
+                updatedAt: yesterday,
+                finishedAt: '2001-06-15T13:00:30.000Z' as Moment,
+                summary: GOOD,
+            });
 
         await expect(health()).resolves.toStrictEqual({ at: yesterday, health: 'failed' });
         expect((await listed()).missed).toBe('2001-06-16T13:00:00.000Z');
@@ -219,15 +221,15 @@ describe('the health of the pipeline', () => {
     it('is not well when Apple Podcasts gave nothing for a podcast, and names it', async () => {
         const appleFailed = [{ source: 'Show', error: 'HTTP 503' }];
         const summary = JSON.stringify({ ...JSON.parse(GOOD), appleFailed });
-        await row(5, { finishedAt: new Date().toISOString(), summary });
+        await row(5, { finishedAt: momentOf(new Date()), summary });
 
         await expect(health()).resolves.toMatchObject({ health: 'warning' });
         await expect(listed()).resolves.toMatchObject({ runs: [{ state: 'failed', appleFailed }] });
     });
 
     it('goes by the latest run, whatever came before', async () => {
-        await row(60, { finishedAt: new Date(Date.now() - 59 * 60_000).toISOString(), error: 'It broke' });
-        await row(5, { finishedAt: new Date().toISOString(), summary: GOOD });
+        await row(60, { finishedAt: momentOf(new Date(Date.now() - 59 * 60_000)), error: 'It broke' });
+        await row(5, { finishedAt: momentOf(new Date()), summary: GOOD });
 
         await expect(health()).resolves.toMatchObject({ health: 'good' });
     });
@@ -317,7 +319,7 @@ describe('Run now', () => {
 describe('a run that starts', () => {
     it('settles an earlier run that never said how it ended, and drops rows past ninety days', async () => {
         world();
-        await row(60 * 24 * 91, { finishedAt: new Date().toISOString(), summary: GOOD });
+        await row(60 * 24 * 91, { finishedAt: momentOf(new Date()), summary: GOOD });
         await row(60 * 24);
 
         await scheduledRun();

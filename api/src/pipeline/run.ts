@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { type Day, dayOf } from '@news/shared';
 import { asc, eq } from 'drizzle-orm';
 import { orm, schema } from '../db';
 import { type AppleOutcome, lookUpAppleLinks } from './apple';
@@ -23,7 +24,7 @@ export interface CollectOutcome {
      * Each feed that gave nothing this run, why, and the day it last answered, null if it never has. Its source is
      * asked again next run.
      */
-    failedFeeds: { source: string; error: string; lastCollected: string | null }[];
+    failedFeeds: { source: string; error: string; lastCollected: Day | null }[];
     newItems: number;
 }
 
@@ -99,7 +100,7 @@ export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
             outcome.failedFeeds.push({
                 source: source.name,
                 error: asError(error).message,
-                lastCollected: source.feedCollectedAt?.slice(0, 10) ?? null,
+                lastCollected: source.feedCollectedAt === null ? null : dayOf(source.feedCollectedAt),
             });
         }
     }

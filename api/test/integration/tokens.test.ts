@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import type { TokenScope } from '@news/shared';
+import { momentOf, type TokenScope } from '@news/shared';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
@@ -117,7 +117,7 @@ describe('an access token', () => {
         await store();
         await callWith(`Bearer ${TOKEN}`);
         // Both timestamps are SQLite's, so the row is aged by moving them back together.
-        const old = new Date(Date.now() - 2 * HOUR_MS).toISOString();
+        const old = momentOf(new Date(Date.now() - 2 * HOUR_MS));
         await orm(env.DB)
             .update(schema.accessToken)
             .set({ createdAt: old, lastUsedAt: old })

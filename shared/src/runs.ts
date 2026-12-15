@@ -1,4 +1,5 @@
 import * as valibot from 'valibot';
+import { DAY, MOMENT } from './dates.ts';
 import { RUN_STARTER } from './vocabulary.ts';
 
 /**
@@ -7,8 +8,7 @@ import { RUN_STARTER } from './vocabulary.ts';
  * not finish or a scheduled run is overdue: the two the status page tells apart in the same way.
  */
 export const RUN_HEALTH = valibot.object({
-    /** As `2001-06-15T12:34:56.789Z`. */
-    at: valibot.string(),
+    at: MOMENT,
     health: valibot.picklist(['good', 'warning', 'failed']),
 });
 export type RunHealth = valibot.InferOutput<typeof RUN_HEALTH>;
@@ -16,8 +16,8 @@ export type RunHealth = valibot.InferOutput<typeof RUN_HEALTH>;
 /** One run of the pipeline, as the status page lists it. */
 export const RUN = valibot.object({
     id: valibot.number(),
-    startedAt: valibot.string(),
-    finishedAt: valibot.nullable(valibot.string()),
+    startedAt: MOMENT,
+    finishedAt: valibot.nullable(MOMENT),
     startedBy: RUN_STARTER,
     /**
      * `good` only when every part worked: no step threw, no feed failed, nothing was left unscored, grouping had no
@@ -37,7 +37,7 @@ export const RUN = valibot.object({
         valibot.object({
             source: valibot.string(),
             error: valibot.string(),
-            lastCollected: valibot.nullable(valibot.string()),
+            lastCollected: valibot.nullable(DAY),
         }),
     ),
     /** Why each request to the scoring model that scored nothing did so. */
@@ -53,7 +53,7 @@ export type Run = valibot.InferOutput<typeof RUN>;
 export const RUNS = valibot.object({
     runs: valibot.array(RUN),
     /** When a scheduled run was due and none started, as a time; null when none is overdue. */
-    missed: valibot.nullable(valibot.string()),
+    missed: valibot.nullable(MOMENT),
 });
 export type Runs = valibot.InferOutput<typeof RUNS>;
 

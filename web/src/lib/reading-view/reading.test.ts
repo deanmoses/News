@@ -1,4 +1,4 @@
-import type { Closed, ClosedItem, Found, ReadingView, TabItem } from '@news/shared';
+import type { Closed, ClosedItem, Day, Found, Moment, ReadingView, TabItem } from '@news/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { LoggedOut } from './api.ts';
 import { Reading, type Server } from './reading.svelte.ts';
@@ -13,7 +13,7 @@ function item(id: string, ids: string[] = [id]): TabItem {
         summary: '',
         why: '',
         source: 'Source',
-        publishedOn: '2026-12-07',
+        publishedOn: '2026-12-07' as Day,
         image: null,
         icon: null,
         also: [],
@@ -26,7 +26,7 @@ function viewOf(...ids: string[]): ReadingView {
 
 function closedItem(id: string): ClosedItem {
     const { ids, link, title, source, publishedOn } = item(id);
-    return { id, ids, link, title, source, publishedOn, state: 'read', closedAt: '2026-12-07T12:00:00.000Z' };
+    return { id, ids, link, title, source, publishedOn, state: 'read', closedAt: '2026-12-07T12:00:00.000Z' as Moment };
 }
 
 function closedList(...ids: string[]): Closed {

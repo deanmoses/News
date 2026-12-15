@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
     import { opening } from './opening.ts';
-    import type { ItemState } from '@news/shared';
+    import type { Day, ItemState } from '@news/shared';
     import type { Snippet } from 'svelte';
     import { displayDate } from '#lib/dates.ts';
     import Swipe from './Swipe.svelte';
@@ -16,8 +16,7 @@
         link: string;
         title: string;
         source: string;
-        /** A calendar day, as `2026-12-07`. */
-        publishedOn: string;
+        publishedOn: Day;
         /**
          * What a swipe does: `clear` marks the item read or not, by its direction; `restore` restores it either way.
          */

@@ -1,4 +1,4 @@
-import { type ItemState, READING_VIEW, type ReadingView } from '@news/shared';
+import { type Day, type ItemState, type Moment, momentOf, READING_VIEW, type ReadingView } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { orm, schema } from '../src/db';
@@ -47,7 +47,7 @@ export async function item(
         link?: string;
         /** A podcast's is its id's page in Apple Podcasts unless given; null for one Apple does not list. */
         appleLink?: string | null;
-        seenAt?: string;
+        seenAt?: Moment;
     } = {},
 ): Promise<void> {
     const host = ['paper', 'channel', 'show'][sourceId - 1] ?? 'paper';
@@ -58,7 +58,7 @@ export async function item(
         title: fields.title ?? `Title of ${id}`,
         link: fields.link ?? `https://${host}.example/${id}`,
         summary: fields.summary ?? `Summary of ${id}`,
-        publishedOn: '2026-12-07',
+        publishedOn: '2026-12-07' as Day,
         appleLink: fields.appleLink === undefined ? podcastLink(sourceId, id) : fields.appleLink,
         ...(fields.seenAt === undefined ? {} : { createdAt: fields.seenAt, updatedAt: fields.seenAt }),
     });
@@ -91,11 +91,11 @@ export async function write(method: string, body: unknown): Promise<Response> {
 
 /** Records that `id` was closed at `second` seconds past the minute. */
 export async function close(id: string, second: number, state: ItemState = 'read'): Promise<void> {
-    const at = `2026-12-10T08:00:${String(second).padStart(2, '0')}.000Z`;
+    const at = `2026-12-10T08:00:${String(second).padStart(2, '0')}.000Z` as Moment;
     await orm(env.DB).insert(schema.itemState).values({ itemId: id, state, createdAt: at, updatedAt: at });
 }
 
 /** When an item first seen `days` days ago was first seen. */
-export function daysAgo(days: number): string {
-    return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+export function daysAgo(days: number): Moment {
+    return momentOf(new Date(Date.now() - days * 24 * 60 * 60 * 1000));
 }

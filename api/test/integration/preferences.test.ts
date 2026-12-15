@@ -1,4 +1,4 @@
-import { SETTINGS, SETTINGS_CHANGES, type Settings, type SettingsChange } from '@news/shared';
+import { type Day, SETTINGS, type Settings, SETTINGS_CHANGES, type SettingsChange } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -294,7 +294,7 @@ describe('the examples', () => {
             sourceId: 1,
             title: 'The best road ever built',
             link: 'https://paper.example/road',
-            publishedOn: '2026-12-01',
+            publishedOn: '2026-12-01' as Day,
         });
     });
 

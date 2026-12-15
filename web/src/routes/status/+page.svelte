@@ -58,7 +58,7 @@
         <p class="bad">{refusal}</p>
     {/if}
     {#if data.missed !== null}
-        <p class="bad">No run started at the scheduled time, {dayAndTime(new Date(data.missed))}.</p>
+        <p class="bad">No run started at the scheduled time, {dayAndTime(data.missed)}.</p>
     {/if}
     {#if data.runs.length === 0}
         <p class="meta">There has been no run yet.</p>
@@ -71,7 +71,7 @@
                 <span class={['mark', mark]}><Icon name={mark} /></span>
                 <div>
                     <div>
-                        {dayAndTime(new Date(run.startedAt))}
+                        {dayAndTime(run.startedAt)}
                         {#if STARTED_BY[run.startedBy] !== null}
                             <span class="meta">• {STARTED_BY[run.startedBy]}</span>
                         {/if}
