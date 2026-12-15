@@ -28,26 +28,43 @@ export const FEED_URL = valibot.pipe(valibot.string(), valibot.url(), valibot.re
 /** A row's id. */
 const ID = valibot.pipe(valibot.number(), valibot.integer());
 
-/** A feed the pipeline collects from, or one that was turned down and is kept so that it is not suggested again. */
-export const SOURCE = valibot.object({
-    id: ID,
-    /** The name shown beside each item. Several feeds can share one, as the sections of one magazine do. */
-    name: FILLED,
-    feedUrl: FEED_URL,
-    kind: SOURCE_KIND,
-    /** How often it publishes; when in doubt, the slower. */
-    cadence: SOURCE_CADENCE,
-    /** Whether the pipeline collects it. */
-    active: valibot.boolean(),
-    /** Why it is not collected; null for one that is. */
-    inactiveReason: valibot.nullable(FILLED),
-    /** The same on every feed of a name, since the scorer is told it once per name. */
-    stance: SOURCE_STANCE,
-    /** Why the stance, in the reader's words, which the scorer reads; null for a `normal` source. */
-    stanceNote: valibot.nullable(FILLED),
-    /** A podcast's id in Apple Podcasts, the number after `id` in its address there; null for anything else. */
-    applePodcastsId: valibot.nullable(COUNT),
-});
+/**
+ * A feed the pipeline collects from, or one that was turned down and is kept so that it is not suggested again. The
+ * rules that span its fields are the database's own checks on a source.
+ */
+export const SOURCE = valibot.pipe(
+    valibot.object({
+        id: ID,
+        /** The name shown beside each item. Several feeds can share one, as the sections of one magazine do. */
+        name: FILLED,
+        feedUrl: FEED_URL,
+        kind: SOURCE_KIND,
+        /** How often it publishes; when in doubt, the slower. */
+        cadence: SOURCE_CADENCE,
+        /** Whether the pipeline collects it. */
+        active: valibot.boolean(),
+        /** Why it is not collected; null for one that is. */
+        inactiveReason: valibot.nullable(FILLED),
+        /** The same on every feed of a name, since the scorer is told it once per name. */
+        stance: SOURCE_STANCE,
+        /** Why the stance, in the reader's words, which the scorer reads; null for a `normal` source. */
+        stanceNote: valibot.nullable(FILLED),
+        /** A podcast's id in Apple Podcasts, the number after `id` in its address there; null for anything else. */
+        applePodcastsId: valibot.nullable(COUNT),
+    }),
+    valibot.check(
+        ({ active, inactiveReason }) => inactiveReason === null || !active,
+        'Only an inactive source has a reason for being inactive',
+    ),
+    valibot.check(
+        ({ stance, stanceNote }) => stanceNote === null || stance !== 'normal',
+        'Only a source whose stance is not normal has a note on it',
+    ),
+    valibot.check(
+        ({ kind, applePodcastsId }) => applePodcastsId === null || kind === 'listen',
+        'Only a podcast has an id in Apple Podcasts',
+    ),
+);
 export type Source = valibot.InferOutput<typeof SOURCE>;
 
 /** Something the reader wants to read about. */

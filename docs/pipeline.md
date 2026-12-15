@@ -26,7 +26,7 @@ these stages:
    found, that lists the most of the podcast's latest ten episodes, and at least two: Apple lists only a few
    episodes of a show whose archive is paid for. The feed's address is not compared, since Apple lists some shows
    under another address and some addresses under several shows. An id that is set is never replaced, so one set by
-   hand stands, as the `apple` key of `private/feeds.json` does. A podcast that is not found is named on the status
+   hand stands. A podcast that is not found is named on the status
    page and looked for again each run, at a cost of four requests; one that is not in Apple Podcasts at all can
    never be shown, so make it inactive with that as the reason.
 6. **Images**, only for items scoring 50 or more. Use the feed's image; otherwise look up `og:image` or
@@ -80,22 +80,26 @@ D1 can restore the whole database to any minute of the last 30 days: `npx wrangl
 the one part nothing rebuilds: items come back from the feeds and scores from the model, but read marks, stories
 and older scores do not.
 
-The last step of each run, `api/src/pipeline/backup.ts`, writes them to the R2 bucket `news-backup` in the seed's
-two formats, `feeds.json` and `preferences.json`, when they differ from the copy there. `latest/` holds the
-current pair and `history/<time>/` every pair written, never deleted. A source retired without a reason is left
-out, since the seed retires what its file does not list, and so is the item an example links to. Trouble writing
-fails the run, which the status page shows.
+The last step of each run, `api/src/pipeline/backup.ts`, writes them to the R2 bucket `news-backup` as one file,
+`settings.json`, when they differ from the copy there. The file is what `GET /api/settings` answers: every source,
+the inactive ones included, and each list of preferences in its order. `latest/` holds the current one and
+`history/<time>/` every one written, never deleted. Trouble writing fails the run, which the status page shows.
 
-To load a copy back, from `api/`, then seed with it:
+To load a copy back, from `api/`:
 
 ```bash
-npx wrangler r2 object get news-backup/latest/feeds.json --remote --file ../private/feeds.json
-npx wrangler r2 object get news-backup/latest/preferences.json --remote --file ../private/preferences.json
+npx wrangler r2 object get news-backup/latest/settings.json --remote --file ../private/settings.json
+npm run db:restore -- ../private/settings.json
 ```
 
-An older pair is fetched the same way, with `history/<time>/` in place of `latest/`. Wrangler cannot list a
+`db:restore:local` does the same to the local database. Sources are matched by feed, so their ids and items stay,
+and one the file does not list is turned off; the preference rows are replaced. Restore is for putting a whole
+state back, not for making a change.
+
+An older copy is fetched the same way, with `history/<time>/` in place of `latest/`. Wrangler cannot list a
 bucket: the times are in the dashboard's view of it, and each run's log line names the one it wrote as
-`settingsBackedUp`.
+`settingsBackedUp`. Entries from before December 2026 are two files, `feeds.json` and `preferences.json`, in the
+formats of the seed that restore replaced; the seed that loads them is in the repository's history.
 
 ## What the platform needs
 

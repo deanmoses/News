@@ -65,7 +65,7 @@ else
     echo "  the main checkout has none: starting empty"
 fi
 # The main checkout's database has only the migrations it had when its dev server last started, and this branch may
-# hold newer ones. The dev server applies them as it starts; the seed and the other loading scripts do not.
+# hold newer ones. The dev server applies them as it starts; the loading scripts do not.
 if ! output=$(cd api && npm exec --no -- wrangler d1 migrations apply DB --local --force 2>&1); then
     echo "$output" >&2
     exit 1

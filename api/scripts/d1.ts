@@ -1,27 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-// What the loading scripts share: reading a JSON file from the repo, and running statements against the local or the
-// deployed database through Wrangler.
+// What the loading scripts share: running statements against the local or the deployed database through Wrangler.
 
 const API = path.resolve(import.meta.dirname, '..');
-const ROOT = path.resolve(API, '..');
-
-/** Which database a script writes to, from its one argument. */
-export function target(): '--local' | '--remote' {
-    const [flag, ...rest] = process.argv.slice(2);
-    if ((flag !== '--local' && flag !== '--remote') || rest.length > 0) {
-        throw new Error(`Usage: node ${path.relative(process.cwd(), process.argv[1] ?? '')} --local | --remote`);
-    }
-    return flag;
-}
-
-/** The JSON in a file named from the repo's root. */
-export function readJson(file: string): unknown {
-    return JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
-}
 
 /** Runs this checkout's Wrangler from api/. Its own output is not echoed, since it can show rows and addresses; what it says of a failure is. */
 export function wrangler(args: readonly string[]): void {

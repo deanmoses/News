@@ -10,9 +10,8 @@ and scoring. Deferred work is in GitHub issues.
 
 ## Setting up a checkout
 
-Needs Node 26. The source list and preferences are personal and not in the repo: write your own as
-`private/feeds.json` and `private/preferences.json`, in the formats of `api/feeds.example.json` and
-`api/preferences.example.json`.
+Needs Node 26. The source list and preferences are personal and not in the repo: they live in the database.
+`api/settings.example.json` holds made-up ones to start from, in the shape of a settings backup.
 
 `api/.dev.vars` holds what the local Worker reads:
 
@@ -27,7 +26,7 @@ Then:
 ```bash
 npm install
 npm run dev --workspace api                       # migrates the local database; serves localhost:8787
-npm run db:seed:local --workspace api             # in a second terminal
+npm run db:restore:local --workspace api -- api/settings.example.json  # in a second terminal
 npm run pipeline:local --workspace api            # fetch and score; a first run of 80 feeds costs about 10 cents
 npm run invite --workspace api -- <name> --local  # prints a link that creates a passkey
 ```

@@ -69,9 +69,9 @@ describe('the daily run', () => {
         await expect(database.select().from(schema.run).all()).resolves.toMatchObject([
             { startedBy: 'schedule', cron: '0 13 * * *', error: null },
         ]);
-        const backup = await env.BACKUP.get('latest/feeds.json');
-        await expect(backup?.json()).resolves.toStrictEqual([
-            { name: 'Paper', url: 'https://paper.example/feed', kind: 'read', cadence: 'weekly' },
-        ]);
+        const backup = await env.BACKUP.get('latest/settings.json');
+        await expect(backup?.json()).resolves.toMatchObject({
+            sources: [{ name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read', cadence: 'weekly' }],
+        });
     });
 });

@@ -1,0 +1,124 @@
+{
+    "sources": [
+        {
+            "id": 1,
+            "name": "Quanta Magazine",
+            "feedUrl": "https://www.quantamagazine.org/feed/",
+            "kind": "read",
+            "cadence": "weekly",
+            "active": true,
+            "inactiveReason": null,
+            "stance": "favourite",
+            "stanceNote": "A favourite source.",
+            "applePodcastsId": null
+        },
+        {
+            "id": 2,
+            "name": "Works in Progress",
+            "feedUrl": "https://worksinprogress.co/rss.xml",
+            "kind": "read",
+            "cadence": "monthly",
+            "active": true,
+            "inactiveReason": null,
+            "stance": "normal",
+            "stanceNote": null,
+            "applePodcastsId": null
+        },
+        {
+            "id": 3,
+            "name": "Example Podcast",
+            "feedUrl": "https://example.com/podcast/feed.xml",
+            "kind": "listen",
+            "cadence": "weekly",
+            "active": true,
+            "inactiveReason": null,
+            "stance": "normal",
+            "stanceNote": null,
+            "applePodcastsId": 1000000001
+        },
+        {
+            "id": 4,
+            "name": "Example Channel",
+            "feedUrl": "https://www.youtube.com/feeds/videos.xml?channel_id=EXAMPLE",
+            "kind": "watch",
+            "cadence": "daily",
+            "active": true,
+            "inactiveReason": null,
+            "stance": "exempt",
+            "stanceNote": "Exempt from the fluff rule; score it around 65.",
+            "applePodcastsId": null
+        },
+        {
+            "id": 5,
+            "name": "Example Digest",
+            "feedUrl": "https://example.com/digest/feed.xml",
+            "kind": "read",
+            "cadence": "weekly",
+            "active": false,
+            "inactiveReason": "Tried it: shorter versions of what Example Magazine already carries.",
+            "stance": "normal",
+            "stanceNote": null,
+            "applePodcastsId": null
+        }
+    ],
+    "interests": [
+        {
+            "id": 1,
+            "name": "Real progress that most people haven't heard about",
+            "description": "Well-grounded good news told as one story.",
+            "strength": "priority",
+            "endsOn": null,
+            "pageCap": null,
+            "fedBy": "feeds",
+            "wants": "trickle",
+            "note": null
+        },
+        {
+            "id": 2,
+            "name": "In-depth explanation for a general reader",
+            "description": "How something works, why it matters, where it's going.",
+            "strength": "priority",
+            "endsOn": null,
+            "pageCap": null,
+            "fedBy": "feeds",
+            "wants": "trickle",
+            "note": null
+        },
+        {
+            "id": 3,
+            "name": "Example place",
+            "description": "Anything substantive about it, ahead of a trip.",
+            "strength": "boost",
+            "endsOn": "2027-06-30",
+            "pageCap": null,
+            "fedBy": "feeds",
+            "wants": "trickle",
+            "note": null
+        },
+        {
+            "id": 4,
+            "name": "Example subject",
+            "description": "Thoughtful analysis only.",
+            "strength": "boost",
+            "endsOn": null,
+            "pageCap": 1,
+            "fedBy": "both",
+            "wants": "briefing",
+            "note": "Will get old quickly."
+        }
+    ],
+    "exclusions": [
+        { "id": 1, "name": "National politics", "description": "Parties, elections and government disputes." },
+        { "id": 2, "name": "Fast news", "description": "Round-ups, daily briefings and same-week reactions." }
+    ],
+    "styleRules": [{ "id": 1, "body": "Prefer reported or analytical pieces over personal, first-person ones." }],
+    "examples": [
+        {
+            "id": 1,
+            "title": "An example headline",
+            "verdict": "liked",
+            "note": "The model of a well-told progress story.",
+            "itemId": null
+        }
+    ]
+}
