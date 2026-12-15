@@ -1,3 +1,4 @@
+import type { WorkflowStep } from 'cloudflare:workers';
 import type Anthropic from '@anthropic-ai/sdk';
 import { type SQL, and, asc, count, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
@@ -27,11 +28,13 @@ const ITEMS_PER_STORE = 30;
 export const ROWS_PER_INSERT = 9;
 
 /**
- * The Workflow step that scores. Scoring keeps a failed request to itself; whatever else goes wrong is tried once more
- * and no further, since every try can spend money. Everything the reading view could show, asked about three times,
- * takes about a quarter of an hour, and a step otherwise gets ten minutes.
+ * How many items one Workflow step scores: two minutes of work or so. Cloudflare ended steps that scored everything at
+ * about a thousand seconds, with no more than "internal workflows error", and a step that is tried again pays for all
+ * its items again.
  */
-export const SCORING_STEP = { retries: { limit: 1, delay: '1 minute' }, timeout: '45 minutes' } as const;
+export const ITEMS_PER_STEP = 90;
+/** A step that scores. Scoring keeps a failed request to itself, so this is for what goes wrong around it. */
+const SCORING_STEP = { retries: { limit: 3, delay: '30 seconds' }, timeout: '10 minutes' } as const;
 
 /** The reason an item is left out when the model would not score it even alone. */
 const UNSCORABLE = 'Could not be scored';
@@ -95,33 +98,75 @@ function nothingScored(unscored: number): ScoringOutcome {
 }
 
 /**
- * The items `condition` picks, as the scorer is shown them. The condition is on `item` joined to its source and
- * score.
+ * Has `scoreSome` score the items of `ids`, as many Workflow steps as they take, one after another, and adds up what
+ * the steps did. With no items it is still one step, which scores nothing.
  */
-export async function scorable(database: Orm, condition: SQL | undefined): Promise<ScorableItem[]> {
+export async function scoreInSteps(
+    step: WorkflowStep,
+    ids: readonly string[],
+    scoreSome: (some: readonly string[]) => Promise<ScoringOutcome>,
+): Promise<ScoringOutcome> {
+    const outcomes: ScoringOutcome[] = [];
+    for (const some of ids.length === 0 ? [[]] : chunks(ids, ITEMS_PER_STEP)) {
+        outcomes.push(await step.do('score', SCORING_STEP, async () => scoreSome(some)));
+    }
+    return {
+        ...total(outcomes),
+        scored: outcomes.reduce((sum, { scored }) => sum + scored, 0),
+        unscored: outcomes.reduce((sum, { unscored }) => sum + unscored, 0),
+        stopped: outcomes.flatMap(({ stopped }) => stopped),
+    };
+}
+
+/** The ids of the items `condition` picks, which is on `item` joined to its source and score. */
+export async function idsOf(database: Orm, condition: SQL | undefined): Promise<string[]> {
     const { item, score, source } = schema;
-    return database
-        .select({
-            id: item.id,
-            source: source.name,
-            kind: source.kind,
-            publishedOn: item.publishedOn,
-            title: item.title,
-            summary: item.summary,
-        })
+    const rows = await database
+        .select({ id: item.id })
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(score, eq(score.itemId, item.id))
         .where(condition)
         .orderBy(asc(item.id))
         .all();
+    return rows.map(({ id }) => id);
 }
 
 /**
- * Scores every item that has no score against the preferences as they are now, each in requests of its own, and
- * stores the scores. An item with a
- * score is scored again only when `rescore` names it, as after a change to the preferences that bears on it; otherwise
- * what the reading view shows holds still. A request that fails leaves its items as they were for the next run.
+ * The items a run scores: every one that has no score, and one that has only when `rescore` names it, as after a change
+ * to the preferences that bears on it. Otherwise what the reading view shows holds still.
+ *
+ * @param now - The moment of the run.
+ */
+export async function toScore(database: Orm, now: Date, rescore: Rescore = {}): Promise<string[]> {
+    return idsOf(database, or(isNull(schema.score.itemId), rescored(rescore, now)));
+}
+
+/** The items of `ids`, as the scorer is shown them. */
+export async function scorable(database: Orm, ids: readonly string[]): Promise<ScorableItem[]> {
+    const { item, source } = schema;
+    return (
+        database
+            .select({
+                id: item.id,
+                source: source.name,
+                kind: source.kind,
+                publishedOn: item.publishedOn,
+                title: item.title,
+                summary: item.summary,
+            })
+            .from(item)
+            .innerJoin(source, eq(source.id, item.sourceId))
+            // As one value, since D1 takes at most 100 in a statement.
+            .where(sql`${item.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`)
+            .orderBy(asc(item.id))
+            .all()
+    );
+}
+
+/**
+ * Scores the items of `ids` against the preferences as they are now, each in requests of its own, and stores the
+ * scores over any they had. A request that fails leaves its item as it was for the next run.
  *
  * @param now - The moment of the run.
  */
@@ -129,10 +174,10 @@ export async function scoreItems(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
     now: Date,
-    rescore: Rescore = {},
+    ids: readonly string[],
 ): Promise<ScoringOutcome> {
     const { score } = schema;
-    const unscored = await scorable(database, or(isNull(score.itemId), rescored(rescore, now)));
+    const unscored = await scorable(database, ids);
     if (unscored.length === 0) {
         return nothingScored(0);
     }

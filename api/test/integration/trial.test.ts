@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
+import { ITEMS_PER_STEP } from '../../src/pipeline/scoring';
 import { ORIGIN, call, callAsReader } from '../helpers';
 import { close, item, readingView, sources } from '../reading-view';
 
@@ -188,6 +189,29 @@ describe('starting a trial', () => {
         await expect(
             database.select({ score: schema.trialScore.score }).from(schema.trialScore).all(),
         ).resolves.toStrictEqual([{ score: 80 }]);
+    });
+});
+
+describe('scoring a trial', () => {
+    it('scores in steps, and pays again only for the one that failed', async () => {
+        const ids = Array.from({ length: ITEMS_PER_STEP + 2 }, (_, index) => String(index + 1).padStart(10, '0'));
+        for (const id of ids) {
+            await item(id, 1, 80);
+        }
+        const asked = model();
+        await using scorings = await introspectWorkflow(env.TRIAL);
+        await scorings.modifyAll(async (modifier) => {
+            await modifier.disableRetryDelays();
+            await modifier.mockStepError({ name: 'score', index: 2 }, new Error('internal workflows error'), 1);
+        });
+
+        const response = await send('POST', '/api/trial', { note: NOTE });
+        await response.body?.cancel();
+
+        const [scoring] = await scorings.get();
+        await scoring?.waitForStatus('complete');
+        await expect(trial()).resolves.toMatchObject({ state: 'ready', scored: ids.length, unscored: 0, stopped: [] });
+        expect(asked.messages).toHaveLength(ids.length);
     });
 });
 

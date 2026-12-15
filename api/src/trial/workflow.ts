@@ -2,8 +2,8 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import * as valibot from 'valibot';
 import { orm } from '../db';
 import { model } from '../pipeline/run';
-import { SCORING_STEP, type ScoringOutcome } from '../pipeline/scoring';
-import { scoreTrial } from './score';
+import { type ScoringOutcome, scoreInSteps } from '../pipeline/scoring';
+import { scoreTrial, toScoreInTrial } from './score';
 import { recordEnd } from './trial';
 
 const PARAMS = valibot.object({ trialId: valibot.number() });
@@ -16,8 +16,11 @@ export class TrialWorkflow extends WorkflowEntrypoint<Env> {
     override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<ScoringOutcome> {
         const { trialId } = valibot.parse(PARAMS, event.payload);
         try {
-            const outcome = await step.do('score', SCORING_STEP, async () =>
-                scoreTrial(orm(this.env.DB), model(this.env), trialId, new Date()),
+            const ids = await step.do('choose what to score', async () =>
+                toScoreInTrial(orm(this.env.DB), trialId, new Date()),
+            );
+            const outcome = await scoreInSteps(step, ids, async (some) =>
+                scoreTrial(orm(this.env.DB), model(this.env), trialId, new Date(), some),
             );
             const error = outcome.scored > 0 ? null : (outcome.stopped[0] ?? 'There was nothing to score');
             await step.do('record the end', async () => recordEnd(orm(this.env.DB), trialId, outcome, error));

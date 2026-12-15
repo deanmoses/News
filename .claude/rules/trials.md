@@ -19,7 +19,7 @@ score changes until it is accepted. deanmoses/News#96 is the design and holds wh
   cannot tell a person's yes from Claude's.
 - **A reader has at most one.** A new one replaces one that has finished, and is refused while one is scoring. One silent for
   an hour counts as failed.
-- **It scores as the daily run does, by the same code** (`judgeOf` and `scoreEach` in `api/src/pipeline/scoring.ts`), in a
+- **It scores as the daily run does, by the same code** (`scoreInSteps`, `judgeOf` and `scoreEach` in `api/src/pipeline/scoring.ts`), in a
   Workflow of its own, `news-trial`. It is not a run, and not on the status page.
 - **Every read of the reading view goes through `scoredRows()`** in `api/src/reading-view/read.ts`, which takes the trial's
   judgment of an item where there is one and the live score otherwise.

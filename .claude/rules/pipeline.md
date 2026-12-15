@@ -47,7 +47,7 @@ Four things make the order of the reading view, each in a place of its own:
 2. **The prompt** (`prompt.ts`) says how to judge, for any reader. It names no reader, and no subject but the fixed list of
    topics. Change it only with evidence, and never to suit one reader: that is what their settings are for.
 3. **The model** reads one item at a time and answers its form, the dislikes it is an instance of, the likes it is about, its
-   topic, a line on why, and then a score. The score comes last so that it rests on the rest.
+   topic, a line on what it is about, and then a score. The score comes last so that it rests on the rest.
 4. **Code** does what needs no judgment: an item that matches a dislike does not make the cut, and one from an `exempt` source
    always does (`judgeFor` in `score.ts`). Age and the mix of topics are the layout's, so neither needs a rescore. What is
    stored is the score after this step, not the model's own.
@@ -59,6 +59,8 @@ by the former prompt (`former.ts`), asked once.
 view can show, some 900 items, about 70 cents and a quarter of an hour. `CENTS_PER_ASKING` in `api/src/trial/trial.ts` is the
 figure the code goes by. This is the one place the docs give it.
 
+- Scoring is as many Workflow steps as it takes, of 90 items each (`scoreInSteps`). One step for everything was ended by
+  Cloudflare twice at about a thousand seconds, and paid for all its items again when it was retried.
 - Scores are everyone's, made by the first user's preferences (`scoring.ts`).
 - An item the model stops at is stored as left out, under "Could not be scored". If all of a lot of 30 stop, nothing is stored
   and the next run tries again. A request that throws leaves its whole lot for the next run, answers already paid for included.
