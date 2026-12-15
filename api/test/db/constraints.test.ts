@@ -260,6 +260,19 @@ describe('a run row', () => {
 describe('a login row', () => {
     const PASSKEY = { credentialId: 'credential', username: 'ada', publicKey: 'key' } as const;
 
+    it.each([
+        { name: 'on a day that is not a time', removedAt: 'yesterday', constraint: 'user_removed_at_format' },
+        {
+            name: 'before they were added',
+            removedAt: '2001-06-15T12:34:56.789Z',
+            constraint: 'user_removed_after_created',
+        },
+    ])('refuses a user removed $name', async ({ removedAt, constraint }) => {
+        const insert = database().insert(schema.user).values({ username: 'ada', removedAt });
+
+        await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+
     it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
         { name: 'a sign count that is not a number', row: { counter: 'many' }, constraint: 'passkey_counter_check' },
         {

@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { insert } from '../src/seed/sql.ts';
+import { wrangler } from './d1.ts';
+import { refuseRemoved } from './users.ts';
 
 // Prints a session cookie for the local Worker, signed with the secret in api/.dev.vars, so that a browser with no
 // passkey for localhost can be logged in: a preview pane, or a script. It lasts a day. Set it on localhost:8787 from
@@ -11,7 +14,9 @@ import path from 'node:path';
 // cookie src/auth/passkeys.ts makes at login, built apart from it as test/session.ts is, since a script cannot import
 // the Worker's modules.
 //
-// Usage: node scripts/session.ts <name>, the name of a user in the local database
+// The name becomes a user of the local database if it is not one yet, since a session works only for a user.
+//
+// Usage: node scripts/session.ts <name>
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -25,6 +30,10 @@ const { secret = '' } = /^SESSION_SECRET=(?<secret>.+)$/mv.exec(vars)?.groups ??
 if (secret === '') {
     throw new Error('api/.dev.vars has no SESSION_SECRET');
 }
+
+refuseRemoved(name, '--local');
+const user = insert('user', { username: name }, 'ON CONFLICT (username) DO NOTHING');
+wrangler(['d1', 'execute', 'DB', '--local', '--yes', `--command=${user}`]);
 
 const encoder = new TextEncoder();
 const now = Date.now();

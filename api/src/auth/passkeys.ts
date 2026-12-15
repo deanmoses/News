@@ -15,6 +15,7 @@ import { cookie } from '../http/cookies';
 import { failure, json } from '../http/responses';
 import { sha256 } from './hash';
 import { type SignedCookie, readSigned, sign } from './session';
+import { isUser } from './users';
 
 type AuthEnv = Pick<Env, 'DB' | 'LOCAL_ORIGINS' | 'SESSION_SECRET' | 'SITE_ORIGIN'>;
 
@@ -68,14 +69,14 @@ export function logout(): Response {
 
 /**
  * The logged-in reader's name, and once their session is a day old, a fresh one to set in its place, so a reader who
- * keeps visiting stays logged in. Null for anyone else.
+ * keeps visiting stays logged in. Null for anyone else, one whose session is good but who is no longer a user included.
  */
 export async function readerSession(
     request: Request,
     env: AuthEnv,
 ): Promise<{ name: string; renewal: string | null } | null> {
     const session = await readSigned(request, env, SESSION);
-    if (session === null) {
+    if (session === null || !(await isUser(env, session.name))) {
         return null;
     }
     const renewal = Date.now() - session.iat < RENEW_AFTER_MS ? null : await sessionCookie(env, session.name);

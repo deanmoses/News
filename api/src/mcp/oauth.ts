@@ -1,7 +1,6 @@
 import { OAuthAuthorizationServer, type OAuthHelpers, OAuthResourceServer } from '@cloudflare/workers-oauth-provider';
 import { AUTHORIZE_PATH, MCP_PATH, type TokenScope } from '@news/shared';
-import { eq } from 'drizzle-orm';
-import { orm, schema } from '../db';
+import { isUser } from '../auth/users';
 import { answerMcp } from './server';
 
 // Who may use the MCP endpoint. An app such as Claude is let in by OAuth: it sends the reader to the approval page
@@ -91,14 +90,4 @@ export function oauth(request: Request, env: Pick<Env, 'LOCAL_ORIGINS' | 'SITE_O
 /** The library's helpers, for the approval page and the list of connections. */
 export function oauthHelpers(request: Request, env: Env): OAuthHelpers {
     return oauth(request, env).authorization.getOAuthApi(env);
-}
-
-export async function isUser(env: Pick<Env, 'DB'>, username: string): Promise<boolean> {
-    const { user } = schema;
-    const found = await orm(env.DB)
-        .select({ username: user.username })
-        .from(user)
-        .where(eq(user.username, username))
-        .get();
-    return found !== undefined;
 }

@@ -1,9 +1,14 @@
 import { env } from 'cloudflare:workers';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { orm, schema } from '../../src/db';
 import { ORIGIN, call, callAsReader } from '../helpers';
 import { readerCookie } from '../session';
 
 const DAY = 86_400_000;
+
+beforeEach(async () => {
+    await orm(env.DB).insert(schema.user).values({ username: 'ada' });
+});
 
 describe('session', () => {
     it('reports nobody without a cookie', async () => {

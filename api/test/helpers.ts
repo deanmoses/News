@@ -1,5 +1,6 @@
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+import { orm, schema } from '../src/db';
 import worker from '../src/index';
 import { readerCookie } from './session';
 
@@ -20,8 +21,9 @@ export async function call(path: string, init: Init = {}, bindings: Partial<Env>
     return response;
 }
 
-/** Sends a request with the reader's session. */
+/** Sends a request with the reader's session, making them a user first if the test has not. */
 export async function callAsReader(path: string, init: Init = {}): Promise<Response> {
+    await orm(env.DB).insert(schema.user).values({ username: 'ada' }).onConflictDoNothing();
     const headers = new Headers(init.headers);
     headers.set('cookie', await readerCookie());
     return call(path, { ...init, headers });
