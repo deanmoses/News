@@ -304,3 +304,86 @@ describe('a trial that never said how its scoring ended', () => {
         await expect(trial()).resolves.toMatchObject({ state: 'failed', error: 'The trial did not finish scoring' });
     });
 });
+
+describe('accepting a trial', () => {
+    beforeEach(async () => {
+        await item(STAYS, 1, 70);
+        await item(LEAVES, 1, 75);
+        await item(CLOSED, 1, 90);
+        await close(CLOSED, 1);
+    });
+
+    it('makes the proposal the preferences and the page the one the trial showed', async () => {
+        model({ [STAYS]: 72, [LEAVES]: 20 });
+        await tried({
+            note: 'Fewer columns.',
+            exclusions: [DULL, { id: 1, name: 'Sport', description: 'All of it.' }],
+        });
+        const shown = await trialPage();
+
+        await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
+
+        await expect(page()).resolves.toStrictEqual(shown);
+        await expect(refused('GET', '/api/trial')).resolves.toBe(404);
+        const database = orm(env.DB);
+        const exclusions = await database.select().from(schema.exclusion).orderBy(schema.exclusion.position).all();
+        expect(exclusions).toMatchObject([
+            { name: 'Columns', description: 'One writer on the week.', position: 0 },
+            { id: 1, name: 'Sport', description: 'All of it.', position: 1 },
+        ]);
+        const changes = await database.select().from(schema.settingsChange).orderBy(schema.settingsChange.id).all();
+        expect(changes.map(({ operation, username, via, why }) => [operation, username, via, why])).toStrictEqual([
+            ['exclusion.add', 'ada', 'session', 'Fewer columns.'],
+            ['exclusion.edit', 'ada', 'session', 'Fewer columns.'],
+            ['exclusion.reorder', 'ada', 'session', 'Fewer columns.'],
+        ]);
+        const versions = await database.select().from(schema.preferencesVersion).all();
+        expect(versions).toHaveLength(2);
+        expect(versions[1]?.snapshot).toContain('One writer on the week.');
+        const scores = await database.select().from(schema.score).orderBy(schema.score.itemId).all();
+        expect(scores.map((row) => [row.itemId, row.score, row.reason, row.preferencesVersionId])).toStrictEqual([
+            [STAYS, 72, `Tried ${STAYS}.`, 2],
+            [LEAVES, 20, `Tried ${LEAVES}.`, 2],
+            [CLOSED, 90, `Reason for ${CLOSED}`, 1],
+        ]);
+        await expect(database.select().from(schema.trialScore).all()).resolves.toStrictEqual([]);
+    });
+
+    it('removes a row the proposal leaves out', async () => {
+        model();
+        await tried({ exclusions: [] });
+
+        await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
+
+        const database = orm(env.DB);
+        await expect(database.select().from(schema.exclusion).all()).resolves.toStrictEqual([]);
+        await expect(database.select().from(schema.settingsChange).all()).resolves.toMatchObject([
+            { operation: 'exclusion.remove', subjectId: 1 },
+        ]);
+    });
+
+    it('is refused when there is none, and while it is scoring', async () => {
+        await expect(refused('POST', '/api/trial/accept')).resolves.toBe(404);
+
+        await orm(env.DB).insert(schema.trial).values({ username: 'ada', proposal: '{}', base: '{}' });
+
+        await expect(refused('POST', '/api/trial/accept')).resolves.toBe(409);
+    });
+
+    it('is refused once the preferences are not what they were as it started', async () => {
+        model({ [LEAVES]: 20 });
+        await tried({ exclusions: [DULL] });
+        const database = orm(env.DB);
+        await database.insert(schema.exclusion).values({ name: 'Weather', description: 'Forecasts.', position: 1 });
+
+        await expect(refused('POST', '/api/trial/accept')).resolves.toBe(409);
+
+        await expect(database.select().from(schema.exclusion).all()).resolves.toHaveLength(2);
+        await expect(trial()).resolves.toMatchObject({ state: 'ready' });
+        await expect(database.select({ score: schema.score.score }).from(schema.score).all()).resolves.toStrictEqual([
+            { score: 70 },
+            { score: 75 },
+            { score: 90 },
+        ]);
+    });
+});

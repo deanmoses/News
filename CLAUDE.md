@@ -73,6 +73,7 @@ npm run invite --workspace api -- <name> --local   # print a one-time link that 
 npm run token --workspace api -- <name> <purpose> --local  # print an access token for a script or session; or --remote
 npm run session:local --workspace api -- <name>    # print a cookie that logs a browser in to the local Worker for a day
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
+npm run trial --workspace api -- <file>            # try a proposal for the preferences against the page; see Trials
 ```
 
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
@@ -202,7 +203,17 @@ The code is `api/src/trial/`, the shapes `shared/src/trial.ts`.
 - `GET /api/trial/page` is `GET /api/page` under the trial. Every read of the page goes through `scoredRows()` in
   `api/src/page/read.ts`, which takes a trial's judgment of an item where it has one and the live score where it has
   not, as for an item the reader closed or one collected since.
-- `DELETE /api/trial` rejects it. Accepting, the command for a session and the preview are not built yet.
+- `POST /api/trial/accept` makes each proposed list the list, through the settings' own operations with the trial's
+  note as their `why` (`matchRows` in `api/src/settings/lists.ts`), copies the trial's scores over the live ones and
+  removes the trial, so the page is the one the trial showed and nothing is scored twice. It is refused once the
+  preferences differ from what they were as the trial started. `DELETE /api/trial` rejects it.
+- **From a session:** `npm run trial --workspace api -- settings private/proposal.json` writes the lists as they are;
+  edit that file, then `npm run trial --workspace api -- private/proposal.json --note='<why>'` starts a trial, waits
+  and prints what it would change, each item with its score now and under the trial. `-- show`, `-- accept` and
+  `-- reject` do those; `--local` talks to the local Worker. It sends `NEWS_TOKEN`, an access token, from the
+  environment or `.env`. What it prints is personal: never paste it into anything git or GitHub keeps.
+- **Say what a trial costs before starting one,** and never accept one the reader has not seen: accepting is his.
+- The preview in the reading page is not built yet.
 
 ## Login
 
