@@ -4,6 +4,7 @@ import { orm } from '../db';
 import { backUpSettings } from './backup';
 import { type RunSummary, collect, group, linkToApple, picture, score } from './run';
 import { recordEnd, recordStart } from './runs';
+import { SCORING_STEP } from './scoring';
 
 /**
  * What a run can be given, by `POST /api/runs` or by hand: `npx wrangler workflows trigger news-pipeline
@@ -36,9 +37,7 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
         try {
             const collected = await step.do('fetch and store', async () => collect(this.env, new Date()));
             Object.assign(done, collected);
-            // Scoring catches a failed request itself and leaves its items for tomorrow. Whatever else goes wrong is
-            // tried once more and no further, since every try can spend money.
-            const scoring = await step.do('score', { retries: { limit: 1, delay: '1 minute' } }, async () =>
+            const scoring = await step.do('score', SCORING_STEP, async () =>
                 score(this.env, { rescoreSources, rescoreReadingView }),
             );
             Object.assign(done, scoring);

@@ -84,7 +84,6 @@ export {
 } from './settings.ts';
 export {
     COMPARISON,
-    DAILY_SCORING,
     type Compared,
     type Comparison,
     TRIAL,
@@ -93,8 +92,6 @@ export {
     type TrialBody,
     TRIAL_PROPOSAL,
     type TrialProposal,
-    TRIAL_SCORING,
-    type TrialScoring,
 } from './trial.ts';
 export {
     CHANGE_SUBJECT,

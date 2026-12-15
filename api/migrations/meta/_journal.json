@@ -148,6 +148,13 @@
       "when": 1797319236890,
       "tag": "20261215072036_complete_wasp",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797322620554,
+      "tag": "20261215081700_lowly_secret_warriors",
+      "breakpoints": true
     }
   ]
 }

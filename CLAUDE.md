@@ -219,9 +219,14 @@ a write to these tables anywhere else.
     - The pipeline collects a feed while any reader follows it, removed users aside.
     - Setting a stance sets it on every feed the reader has of that name. Renaming a feed changes nobody's stance.
 - **About the reader** (`about.ts`): PUT `about` sets the text the scorer is told before the lists, who they are as a
-  reader and how they mean to be served, and DELETE takes it away. Try a change to it first, as to any preference. The
-  scoring prompt names no reader in words of its own, except to one with no such text, who gets the prompt as it was
-  when it knew one reader: that wording goes once every reader has a text (`opening` in `api/src/pipeline/prompt.ts`).
+  reader and how they mean to be served, and DELETE takes it away. Try a change to it first, as to any preference. Having
+  one is also what puts a reader on the scoring prompt (`api/src/pipeline/prompt.ts`), whose own words name no reader and
+  no subject. One without is scored by the former prompt, kept to the letter in `api/src/pipeline/former.ts`; that file
+  goes once every reader has a text.
+- **What the scoring prompt is told** (`docs/pipeline.md`): the text, the interests as likes, most liked first, the
+  exclusions as dislikes, and the favourite sources. A reader's dislikes, in their order, are also the reasons "Left
+  out" is grouped by, so put the most disliked last. Everything from an `exempt` source is shown. Style rules, examples,
+  a stance's note, and an interest's `strength` and `itemCap` reach only the former prompt, and go with it.
 - **Preferences** (`lists.ts`), each list one reader's and its names unique to it: `interests`, `exclusions`, `style-rules` and `examples` each have POST to
   add a row at the end, PATCH `/:id` to edit the fields given (null clears one), DELETE `/:id`, and PUT
   `order` with every id of the list, each once.
@@ -239,7 +244,8 @@ changes until it is accepted. The code is `api/src/trial/`, the shapes `shared/s
   be, in the shape `GET /api/settings` answers: a row with an `id` is that row, one without is new, one left out is
   removed. It replaces a trial that has finished and is refused while one is scoring. A reader has at most one.
 - A Workflow of its own, `news-trial`, scores what a rescore of the reading view would, into `trial_score`. It
-  is not a run: it is not on the status page. About two cents per hundred items.
+  is not a run: it is not on the status page. About eight cents per hundred items, and a quarter of an hour for all of
+  them; two cents for a reader still scored the former way.
 - `GET /api/trial` answers how it stands and, once scored, what would now make the cut, no longer make it and
   move, with both scores of each. Scores are in that answer for whoever is tuning; the reading view still
   shows none.
@@ -247,9 +253,7 @@ changes until it is accepted. The code is `api/src/trial/`, the shapes `shared/s
   goes through `scoredRows()` in `api/src/reading-view/read.ts`, which takes a trial's judgment of an item
   where it has one and the live score where it has not, as for an item the reader closed or one collected
   since.
-- A trial scores as the daily run does: each item in a request of its own (`scoringPromptAlone` in
-  `api/src/pipeline/prompt.ts`). `scoring: "batches"` in the body, or `--batches` from the command, scores thirty
-  to a request as the daily run once did, to compare the two ways; such a trial cannot be accepted.
+- A trial scores as the daily run does, by the same code (`judgeOf` and `scoreEach` in `api/src/pipeline/scoring.ts`).
 - `POST /api/trial/accept` makes the proposed text and lists the reader's, through the settings' own operations with the
   trial's note as their `why` (`matchRows` in `api/src/settings/lists.ts`), copies the trial's scores over the
   live ones and removes the trial, so the reading view is the one the trial showed and nothing is scored
@@ -320,7 +324,7 @@ The reader likes how it behaves; change it only when he asks.
   still everyone's, made by the first user's preferences (deanmoses/News#74).
 - Under the articles tab's items are three folded sections. "Left out" holds what did not make the cut or has
   aged out and was never closed, grouped by reason: "Lower ranked" first, then "Aged out", which is what made
-  the cut and faded below it, best scored first with no reason line, then the scorer's other reasons. A
+  the cut and faded below it, best scored first with no reason line, then the reader's dislikes in their order. A
   left-out item swipes away as one in the tabs does.
 - "I've read" and "I won't read" follow it: what the reader closed each way, latest first, with a quiet
   heading per day. A swipe either way restores an item, as does the ↩ a mouse's hover shows, to wherever it

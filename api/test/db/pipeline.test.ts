@@ -60,27 +60,11 @@ function model(scores: Record<string, number>, repeats: readonly string[] = []) 
                 usage: { input_tokens: 300, output_tokens: 10 },
             };
         }
-        const items = listings.map(({ groups }) => {
-            const score = scores[groups?.['title'] ?? ''] ?? 0;
-            return {
-                id: groups?.['id'],
-                score,
-                category: score >= 50 ? 'keep' : 'Other',
-                topic: 'Science',
-                reason: 'A reason.',
-            };
-        });
-        // An item asked about alone, as the run asks, is answered as one judgment, with no id and the score last.
-        const [first] = items;
-        const alone = { category: first?.category, topic: 'Science', reason: 'A reason.', score: first?.score ?? 0 };
+        const score = scores[listings[0]?.groups?.['title'] ?? ''] ?? 0;
+        const answer = { category: score >= 50 ? 'keep' : 'Other', topic: 'Science', reason: 'A reason.', score };
         return {
             stop_reason: 'end_turn',
-            content: [
-                {
-                    type: 'text',
-                    text: JSON.stringify(content.startsWith('Score this item.') ? alone : { items }),
-                },
-            ],
+            content: [{ type: 'text', text: JSON.stringify(answer) }],
             usage: { input_tokens: 100, output_tokens: 20 },
         };
     });

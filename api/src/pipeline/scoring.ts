@@ -5,39 +5,44 @@ import { seenSince } from '../reading-view/layout';
 import { readers } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
 import { chunks, pooled } from './pool';
-import { scoringPromptAlone } from './prompt';
+import { formerJudge } from './former';
+import type { ScoringPreferences } from './prompt';
 import {
-    BATCH_SIZE,
-    type BatchResult,
+    type Asked,
     type ItemScore,
+    type Judge,
     SCORING_MODEL,
     type ScorableItem,
-    scoreAlone,
-    scoreBatch,
+    type Usage,
+    judgeFor,
+    scoreItem,
+    total,
 } from './score';
 
-/** Requests to the model in flight at once. */
-const CONCURRENCY = 4;
-/** The same when each asks about one item, which answers sooner and is a small part of a batch's work. */
-const CONCURRENCY_ALONE = 8;
-/** Rows per insert. D1 takes at most 100 bound values in a statement. */
-const ROWS_PER_INSERT = 10;
+/** Requests to the model in flight at once, or a few more: an item asked about several times is asked all at once. */
+const REQUESTS_AT_ONCE = 8;
+/** How many items are judged before their scores are stored. */
+const ITEMS_PER_STORE = 30;
+/** Rows per insert. D1 takes at most 100 bound values in a statement, and a score has 11. */
+export const ROWS_PER_INSERT = 9;
+
+/**
+ * The Workflow step that scores. Scoring keeps a failed request to itself; whatever else goes wrong is tried once more
+ * and no further, since every try can spend money. Everything the reading view could show, asked about three times,
+ * takes about a quarter of an hour, and a step otherwise gets ten minutes.
+ */
+export const SCORING_STEP = { retries: { limit: 1, delay: '1 minute' }, timeout: '45 minutes' } as const;
 
 /** The reason an item is left out when the model would not score it even alone. */
 const UNSCORABLE = 'Could not be scored';
 
 /** What a run's scoring did. */
-export interface ScoringOutcome {
+export interface ScoringOutcome extends Usage {
     scored: number;
     /** Items the run meant to score and did not, which the next run tries again if they have no score. */
     unscored: number;
-    /** Why each batch that scored nothing did so. */
+    /** Why each request that scored nothing did so. */
     stopped: string[];
-    /** What the requests used, as BatchResult counts it. */
-    inputTokens: number;
-    cacheWriteTokens: number;
-    cacheReadTokens: number;
-    outputTokens: number;
 }
 
 /** Which items that have a score are scored again. */
@@ -113,7 +118,7 @@ export async function scorable(database: Orm, condition: SQL | undefined): Promi
 }
 
 /**
- * Scores every item that has no score against the preferences as they are now, each in a request of its own, and
+ * Scores every item that has no score against the preferences as they are now, each in requests of its own, and
  * stores the scores. An item with a
  * score is scored again only when `rescore` names it, as after a change to the preferences that bears on it; otherwise
  * what the reading view shows holds still. A request that fails leaves its items as they were for the next run.
@@ -137,137 +142,113 @@ export async function scoreItems(
     if (current === null) {
         return { ...nothingScored(unscored.length), stopped: ['no preferences are set'] };
     }
-    const system = scoringPromptAlone(current.preferences, now.toISOString().slice(0, 10));
-    return judge(
-        client,
-        system,
-        unscored,
-        async (scores) => {
-            let stored = 0;
-            for (const rows of chunks(scores, ROWS_PER_INSERT)) {
-                const inserted = await database
-                    .insert(score)
-                    .values(
-                        rows.map(({ id, ...judgment }) => ({
-                            ...judgment,
-                            itemId: id,
-                            model: SCORING_MODEL,
-                            preferencesVersionId: current.versionId,
-                        })),
-                    )
-                    .onConflictDoUpdate({
-                        target: score.itemId,
-                        set: {
-                            score: sql`excluded.score`,
-                            category: sql`excluded.category`,
-                            topic: sql`excluded.topic`,
-                            reason: sql`excluded.reason`,
-                            duplicateOf: sql`excluded.duplicate_of`,
-                            model: sql`excluded.model`,
-                            preferencesVersionId: sql`excluded.preferences_version_id`,
-                            updatedAt: schema.NOW,
-                        },
-                    })
-                    .returning({ itemId: score.itemId });
-                stored += inserted.length;
-            }
-            return stored;
-        },
-        true,
-    );
+    return scoreEach(client, judgeOf(current.preferences, now), unscored, async (scores) => {
+        let stored = 0;
+        for (const rows of chunks(scores, ROWS_PER_INSERT)) {
+            const inserted = await database
+                .insert(score)
+                .values(
+                    rows.map(({ id, ...judgment }) => ({
+                        ...judgment,
+                        itemId: id,
+                        model: SCORING_MODEL,
+                        preferencesVersionId: current.versionId,
+                    })),
+                )
+                .onConflictDoUpdate({
+                    target: score.itemId,
+                    set: {
+                        score: sql`excluded.score`,
+                        category: sql`excluded.category`,
+                        topic: sql`excluded.topic`,
+                        reason: sql`excluded.reason`,
+                        // Scoring finds no duplicates now; what an earlier way of it found goes with its score.
+                        duplicateOf: null,
+                        form: sql`excluded.form`,
+                        likes: sql`excluded.likes`,
+                        dislikes: sql`excluded.dislikes`,
+                        model: sql`excluded.model`,
+                        preferencesVersionId: sql`excluded.preferences_version_id`,
+                        updatedAt: schema.NOW,
+                    },
+                })
+                .returning({ itemId: score.itemId });
+            stored += inserted.length;
+        }
+        return stored;
+    });
+}
+
+/** How an item is judged for a reader: by the scoring prompt, or the former one while they have no text about them. */
+export function judgeOf(preferences: ScoringPreferences, now: Date): Judge {
+    const today = now.toISOString().slice(0, 10);
+    return preferences.about === undefined ? formerJudge(preferences, today) : judgeFor(preferences, today);
 }
 
 /**
- * Asks the model about `items` under the prompt `system`, and hands their scores to `store` a batch at a time, which
+ * Asks the model about `items`, each in requests of its own, and hands their scores to `store` some at a time, which
  * answers how many it stored. A request that fails scores nothing and is named in what this answers.
- *
- * @param alone - Whether every item is asked about in a request of its own, under a prompt written for that, as the
- * daily run does, or a batch to a request, which only a trial comparing the two ways asks for.
  */
-export async function judge(
+export async function scoreEach(
     client: Pick<Anthropic, 'messages'>,
-    system: string,
+    judge: Judge,
     items: readonly ScorableItem[],
     store: (scores: readonly ItemScore[]) => Promise<number>,
-    alone = false,
 ): Promise<ScoringOutcome> {
     const outcome = nothingScored(items.length);
-    const counted = (result: BatchResult): BatchResult => {
-        outcome.inputTokens += result.inputTokens;
-        outcome.cacheWriteTokens += result.cacheWriteTokens;
-        outcome.cacheReadTokens += result.cacheReadTokens;
-        outcome.outputTokens += result.outputTokens;
-        return result;
-    };
-    const askOne = async (one: ScorableItem): Promise<BatchResult> =>
-        counted(await (alone ? scoreAlone(client, system, one) : scoreBatch(client, system, [one])));
+    const askOne = async (one: ScorableItem): Promise<Asked> => scoreItem(client, judge, one);
+    const atOnce = Math.ceil(REQUESTS_AT_ONCE / judge.askings);
 
     /**
-     * The scores of a batch whose items are each asked alone. An item the model stops at alone is left out for good,
-     * as an item in doubt is. If every item stops, the trouble is not an item's: nothing is scored, `otherwise` or the
-     * first reason is given for it, and the next run tries again.
+     * The scores of some items. One the model stops at is left out for good, as an item in doubt is. If every one
+     * stops, the trouble is not an item's: nothing is scored, the first reason is given for it, and the next run
+     * tries again.
      */
-    const judgedAlone = async (batch: readonly ScorableItem[], otherwise?: string): Promise<ItemScore[]> => {
-        // When every request is for one item, the batch's first goes before the rest, so that the first of a run has
-        // stored the prompt before the others ask for it.
-        const [first, ...rest] = alone ? batch : [];
-        const results =
-            first === undefined
-                ? await pooled(batch, CONCURRENCY, askOne)
-                : [await askOne(first), ...(await pooled(rest, CONCURRENCY_ALONE, askOne))];
-        if (results.every((result) => result.stopped !== null)) {
-            outcome.stopped.push(otherwise ?? results[0]?.stopped ?? 'nothing was asked');
+    const judged = async (some: readonly ScorableItem[]): Promise<ItemScore[]> => {
+        // The first goes before the rest, so that the first of a run has stored the prompt before the others ask for it.
+        const [first, ...rest] = some;
+        const answers = first === undefined ? [] : [await askOne(first), ...(await pooled(rest, atOnce, askOne))];
+        const { inputTokens, cacheWriteTokens, cacheReadTokens, outputTokens } = total([
+            outcome,
+            ...answers.map(({ usage }) => usage),
+        ]);
+        Object.assign(outcome, { inputTokens, cacheWriteTokens, cacheReadTokens, outputTokens });
+        if (answers.every((answer) => answer.judged === null)) {
+            outcome.stopped.push(answers[0]?.stopped ?? 'nothing was asked');
             return [];
         }
-        return results.flatMap((result, index) => {
-            const stoppedAt = batch[index];
-            if (result.stopped === null || stoppedAt === undefined) {
-                return result.scores;
+        return some.flatMap((one, index): ItemScore[] => {
+            const answer = answers[index];
+            if (answer === undefined) {
+                return [];
             }
-            outcome.stopped.push(`${result.stopped}: left out "${stoppedAt.title}"`);
+            if (answer.judged !== null) {
+                return [{ ...answer.judged, id: one.id }];
+            }
+            outcome.stopped.push(`${answer.stopped}: left out "${one.title}"`);
             return [
                 {
-                    id: stoppedAt.id,
+                    id: one.id,
                     score: 0,
                     category: UNSCORABLE,
                     topic: 'Other',
-                    reason: `The scoring model stopped at it: ${result.stopped}.`,
-                    duplicateOf: null,
+                    reason: `The scoring model stopped at it: ${answer.stopped}.`,
+                    form: null,
+                    likes: null,
+                    dislikes: null,
                 },
             ];
         });
     };
 
-    /**
-     * A batch's scores. When the model stops a whole request, which one item in it can bring about, each item is asked
-     * alone, so the rest are not held back with it.
-     */
-    const judged = async (batch: readonly ScorableItem[]): Promise<ItemScore[]> => {
-        if (alone) {
-            return judgedAlone(batch);
-        }
-        const together = counted(await scoreBatch(client, system, batch));
-        if (together.stopped === null) {
-            return together.scores;
-        }
-        return judgedAlone(batch.length > 1 ? batch : [], together.stopped);
-    };
-
-    const scoreAndStore = async (batch: readonly ScorableItem[]): Promise<void> => {
+    // Judged and stored some at a time, one lot after another, so that what is paid for is kept if the rest fails.
+    for (const some of chunks(items, ITEMS_PER_STORE)) {
         try {
-            const stored = await store(await judged(batch));
+            const stored = await store(await judged(some));
             outcome.scored += stored;
         } catch (error) {
             outcome.stopped.push(error instanceof Error ? error.message : String(error));
         }
-    };
-    // The first batch goes alone, so that its first request has stored the prompt before the rest ask for it. Items
-    // asked alone are still judged and stored a batch at a time, one batch after another, since each batch's requests
-    // are already abreast.
-    const [first, ...rest] = chunks(items, BATCH_SIZE);
-    if (first !== undefined) {
-        await scoreAndStore(first);
     }
-    await pooled(rest, alone ? 1 : CONCURRENCY, scoreAndStore);
     return { ...outcome, unscored: items.length - outcome.scored };
 }

@@ -1,7 +1,10 @@
-import type { Settings, TrialBody, TrialProposal } from '@news/shared';
-import type { Orm } from '../db';
+import { type Settings, TRIAL_PROPOSAL, type TrialBody, type TrialProposal } from '@news/shared';
+import { eq } from 'drizzle-orm';
+import * as valibot from 'valibot';
+import { type Orm, schema } from '../db';
 import { Refused } from '../settings/changes';
 import { exampleOf } from '../settings/lists';
+import { readSettings } from '../settings/read';
 import { type Scorable, scoringPreferences } from '../settings/scoring';
 
 // What a trial proposes: the text about the reader, and any of the four lists of preferences, each as the whole list it
@@ -77,7 +80,7 @@ export async function proposalOf(database: Orm, live: Settings, body: Omit<Trial
 }
 
 /** What the scorer would be told of were `proposal` made: what it proposes, and what is live where it says nothing. */
-export function proposed(live: Settings, proposal: TrialProposal): Scorable {
+function proposed(live: Settings, proposal: TrialProposal): Scorable {
     return {
         sources: live.sources,
         about: proposal.about === undefined ? live.about : proposal.about,
@@ -86,6 +89,24 @@ export function proposed(live: Settings, proposal: TrialProposal): Scorable {
         styleRules: proposal.styleRules ?? live.styleRules,
         examples: proposal.examples ?? live.examples,
     };
+}
+
+/** Whose the trial is and their settings as it would have them; null when there is no such trial. */
+export async function underTrial(
+    database: Orm,
+    trialId: number,
+): Promise<{ reader: string; settings: Scorable } | null> {
+    const { trial } = schema;
+    const row = await database
+        .select({ reader: trial.username, proposal: trial.proposal })
+        .from(trial)
+        .where(eq(trial.id, trialId))
+        .get();
+    if (row === undefined) {
+        return null;
+    }
+    const proposal = valibot.parse(valibot.pipe(valibot.string(), valibot.parseJson(), TRIAL_PROPOSAL), row.proposal);
+    return { reader: row.reader, settings: proposed(await readSettings(database, row.reader), proposal) };
 }
 
 /**

@@ -4,7 +4,7 @@ import { type Orm, schema } from '../db';
 import { closedBy, shownItems } from './link';
 import { isShort } from '../pipeline/feed';
 import { CUT } from './layout';
-import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
+import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { type Stand, type Standing, standings } from './standing';
 import { versionIds } from './versions';
 
@@ -137,6 +137,7 @@ export async function search(database: Orm, reader: string, words: readonly stri
                     duplicateOf: (isLow && row.duplicateOf !== null ? byId.get(row.duplicateOf) : undefined) ?? null,
                 };
             }),
+            await dislikesOf(database, reader),
         ),
         read: closed(read),
         skipped: closed(skipped),

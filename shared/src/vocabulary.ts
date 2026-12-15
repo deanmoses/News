@@ -16,7 +16,7 @@ export type SourceCadence = valibot.InferOutput<typeof SOURCE_CADENCE>;
 
 /**
  * How the reader regards a source before any one item is judged: `favourite` starts with the benefit of the doubt, and
- * `exempt` is let past rules that would otherwise leave it out, as its note says.
+ * everything from an `exempt` one is shown, whatever else applies.
  */
 export const SOURCE_STANCE = valibot.picklist(['normal', 'favourite', 'exempt']);
 export type SourceStance = valibot.InferOutput<typeof SOURCE_STANCE>;

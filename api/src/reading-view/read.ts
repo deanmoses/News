@@ -4,7 +4,7 @@ import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
 import { type Scored, layOut, seenSince } from './layout';
 import { canOpen, closedBy, opensAt } from './link';
-import { AGED_OUT, type LeftOutItem, byReason } from './left-out';
+import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { type Standing, standings } from './standing';
 import { versionIds } from './versions';
 
@@ -85,13 +85,14 @@ export async function buildReadingView(
     trialId: number | null = null,
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
-    const [rows, icons] = await Promise.all([
+    const [rows, icons, dislikes] = await Promise.all([
         scoredRows(database, reader, now, trialId),
         database
             .select({ host: schema.siteIcon.host })
             .from(schema.siteIcon)
             .where(isNotNull(schema.siteIcon.dataUrl))
             .all(),
+        dislikesOf(database, reader, trialId),
     ]);
     const withIcon = new Set(icons.map((icon) => icon.host));
     const stands = standings(rows, now);
@@ -104,7 +105,7 @@ export async function buildReadingView(
         icon: withIcon.has(row.host) ? `${API.icon}/${row.host}` : null,
     }));
     const items = layOut(scored, now).filter((placed) => isAt(placed.id, 'madeCut'));
-    return { items, leftOut: leftOut(shown, isAt) };
+    return { items, leftOut: leftOut(shown, isAt, dislikes) };
 }
 
 /** A scored item as the lists of what was left out need it. */
@@ -131,7 +132,11 @@ function byScore(first: Candidate, second: Candidate): number {
  * the cut, under the reason the scorer gave, and what aged out. A duplicate links to the item that covers its story
  * better, when that item is still among those read, closed or not.
  */
-function leftOut(rows: readonly Candidate[], isAt: (id: string, where: Standing) => boolean): LeftOut[] {
+function leftOut(
+    rows: readonly Candidate[],
+    isAt: (id: string, where: Standing) => boolean,
+    dislikes: readonly string[],
+): LeftOut[] {
     const byId = new Map(rows.map((row) => [row.id, row]));
     const idsOf = versionIds(rows);
     const low = rows
@@ -153,7 +158,7 @@ function leftOut(rows: readonly Candidate[], isAt: (id: string, where: Standing)
                     other === undefined ? null : { link: other.link, title: other.title, source: other.source },
             };
         });
-    return byReason([...low, ...agedOut(rows, isAt)]);
+    return byReason([...low, ...agedOut(rows, isAt)], dislikes);
 }
 
 /**

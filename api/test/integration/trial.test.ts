@@ -1,6 +1,7 @@
 import { type Moment, momentOf, READING_VIEW, type ReadingView, TRIAL, type Trial } from '@news/shared';
 import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
@@ -51,39 +52,18 @@ function model(scores: Record<string, number> = {}): { prompts: string[]; messag
         );
         asked.prompts.push(sent.system[0]?.text ?? '');
         asked.messages.push(sent.messages[0]?.content ?? '');
-        const ids = [...(sent.messages[0]?.content ?? '').matchAll(/^id: (?<id>.+)$/gmv)].map(
-            (match) => match.groups?.['id'] ?? '',
-        );
-        const items = ids.map((id) => {
-            const score = scores[id] ?? 80;
-            return {
-                id,
-                score,
-                category: score >= 50 ? 'keep' : 'Opinion or column',
-                topic: 'Science',
-                reason: `Tried ${id}.`,
-            };
-        });
+        const id = /^id: (?<id>.+)$/mv.exec(sent.messages[0]?.content ?? '')?.groups?.['id'] ?? '';
+        const score = scores[id] ?? 80;
+        const said = { topic: 'Science', reason: `Tried ${id}.`, score };
+        // A reader with a text about them is scored by another prompt, which asks for other things.
+        const answer = (sent.system[0]?.text ?? '').includes('<reader>')
+            ? { form: 'article', exclusions: score >= 50 ? [] : [DULL.name], interests: [], ...said }
+            : { category: score >= 50 ? 'keep' : 'Opinion or column', ...said };
         return Response.json({
             type: 'message',
             role: 'assistant',
             stop_reason: 'end_turn',
-            // An item asked about alone is answered as one judgment, with no id and the score last.
-            content: [
-                {
-                    type: 'text',
-                    text: JSON.stringify(
-                        (sent.messages[0]?.content ?? '').startsWith('Score this item.')
-                            ? {
-                                  category: items[0]?.category,
-                                  topic: 'Science',
-                                  reason: items[0]?.reason,
-                                  score: items[0]?.score,
-                              }
-                            : { items },
-                    ),
-                },
-            ],
+            content: [{ type: 'text', text: JSON.stringify(answer) }],
             usage: { input_tokens: 100, output_tokens: 20 },
         });
     });
@@ -233,7 +213,7 @@ describe('a trial that has been scored', () => {
         expect(scored.map(({ id }) => id).toSorted()).toStrictEqual([STAYS, LEAVES, JOINS, RISES]);
     });
 
-    it('scores each item in a request of its own, as the daily run does, unless asked for batches', async () => {
+    it('scores each item in a request of its own, as the daily run does', async () => {
         const asked = model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
 
         await tried({});
@@ -242,20 +222,41 @@ describe('a trial that has been scored', () => {
         expect(asked.messages.every((message) => /^Score this item\.\n{2}id: \d+\n/v.test(message))).toBe(true);
         expect(asked.prompts.every((prompt) => prompt.includes('You will be given one item'))).toBe(true);
         const { comparison, ...rest } = await trial();
-        expect(rest).toMatchObject({ state: 'ready', scoring: 'single', scored: 4, unscored: 0, stopped: [] });
+        expect(rest).toMatchObject({ state: 'ready', scored: 4, unscored: 0, stopped: [] });
         expect(comparison?.joins.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[JOINS, 85]]);
         expect(comparison?.leaves.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[LEAVES, 20]]);
     });
 
-    it('scores thirty to a request when asked for batches', async () => {
-        const asked = model();
+    it('scores by the text about the reader and their own likes and dislikes once it proposes one', async () => {
+        const asked = model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 49, [RISES]: 95 });
+        const weather = { name: 'Weather', description: 'Forecasts.' };
 
-        await tried({ scoring: 'batches' });
+        await tried({ about: 'Reads slowly.', exclusions: [weather, DULL] });
 
-        expect(asked.messages).toHaveLength(1);
-        expect(asked.messages[0]).toMatch(/^Score these 4 items\./v);
-        expect(asked.prompts[0]).toContain('You will be given a batch of items');
-        await expect(trial()).resolves.toMatchObject({ state: 'ready', scoring: 'batches' });
+        // Each of the four is asked about three times.
+        expect(asked.messages).toHaveLength(12);
+        expect(asked.prompts[0]).toContain('- **Weather**: Forecasts.\n- **Columns**: One writer on the week.');
+        const database = orm(env.DB);
+        const { trialScore } = schema;
+        await expect(
+            database
+                .select({ form: trialScore.form, likes: trialScore.likes, dislikes: trialScore.dislikes })
+                .from(trialScore)
+                .where(eq(trialScore.itemId, LEAVES))
+                .all(),
+        ).resolves.toStrictEqual([{ form: 'article', likes: [], dislikes: ['Columns'] }]);
+        const { leftOut } = await trialReadingView();
+        expect(leftOut.map(({ reason }) => reason)).toStrictEqual(['Columns']);
+
+        await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
+
+        await expect(
+            database
+                .select({ category: schema.score.category, dislikes: schema.score.dislikes })
+                .from(schema.score)
+                .where(eq(schema.score.itemId, LEAVES))
+                .all(),
+        ).resolves.toStrictEqual([{ category: 'Columns', dislikes: ['Columns'] }]);
     });
 
     it('says what would now make the cut, what no longer would and what would move', async () => {
@@ -342,8 +343,8 @@ describe('a trial that has been scored', () => {
 });
 
 describe('a trial that never said how its scoring ended', () => {
-    it('has failed once it has been silent for a quarter of an hour', async () => {
-        const at = momentOf(new Date(Date.now() - 16 * 60 * 1000));
+    it('has failed once it has been silent for an hour', async () => {
+        const at = momentOf(new Date(Date.now() - 61 * 60 * 1000));
         await orm(env.DB)
             .insert(schema.trial)
             .values({ username: 'ada', proposal: '{}', base: '{}', createdAt: at, updatedAt: at });
@@ -432,19 +433,6 @@ describe('accepting a trial', () => {
         await orm(env.DB).insert(schema.trial).values({ username: 'ada', proposal: '{}', base: '{}' });
 
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(409);
-    });
-
-    it('is refused for a trial scored in batches, which changes nothing', async () => {
-        model({ [LEAVES]: 20 });
-        await tried({ scoring: 'batches' });
-
-        const response = await send('POST', '/api/trial/accept');
-
-        expect(response.status).toBe(409);
-        await expect(response.json()).resolves.toMatchObject({ errorMessage: expect.stringContaining('comparison') });
-        await expect(trial()).resolves.toMatchObject({ state: 'ready', scoring: 'batches' });
-        const live = await orm(env.DB).select({ score: schema.score.score }).from(schema.score).all();
-        expect(live).toStrictEqual([{ score: 70 }, { score: 75 }, { score: 90 }]);
     });
 
     it('is refused once the preferences are not what they were as it started', async () => {

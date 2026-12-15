@@ -1,4 +1,7 @@
 import type { LeftOut } from '@news/shared';
+import type { Orm } from '../db';
+import { readSettings } from '../settings/read';
+import { underTrial } from '../trial/proposal';
 
 /** The reason over what made the cut and has since faded below it with age, which no scorer gives. */
 export const AGED_OUT = 'Aged out';
@@ -6,22 +9,30 @@ export const AGED_OUT = 'Aged out';
 /** An item that was left out, with the reason it goes under. */
 export type LeftOutItem = LeftOut['items'][number] & { reason: string };
 
-/** Where a reason goes when it does not go among the rest: "Lower ranked" first, then "Aged out", and "Other" last. */
-const PLACES = new Map([
-    ['Lower ranked', -2],
-    [AGED_OUT, -1],
-    ['Other', 1],
-]);
-
-function placeOf(reason: string): number {
-    return PLACES.get(reason) ?? 0;
+/**
+ * Where a reason goes: "Lower ranked" first, then "Aged out", the reader's dislikes in their order, any reason that is
+ * none of these, and "Other" last.
+ */
+function placeOf(reason: string, dislikes: readonly string[]): number {
+    const place = ['Lower ranked', AGED_OUT, ...dislikes].indexOf(reason);
+    return place === -1 ? dislikes.length + (reason === 'Other' ? 3 : 2) : place;
 }
 
 /**
- * `items` grouped by reason, each group keeping their order: "Lower ranked" first, then "Aged out", "Other" last, and
- * the commonest reason first between them.
+ * The names of the reader's dislikes in their order, or as `trialId` proposes them. None for a reader with no text
+ * about them, whose items are not yet left out under their own dislikes (api/src/pipeline/former.ts).
  */
-export function byReason(items: readonly LeftOutItem[]): LeftOut[] {
+export async function dislikesOf(database: Orm, reader: string, trialId: number | null = null): Promise<string[]> {
+    const under = trialId === null ? null : await underTrial(database, trialId);
+    const { about, exclusions } = under?.settings ?? (await readSettings(database, reader));
+    return about === null ? [] : exclusions.map(({ name }) => name);
+}
+
+/**
+ * `items` grouped by reason, each group keeping their order: "Lower ranked" first, then "Aged out", then `dislikes` in
+ * their order, "Other" last, and the commonest first between reasons that are none of these.
+ */
+export function byReason(items: readonly LeftOutItem[], dislikes: readonly string[]): LeftOut[] {
     return [...Map.groupBy(items, (item) => item.reason)]
         .map(([reason, group]) => ({
             reason,
@@ -39,7 +50,7 @@ export function byReason(items: readonly LeftOutItem[]): LeftOut[] {
         }))
         .toSorted(
             (first, second) =>
-                placeOf(first.reason) - placeOf(second.reason) ||
+                placeOf(first.reason, dislikes) - placeOf(second.reason, dislikes) ||
                 second.items.length - first.items.length ||
                 first.reason.localeCompare(second.reason),
         );

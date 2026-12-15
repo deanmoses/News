@@ -16,35 +16,33 @@ import { LOCAL_WORKER } from './local.ts';
 //
 // Usage: node scripts/trial.ts settings <file>   write the preferences as they are, to edit into a
 // proposal
-//        node scripts/trial.ts <file> [--note=<why>] [--batches]   start a trial of the proposal in <file>, wait, and print what it would change
+//        node scripts/trial.ts <file> [--note=<why>] start a trial of the proposal in <file>, wait, and print what it would change
 //        node scripts/trial.ts show              print the trial as it stands
 //        node scripts/trial.ts accept            make its proposal the preferences and its scores the live ones
 //        node scripts/trial.ts reject            remove it
 //   --local   this checkout's local Worker, in place of the deployed site.
-//   --batches  score thirty items to a request, as the daily run once did, to compare with scoring each alone. Such a trial cannot be accepted.
 //
 // A proposal is a JSON object with any of `about`, the text about the reader, and `interests`, `exclusions`,
 // `styleRules` and `examples`, each the whole list
 // as it would be: a row with an `id` is that row, one without is new, one left out is removed. It may hold a `note`.
 
 const USAGE = `Usage: node scripts/trial.ts settings <file under private/>
-       node scripts/trial.ts <file> [--note=<why>] [--batches]
+       node scripts/trial.ts <file> [--note=<why>]
        node scripts/trial.ts show | accept | reject
-Add --local for this checkout's local Worker. --batches scores thirty items to a request, for comparison only.`;
+Add --local for this checkout's local Worker.`;
 
 const SITE = 'https://news.deanmoses.com';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const PRIVATE = path.join(ROOT, 'private');
 /** How often a trial that is scoring is asked about, and for how long before giving up on it. */
 const ASK_EVERY_MS = 5000;
-const GIVE_UP_MS = 20 * 60 * 1000;
+const GIVE_UP_MS = 60 * 60 * 1000;
 
 const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
         local: { type: 'boolean', default: false },
         note: { type: 'string' },
-        batches: { type: 'boolean', default: false },
     },
 });
 const [first = '', second, ...rest] = positionals;
@@ -110,7 +108,6 @@ function lines(heading: string, items: readonly Compared[], why: (item: Compared
 function described(trial: Trial): string {
     const head = [
         `Trial ${String(trial.id)}: ${trial.state}${trial.note === null ? '' : `. ${trial.note}`}`,
-        ...(trial.scoring === 'batches' ? ['Scored in batches: a comparison, which cannot be accepted.'] : []),
         ...(trial.error === null ? [] : [`It failed: ${trial.error}`]),
         ...(trial.scored === null
             ? []
@@ -169,10 +166,9 @@ if (first === 'settings' && second !== undefined && rest.length === 0) {
         await ask('POST', API.trial, {
             ...proposal,
             ...(values.note === undefined ? {} : { note: values.note }),
-            ...(values.batches ? { scoring: 'batches' } : {}),
         }),
     );
-    console.log(`Trial ${String(trial.id)} is scoring. This takes a few minutes.`);
+    console.log(`Trial ${String(trial.id)} is scoring. This takes up to a quarter of an hour.`);
     const started = Date.now();
     while (trial.state === 'scoring' && Date.now() - started < GIVE_UP_MS) {
         await wait(ASK_EVERY_MS);

@@ -367,11 +367,20 @@ export const score = sqliteTable(
          */
         reason: text('reason').notNull(),
         /**
-         * For a duplicate, the id of the item scored in the same batch that covers its story better; otherwise null.
-         * The scorer holds it to another item of the batch. It is not a foreign key, because SQLite adds a column's
-         * key without its `ON DELETE`, which would stop an item from being deleted while a duplicate names it.
+         * For a duplicate, the id of the item that covers its story better; otherwise null. Only scores from before
+         * December 2026 have one, from when items were scored in batches: grouping finds repeats now. It is not a
+         * foreign key, because SQLite adds a column's key without its `ON DELETE`, which would stop an item from being
+         * deleted while a duplicate names it.
          */
         duplicateOf: text('duplicate_of'),
+        /**
+         * The kind of piece it is, from the prompt's list. Null from a prompt that does not ask, as for the two below.
+         * The three have no check, since adding one would rebuild the table; api/src/pipeline/score.ts sees to them.
+         */
+        form: text('form'),
+        /** The names of the reader's likes and dislikes it matched, as JSON lists, best fit first. A name may be gone since. */
+        likes: text('likes', { mode: 'json' }).$type<string[]>(),
+        dislikes: text('dislikes', { mode: 'json' }).$type<string[]>(),
         /** The model that scored it, as the API names it. */
         model: text('model').notNull(),
         preferencesVersionId: integer('preferences_version_id')
@@ -455,6 +464,9 @@ export const trialScore = sqliteTable(
         topic: text('topic').notNull(),
         reason: text('reason').notNull(),
         duplicateOf: text('duplicate_of'),
+        form: text('form'),
+        likes: text('likes', { mode: 'json' }).$type<string[]>(),
+        dislikes: text('dislikes', { mode: 'json' }).$type<string[]>(),
         model: text('model').notNull(),
         ...timestamps,
     },

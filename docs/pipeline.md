@@ -161,9 +161,37 @@ repository's history.
 
 ## Scoring
 
-The model is the editor of a one-reader newspaper, told to leave an item out when in doubt. `prompt.ts`
-writes the preferences out from the rows, the text about the reader first, and leaves out an interest whose end date has passed. Change the
-prompt only with evidence. Keep the free-text fields: some of the best rules are nuance that fits no column.
+Four things make the order of the reading view, each in a place of its own:
+
+1. **The reader's settings** say who they are: the text about them, what they like in order, what they dislike in order,
+   and their favourite sources.
+2. **The prompt** (`prompt.ts`) says how to judge, for any reader. It names no reader and no subject; the settings are
+   slotted into it. Change it only with evidence, and never to suit one reader: that is what their settings are for.
+3. **The model** reads one item at a time and answers, in this order, its form, the dislikes it is an instance of, the
+   likes it is about, its topic, a line on why, and then a score. The score comes last so that it rests on the rest.
+   All of it is stored, so a score can be traced to what the model took the piece for.
+4. **Code** does what needs no judgment. An item that matches a dislike does not make the cut, whatever it scored, and
+   one from an `exempt` source always does (`judgeFor` in `score.ts`). Age and the spreading of topics and sources are
+   `api/src/reading-view/layout.ts`, outside the score, so neither needs anything scored again.
+
+Each item is asked about three times and the answer with the middle score stands, whole. One asking is not steady: the
+same piece could score 66, 28 and 68. An item costs about 0.08 cents, so a day's are a cent or two, and the 900 the
+reading view can show are about 70 cents.
+
+This is how a reader with a text about them is scored. One without is still scored by the former prompt (`former.ts`),
+asked once, so that nothing moves for them until they accept a trial of a text.
+
+What the prompt rests on, from December 2026: one reader put 30 items in their own order, the prompt was written from
+what they said of them, and they then corrected its order of 30 others.
+
+- On the 30 new items its order agreed with theirs at 0.58 (a rank correlation) against the former prompt's 0.29, and it
+  was wrong about whether to show three of them against five. They were correcting its own list, which favours it.
+- Telling it what they thought of the first 30, as examples, gained nothing on the others: 0.62, with four wrong.
+- A long portrait of the reader with shorter lists, and scores adjusted in code for form and source, was worse than the
+  former prompt. The reader's own wording of their likes and dislikes carries more than it seems to.
+- Form is recorded and does not bear on the score. Whether it should is open, and can be tried without scoring again.
+
+What was learned before that, with the former prompt:
 
 - Haiku 5.5 agreed closely with Opus 5.5 on 819 items: the same top ten, the same show-or-hide decision on
   87%. In batches a full rescore cost about 8 cents on Haiku and $1.60 on Opus; one item to a request costs about
@@ -182,12 +210,8 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
   request that throws (the key, the credit, the API being down) scores nothing, and its items wait for the next run.
 - The prompt, about 4,000 tokens, is marked for the API to store: the first request of a run stores it and goes
   alone, and the rest read it back at a tenth of the price. It stays stored five minutes from its last use.
-- **Each item is scored in a request of its own,** since December 2026, under `scoringPromptAlone`. Until then
-  the run scored in batches of 30 under `scoringPrompt`, which tells the model to spread its scores over the
-  batch and to mark duplicates, so an item's score owed something to what it was batched with. The prompt for one
-  item ties the scale to what a piece is, asks for the score last, after the category and reason, says what the
-  examples would score, says that a piece is left out for the kind of coverage it is and not for a word in it, and
-  that the lack of good news is no mark against one.
+- **Each item is scored in a request of its own,** since December 2026. Until then the run scored in batches of 30, so
+  an item's score owed something to what it was batched with.
 - What that rests on: on the 906 items the reading view could show, two runs of one item to a request disagreed
   on the show-or-hide decision for 71 (8%), nearly all of them scored 50 to 58 by one run and 38 to 45 by the
   other; where both runs listed an item, their scores were a mean of 3 points apart. Two batch runs had disagreed
@@ -197,10 +221,6 @@ prompt only with evidence. Keep the free-text fields: some of the best rules are
 - The first two runs of it left pieces out because a crime, a car or a government agency came up in them, and
   marked one down for having no hopeful angle, which is where the prompt's last two sayings come from. A rule
   that is a bare list of nouns still invites that: say what kind of coverage is meant.
-- What is left is the line at 50, where one run in twelve still differs. Scoring twice what lands near it, and
-  taking the mean, is the next thing to try.
-- A trial can still score in batches, `scoring: "batches"` or `--batches`, to compare the two ways. It cannot be
-  accepted. When the model stops a batch, each of its items is asked alone under the same batch prompt.
 - Effort stays at medium. On the same 210 items in December 2026, low effort cut output tokens by 60% but
   saved only 2 cents. Two runs of the prototype's prompt agreed on the show-or-hide decision for 73% at low,
   against 85% at medium (rank correlation 0.68 against 0.84), and low hid twice as many items the prototype

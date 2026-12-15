@@ -337,7 +337,6 @@ describe('the reading view', () => {
             error: null,
             scored: 46,
             unscored: 0,
-            scoring: 'batches',
             stopped: [],
             comparison: null,
         };

@@ -49,26 +49,11 @@ const PROPOSAL = {
 };
 
 /**
- * How the scoring model is asked: `single`, each item in a request of its own under a prompt written for that, or
- * `batches`, thirty items to a request under the prompt the daily run used until December 2026.
- */
-export const TRIAL_SCORING = valibot.picklist(['batches', 'single']);
-export type TrialScoring = valibot.InferOutput<typeof TRIAL_SCORING>;
-
-/**
- * How the daily run scores, and so how a trial does unless it says otherwise. A trial scored the other way is a
- * comparison of the two ways and cannot be accepted: its scores would not be those of what is scored next.
- */
-export const DAILY_SCORING: TrialScoring = 'single';
-
-/**
- * What `POST /api/trial` takes: the proposal, why it is being tried, and how to score it, which is as the daily run
- * does unless it says. One that proposes nothing tries the preferences as they are.
+ * What `POST /api/trial` takes: the proposal and why it is being tried. One that proposes nothing tries the preferences as they are.
  */
 export const TRIAL_BODY = valibot.strictObject({
     ...PROPOSAL,
     note: valibot.optional(FILLED),
-    scoring: valibot.optional(TRIAL_SCORING),
 });
 export type TrialBody = valibot.InferOutput<typeof TRIAL_BODY>;
 
@@ -128,8 +113,6 @@ export const TRIAL = valibot.object({
     /** How many items it scored, and how many it meant to and did not; null while it scores. */
     scored: valibot.nullable(valibot.number()),
     unscored: valibot.nullable(valibot.number()),
-    /** How it was scored; null while it scores. */
-    scoring: valibot.nullable(TRIAL_SCORING),
     /** Why each request to the scoring model that scored nothing did so. */
     stopped: valibot.array(valibot.string()),
     /** Null until it is `ready`. */
