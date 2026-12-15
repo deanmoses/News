@@ -12,7 +12,7 @@ async function find(query: string): Promise<Found> {
 }
 
 describe('GET /api/search', () => {
-    beforeEach(sources);
+    beforeEach(async () => sources());
 
     it('refuses anyone but the reader', async () => {
         const response = await call('/api/search?q=bridge');

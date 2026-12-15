@@ -26,6 +26,8 @@ The reader likes how it behaves; change it only when he asks.
   tooltip.
 - **`/prefs` shows what the scorer is told of the reader and changes nothing,** as `/sources` does. Leave out what the scorer is not
   told, and how scoring works: the page is about the information, not the mechanics.
+- **A reader with no sources is shown no items,** only how to connect an AI, which is how a reader is set up. One with sources who
+  has said nothing of themselves is shown items and asked to say what they like (`setup.ts`).
 - **`/sources` shows what the reader follows and changes nothing;** changes go through MCP. He sees "Always shown" and "Favorites"
   for the stances `exempt` and `favourite`.
 

@@ -30,9 +30,7 @@ const INTEREST_GIVEN = valibot.strictObject({
     description: valibot.pipe(FILLED, valibot.description('What they want to read about, in their own words.')),
     strength: valibot.pipe(
         INTEREST_STRENGTH,
-        valibot.description(
-            'priority for a standing subject, boost for a narrower or passing one. Not used when there is a text about the person.',
-        ),
+        valibot.description('priority for a standing subject, boost for a narrower or passing one. No longer used.'),
     ),
     endsOn: valibot.exactOptional(
         valibot.pipe(
@@ -43,9 +41,7 @@ const INTEREST_GIVEN = valibot.strictObject({
     itemCap: valibot.exactOptional(
         valibot.pipe(
             valibot.nullable(COUNT),
-            valibot.description(
-                'The most of its items to show at once; null for no limit. Not used when there is a text about the person.',
-            ),
+            valibot.description('The most of its items to show at once; null for no limit. No longer used.'),
         ),
     ),
     fedBy: valibot.exactOptional(
@@ -118,15 +114,12 @@ export const TRIAL_BODY = valibot.strictObject({
         ),
     ),
     styleRules: valibot.optional(
-        valibot.pipe(
-            valibot.array(STYLE_RULE_GIVEN),
-            valibot.description('Rules of style. Not used when there is a text about the person.'),
-        ),
+        valibot.pipe(valibot.array(STYLE_RULE_GIVEN), valibot.description('Rules of style. No longer used.')),
     ),
     examples: valibot.optional(
         valibot.pipe(
             valibot.array(EXAMPLE_GIVEN),
-            valibot.description('Pieces they liked or did not. Not used when there is a text about the person.'),
+            valibot.description('Pieces they liked or did not. No longer used.'),
         ),
     ),
     /** The preview shows it, and accepting makes it the changes' `why`. */
@@ -175,7 +168,7 @@ const JUDGMENT = valibot.object({
     score: valibot.number(),
     /** `keep`, or the reason it is left out. */
     category: valibot.string(),
-    /** One line on what the piece is about. A reader on the former prompt gets why it was left out instead, where it was. */
+    /** One line on what the piece is about. */
     reason: valibot.string(),
 });
 

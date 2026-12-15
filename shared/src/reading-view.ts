@@ -60,6 +60,12 @@ export type LeftOut = valibot.InferOutput<typeof LEFT_OUT>;
 export const READING_VIEW = valibot.object({
     items: valibot.array(TAB_ITEM),
     leftOut: valibot.array(LEFT_OUT),
+    /**
+     * What the reader has yet to do to be set up: choose `sources`, without which there is nothing to show, or say
+     * anything of their `preferences`, without which the items are ranked for nobody in particular. Null once both are
+     * done.
+     */
+    setup: valibot.nullable(valibot.picklist(['sources', 'preferences'])),
     run: valibot.nullable(RUN_HEALTH),
 });
 export type ReadingView = valibot.InferOutput<typeof READING_VIEW>;

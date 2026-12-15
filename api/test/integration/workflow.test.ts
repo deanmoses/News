@@ -24,7 +24,14 @@ describe('the daily run', () => {
                 return new Response(FEED, { headers: { 'Content-Type': 'application/rss+xml' } });
             }
             if (request.url === 'https://api.anthropic.com/v1/messages') {
-                const judgment = { category: 'keep', topic: 'Science', reason: 'A reason.', score: 80 };
+                const judgment = {
+                    form: 'article',
+                    exclusions: [],
+                    interests: [],
+                    topic: 'Science',
+                    reason: 'A reason.',
+                    score: 80,
+                };
                 return Response.json({
                     type: 'message',
                     role: 'assistant',

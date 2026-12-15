@@ -421,9 +421,10 @@ describe('the reading view', () => {
         // Enough articles for cards, rows and the compact list under them.
         items: [...items('read', 40), ...items('watch', 4), ...items('listen', 2)],
         leftOut: LEFT_OUT,
+        setup: null,
         run: { at: '2026-12-07T12:00:00.000Z', health: 'warning' },
     };
-    const EMPTY: View = { items: [], leftOut: [], run: null };
+    const EMPTY: View = { items: [], leftOut: [], setup: null, run: null };
 
     it('shows the items of every tab in every shape, and what was left out', async () => {
         answering({ [API.readingView]: VIEW });
@@ -466,6 +467,26 @@ describe('the reading view', () => {
                     "I won't read",
                 ),
             )
+            .toStrictEqual([]);
+    });
+
+    it('has a reader with no sources connect an AI, and shows no tab to be empty', async () => {
+        answering({ [API.readingView]: { ...EMPTY, setup: 'sources' } });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+
+        await expect.poll(missing('Connect an AI to choose your sources.')).toStrictEqual([]);
+        expect(document.querySelector('main a[href="/assistant"]')?.textContent).toBe('Connect an AI');
+        expect(said()).not.toContain("That's everything.");
+    });
+
+    it('shows a reader who has said nothing of what they like the items, and asks them to', async () => {
+        answering({ [API.readingView]: { ...VIEW, setup: 'preferences' } });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+
+        await expect
+            .poll(missing('Finish setting up: tell your AI what you like', 'Title of read-0.'))
             .toStrictEqual([]);
     });
 
@@ -528,7 +549,7 @@ describe('the reading view', () => {
             comparison: null,
         };
         /** The reading view as it is, which the trial's differs from. */
-        const LIVE: View = { items: [], leftOut: [], run: null };
+        const LIVE: View = { items: [], leftOut: [], setup: null, run: null };
 
         /** Draws the trial's reading view, with `decide` to answer accepting or rejecting it. */
         async function tried(decide: () => Promise<Response>): Promise<void> {

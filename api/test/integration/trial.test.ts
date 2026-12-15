@@ -55,10 +55,7 @@ function model(scores: Record<string, number> = {}): { prompts: string[]; messag
         const id = /^id: (?<id>.+)$/mv.exec(sent.messages[0]?.content ?? '')?.groups?.['id'] ?? '';
         const score = scores[id] ?? 80;
         const said = { topic: 'Science', reason: `Tried ${id}.`, score };
-        // A reader with a text about them is scored by another prompt, which asks for other things.
-        const answer = (sent.system[0]?.text ?? '').includes('<reader>')
-            ? { form: 'article', exclusions: score >= 50 ? [] : [DULL.name], interests: [], ...said }
-            : { category: score >= 50 ? 'keep' : 'Opinion or column', ...said };
+        const answer = { form: 'article', exclusions: score >= 50 ? [] : [DULL.name], interests: [], ...said };
         return Response.json({
             type: 'message',
             role: 'assistant',
@@ -323,7 +320,7 @@ describe('a trial that has been scored', () => {
         await tried({ exclusions: [{ id: 1, name: 'Sport', description: 'Any of it.' }, DULL] });
 
         expect(asked.prompts).toHaveLength(4);
-        expect(asked.prompts[0]).toContain('**Columns.** One writer on the week.');
+        expect(asked.prompts[0]).toContain('**Columns**: One writer on the week.');
         await expect(readingView()).resolves.toStrictEqual(before);
         const database = orm(env.DB);
         await expect(database.select().from(schema.exclusion).all()).resolves.toHaveLength(1);
@@ -406,7 +403,7 @@ describe('a trial that has been scored', () => {
                     source: 'Paper',
                     publishedOn: '2026-12-07',
                     now: { score: 75, category: 'keep', reason: `Reason for ${LEAVES}` },
-                    trial: { score: 20, category: 'Opinion or column', reason: `Tried ${LEAVES}.` },
+                    trial: { score: 20, category: 'Columns', reason: `Tried ${LEAVES}.` },
                 },
             ],
             moved: [
@@ -433,9 +430,7 @@ describe('a trial that has been scored', () => {
             [JOINS, `Tried ${JOINS}.`],
             [STAYS, `Tried ${STAYS}.`],
         ]);
-        expect(under.leftOut).toMatchObject([
-            { reason: 'Opinion or column', items: [{ id: LEAVES, why: `Tried ${LEAVES}.` }] },
-        ]);
+        expect(under.leftOut).toMatchObject([{ reason: 'Columns', items: [{ id: LEAVES, why: `Tried ${LEAVES}.` }] }]);
     });
 
     it('fails when nothing could be scored', async () => {

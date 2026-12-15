@@ -26,7 +26,14 @@ function world({ feed = 200, key = true }: { feed?: number; key?: boolean } = {}
                 const error = { type: 'authentication_error', message: 'invalid x-api-key' };
                 return Response.json({ type: 'error', error }, { status: 401 });
             }
-            const judgment = { category: 'keep', topic: 'Science', reason: 'A reason.', score: 80 };
+            const judgment = {
+                form: 'article',
+                exclusions: [],
+                interests: [],
+                topic: 'Science',
+                reason: 'A reason.',
+                score: 80,
+            };
             return Response.json({
                 type: 'message',
                 role: 'assistant',

@@ -16,7 +16,7 @@ const KEEP = 'keep';
 const LOWER_RANKED = 'Lower ranked';
 
 /** The subject areas, which the reading view's layout uses to keep a mix. */
-export const TOPICS = [
+const TOPICS = [
     'AI',
     'Science',
     'Progress',
@@ -40,14 +40,14 @@ export interface ScorableItem {
 }
 
 /** The scorer's judgment of an item. */
-export interface Judgment {
+interface Judgment {
     /** 0 to 100; 50 or more makes the cut. */
     score: number;
     /** `keep`, or the reason it is left out: the dislike that fits best, or that it is only not good enough. */
     category: string;
     topic: string;
     reason: string;
-    /** The kind of piece it is, and the names of the reader's likes and dislikes it matched; null from the former prompt. */
+    /** The kind of piece it is, and the names of the reader's likes and dislikes it matched. */
     form: string | null;
     likes: string[] | null;
     dislikes: string[] | null;
@@ -65,7 +65,7 @@ export interface Judge {
 }
 
 /** `judged` with its score held to the scale. */
-export function judgment(judged: Judgment): Judgment {
+function judgment(judged: Judgment): Judgment {
     return { ...judged, score: Math.min(100, Math.max(0, judged.score)) };
 }
 

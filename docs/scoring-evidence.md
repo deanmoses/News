@@ -15,7 +15,10 @@ others.
 - A long portrait of the reader with shorter lists, and scores adjusted in code for form and source, was worse than the former
   prompt. The reader's own wording of their likes and dislikes carries more than it seems to.
 - Form is recorded and does not bear on the score. Whether it should is open, and can be tried without scoring again.
-- One asking is not steady: the same piece could score 66, 28 and 68. Hence three askings, and the middle score.
+- One asking is not steady: the same piece could score 66, 28 and 68. The middle of three cost three times as much and moved
+  about as many items across the cut, so each is asked about once.
+- For a reader who has said nothing, it put 35 of 50 recent items over the cut, the best at 66, and round-ups, digests and
+  short notices under it.
 
 ## Scoring with the former prompt
 

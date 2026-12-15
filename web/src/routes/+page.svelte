@@ -203,7 +203,15 @@
         <Search onclose={leaveSearch} ontype={typed} {reading} />
     {/if}
 
-    {#each SOURCE_KIND.options as kind (kind)}
+    {#if !searching && reading.view.setup === 'sources'}
+        <div class="empty"><a href="/assistant">Connect an AI</a> to choose your sources.</div>
+    {:else if !searching && reading.view.setup === 'preferences'}
+        <p class="setup">
+            Finish setting up: <a href="/assistant">tell your AI</a> what you like, and you’ll get better picks.
+        </p>
+    {/if}
+
+    {#each reading.view.setup === 'sources' ? [] : SOURCE_KIND.options as kind (kind)}
         {@const { cards, rows, list } = reading.shown[kind]}
         <div
             id="panel-{kind}"
@@ -262,6 +270,18 @@
         margin: 8px 0 12px;
         columns: 2 380px;
         column-gap: 32px;
+    }
+
+    .setup {
+        margin-bottom: 24px;
+        color: var(--mut);
+        font-size: var(--fs-text);
+    }
+
+    .setup a,
+    .empty a {
+        color: var(--fg);
+        text-decoration: underline;
     }
 
     .empty {

@@ -5,7 +5,7 @@ import { call } from '../helpers';
 import { APPLE_SHOW, daysAgo, item, readingView, sources, write } from '../reading-view';
 
 describe('GET /api/reading-view', () => {
-    beforeEach(sources);
+    beforeEach(async () => sources());
 
     it('refuses anyone but the reader', async () => {
         const response = await call('/api/reading-view');

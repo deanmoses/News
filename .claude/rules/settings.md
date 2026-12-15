@@ -33,12 +33,11 @@ stance are theirs (`follow`). `feedsOf()` reads the two as one. The rest of the 
 
 ## What the scorer is told
 
-- A reader with a text about them (`about.ts`) is on the scoring prompt, `api/src/pipeline/prompt.ts`. It is told that text,
-  the interests as likes, most liked first, the exclusions as dislikes, and the favourite and `exempt` sources by name.
-  Everything from an `exempt` source is shown. An interest past its `endsOn` is left out.
-- A reader without one is on the former prompt, `api/src/pipeline/former.ts`, which is not to be improved and goes once every
-  reader has a text. Style rules, examples, a stance's note, and an interest's `strength` and `itemCap` reach only that one, and
-  go with it.
+- Every reader is on one scoring prompt, `api/src/pipeline/prompt.ts`. It is told the text about them (`about.ts`), the
+  interests as likes, most liked first, the exclusions as dislikes, and the favourite and `exempt` sources by name, whichever
+  of these there are. Everything from an `exempt` source is shown. An interest past its `endsOn` is left out.
+- Nothing reads style rules, examples, a stance's note, or an interest's `strength` and `itemCap` any more. They are kept only
+  until the reader says they can go.
 - An interest or an exclusion is for every kind of item (`read`, `watch`, `listen`) unless its `kinds` names some, and an item is
   scored by those for its kind alone (`preferencesFor` in `prompt.ts`). What a reader wants of a kind is said in their text.
 - The order of the dislikes is also the order of the reasons in "Left out", so the most disliked goes last.

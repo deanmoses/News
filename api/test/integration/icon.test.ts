@@ -3,7 +3,7 @@ import { callAsReader } from '../helpers';
 import { sources } from '../reading-view';
 
 describe('GET /api/icon/:host', () => {
-    beforeEach(sources);
+    beforeEach(async () => sources());
 
     it("serves a site's icon as an image the browser may keep", async () => {
         const response = await callAsReader('/api/icon/paper.example');

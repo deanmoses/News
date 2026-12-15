@@ -2,7 +2,7 @@ import { type Day, type ItemState, type Moment, momentOf, READING_VIEW, type Rea
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { orm, schema } from '../src/db';
-import { ORIGIN, addUser, callAsReader } from './helpers';
+import { ORIGIN, addFollows, addUser, callAsReader } from './helpers';
 
 // What the tests of the reading view's endpoints share: the rows they start from, and the requests most of them make.
 
@@ -16,8 +16,11 @@ function podcastLink(sourceId: number, id: string): string | null {
     return sourceId === 3 ? `${APPLE_SHOW}?i=${id}` : null;
 }
 
-/** Three sources, one per tab, and one version of the preferences for items to be scored against. */
-export async function sources(): Promise<void> {
+/**
+ * Three sources, one per tab, which `followers` follow, and one version of the preferences for items to be scored
+ * against.
+ */
+export async function sources(followers: readonly string[] = ['ada']): Promise<void> {
     const database = orm(env.DB);
     await database.insert(schema.source).values([
         { id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' },
@@ -25,6 +28,9 @@ export async function sources(): Promise<void> {
         { id: 3, name: 'Show', feedUrl: 'https://show.example/feed', kind: 'listen' },
     ]);
     await addUser();
+    for (const follower of followers) {
+        await addFollows(follower, { sourceId: 1 }, { sourceId: 2 }, { sourceId: 3 });
+    }
     await database.insert(schema.preferencesVersion).values({ username: 'ada', id: 1, note: 'test', snapshot: '{}' });
     await database.insert(schema.siteIcon).values([
         { host: 'paper.example', dataUrl: ICON },

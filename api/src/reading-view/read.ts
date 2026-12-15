@@ -5,6 +5,7 @@ import { isShort } from '../pipeline/feed';
 import { type Scored, layOut, seenSince } from './layout';
 import { canOpen, closedBy, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
+import { setupOf } from './setup';
 import { type Standing, standings } from './standing';
 import { versionIds } from './versions';
 
@@ -85,6 +86,11 @@ export async function buildReadingView(
     trialId: number | null = null,
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
+    const setup = await setupOf(database, reader);
+    if (setup === 'sources') {
+        // Items are everyone's, so one who follows nothing would otherwise be shown other readers'.
+        return { items: [], leftOut: [], setup };
+    }
     const [rows, icons, dislikes] = await Promise.all([
         scoredRows(database, reader, now, trialId),
         database
@@ -105,7 +111,8 @@ export async function buildReadingView(
         icon: withIcon.has(row.host) ? `${API.icon}/${row.host}` : null,
     }));
     const items = layOut(scored, now).filter((placed) => isAt(placed.id, 'madeCut'));
-    return { items, leftOut: leftOut(shown, isAt, dislikes) };
+    // A trial is the reader saying something of their preferences.
+    return { items, leftOut: leftOut(shown, isAt, dislikes), setup: trialId === null ? setup : null };
 }
 
 /** A scored item as the lists of what was left out need it. */

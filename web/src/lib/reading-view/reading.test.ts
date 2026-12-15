@@ -21,7 +21,7 @@ function item(id: string, ids: string[] = [id]): TabItem {
 }
 
 function viewOf(...ids: string[]): ReadingView {
-    return { items: ids.map((id) => item(id)), leftOut: [], run: null };
+    return { items: ids.map((id) => item(id)), leftOut: [], setup: null, run: null };
 }
 
 function closedItem(id: string): ClosedItem {

@@ -13,7 +13,7 @@ async function closed(state: ItemState = 'read', before?: string): Promise<Close
 }
 
 describe('GET /api/closed', () => {
-    beforeEach(sources);
+    beforeEach(async () => sources());
 
     it('refuses anyone but the reader', async () => {
         const response = await call('/api/closed');

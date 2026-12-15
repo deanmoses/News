@@ -8,7 +8,6 @@ import { seenSince } from '../reading-view/layout';
 import { readers } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
 import { faultOf, isRefusal } from './fault';
-import { formerJudge } from './former';
 import { pooled } from './pool';
 import { type ScoringPreferences, preferencesFor } from './prompt';
 import { type ItemScore, type Judge, SCORING_MODEL, type Usage, judgeFor, scoreItem, total } from './score';
@@ -86,12 +85,6 @@ export async function idsOf(database: Orm, condition: SQL | undefined): Promise<
  */
 async function toScore(database: Orm, now: Date, rescore: Rescore = {}): Promise<string[]> {
     return idsOf(database, or(isNull(schema.score.itemId), rescored(rescore, now)));
-}
-
-/** How an item is judged for a reader: by the scoring prompt, or the former one while they have no text about them. */
-function judgeOf(preferences: ScoringPreferences, now: Date): Judge {
-    const today = now.toISOString().slice(0, 10);
-    return preferences.about === undefined ? formerJudge(preferences, today) : judgeFor(preferences, today);
 }
 
 /**
@@ -183,7 +176,8 @@ export async function scoreAll(
     store: Store,
     attempt: Attempt,
 ): Promise<ScoringOutcome> {
-    const judgeOfKind = (kind: SourceKind): Judge => judgeOf(preferencesFor(preferences, kind), new Date(now));
+    const today = new Date(now).toISOString().slice(0, 10);
+    const judgeOfKind = (kind: SourceKind): Judge => judgeFor(preferencesFor(preferences, kind), today);
     const judges = { read: judgeOfKind('read'), watch: judgeOfKind('watch'), listen: judgeOfKind('listen') };
     const askOne = async (id: string): Promise<{ id: string } & (Scored | { failed: string })> => {
         try {

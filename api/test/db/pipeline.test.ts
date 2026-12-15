@@ -61,7 +61,7 @@ function model(scores: Record<string, number>, repeats: readonly string[] = []) 
             };
         }
         const score = scores[listings[0]?.groups?.['title'] ?? ''] ?? 0;
-        const answer = { category: score >= 50 ? 'keep' : 'Other', topic: 'Science', reason: 'A reason.', score };
+        const answer = { form: 'article', exclusions: [], interests: [], topic: 'Science', reason: 'A reason.', score };
         return {
             stop_reason: 'end_turn',
             content: [{ type: 'text', text: JSON.stringify(answer) }],
@@ -470,7 +470,7 @@ describe(runPipeline, () => {
         expect(scores).toStrictEqual([
             { title: 'A bridge', score: 90, category: 'keep' },
             { title: 'A canal', score: 0, category: 'Could not be scored' },
-            { title: 'A match', score: 0, category: 'Other' },
+            { title: 'A match', score: 0, category: 'Lower ranked' },
         ]);
     });
 

@@ -24,7 +24,7 @@ const SECOND = 'aaaaaaaaa2';
 const THIRD = 'aaaaaaaaa3';
 
 beforeEach(async () => {
-    await sources();
+    await sources([]);
     await item(FIRST, 1, 90);
     await item(SECOND, 1, 80);
     await item(THIRD, 2, 70);
@@ -46,6 +46,12 @@ async function found(username: string): Promise<Found> {
 }
 
 describe('what one reader closes', () => {
+    beforeEach(async () => {
+        for (const reader of ['ada', 'grace']) {
+            await addFollows(reader, { sourceId: 1 }, { sourceId: 2 }, { sourceId: 3 });
+        }
+    });
+
     it('stays open for the other, in the tabs, the closed lists and the search', async () => {
         const before = { view: await readingView('grace'), found: await found('grace') };
 
@@ -175,6 +181,30 @@ describe('what one reader follows', () => {
         const { failedFeeds } = await collect(env, new Date());
 
         expect(failedFeeds.map(({ source }) => source)).toStrictEqual(['Paper', 'Show']);
+    });
+});
+
+describe('setting up', () => {
+    it('is for each reader: one with no source is shown nothing, and one who has said nothing of themselves all', async () => {
+        await addFollows('ada', { sourceId: 1 });
+        await addFollows('grace', { sourceId: 1, active: false });
+
+        await expect(readingView('grace')).resolves.toMatchObject({ setup: 'sources', items: [], leftOut: [] });
+        const adas = await readingView('ada');
+        expect(adas.setup).toBe('preferences');
+        expect(adas.items).toHaveLength(3);
+    });
+
+    it.for([
+        { path: 'about', method: 'PUT', body: { about: 'Reads slowly.' } },
+        { path: 'interests', method: 'POST', body: { name: 'Canals', description: 'Any.', strength: 'boost' } },
+        { path: 'exclusions', method: 'POST', body: { name: 'Canals', description: 'Any.' } },
+    ])('is done once a reader with a source has said anything: $path', async ({ path, method, body }) => {
+        await addFollows('ada', { sourceId: 1 });
+
+        await change(method, path, body, 'ada');
+
+        await expect(readingView('ada')).resolves.toMatchObject({ setup: null });
     });
 });
 

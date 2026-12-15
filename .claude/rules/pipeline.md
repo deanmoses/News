@@ -53,7 +53,8 @@ Four things make the order of the reading view, each in a place of its own:
    always does (`judgeFor` in `score.ts`). Age and the mix of topics are the layout's, so neither needs a rescore. What is
    stored is the score after this step, not the model's own.
 
-Each item is asked about once. A reader with no text about them is scored by the former prompt (`former.ts`).
+Each item is asked about once. A reader who has said nothing of themselves is scored by the same prompt, which
+then goes by how good a piece is.
 
 **Cost: about 3 cents per hundred items.** A day's items are a cent or less; everything the reading
 view can show, some 900 items, about 25 cents. `CENTS_PER_ITEM` in `api/src/trial/trial.ts` is the

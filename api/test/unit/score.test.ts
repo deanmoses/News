@@ -1,6 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { formerJudge } from '../../src/pipeline/former';
 import type { ScoringPreferences } from '../../src/pipeline/prompt';
 import { type ScorableItem, judgeFor, scoreItem } from '../../src/pipeline/score';
 
@@ -155,17 +154,5 @@ describe(judgeFor, () => {
         expect(judgeFor({ ...PREFERENCES, exclusions: [] }, '2001-06-01').schema).toMatchObject({
             properties: { exclusions: { items: { type: 'string' } } },
         });
-    });
-});
-
-describe(formerJudge, () => {
-    it('keeps the reason of its own list', async () => {
-        const said = { category: 'Opinion or column', topic: 'Science', reason: 'A column.', score: 30 };
-        const { create, client: api } = client(replied(JSON.stringify(said)));
-
-        const { judged: found } = await scoreItem(api, formerJudge(PREFERENCES, '2001-06-01'), ITEM);
-
-        expect(create.mock.calls).toHaveLength(1);
-        expect(found).toStrictEqual({ ...said, form: null, likes: null, dislikes: null });
     });
 });

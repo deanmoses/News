@@ -376,7 +376,7 @@ export const score = sqliteTable(
         /** The subject area, which the layout uses to keep a mix. Also the prompt's list. */
         topic: text('topic').notNull(),
         /**
-         * One line on what the piece is about, shown under the title. By the former prompt, one left out has why it was
+         * One line on what the piece is about, shown under the title. Before December 2026, one left out has why it was
          * instead. Empty when the scorer gave none.
          */
         reason: text('reason').notNull(),

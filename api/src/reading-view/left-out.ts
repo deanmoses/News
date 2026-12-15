@@ -18,14 +18,11 @@ function placeOf(reason: string, dislikes: readonly string[]): number {
     return place === -1 ? dislikes.length + (reason === 'Other' ? 3 : 2) : place;
 }
 
-/**
- * The names of the reader's dislikes in their order, or as `trialId` proposes them. None for a reader with no text
- * about them, whose items are not yet left out under their own dislikes (api/src/pipeline/former.ts).
- */
+/** The names of the reader's dislikes in their order, or as `trialId` proposes them. */
 export async function dislikesOf(database: Orm, reader: string, trialId: number | null = null): Promise<string[]> {
     const under = trialId === null ? null : await underTrial(database, trialId);
-    const { about, exclusions } = under?.settings ?? (await readSettings(database, reader));
-    return about === null ? [] : exclusions.map(({ name }) => name);
+    const { exclusions } = under?.settings ?? (await readSettings(database, reader));
+    return exclusions.map(({ name }) => name);
 }
 
 /**
