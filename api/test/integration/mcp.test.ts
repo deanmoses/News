@@ -340,9 +340,8 @@ const SIGNED_IN = valibot.object({ signedInAs: valibot.string() });
 describe('following a source', () => {
     const TOOL = 'set_source_following';
 
-    it('stops every feed of the name, and records who did it through what and why', async () => {
+    it('stops a source by its name, and records who did it through what and why', async () => {
         await addSource('A journal', 'https://journal.example.com/1');
-        await addSource('A journal', 'https://journal.example.com/2', 'Moved');
         const tokens = await connect('ada');
 
         const { isError } = await useTool(tokens.access_token, TOOL, {
@@ -354,7 +353,6 @@ describe('following a source', () => {
         expect(isError).toBe(false);
         await expect(sources()).resolves.toStrictEqual([
             { feedUrl: 'https://journal.example.com/1', active: false, inactiveReason: 'Too much of it' },
-            { feedUrl: 'https://journal.example.com/2', active: false, inactiveReason: 'Moved' },
         ]);
         await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
             {
@@ -367,22 +365,42 @@ describe('following a source', () => {
         ]);
     });
 
-    it('asks which feed to follow again when several are off', async () => {
-        await addSource('A journal', 'https://journal.example.com/1', 'Too much of it');
-        await addSource('A journal', 'https://journal.example.com/2', 'Moved');
+    it('leaves a source that is already stopped as it is, with its reason', async () => {
+        await addSource('A journal', 'https://journal.example.com/1', 'Moved');
         const tokens = await connect('ada');
-        const wanted = { source: 'A journal', following: true, why: 'Missed it' };
 
-        const vague = await useTool(tokens.access_token, TOOL, wanted);
-        const exact = await useTool(tokens.access_token, TOOL, {
-            ...wanted,
-            feedUrl: 'https://journal.example.com/1',
+        const { isError } = await useTool(tokens.access_token, TOOL, {
+            source: 'A journal',
+            following: false,
+            why: 'Dull',
         });
 
-        expect(vague.isError).toBe(true);
-        expect(vague.text).toContain('https://journal.example.com/2 (off: Moved)');
+        expect(isError).toBe(false);
+        await expect(sources()).resolves.toMatchObject([{ active: false, inactiveReason: 'Moved' }]);
+    });
+
+    it.each([
+        { following: false, feed: 'https://journal.example.com/1', after: [false, true, false] },
+        { following: true, feed: 'https://journal.example.com/3', after: [true, true, true] },
+    ])('changes nothing of a source with several feeds until told which ($following)', async (wanted) => {
+        await addSource('A journal', 'https://journal.example.com/1');
+        await addSource('A journal', 'https://journal.example.com/2');
+        await addSource('A journal', 'https://journal.example.com/3', 'Moved');
+        const tokens = await connect('ada');
+        const input = { source: 'A journal', following: wanted.following, why: 'Said so' };
+
+        const vague = await useTool(tokens.access_token, TOOL, input);
+        const untouched = await sources();
+        const exact = await useTool(tokens.access_token, TOOL, { ...input, feedUrl: wanted.feed });
+        const after = await sources();
+
+        expect(vague).toStrictEqual({
+            text: 'That source has several feeds. Say which one: https://journal.example.com/1 (followed); https://journal.example.com/2 (followed); https://journal.example.com/3 (stopped: Moved)',
+            isError: true,
+        });
+        expect(untouched.map(({ active }) => active)).toStrictEqual([true, true, false]);
         expect(exact.isError).toBe(false);
-        await expect(sources()).resolves.toMatchObject([{ active: true }, { active: false }]);
+        expect(after.map(({ active }) => active)).toStrictEqual(wanted.after);
     });
 
     it('offers the names that hold one it does not know', async () => {

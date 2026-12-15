@@ -1,5 +1,5 @@
 import type { AddSourceBody, Source, SourceCadence, SourceKind } from '@news/shared';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { type Orm, schema } from '../db';
 import { parseFeed } from '../pipeline/feed';
@@ -309,36 +309,34 @@ async function feedsNamed(database: Orm, name: string): Promise<Row[]> {
 }
 
 /**
- * Follows the source of a name or stops following it, by name because that is how a person says it. Stopping covers
- * every feed of the name. Following again does too, except that when several are off it has to be told which, since
- * each may be off for a reason of its own. A feed that is already so is left as it is, its reason included.
+ * Follows one feed or stops following it, by its source's name because that is how a person says it. When several
+ * feeds share the name, as a magazine's sections do, it has to be told which: each is followed for itself, and only
+ * shown and ranked as one source. A feed that is already so is left as it is, its reason included.
  *
- * @param feedUrl - The one feed meant, when the name has several.
- * @returns The feeds of the name that it was about, as they now are.
+ * @param feedUrl - The feed meant, when the name has several.
  */
 export async function setFollowing(
     database: Orm,
     actor: Actor,
     wanted: { name: string; following: boolean; why: string; feedUrl?: string | undefined },
-): Promise<Source[]> {
+): Promise<Source> {
     const { name, following, why, feedUrl } = wanted;
     const named = await feedsNamed(database, name);
-    const feeds = feedUrl === undefined ? named : named.filter((feed) => feed.feedUrl === feedUrl);
-    if (feeds.length === 0) {
-        throw new Refused(404, 'That source has no such feed');
+    const [feed, another] = feedUrl === undefined ? named : named.filter((row) => row.feedUrl === feedUrl);
+    if (feed === undefined || another !== undefined) {
+        const choices = named.map((row) => `${row.feedUrl} (${standingOf(row)})`).join('; ');
+        throw feed === undefined
+            ? new Refused(404, `That source has no such feed. It has: ${choices}`)
+            : new Refused(409, `That source has several feeds. Say which one: ${choices}`);
     }
-    const changing = feeds.filter((feed) => feed.active !== following);
-    if (following && changing.length > 1) {
-        const choices = changing.map((feed) => `${feed.feedUrl} (off: ${feed.inactiveReason ?? 'no reason given'})`);
-        throw new Refused(409, `Several feeds of that source are off. Say which feed: ${choices.join('; ')}`);
+    if (feed.active === following) {
+        return sourceOf(feed);
     }
-    for (const { id } of changing) {
-        await (following ? turnOnSource(database, actor, id, why) : turnOffSource(database, actor, id, why));
-    }
-    const ids = feeds.map(({ id }) => id);
-    const { source } = schema;
-    const now = await database.select().from(source).where(inArray(source.id, ids)).all();
-    return now.map((row) => sourceOf(row));
+    return following ? turnOnSource(database, actor, feed.id, why) : turnOffSource(database, actor, feed.id, why);
+}
+
+function standingOf({ active, inactiveReason }: Row): string {
+    return active ? 'followed' : `stopped: ${inactiveReason ?? 'no reason given'}`;
 }
 
 /**
