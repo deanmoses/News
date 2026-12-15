@@ -1,6 +1,17 @@
-import type { Closed, ClosedItem, Found, FoundItem, ItemState, LeftOut, ReadingView, TabItem } from '@news/shared';
+import type {
+    Closed,
+    ClosedItem,
+    Found,
+    FoundItem,
+    ItemState,
+    LeftOut,
+    ReadingView,
+    SourceKind,
+    TabItem,
+} from '@news/shared';
 import { SvelteSet } from 'svelte/reactivity';
 import { errorText } from '#lib/http.ts';
+import { KINDS } from '#lib/kinds.ts';
 import { LoggedOut, findItems, loadClosed, loadReadingView, markItems, unmarkItems } from './api.ts';
 import { CLOSED, type Closable, type ClosedDay, closedDays, justClosed } from './closed.ts';
 import { type Section, sections } from './sections.ts';
@@ -127,6 +138,10 @@ export class Reading {
     readonly live: TabItem[] = $derived(this.view.items.filter((item) => item.ids.every((id) => !this.#gone.has(id))));
     /** What each tab shows of them. */
     readonly shown: Record<TabItem['tab'], Section> = $derived(sections(this.live));
+    /** The tabs with anything in them, in their order. */
+    readonly kinds: SourceKind[] = $derived(
+        KINDS.map(({ kind }) => kind).filter((kind) => this.live.some((item) => item.tab === kind)),
+    );
     /** What was left out or aged out and is not closed, without the reasons that have nothing left under them. */
     readonly leftOut: LeftOut[] = $derived(
         this.view.leftOut

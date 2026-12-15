@@ -1,11 +1,11 @@
 <!--
   @component
 
-  The reading view: three tabs of what is most worth the reader's time, best first, each showing only the top of its
-  list
+  The reading view: a tab for each kind of item there is, of what is most worth the reader's time, best first, each
+  showing only the top of its list
 -->
 <script lang="ts">
-    import { type ItemState, type TabItem, SOURCE_KIND, type SourceKind } from '@news/shared';
+    import type { ItemState, TabItem, SourceKind } from '@news/shared';
     import { afterNavigate, goto } from '$app/navigation';
     import { page } from '$app/state';
     import Closed from '#lib/reading-view/Closed.svelte';
@@ -23,9 +23,6 @@
     import TrialBar from '#lib/reading-view/TrialBar.svelte';
     import type { PageProps } from './$types';
 
-    /** What a tab says once nothing is left in it. */
-    const EMPTY = { read: "That's everything.", watch: 'Nothing to watch.', listen: 'Nothing to listen to.' } as const;
-
     let { data }: PageProps = $props();
     /** How long the reader has to stop typing before the address takes what the search box holds. */
     const ADDRESS_MS = 300;
@@ -40,7 +37,6 @@
      * browser's history from before the trial was decided still names it, and is no longer a preview.
      */
     let place = $derived({ ...placeOf(page.url), ...(isDecided ? { trial: null } : {}) });
-    let tab = $derived(place.tab);
     /** Whether the search shows in place of the tabs' items. */
     let searching = $derived(place.query !== null);
     const reading = new Reading({
@@ -56,6 +52,12 @@
                     : loadTrialReadingView(),
         },
     });
+    /** The tabs there are: those with anything in them, or the articles when none has. */
+    let kinds = $derived<SourceKind[]>(reading.kinds.length > 0 ? reading.kinds : ['read']);
+    /** The tab the reading view starts at, which has the folded sections under it: the articles while there are any. */
+    let first = $derived(kinds[0] ?? 'read');
+    /** The tab showing: the one the address names, or the first when nothing is in that one. */
+    let tab = $derived(kinds.includes(place.tab) ? place.tab : first);
     /**
      * Whether the reading view made this step of the browser's history on top of another of its own, which Back returns
      * to.
@@ -96,9 +98,9 @@
     }
 
     /**
-     * Shows a tab, which leaves the search. The articles are where the reading view starts, so leaving them for another
-     * tab is a step that Back undoes, and choosing them again goes back. Going between the other two is no step: Back
-     * from either is the articles.
+     * Shows a tab, which leaves the search. The first tab is where the reading view starts, so leaving it for another
+     * is a step that Back undoes, and choosing it again goes back. Going between the other two is no step: Back from
+     * either is the first.
      */
     function showTab(next: SourceKind): void {
         if (searching && isStep) {
@@ -109,9 +111,11 @@
             go({ ...place, tab: next, query: null }, 'replace');
         } else if (next === tab) {
             // Already showing.
-        } else if (tab === 'read') {
+        } else if (tab === first) {
             go({ ...place, tab: next, query: null }, 'step');
-        } else if (next === 'read' && isStep) {
+        } else if (next === first && isStep) {
+            // Back may be another tab, if the first one was empty when the reader left it.
+            tabAfterBack = next;
             history.back();
         } else {
             go({ ...place, tab: next, query: null }, 'replace');
@@ -197,7 +201,14 @@
 {/if}
 
 <main {@attach closeUp}>
-    <Header onsearch={searching ? leaveSearch : openSearch} ontab={showTab} run={reading.view.run} {searching} {tab} />
+    <Header
+        {kinds}
+        onsearch={searching ? leaveSearch : openSearch}
+        ontab={showTab}
+        run={reading.view.run}
+        {searching}
+        {tab}
+    />
 
     {#if searching}
         <Search onclose={leaveSearch} ontype={typed} {reading} />
@@ -211,13 +222,13 @@
         </p>
     {/if}
 
-    {#each reading.view.setup === 'sources' ? [] : SOURCE_KIND.options as kind (kind)}
+    {#each reading.view.setup === 'sources' ? [] : kinds as kind (kind)}
         {@const { cards, rows, list } = reading.shown[kind]}
         <div
             id="panel-{kind}"
-            aria-labelledby="tab-{kind}"
+            aria-labelledby={kinds.length > 1 ? `tab-${kind}` : undefined}
             hidden={searching || tab !== kind}
-            role="tabpanel"
+            role={kinds.length > 1 ? 'tabpanel' : undefined}
             {@attach closeUp}
         >
             {#if cards.length > 0}
@@ -230,9 +241,9 @@
                 <ul>{@render entries(list, 'line')}</ul>
             {/if}
             {#if cards.length === 0 && rows.length === 0}
-                <div class="empty">{EMPTY[kind]}</div>
+                <div class="empty">That's everything.</div>
             {/if}
-            {#if kind === 'read'}
+            {#if kind === first}
                 <hr />
                 <LeftOut groups={reading.leftOut} onclear={reading.clear} />
                 {#each CLOSED as { state, label } (state)}

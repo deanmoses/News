@@ -18,8 +18,10 @@ The reader likes how it behaves; change it only when he asks.
   ✓ or ✕ on a closed row. Dates read "Dec 7", with the year when it is not this one.
 - **Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it".** Say it that way wherever the reader sees it, and
   "Restore" for undoing either.
-- **Under the articles are three folded sections:** "Left out", by reason ("Lower ranked", then "Aged out", then the reader's
-  dislikes in their order), "I've read" and "I won't read".
+- **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab he is on
+  shows the first one left.
+- **Under the first tab, which is the articles while there are any, are three folded sections:** "Left out", by reason
+  ("Lower ranked", then "Aged out", then the reader's dislikes in their order), "I've read" and "I won't read".
 - **The pipeline's errors show on `/status`,** never in the reading view. The M at the top left links there and has a warning beside
   it when all is not well.
 - **The reader is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
@@ -55,7 +57,7 @@ The reader likes how it behaves; change it only when he asks.
   swipes, hovers and opens the same way. Keep it so.
 - **Every link and click on an item goes through `opening.ts`,** which opens an episode in the Podcasts app on a computer.
 - **The address holds the tab, the search and a trial's preview** (`place.ts`), and the route reads them from it. Only the search box
-  may run ahead of it, while the reader types. Leaving the articles, and opening the search, are each a step Back undoes; going
+  may run ahead of it, while the reader types. Leaving the first tab, and opening the search, are each a step Back undoes; going
   between the other tabs, and typing, replace the current step.
 - **What is under an item that leaves slides into place** (`closeUp.ts`), in lists but not in cards or the two-column list.
 - **A page behind the M** is framed by `MaintenancePage.svelte`, whose header links them all. Add a new one to its list. Its

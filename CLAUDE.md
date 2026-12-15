@@ -45,7 +45,7 @@ anything there, unless it is already in context.**
 
 Use these everywhere: code, API, docs and what the reader sees.
 
-- **The reading view** is the screen he reads on: the three tabs, the sections folded under the articles, and
+- **The reading view** is the screen he reads on: the tabs, the sections folded under the first of them, and
   the search. Never "the page": a page is a web page, such as an article's, the status page or the login page.
 - **The cut** is a score of 50 (`CUT`). An item that **made the cut** is in a tab until he closes it or it ages out.
 - **Left out** is what did not make the cut. **Aged out** is what made it and has since faded below it; the

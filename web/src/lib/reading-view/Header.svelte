@@ -2,7 +2,7 @@
   @component
 
   The reading view's header: at left the M, which links to the status page and carries a warning when all is not well,
-  and at right the three tabs and then the search button, each an icon with a tooltip
+  and at right the tabs and then the search button, each an icon with a tooltip. One tab alone is no choice, and is not shown
 -->
 <script lang="ts">
     import type { RunHealth, SourceKind } from '@news/shared';
@@ -13,6 +13,8 @@
     import { KINDS } from '#lib/kinds.ts';
 
     interface Props {
+        /** The tabs with anything in them. */
+        kinds: readonly SourceKind[];
         /** The tab showing. */
         tab: SourceKind;
         /** The pipeline's latest run, or null before there has been one. */
@@ -25,7 +27,7 @@
         onsearch: () => void;
     }
 
-    let { tab, run, searching, ontab, onsearch }: Props = $props();
+    let { kinds, tab, run, searching, ontab, onsearch }: Props = $props();
     let isUnwell = $derived(run !== null && run.health !== 'good');
 </script>
 
@@ -40,24 +42,26 @@
         {/if}
     </Logo>
     <div class="right">
-        <Segments role="tablist">
-            {#each KINDS as choice (choice.kind)}
-                <button
-                    id="tab-{choice.kind}"
-                    aria-controls="panel-{choice.kind}"
-                    aria-label={choice.label}
-                    aria-selected={!searching && tab === choice.kind}
-                    onclick={() => {
-                        ontab(choice.kind);
-                    }}
-                    role="tab"
-                    title={choice.label}
-                    type="button"
-                >
-                    <Icon name={choice.kind} />
-                </button>
-            {/each}
-        </Segments>
+        {#if kinds.length > 1}
+            <Segments role="tablist">
+                {#each KINDS.filter(({ kind }) => kinds.includes(kind)) as choice (choice.kind)}
+                    <button
+                        id="tab-{choice.kind}"
+                        aria-controls="panel-{choice.kind}"
+                        aria-label={choice.label}
+                        aria-selected={!searching && tab === choice.kind}
+                        onclick={() => {
+                            ontab(choice.kind);
+                        }}
+                        role="tab"
+                        title={choice.label}
+                        type="button"
+                    >
+                        <Icon name={choice.kind} />
+                    </button>
+                {/each}
+            </Segments>
+        {/if}
         <button
             class="search"
             aria-label="Search"

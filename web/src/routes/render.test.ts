@@ -426,6 +426,11 @@ describe('the reading view', () => {
     };
     const EMPTY: View = { items: [], leftOut: [], setup: null, run: null };
 
+    /** What each tab in the header is called. */
+    function tabs(): (string | null)[] {
+        return [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.getAttribute('aria-label'));
+    }
+
     it('shows the items of every tab in every shape, and what was left out', async () => {
         answering({ [API.readingView]: VIEW });
 
@@ -457,17 +462,35 @@ describe('the reading view', () => {
 
         await draw(ReadingViewPage, loadReadingViewPage);
 
-        await expect
-            .poll(
-                missing(
-                    "That's everything.",
-                    'Nothing to watch.',
-                    'Nothing to listen to.',
-                    "I've read",
-                    "I won't read",
-                ),
-            )
-            .toStrictEqual([]);
+        await expect.poll(missing("That's everything.", "I've read", "I won't read")).toStrictEqual([]);
+        expect(tabs()).toStrictEqual([]);
+    });
+
+    it.each<{ given: SourceKind[]; shown: string[] }>([
+        { given: ['read', 'watch', 'listen'], shown: ['Articles', 'Videos', 'Podcasts'] },
+        { given: ['read', 'listen'], shown: ['Articles', 'Podcasts'] },
+        { given: ['watch', 'listen'], shown: ['Videos', 'Podcasts'] },
+        { given: ['read'], shown: [] },
+        { given: ['listen'], shown: [] },
+    ])('has a tab for each kind there is of $given, and none for one alone', async ({ given, shown }) => {
+        answering({ [API.readingView]: { ...VIEW, items: given.flatMap((kind) => items(kind, 1)) } });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+
+        expect(tabs()).toStrictEqual(shown);
+        // The first is showing, with the folded sections under it.
+        const panel = document.querySelector('[id^="panel-"]:not([hidden])');
+        expect(panel?.id).toBe(`panel-${String(given[0])}`);
+        expect(panel?.textContent).toContain('Left out');
+    });
+
+    it('shows the first tab when its address names one with nothing in it', async () => {
+        visit('/?tab=watch');
+        answering({ [API.readingView]: { ...VIEW, items: [...items('read', 1), ...items('listen', 1)] } });
+
+        await draw(ReadingViewPage, loadReadingViewPage);
+
+        expect(document.querySelector('[id^="panel-"]:not([hidden])')?.id).toBe('panel-read');
     });
 
     it('has a reader with no sources connect an AI, and shows no tab to be empty', async () => {
