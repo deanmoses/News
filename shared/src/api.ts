@@ -31,6 +31,11 @@ export const API = {
     settings: '/api/settings',
     /** GET: the record of changes to the settings, latest first, a hundred at a time; `before` asks for the next hundred. */
     settingsChanges: '/api/settings/changes',
+    /**
+     * POST adds a source. Under a source's id: PUT `name`, `feed-url`, `kind` or `cadence` changes that one thing; PUT
+     * and DELETE `apple-podcasts-id`, `inactive` and `stance` set and clear each.
+     */
+    settingsSources: '/api/settings/sources',
 } as const;
 
 /** Who is logged in: the reader's name, or null for anyone else. */

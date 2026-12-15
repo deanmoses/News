@@ -120,6 +120,40 @@ export const SETTINGS = valibot.object({
 });
 export type Settings = valibot.InferOutput<typeof SETTINGS>;
 
+/** Why a change is made, in the words of whoever makes it. Every operation that changes a setting takes one. */
+const WHY = valibot.optional(FILLED);
+
+// What each operation on a source takes. An operation does one thing, so that each can say what it refuses, and a key
+// it does not know is refused instead of dropped.
+
+/** Adds a source. With `inactiveReason` it is added turned off: one considered and turned down. */
+export const ADD_SOURCE_BODY = valibot.strictObject({
+    name: FILLED,
+    feedUrl: FEED_URL,
+    kind: SOURCE_KIND,
+    cadence: SOURCE_CADENCE,
+    applePodcastsId: valibot.optional(COUNT),
+    inactiveReason: valibot.optional(FILLED),
+    why: WHY,
+});
+export type AddSourceBody = valibot.InferOutput<typeof ADD_SOURCE_BODY>;
+
+export const SOURCE_NAME_BODY = valibot.strictObject({ name: FILLED, why: WHY });
+export const SOURCE_FEED_URL_BODY = valibot.strictObject({ feedUrl: FEED_URL, why: WHY });
+export const SOURCE_KIND_BODY = valibot.strictObject({ kind: SOURCE_KIND, why: WHY });
+export const SOURCE_CADENCE_BODY = valibot.strictObject({ cadence: SOURCE_CADENCE, why: WHY });
+export const SOURCE_APPLE_BODY = valibot.strictObject({ applePodcastsId: COUNT, why: WHY });
+/** Turns a source off. The reason is kept on the source, so that it is not suggested again. */
+export const SOURCE_INACTIVE_BODY = valibot.strictObject({ reason: FILLED });
+/** Sets a stance that is not `normal`; deleting the stance is how a source goes back to normal. */
+export const SOURCE_STANCE_BODY = valibot.strictObject({
+    stance: valibot.picklist(['favourite', 'exempt']),
+    stanceNote: valibot.optional(FILLED),
+    why: WHY,
+});
+/** What an operation that only undoes takes: turning a source back on, or clearing a stance or an Apple Podcasts id. */
+export const WHY_BODY = valibot.strictObject({ why: WHY });
+
 /** One change to the settings: what changed, who was acting and why. */
 export const SETTINGS_CHANGE = valibot.object({
     id: ID,

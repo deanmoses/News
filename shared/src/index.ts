@@ -30,6 +30,8 @@ export {
 } from './page.ts';
 export { RUN, type Run, RUN_HEALTH, type RunHealth, RUNS, type Runs } from './runs.ts';
 export {
+    ADD_SOURCE_BODY,
+    type AddSourceBody,
     COUNT,
     DAY,
     EXAMPLE,
@@ -48,8 +50,16 @@ export {
     type SettingsChanges,
     SOURCE,
     type Source,
+    SOURCE_APPLE_BODY,
+    SOURCE_CADENCE_BODY,
+    SOURCE_FEED_URL_BODY,
+    SOURCE_INACTIVE_BODY,
+    SOURCE_KIND_BODY,
+    SOURCE_NAME_BODY,
+    SOURCE_STANCE_BODY,
     STYLE_RULE,
     type StyleRule,
+    WHY_BODY,
 } from './settings.ts';
 export {
     CHANGE_SUBJECT,

@@ -17,12 +17,16 @@ import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { closed, icon, markItems, page, searchItems, unmarkItems } from './page';
 import { runNow, runs } from './runs';
-import { settings, settingsChanges } from './settings';
+import type { Actor } from '../settings/changes';
+import { settings, settingsChanges, sourceRoutes } from './settings';
 
-/** The bindings, and the site a passkey request comes from, which the origin check below leaves for its handlers. */
+/**
+ * The bindings, the site a passkey request comes from, which the origin check below leaves for its handlers, and who
+ * a request past login acts for, which a change to the settings records.
+ */
 interface App {
     Bindings: Env;
-    Variables: { site: URL };
+    Variables: { site: URL; actor: Actor };
 }
 
 /**
@@ -116,7 +120,9 @@ export function createApp(): Hono<App> {
         ) {
             return failure(403, 'origin not allowed');
         }
-        if ((await readerSession(context.req.raw, context.env)) !== null) {
+        const session = await readerSession(context.req.raw, context.env);
+        if (session !== null) {
+            context.set('actor', { reader: session.name, via: 'session' });
             return next();
         }
         // Anything that is not a browser comes with an access token in place of a session.
@@ -124,6 +130,7 @@ export function createApp(): Hono<App> {
         if (token === null) {
             return failure(401, 'Unauthorized');
         }
+        context.set('actor', { reader: token.name, via: 'token', tokenName: token.tokenName });
         return isWrite && token.scope !== 'full' ? failure(403, 'This token only reads') : next();
     });
 
@@ -139,6 +146,11 @@ export function createApp(): Hono<App> {
     app.post(API.runs, async (context) => runNow(context.env));
     app.get(API.settings, async (context) => settings(context.env));
     app.get(API.settingsChanges, async (context) => settingsChanges(context.env, context.req.query('before')));
+    for (const { method, path, handle } of sourceRoutes()) {
+        app.on(method, `${API.settingsSources}${path}`, async (context) =>
+            handle(context.req.raw, context.env, context.get('actor'), context.req.param('id')),
+        );
+    }
 
     app.all('/api/*', () => failure(404, 'Not Found'));
     // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the reader's:

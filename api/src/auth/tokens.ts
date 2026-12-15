@@ -11,13 +11,13 @@ import { sha256 } from './hash';
 const AN_HOUR_AGO = sql`strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')`;
 
 /**
- * Whose token a request carries and what it may do, or null when it carries none that works: no such token, or one
+ * Whose token a request carries, what it may do and what it is called, or null when it carries none that works: no such token, or one
  * past its last day. Notes that the token was used, at most once an hour, so that reads do not each cost a write.
  */
 export async function tokenAccess(
     request: Request,
     env: Pick<Env, 'DB'>,
-): Promise<{ name: string; scope: TokenScope } | null> {
+): Promise<{ name: string; scope: TokenScope; tokenName: string } | null> {
     const { token } = /^Bearer (?<token>\S+)$/v.exec(request.headers.get('authorization') ?? '')?.groups ?? {};
     if (token === undefined) {
         return null;
@@ -27,7 +27,7 @@ export async function tokenAccess(
     const isThisToken = eq(accessToken.tokenHash, digest.toHex());
     const database = orm(env.DB);
     const found = await database
-        .select({ name: accessToken.username, scope: accessToken.scope })
+        .select({ name: accessToken.username, scope: accessToken.scope, tokenName: accessToken.name })
         .from(accessToken)
         .where(and(isThisToken, or(isNull(accessToken.expiresAt), gt(accessToken.expiresAt, schema.NOW))))
         .get();

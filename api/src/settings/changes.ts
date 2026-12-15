@@ -1,4 +1,4 @@
-import type { SettingsChanges } from '@news/shared';
+import type { ChangeSubject, SettingsChanges } from '@news/shared';
 import { desc, lt } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
@@ -33,4 +33,49 @@ export async function readChanges(database: Orm, before: number | null): Promise
         why: row.why,
     }));
     return { changes, next: rows.length > CHANGES_PAGE ? (changes.at(-1)?.id ?? null) : null };
+}
+
+/** Who is changing a setting: the reader it is changed for, and how the change came in. */
+export type Actor =
+    | { reader: string; via: 'session' }
+    | { reader: string; via: 'token'; tokenName: string }
+    | { reader: null; via: 'pipeline' };
+
+/** A change to record: what was done to which row, and the row's fields on each side of it. */
+export interface Change {
+    operation: string;
+    subject: ChangeSubject;
+    subjectId: number | null;
+    before: unknown;
+    after: unknown;
+    why?: string | undefined;
+}
+
+/**
+ * The row that records `change`, for the caller to store in the same batch as the change itself, so that neither is
+ * there without the other.
+ */
+export function changeRow(actor: Actor, change: Change): typeof schema.settingsChange.$inferInsert {
+    return {
+        username: actor.reader,
+        via: actor.via,
+        tokenName: actor.via === 'token' ? actor.tokenName : null,
+        operation: change.operation,
+        subject: change.subject,
+        subjectId: change.subjectId,
+        before: change.before === null ? null : JSON.stringify(change.before),
+        after: change.after === null ? null : JSON.stringify(change.after),
+        why: change.why ?? null,
+    };
+}
+
+/** An operation that will not be done, with the status that says why: 400, 404 or 409. */
+export class Refused extends Error {
+    readonly status: 400 | 404 | 409;
+
+    constructor(status: 400 | 404 | 409, message: string) {
+        super(message);
+        this.name = 'Refused';
+        this.status = status;
+    }
 }
