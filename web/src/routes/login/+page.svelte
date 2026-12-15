@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
     import AuthPage from '#lib/auth/AuthPage.svelte';
+    import Button from '#lib/ui/Button.svelte';
     import { page } from '$app/state';
     import { errorText } from '#lib/http.ts';
     import { approvalAfterLogin } from '#lib/auth/next.ts';
@@ -45,13 +46,13 @@
     {#await reader then name}
         {#if name === null}
             <p>
-                <button disabled={working} onclick={() => void changeSession(logIn)} type="button">
+                <Button disabled={working} onclick={() => void changeSession(logIn)} look="pill">
                     Log in with passkey
-                </button>
+                </Button>
             </p>
         {:else}
             <p>You're logged in.</p>
-            <p><button disabled={working} onclick={() => void changeSession(logOut)} type="button">Log out</button></p>
+            <p><Button disabled={working} onclick={() => void changeSession(logOut)} look="pill">Log out</Button></p>
         {/if}
     {:catch error}
         <p role="alert">Couldn't check whether you're logged in: {errorText(error)}</p>

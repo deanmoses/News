@@ -11,6 +11,10 @@
     import { KINDS } from '#lib/kinds.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
+    import InlineLink from '#lib/ui/InlineLink.svelte';
+    import Meta from '#lib/ui/Meta.svelte';
+    import Note from '#lib/ui/Note.svelte';
+    import Row from '#lib/ui/Row.svelte';
     import type { PageProps } from './$types';
 
     const LIST = new Intl.ListFormat('en-US');
@@ -29,28 +33,28 @@
 <svelte:head><title>Prefs</title></svelte:head>
 
 {#snippet row({ name, description, kinds }: Like | Dislike, until: string | null)}
-    <li>
+    <Row>
         {name}
         {#if until !== null}
-            <span class="meta">• {until}</span>
+            <Meta>• {until}</Meta>
         {/if}
         {#if only(kinds) !== null}
-            <span class="meta">• {only(kinds)}</span>
+            <Meta>• {only(kinds)}</Meta>
         {/if}
-        <p>{description}</p>
-    </li>
+        <p class="description">{description}</p>
+    </Row>
 {/snippet}
 
 <MaintenancePage current="/prefs">
     {#snippet intro()}
-        Your news is chosen by the information below. To manage it, <a class="inline" href="/assistant">
+        Your news is chosen by the information below. To manage it, <InlineLink href="/assistant">
             talk to an AI
-        </a>.
+        </InlineLink>.
     {/snippet}
 
     <MaintenanceSection label="About Me" open>
         {#if data.about === null}
-            <p>You have said nothing about yourself yet.</p>
+            <Note>You have said nothing about yourself yet.</Note>
         {:else}
             <div class="about">{data.about}</div>
         {/if}
@@ -58,11 +62,11 @@
 
     <MaintenanceSection icon="like" label="Likes" open={false}>
         {#if likes.length === 0}
-            <p>You have named no likes yet.</p>
+            <Note>You have named no likes yet.</Note>
         {:else}
-            <p>Most liked first.</p>
+            <Note>Most liked first.</Note>
         {/if}
-        <ul class="rows">
+        <ul>
             {#each likes as like (like.id)}
                 {@render row(like, like.endsOn === null ? null : `until ${displayDate(like.endsOn)}`)}
             {/each}
@@ -71,11 +75,11 @@
 
     <MaintenanceSection icon="dislike" label="Dislikes" open={false}>
         {#if data.dislikes.length === 0}
-            <p>You have named no dislikes yet.</p>
+            <Note>You have named no dislikes yet.</Note>
         {:else}
-            <p>Most disliked last.</p>
+            <Note>Most disliked last.</Note>
         {/if}
-        <ul class="rows">
+        <ul>
             {#each data.dislikes as dislike (dislike.id)}
                 {@render row(dislike, null)}
             {/each}
@@ -90,11 +94,9 @@
         overflow-wrap: anywhere;
     }
 
-    li {
-        overflow-wrap: anywhere;
-    }
-
-    li p {
-        margin: 2px 0 0;
+    .description {
+        margin-top: 2px;
+        color: var(--mut);
+        font-size: var(--fs-text);
     }
 </style>

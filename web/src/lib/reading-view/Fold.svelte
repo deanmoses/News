@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import Summary from '#lib/ui/Summary.svelte';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
 
     interface Props {
@@ -29,7 +30,7 @@
     }}
     {@attach closeUp}
 >
-    <summary>{label}</summary>
+    <Summary><span>{label}</span></Summary>
     {@render children()}
 </details>
 
@@ -45,9 +46,7 @@
         padding-bottom: 8px;
     }
 
-    /* Tall enough to hit with a thumb. */
-    summary {
-        min-height: 44px;
+    span {
         font-weight: 600;
     }
 </style>

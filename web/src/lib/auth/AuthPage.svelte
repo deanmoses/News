@@ -30,33 +30,5 @@
         padding: 24px;
         font-family: var(--serif);
         text-align: center;
-
-        /* The page's own elements arrive from the route, outside this component's scope. */
-        :global {
-            p {
-                margin: 0;
-            }
-
-            button {
-                padding: 12px 24px;
-                border: 1px solid currentcolor;
-                border-radius: 999px;
-                background: none;
-                color: inherit;
-                font: inherit;
-                cursor: pointer;
-
-                &:disabled {
-                    opacity: 0.5;
-                    cursor: default;
-                }
-
-                @media (hover: hover) {
-                    &:hover:enabled {
-                        background: var(--hover);
-                    }
-                }
-            }
-        }
     }
 </style>

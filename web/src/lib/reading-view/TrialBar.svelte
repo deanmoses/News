@@ -6,7 +6,8 @@
 -->
 <script lang="ts">
     import { slide } from 'svelte/transition';
-    import Icon from '#lib/Icon.svelte';
+    import Button from '#lib/ui/Button.svelte';
+    import Icon from '#lib/ui/Icon.svelte';
     import { errorText } from '#lib/http.ts';
 
     interface Props {
@@ -51,7 +52,7 @@
     <div class="inner">
         {#if preview === 'gone'}
             <p class="said">That trial is no longer there. This is the reading view as it is.</p>
-            <a href="/">Close</a>
+            <div class="ways-out"><Button href="/" look="strong">Close</Button></div>
         {:else}
             <div class="said">
                 <p class="note"><strong>Trial</strong> {preview.note ?? 'The reading view as it would be.'}</p>
@@ -63,19 +64,14 @@
             <div class="ways-out">
                 <p class="doing" role="status">{doing === null ? '' : DOING[doing]}</p>
                 {#if doing === null}
-                    <button class="reject" onclick={async () => leave('reject')} type="button">
-                        <Icon name="reject" size={16} />
+                    <Button look="strong" onclick={() => void leave('reject')}>
+                        <span class="no"><Icon name="reject" size={16} /></span>
                         Reject
-                    </button>
-                    <button
-                        class="accept"
-                        disabled={preview.state !== 'ready'}
-                        onclick={async () => leave('accept')}
-                        type="button"
-                    >
+                    </Button>
+                    <Button disabled={preview.state !== 'ready'} look="filled" onclick={() => void leave('accept')}>
                         <Icon name="accept" size={16} />
                         Accept
-                    </button>
+                    </Button>
                 {/if}
             </div>
         {/if}
@@ -108,10 +104,6 @@
         flex: 1 1 260px;
         min-width: 0;
         overflow-wrap: anywhere;
-    }
-
-    p {
-        margin: 0;
     }
 
     /* A long note scrolls in place, half a line showing that there is more, so that the bar never fills a phone. What
@@ -153,52 +145,8 @@
         display: none;
     }
 
-    button,
-    a {
-        display: flex;
-        gap: 7px;
-        align-items: center;
-        padding: 7px 16px 7px 12px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-s);
-        background: var(--bg);
-        color: var(--fg);
-        font: inherit;
-        font-weight: 600;
-        cursor: pointer;
-    }
-
-    a {
-        margin-left: auto;
-        padding-left: 16px;
-    }
-
-    /* Green and red are what they are on an item's own buttons. Only Accept is filled: it is the one that changes
-       something. */
-    .accept {
-        border-color: var(--ok);
-        background: var(--ok);
-        color: var(--bg);
-    }
-
-    .reject :global(svg) {
+    /* Green and red are what they are on an item's own buttons. */
+    .no {
         color: var(--no);
-    }
-
-    @media (hover: hover) {
-        button:hover:enabled,
-        a:hover {
-            border-color: var(--mut);
-        }
-
-        .accept:hover:enabled {
-            border-color: var(--ok);
-            filter: brightness(1.1);
-        }
-    }
-
-    button:disabled {
-        opacity: 0.45;
-        cursor: default;
     }
 </style>

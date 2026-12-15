@@ -7,6 +7,8 @@
 <script lang="ts">
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
+    import InlineLink from '#lib/ui/InlineLink.svelte';
+    import Meta from '#lib/ui/Meta.svelte';
     import { hrefOf } from '#lib/reading-view/place.ts';
     import { followed } from '#lib/sources.ts';
     import type { PageProps } from './$types';
@@ -20,7 +22,7 @@
 <MaintenancePage current="/sources">
     {#snippet intro()}
         {kinds.length > 0 ? 'Your news comes from these sources.' : 'You follow no sources yet.'}
-        To manage them, <a class="inline" href="/assistant">talk to an AI</a>.
+        To manage them, <InlineLink href="/assistant">talk to an AI</InlineLink>.
     {/snippet}
 
     {#each kinds as { kind, label, groups } (kind)}
@@ -36,7 +38,7 @@
                             <a href={hrefOf({ tab: kind, query: name, trial: null })}>
                                 {name}
                                 {#if sections.length > 0}
-                                    <span class="meta">{sections.join(' • ')}</span>
+                                    <Meta>{sections.join(' • ')}</Meta>
                                 {/if}
                             </a>
                         </li>

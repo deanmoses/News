@@ -580,18 +580,18 @@ describe('the reading view', () => {
             await expect.poll(missing('Trial More canals', 'Accept', 'Title of read-0.')).toStrictEqual([]);
         }
 
-        function press(name: 'accept' | 'reject'): void {
-            document.querySelector<HTMLButtonElement>(`button.${name}`)?.click();
+        function button(name: 'Accept' | 'Reject'): HTMLButtonElement | undefined {
+            return [...document.querySelectorAll('button')].find(({ textContent }) => textContent.trim() === name);
         }
 
         it('says it is saving the moment the trial is accepted, and then that it has', async () => {
             const { promise, resolve } = Promise.withResolvers<Response>();
             await tried(async () => promise);
 
-            press('accept');
+            button('Accept')?.click();
 
             await expect.poll(missing('Saving your new preferences…')).toStrictEqual([]);
-            expect(document.querySelector('button.accept')).toBeNull();
+            expect(button('Accept')).toBeUndefined();
 
             resolve(new Response(null, { status: 204 }));
 
@@ -603,7 +603,7 @@ describe('the reading view', () => {
         it('offers both again, and says why, when the trial could not be accepted', async () => {
             await tried(async () => Response.json({ errorMessage: 'The preferences have changed' }, { status: 409 }));
 
-            press('accept');
+            button('Accept')?.click();
 
             await expect.poll(missing('The preferences have changed', 'Reject', 'Accept')).toStrictEqual([]);
             expect(said()).toContain('Title of read-0.');
@@ -612,7 +612,7 @@ describe('the reading view', () => {
         it('goes back to the reading view as it is when the trial is rejected', async () => {
             await tried(async () => new Response(null, { status: 204 }));
 
-            press('reject');
+            button('Reject')?.click();
 
             await expect.poll(missing("That's everything.")).toStrictEqual([]);
             await expect.poll(() => document.querySelector('aside')).toBeNull();

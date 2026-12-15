@@ -284,7 +284,7 @@
     }
 
     .setup {
-        margin-bottom: 24px;
+        margin: 1em 0 24px;
         color: var(--mut);
         font-size: var(--fs-text);
     }

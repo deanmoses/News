@@ -10,6 +10,7 @@
     import type { Day, ItemState } from '@news/shared';
     import type { Snippet } from 'svelte';
     import { displayDate } from '#lib/dates.ts';
+    import Meta from '#lib/ui/Meta.svelte';
     import Swipe from './Swipe.svelte';
 
     interface Props {
@@ -37,7 +38,7 @@
 <li>
     <div>
         <a {...opening(link)}>{title}</a>
-        <span class="meta">{source} · {date}</span>
+        <span class="source"><Meta>{source} · {date}</Meta></span>
         {@render children?.()}
     </div>
     <Swipe {does} {link} {onswipe} shape="line" />
@@ -58,9 +59,7 @@
     }
 
     /* A source and its date stay together, moving to the next line as one. */
-    .meta {
-        color: var(--mut);
+    .source {
         white-space: nowrap;
-        font-size: var(--fs-meta);
     }
 </style>

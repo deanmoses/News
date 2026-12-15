@@ -9,7 +9,12 @@
     import { markOf } from '@news/shared';
     import { refreshAll } from '$app/navigation';
     import { errorText } from '#lib/http.ts';
-    import Icon from '#lib/Icon.svelte';
+    import Button from '#lib/ui/Button.svelte';
+    import Icon from '#lib/ui/Icon.svelte';
+    import Meta from '#lib/ui/Meta.svelte';
+    import Note from '#lib/ui/Note.svelte';
+    import Row from '#lib/ui/Row.svelte';
+    import Summary from '#lib/ui/Summary.svelte';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import { count, went } from '#lib/runs.ts';
@@ -63,81 +68,85 @@
 
     <MaintenanceSection label="Recent checks">
         {#snippet action()}
-            <button disabled={isChecking} onclick={() => void runNow()} type="button">
+            <Button disabled={isChecking} onclick={() => void runNow()}>
                 {isChecking ? 'Checking…' : 'Check now'}
-            </button>
+            </Button>
         {/snippet}
 
         {#if refusal !== null}
-            <p class="bad">{refusal}</p>
+            <Note bad>{refusal}</Note>
         {/if}
         {#if data.missed !== null}
-            <p class="bad">The check due {dayAndTime(data.missed)} did not start.</p>
+            <Note bad>The check due {dayAndTime(data.missed)} did not start.</Note>
         {/if}
 
         {#if data.runs.length === 0}
-            <p>There have been no checks yet.</p>
+            <Note>There have been no checks yet.</Note>
         {/if}
 
-        <ol class="rows">
+        <ol>
             {#each data.runs as run (run.id)}
                 {@const mark = markOf(run)}
-                <li>
-                    <span class={['mark', mark]}><Icon name={mark} /></span>
-                    <div>
+                <Row>
+                    <div class="run">
+                        <span class={['mark', mark]}><Icon name={mark} /></span>
                         <div>
-                            {dayAndTime(run.startedAt)}
-                            {#if STARTED_BY[run.startedBy] !== null}
-                                <span class="meta">• {STARTED_BY[run.startedBy]}</span>
+                            <div>
+                                {dayAndTime(run.startedAt)}
+                                {#if STARTED_BY[run.startedBy] !== null}
+                                    <Meta>• {STARTED_BY[run.startedBy]}</Meta>
+                                {/if}
+                            </div>
+                            {#if mark === 'good' || mark === 'running'}
+                                <Meta block>{went(run)}</Meta>
+                            {:else}
+                                <details>
+                                    <Summary look="short">{went(run)}</Summary>
+                                    <ul>
+                                        {#if run.error !== null}
+                                            <li>{run.error}</li>
+                                        {/if}
+                                        {#each run.failedFeeds as feed (feed)}
+                                            <li>
+                                                {feed.source}: {feed.error}
+                                                <Meta>
+                                                    {feed.lastCollected === null
+                                                        ? 'has never answered'
+                                                        : `last answered ${displayDate(feed.lastCollected)}`}
+                                                </Meta>
+                                            </li>
+                                        {/each}
+                                        {#each run.stopped as reason, index (index)}
+                                            <li>Scoring: {reason}</li>
+                                        {/each}
+                                        {#if run.groupingStopped !== null}
+                                            <li>Grouping: {run.groupingStopped}</li>
+                                        {/if}
+                                        {#each run.appleFailed as show (show)}
+                                            <li>Apple Podcasts, {show.source}: {show.error}</li>
+                                        {/each}
+                                        {#if run.newItems !== null}
+                                            <li>
+                                                <Meta block>
+                                                    {count(run.newItems, 'new item', 'new items')}{run.scored === null
+                                                        ? ''
+                                                        : `, ${String(run.scored)} scored`}
+                                                </Meta>
+                                            </li>
+                                        {/if}
+                                    </ul>
+                                </details>
                             {/if}
                         </div>
-                        {#if mark === 'good' || mark === 'running'}
-                            <div class="meta">{went(run)}</div>
-                        {:else}
-                            <details>
-                                <summary>{went(run)}</summary>
-                                <ul>
-                                    {#if run.error !== null}
-                                        <li>{run.error}</li>
-                                    {/if}
-                                    {#each run.failedFeeds as feed (feed)}
-                                        <li>
-                                            {feed.source}: {feed.error}
-                                            <span class="meta">
-                                                {feed.lastCollected === null
-                                                    ? 'has never answered'
-                                                    : `last answered ${displayDate(feed.lastCollected)}`}
-                                            </span>
-                                        </li>
-                                    {/each}
-                                    {#each run.stopped as reason, index (index)}
-                                        <li>Scoring: {reason}</li>
-                                    {/each}
-                                    {#if run.groupingStopped !== null}
-                                        <li>Grouping: {run.groupingStopped}</li>
-                                    {/if}
-                                    {#each run.appleFailed as show (show)}
-                                        <li>Apple Podcasts, {show.source}: {show.error}</li>
-                                    {/each}
-                                    {#if run.newItems !== null}
-                                        <li class="meta">
-                                            {count(run.newItems, 'new item', 'new items')}{run.scored === null
-                                                ? ''
-                                                : `, ${String(run.scored)} scored`}
-                                        </li>
-                                    {/if}
-                                </ul>
-                            </details>
-                        {/if}
                     </div>
-                </li>
+                </Row>
             {/each}
         </ol>
     </MaintenanceSection>
 </MaintenancePage>
 
 <style>
-    ol > li {
+    .run {
         display: flex;
         gap: 10px;
     }
@@ -163,7 +172,7 @@
         margin-top: 2px;
     }
 
-    summary {
+    details {
         font-size: var(--fs-text);
     }
 
@@ -173,7 +182,5 @@
 
     ul li {
         margin: 4px 0;
-        font-size: var(--fs-text);
-        overflow-wrap: anywhere;
     }
 </style>

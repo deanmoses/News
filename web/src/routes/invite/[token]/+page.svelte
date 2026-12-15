@@ -6,6 +6,7 @@
 <script lang="ts">
     import { page } from '$app/state';
     import AuthPage from '#lib/auth/AuthPage.svelte';
+    import Button from '#lib/ui/Button.svelte';
     import { errorText } from '#lib/http.ts';
     import { checkInvite, createPasskey } from '#lib/auth/passkeys.ts';
 
@@ -34,7 +35,7 @@
     {:then check}
         {#if check.live}
             <p>Create a passkey on this device to log in as <b>{check.username}</b>.</p>
-            <p><button disabled={working} onclick={() => void create()} type="button">Create passkey</button></p>
+            <p><Button disabled={working} onclick={() => void create()} look="pill">Create passkey</Button></p>
             {#if message !== ''}
                 <p role="alert">{message}</p>
             {/if}

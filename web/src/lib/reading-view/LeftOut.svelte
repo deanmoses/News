@@ -12,6 +12,8 @@
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import Fold from '#lib/reading-view/Fold.svelte';
     import Line from '#lib/reading-view/Line.svelte';
+    import Meta from '#lib/ui/Meta.svelte';
+    import Summary from '#lib/ui/Summary.svelte';
 
     interface Props {
         groups: LeftOut[];
@@ -27,7 +29,7 @@
 <Fold label="Left out" {open}>
     {#each groups as group (group.reason)}
         <details {open}>
-            <summary>{group.reason} <span class="meta">({group.items.length})</span></summary>
+            <Summary>{group.reason} <Meta>({group.items.length})</Meta></Summary>
             <ul {@attach closeUp}>
                 {#each group.items as item (item.id)}
                     <Line
@@ -40,13 +42,15 @@
                     >
                         {#if item.duplicateOf !== null}
                             <div class="why">
-                                Same story as <a {...opening(item.duplicateOf.link)}>
-                                    {item.duplicateOf.title}
-                                </a>
-                                <span class="meta">{item.duplicateOf.source}</span>
+                                <Meta block>
+                                    Same story as <a {...opening(item.duplicateOf.link)}>
+                                        {item.duplicateOf.title}
+                                    </a>
+                                    {item.duplicateOf.source}
+                                </Meta>
                             </div>
                         {:else if item.why !== ''}
-                            <div class="why">{item.why}</div>
+                            <div class="why"><Meta block>{item.why}</Meta></div>
                         {/if}
                     </Line>
                 {/each}
@@ -60,29 +64,16 @@
         padding-left: 16px;
     }
 
-    /* Tall enough to hit with a thumb. */
-    summary {
-        min-height: 44px;
-    }
-
     ul {
         margin: 4px 0 8px;
     }
 
     .why {
         margin-top: 2px;
-        color: var(--mut);
-        font-size: var(--fs-meta);
     }
 
     .why a:hover {
         text-decoration: underline;
         text-decoration-color: var(--acc);
-    }
-
-    .meta {
-        color: var(--mut);
-        font-size: var(--fs-meta);
-        font-weight: 400;
     }
 </style>

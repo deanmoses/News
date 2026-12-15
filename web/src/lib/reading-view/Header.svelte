@@ -7,9 +7,9 @@
 <script lang="ts">
     import type { RunHealth, SourceKind } from '@news/shared';
     import { longDay } from '#lib/dates.ts';
-    import Icon from '#lib/Icon.svelte';
+    import Icon from '#lib/ui/Icon.svelte';
     import Logo from '#lib/Logo.svelte';
-    import Segments from '#lib/Segments.svelte';
+    import Segments from '#lib/ui/Segments.svelte';
     import { KINDS } from '#lib/kinds.ts';
 
     interface Props {

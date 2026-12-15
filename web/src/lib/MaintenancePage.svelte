@@ -3,13 +3,13 @@
 
   The frame of the pages behind the reading view, which the M there leads to: a header with the M, which goes back to the
   news, and a link to each of these pages, and under it a line or two on what the page is for, then its sections. What
-  the pages have in common is drawn here and in MaintenanceSection, so that they look like one another
+  the pages have in common is drawn here, in MaintenanceSection and by the components in ui/
 -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import Icon from '#lib/Icon.svelte';
+    import Icon from '#lib/ui/Icon.svelte';
     import Logo from '#lib/Logo.svelte';
-    import Segments from '#lib/Segments.svelte';
+    import Segments from '#lib/ui/Segments.svelte';
 
     const PAGES = [
         { href: '/status', label: 'Status', icon: 'status' },
@@ -63,72 +63,9 @@
     }
 
     .intro {
-        margin: 0 0 28px;
-    }
-
-    /* The page's own elements arrive from the route, outside this component's scope. Grey is what explains. */
-    main :global {
-        p {
-            margin: 10px 0;
-            color: var(--mut);
-            font-size: var(--fs-text);
-        }
-
-        .meta {
-            color: var(--mut);
-            font-size: var(--fs-meta);
-        }
-
-        /* A link among words. */
-        .inline {
-            color: var(--acc);
-
-            @media (hover: hover) {
-                &:hover {
-                    text-decoration: underline;
-                }
-            }
-        }
-
-        .bad {
-            color: var(--no);
-            overflow-wrap: anywhere;
-        }
-
-        /* A list of things with a line between each and the next. */
-        .rows > li {
-            padding: 14px 0;
-            border-top: 1px solid var(--line);
-        }
-
-        .rows > li:first-child {
-            padding-top: 4px;
-            border-top: 0;
-        }
-
-        button {
-            flex: none;
-            padding: 6px 14px;
-            border: 1px solid var(--line);
-            border-radius: var(--radius-s);
-            background: var(--card);
-            color: var(--fg);
-            font: inherit;
-            font-size: var(--fs-text);
-            cursor: pointer;
-
-            &:disabled {
-                color: var(--mut);
-                cursor: default;
-            }
-
-            @media (hover: hover) {
-                &:hover:enabled {
-                    border-color: var(--mut);
-                    background: var(--tile);
-                }
-            }
-        }
+        margin-bottom: 28px;
+        color: var(--mut);
+        font-size: var(--fs-text);
     }
 
     a {

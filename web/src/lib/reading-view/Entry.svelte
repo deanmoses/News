@@ -11,6 +11,7 @@
     import { displayDate } from '#lib/dates.ts';
     import { isBlank } from './icon.ts';
     import Line from './Line.svelte';
+    import Meta from '#lib/ui/Meta.svelte';
     import Swipe from './Swipe.svelte';
 
     interface Props {
@@ -50,7 +51,7 @@
 {/snippet}
 
 {#snippet meta()}
-    <div class="meta">
+    <Meta block>
         {#if item.icon !== null && !iconBroken}
             <img
                 class="icon"
@@ -62,7 +63,7 @@
                 src={item.icon}
             />
         {/if}{item.source} · {date}
-    </div>
+    </Meta>
 {/snippet}
 
 {#snippet title()}
@@ -71,21 +72,23 @@
 
 {#snippet also()}
     {#if item.also.length > 0}
-        <p class="also">
-            Also:
-            {#each item.also as version, index (version.link)}
-                {#if index > 0}<span class="dot">·</span>{/if}
-                <a {...opening(version.link)}>
-                    {KIND_MARKS[version.tab]}{version.source}
-                </a>
-            {/each}
-        </p>
+        <div class="also">
+            <Meta block>
+                Also:
+                {#each item.also as version, index (version.link)}
+                    {#if index > 0}<span class="dot">·</span>{/if}
+                    <a {...opening(version.link)}>
+                        {KIND_MARKS[version.tab]}{version.source}
+                    </a>
+                {/each}
+            </Meta>
+        </div>
     {/if}
 {/snippet}
 
 <!-- The scorer's line on what the piece offers, which it leaves empty when the feed told it too little to say. -->
 {#snippet why()}
-    {#if item.why !== ''}<p class="why">{item.why}</p>{/if}
+    {#if item.why !== ''}<Meta block>{item.why}</Meta>{/if}
 {/snippet}
 
 {#if shape === 'card'}
@@ -232,14 +235,11 @@
         text-wrap: balance;
     }
 
-    p {
-        margin: 0 0 8px;
-        font-size: var(--fs-text);
-    }
-
     /* A long summary stops at four lines, so that the cards of a row end nearer the same height. */
     .summary {
         display: -webkit-box;
+        margin-bottom: 8px;
+        font-size: var(--fs-text);
         flex: none;
         overflow: hidden;
         -webkit-box-orient: vertical;
@@ -262,11 +262,6 @@
         color: var(--fg);
     }
 
-    .meta {
-        color: var(--mut);
-        font-size: var(--fs-meta);
-    }
-
     .icon {
         width: 14px;
         height: 14px;
@@ -275,17 +270,8 @@
         vertical-align: -2px;
     }
 
-    /* Quiet, so that the accent colour stays for what the reader can act on. */
-    .why {
-        margin: 0;
-        color: var(--mut);
-        font-size: var(--fs-meta);
-    }
-
     .also {
         margin: 2px 0 6px;
-        color: var(--mut);
-        font-size: var(--fs-meta);
     }
 
     .dot {

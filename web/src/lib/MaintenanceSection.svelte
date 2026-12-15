@@ -7,7 +7,8 @@
 <script lang="ts">
     import type { SourceKind } from '@news/shared';
     import type { Snippet } from 'svelte';
-    import Icon from '#lib/Icon.svelte';
+    import Icon from '#lib/ui/Icon.svelte';
+    import Summary from '#lib/ui/Summary.svelte';
 
     interface Props {
         label: string;
@@ -38,7 +39,7 @@
         {@render children()}
     {:else}
         <details {open}>
-            <summary class="head">{@render heading()}</summary>
+            <Summary look="ruled">{@render heading()}</Summary>
             {@render children()}
         </details>
     {/if}
@@ -62,12 +63,6 @@
         margin-bottom: 10px;
         padding-bottom: 8px;
         border-bottom: 1px solid var(--line);
-    }
-
-    /* Tall enough to hit with a thumb. */
-    summary.head {
-        justify-content: flex-start;
-        min-height: 44px;
     }
 
     h2 {

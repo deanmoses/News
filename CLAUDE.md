@@ -21,6 +21,7 @@ anything there, unless it is already in context.**
 | Passkeys, sessions, access tokens                                        | `api/src/auth/`                     | `.claude/rules/login.md`        |
 | MCP server                                                               | `api/src/mcp/`                      | `.claude/rules/mcp.md`          |
 | Reading view, search, and the status, sources, prefs and assistant pages | `api/src/reading-view/`, `web/src/` | `.claude/rules/reading-view.md` |
+| Svelte components and CSS                                                | `web/src/`                          | `.claude/rules/svelte.md`       |
 
 - `shared/src/`: what the Worker and the app both import, mostly valibot schemas. `shared/src/api.ts` lists every endpoint.
 - `docs/operations.md`: running the pipeline by hand, restoring a backup, worktree trouble, a new Cloudflare account.

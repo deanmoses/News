@@ -11,6 +11,10 @@
     import { errorText, ok, send } from '#lib/http.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
+    import Button from '#lib/ui/Button.svelte';
+    import Meta from '#lib/ui/Meta.svelte';
+    import Note from '#lib/ui/Note.svelte';
+    import Row from '#lib/ui/Row.svelte';
     import type { PageProps } from './$types';
 
     /** Things the tools in api/src/mcp/tools/ can do: promise nothing here that they cannot. */
@@ -68,26 +72,28 @@
 
     <MaintenanceSection label="Connected">
         {#if connections.length === 0}
-            <p>Nothing is connected yet.</p>
+            <Note>Nothing is connected yet.</Note>
         {/if}
-        <ul class="rows">
+        <ul>
             {#each connections as { id, app, access, since, site, lastUsed } (id)}
-                <li class="connection">
-                    <div>
-                        {app}
-                        <div class="meta">
-                            {access === 'full' ? 'Can make changes' : 'Can only read'}, last used {dayOrToday(lastUsed)}
+                <Row>
+                    <div class="connection">
+                        <div>
+                            {app}
+                            <Meta block>
+                                {access === 'full' ? 'Can make changes' : 'Can only read'}, last used {dayOrToday(
+                                    lastUsed,
+                                )}
+                            </Meta>
+                            {#if isNamesake(app)}
+                                <Meta block>
+                                    Connected {displayDate(localDay(since))} from {site ?? 'a computer'}
+                                </Meta>
+                            {/if}
                         </div>
-                        {#if isNamesake(app)}
-                            <div class="meta">
-                                Connected {displayDate(localDay(since))} from {site ?? 'a computer'}
-                            </div>
-                        {/if}
+                        <Button disabled={ending === id} onclick={() => void disconnect(id)}>Disconnect</Button>
                     </div>
-                    <button disabled={ending === id} onclick={() => void disconnect(id)} type="button">
-                        Disconnect
-                    </button>
-                </li>
+                </Row>
             {/each}
         </ul>
     </MaintenanceSection>
@@ -105,14 +111,14 @@
             <li>In Claude’s settings on the web, open Connectors and add a custom connector.</li>
             <li>
                 Paste in <span class="address">{address}</span>
-                <button onclick={() => void copy()} type="button">{isCopied ? 'Copied' : 'Copy'}</button>
+                <Button onclick={() => void copy()}>{isCopied ? 'Copied' : 'Copy'}</Button>
             </li>
             <li>Sign in with your passkey and choose “Read, and make changes I ask for”.</li>
         </ol>
     </MaintenanceSection>
 
     {#if refusal !== null}
-        <p class="bad">{refusal}</p>
+        <Note bad>{refusal}</Note>
     {/if}
 </MaintenancePage>
 
@@ -144,16 +150,12 @@
         align-items: flex-start;
         justify-content: space-between;
         gap: 16px;
-        overflow-wrap: anywhere;
     }
 
     .address {
+        margin-right: 6px;
         color: var(--fg);
         font-weight: 600;
         overflow-wrap: anywhere;
-    }
-
-    ol button {
-        margin-left: 6px;
     }
 </style>
