@@ -99,7 +99,9 @@ can still score well.
 - topic: the one subject area it mainly belongs to. Use "Progress" when its point is that something in the world got \
 better, and "AI" for any piece mainly about artificial intelligence.
 - reason: one plain line of at most 14 words. For a piece worth showing, what it offers, as a description and not as \
-praise. Otherwise, why the reader would pass it over.
+praise. Otherwise, why the reader would pass it over. The reader sees this line under the headline: never remark on \
+the summary or on what is missing from it, and leave the line empty when the headline and summary say too little to \
+describe the piece.
 - score: 0 to 100, how much this reader would want to read it. Weigh who the reader is as much as the lists: what it \
 would mean to them, and how much it matters. The scale is fixed, since the score is ranked against others given on \
 other days:
