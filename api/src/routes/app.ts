@@ -17,7 +17,7 @@ import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { closed, icon, markItems, page, searchItems, unmarkItems } from './page';
 import { runNow, runs } from './runs';
-import { settings } from './settings';
+import { settings, settingsChanges } from './settings';
 
 /** The bindings, and the site a passkey request comes from, which the origin check below leaves for its handlers. */
 interface App {
@@ -138,6 +138,7 @@ export function createApp(): Hono<App> {
     app.get(API.runs, async (context) => runs(context.env));
     app.post(API.runs, async (context) => runNow(context.env));
     app.get(API.settings, async (context) => settings(context.env));
+    app.get(API.settingsChanges, async (context) => settingsChanges(context.env, context.req.query('before')));
 
     app.all('/api/*', () => failure(404, 'Not Found'));
     // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the reader's:

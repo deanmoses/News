@@ -1,4 +1,6 @@
 import {
+    CHANGE_SUBJECT,
+    CHANGE_VIA,
     EXAMPLE_VERDICT,
     INTEREST_FED_BY,
     INTEREST_STRENGTH,
@@ -242,14 +244,16 @@ export const item = sqliteTable(
 );
 
 /**
- * Each state the preferences have been in. `snapshot` is the preference tables and source stances as JSON at that
- * version, so a score can be traced to the preferences that produced it and a change can be undone.
+ * Each state the preferences have been in that scored something. `snapshot` is what the scorer was told at that
+ * version, as JSON, so a score can be traced to the preferences that produced it. No change to a setting writes a row:
+ * scoring does, when what it is about to tell the scorer differs from the latest snapshot
+ * (api/src/settings/version.ts), so several edits made in one sitting are one version.
  */
 export const preferencesVersion = sqliteTable(
     'preferences_version',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
-        /** What changed, in a line. */
+        /** What changed, in a line: the operations recorded in `settings_change` since the version before. */
         note: text('note').notNull(),
         snapshot: text('snapshot').notNull(),
         ...timestamps,
@@ -258,6 +262,49 @@ export const preferencesVersion = sqliteTable(
         check('preferences_version_note_check', sql.raw(filledSql('note'))),
         check('preferences_version_snapshot_check', sql.raw(`json_valid(snapshot) AND json_type(snapshot) = 'object'`)),
         ...timestampChecks('preferences_version'),
+    ],
+);
+
+/**
+ * The record of changes to the settings: one row per operation, written with the change itself and never edited. It
+ * says what changed and who was acting, for sources as for preferences. The rows are personal.
+ */
+export const settingsChange = sqliteTable(
+    'settings_change',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        /** The reader whose settings changed. Null for the pipeline's change to a feed and for a restore. */
+        username: text('username').references(() => user.username),
+        via: text('via', { enum: CHANGE_VIA.options }).notNull(),
+        /** The name of the access token the change came in with. */
+        tokenName: text('token_name'),
+        /**
+         * The operation's name, such as `source.turn_off`. The list belongs to api/src/settings/, so it is not
+         * checked.
+         */
+        operation: text('operation').notNull(),
+        subject: text('subject', { enum: CHANGE_SUBJECT.options }).notNull(),
+        /** Which row. Not a foreign key, since the row may be removed later. Null for a whole list or everything. */
+        subjectId: integer('subject_id'),
+        /** The row's fields as JSON on each side of the change: no `before` for an addition, no `after` for a removal. */
+        before: text('before'),
+        after: text('after'),
+        /** Why, in the words of whoever made the change. */
+        why: text('why'),
+        ...timestamps,
+    },
+    () => [
+        check('settings_change_via_check', sql.raw(`via IN (${sqlList(CHANGE_VIA.options)})`)),
+        // Somebody is behind every change but the pipeline's and a restore's, which run with nobody logged in.
+        check('settings_change_username_by_via', sql.raw(`(username IS NOT NULL) = (via IN ('session', 'token'))`)),
+        check('settings_change_token_name_check', sql.raw(filledOrNullSql('token_name'))),
+        check('settings_change_token_name_by_via', sql.raw(`(token_name IS NOT NULL) = (via = 'token')`)),
+        check('settings_change_operation_check', sql.raw(filledSql('operation'))),
+        check('settings_change_subject_check', sql.raw(`subject IN (${sqlList(CHANGE_SUBJECT.options)})`)),
+        check('settings_change_before_check', sql.raw('before IS NULL OR json_valid(before)')),
+        check('settings_change_after_check', sql.raw('after IS NULL OR json_valid(after)')),
+        check('settings_change_why_check', sql.raw(filledOrNullSql('why'))),
+        ...timestampChecks('settings_change'),
     ],
 );
 

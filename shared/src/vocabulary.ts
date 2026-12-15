@@ -57,3 +57,21 @@ export type ExampleVerdict = valibot.InferOutput<typeof EXAMPLE_VERDICT>;
  */
 export const TOKEN_SCOPE = valibot.picklist(['read', 'full']);
 export type TokenScope = valibot.InferOutput<typeof TOKEN_SCOPE>;
+
+/**
+ * How a change to the settings came in: from the page under a session, from something holding an access token, from
+ * the pipeline, or from restoring a backup.
+ */
+export const CHANGE_VIA = valibot.picklist(['session', 'token', 'pipeline', 'restore']);
+export type ChangeVia = valibot.InferOutput<typeof CHANGE_VIA>;
+
+/** What kind of row a change to the settings changed; `settings` is all of them at once, as a restore changes them. */
+export const CHANGE_SUBJECT = valibot.picklist([
+    'source',
+    'interest',
+    'exclusion',
+    'style_rule',
+    'example',
+    'settings',
+]);
+export type ChangeSubject = valibot.InferOutput<typeof CHANGE_SUBJECT>;

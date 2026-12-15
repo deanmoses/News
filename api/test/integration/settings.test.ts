@@ -1,4 +1,4 @@
-import { SETTINGS, type Settings } from '@news/shared';
+import { SETTINGS, SETTINGS_CHANGES, type Settings, type SettingsChanges } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { describe, expect, it } from 'vitest';
@@ -155,5 +155,83 @@ describe('reading the settings', () => {
         expect(settings.examples).toStrictEqual([
             { id: 1, title: 'The best road ever built', verdict: 'liked', note: 'The model piece.', itemId: null },
         ]);
+    });
+});
+
+async function changes(query = ''): Promise<SettingsChanges> {
+    const response = await callAsReader(`/api/settings/changes${query}`);
+    return valibot.parse(SETTINGS_CHANGES, await response.json());
+}
+
+describe('the record of changes', () => {
+    it('needs the reader', async () => {
+        const response = await call('/api/settings/changes');
+
+        expect(response.status).toBe(401);
+    });
+
+    it('answers each change with what it changed, the latest first', async () => {
+        const database = orm(env.DB);
+        await database.insert(schema.user).values({ username: 'ada' });
+        await database.insert(schema.settingsChange).values([
+            {
+                username: 'ada',
+                via: 'session',
+                operation: 'source.turn_off',
+                subject: 'source',
+                subjectId: 3,
+                before: JSON.stringify({ active: true }),
+                after: JSON.stringify({ active: false }),
+                why: 'Shorter versions of the magazine.',
+            },
+            {
+                username: 'ada',
+                via: 'token',
+                tokenName: 'scripts',
+                operation: 'style_rule.remove',
+                subject: 'style_rule',
+            },
+        ]);
+
+        const { changes: listed, next } = await changes();
+
+        expect(next).toBeNull();
+        expect(listed).toMatchObject([
+            { id: 2, reader: 'ada', via: 'token', tokenName: 'scripts', operation: 'style_rule.remove', before: null },
+            {
+                id: 1,
+                reader: 'ada',
+                via: 'session',
+                tokenName: null,
+                operation: 'source.turn_off',
+                subject: 'source',
+                subjectId: 3,
+                before: { active: true },
+                after: { active: false },
+                why: 'Shorter versions of the magazine.',
+            },
+        ]);
+    });
+
+    it('answers a hundred at a time, and the rest from where the first hundred ended', async () => {
+        // One statement, since D1 takes only a hundred bound values in one.
+        await env.DB.prepare(
+            `WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < 101)
+             INSERT INTO settings_change (via, operation, subject) SELECT 'restore', 'settings.restore', 'settings' FROM numbers`,
+        ).run();
+
+        const first = await changes();
+        const rest = await changes(`?before=${String(first.next)}`);
+
+        expect(first.changes).toHaveLength(100);
+        expect(first.next).toBe(2);
+        expect(rest.changes.map(({ id }) => id)).toStrictEqual([1]);
+        expect(rest.next).toBeNull();
+    });
+
+    it('refuses a before that is not a place in the list', async () => {
+        const response = await callAsReader('/api/settings/changes?before=last');
+
+        expect(response.status).toBe(400);
     });
 });
