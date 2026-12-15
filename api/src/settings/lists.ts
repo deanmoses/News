@@ -179,6 +179,36 @@ export async function reorderRows<Entry extends { id: number }>(
     return ordered;
 }
 
+/**
+ * Makes the list `rows`, in their order, by the list's own operations, each recorded as the change it is: a row of the
+ * list whose id is not among theirs is removed, one that is and differs is edited, one with no id is added, and the
+ * order is set last. This is how a whole list that was tried first is made (api/src/trial/). The operations are not one batch,
+ * so one that is refused leaves those before it done.
+ */
+export async function matchRows<Entry extends { id: number }>(
+    list: List<Entry>,
+    database: Orm,
+    actor: Actor,
+    rows: readonly { id?: number | undefined; fields: Fields<Entry> }[],
+    why?: string,
+): Promise<void> {
+    const kept = new Set(rows.map(({ id }) => id));
+    for (const { entry } of await list.rows(database)) {
+        if (!kept.has(entry.id)) {
+            await removeRow(list, database, actor, entry.id, why);
+        }
+    }
+    const ids: number[] = [];
+    for (const { id, fields } of rows) {
+        const row =
+            id === undefined
+                ? await addRow(list, database, actor, fields, why)
+                : await editRow(list, database, actor, id, fields, why);
+        ids.push(row.id);
+    }
+    await reorderRows(list, database, actor, ids, why);
+}
+
 /** Why a row cannot take a name another row of its list has. */
 function nameTaken(others: readonly { name: string }[], fields: { name?: string }, kind: string): string | null {
     return others.some(({ name }) => name === fields.name) ? `Another ${kind} has that name` : null;

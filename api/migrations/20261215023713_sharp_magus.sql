@@ -1,0 +1,47 @@
+CREATE TABLE `trial` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`username` text NOT NULL,
+	`note` text,
+	`proposal` text NOT NULL,
+	`base` text NOT NULL,
+	`finished_at` text,
+	`outcome` text,
+	`error` text,
+	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+	`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+	FOREIGN KEY (`username`) REFERENCES `user`(`username`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "trial_note_check" CHECK(note IS NULL OR trim(note, char(32, 9, 10, 13)) <> ''),
+	CONSTRAINT "trial_proposal_check" CHECK(json_valid(proposal) AND json_type(proposal) = 'object'),
+	CONSTRAINT "trial_base_check" CHECK(json_valid(base) AND json_type(base) = 'object'),
+	CONSTRAINT "trial_finished_at_format" CHECK(finished_at IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', finished_at) IS finished_at),
+	CONSTRAINT "trial_ending_needs_finished" CHECK(finished_at IS NOT NULL OR (outcome IS NULL AND error IS NULL)),
+	CONSTRAINT "trial_outcome_check" CHECK(outcome IS NULL OR (json_valid(outcome) AND json_type(outcome) = 'object')),
+	CONSTRAINT "trial_error_check" CHECK(error IS NULL OR trim(error, char(32, 9, 10, 13)) <> ''),
+	CONSTRAINT "trial_created_at_format" CHECK(strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at),
+	CONSTRAINT "trial_updated_at_format" CHECK(strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at),
+	CONSTRAINT "trial_updated_after_created" CHECK(updated_at >= created_at)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `trial_username_unique` ON `trial` (`username`);--> statement-breakpoint
+CREATE TABLE `trial_score` (
+	`trial_id` integer NOT NULL,
+	`item_id` text NOT NULL,
+	`score` integer NOT NULL,
+	`category` text NOT NULL,
+	`topic` text NOT NULL,
+	`reason` text NOT NULL,
+	`duplicate_of` text,
+	`model` text NOT NULL,
+	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+	`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+	PRIMARY KEY(`trial_id`, `item_id`),
+	FOREIGN KEY (`trial_id`) REFERENCES `trial`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`item_id`) REFERENCES `item`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "trial_score_score_range" CHECK(typeof(score) = 'integer' AND score BETWEEN 0 AND 100),
+	CONSTRAINT "trial_score_category_check" CHECK(trim(category, char(32, 9, 10, 13)) <> ''),
+	CONSTRAINT "trial_score_topic_check" CHECK(trim(topic, char(32, 9, 10, 13)) <> ''),
+	CONSTRAINT "trial_score_model_check" CHECK(trim(model, char(32, 9, 10, 13)) <> ''),
+	CONSTRAINT "trial_score_created_at_format" CHECK(strftime('%Y-%m-%dT%H:%M:%fZ', created_at) IS created_at),
+	CONSTRAINT "trial_score_updated_at_format" CHECK(strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) IS updated_at),
+	CONSTRAINT "trial_score_updated_after_created" CHECK(updated_at >= created_at)
+);

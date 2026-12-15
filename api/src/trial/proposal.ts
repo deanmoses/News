@@ -1,0 +1,101 @@
+import type { Settings, TrialBody, TrialProposal } from '@news/shared';
+import type { Orm } from '../db';
+import { Refused } from '../settings/changes';
+import { exampleOf } from '../settings/lists';
+import { type Scorable, scoringPreferences } from '../settings/scoring';
+
+// What a trial proposes: any of the four lists of preferences, each as the whole list it would be. A row that names an
+// id is that row of the live list, one that names none is new, and a live row the list leaves out is removed.
+
+/** Refuses a proposed list that names a row twice, or one the live list does not have. */
+function refuseStrangers(
+    kind: string,
+    rows: readonly { id?: number | undefined }[],
+    live: readonly { id: number }[],
+): void {
+    const named = rows.flatMap(({ id }) => (id === undefined ? [] : [id]));
+    const stranger = named.find((id) => live.every((row) => row.id !== id));
+    if (stranger !== undefined) {
+        throw new Refused(400, `No ${kind} has the id ${String(stranger)}`);
+    }
+    if (new Set(named).size !== named.length) {
+        throw new Refused(400, `A proposed ${kind} names a row twice`);
+    }
+}
+
+/** Refuses a proposed list in which two rows have one name, as the list's own operations do. */
+function refuseSharedNames(kind: string, rows: readonly { name: string }[]): void {
+    if (new Set(rows.map(({ name }) => name)).size !== rows.length) {
+        throw new Refused(409, `Two proposed ${kind}s have one name`);
+    }
+}
+
+/**
+ * `body` as a trial keeps it, or the refusal that says what is wrong with it. An example that is new takes the title of
+ * the item it is when it gives none; one that is a row keeps the row's item, and its title when it gives none.
+ */
+export async function proposalOf(database: Orm, live: Settings, body: Omit<TrialBody, 'note'>): Promise<TrialProposal> {
+    const { interests, exclusions, styleRules, examples } = body;
+    if (interests !== undefined) {
+        refuseStrangers('interest', interests, live.interests);
+        refuseSharedNames('interest', interests);
+    }
+    if (exclusions !== undefined) {
+        refuseStrangers('exclusion', exclusions, live.exclusions);
+        refuseSharedNames('exclusion', exclusions);
+    }
+    if (styleRules !== undefined) {
+        refuseStrangers('style rule', styleRules, live.styleRules);
+    }
+    if (examples !== undefined) {
+        refuseStrangers('example', examples, live.examples);
+    }
+    const titled = await Promise.all(
+        (examples ?? []).map(async (example) => {
+            const row = live.examples.find(({ id }) => id === example.id);
+            if (row === undefined) {
+                const { title, itemId } = await exampleOf(database, {
+                    title: example.title,
+                    itemId: example.itemId ?? undefined,
+                });
+                return { ...example, title, itemId };
+            }
+            if (example.itemId !== null && example.itemId !== row.itemId) {
+                throw new Refused(400, 'An example cannot become another item');
+            }
+            return { ...example, title: example.title ?? row.title, itemId: row.itemId };
+        }),
+    );
+    return {
+        ...(interests === undefined ? {} : { interests }),
+        ...(exclusions === undefined ? {} : { exclusions }),
+        ...(styleRules === undefined ? {} : { styleRules }),
+        ...(examples === undefined ? {} : { examples: titled }),
+    };
+}
+
+/** What the scorer would be told of were `proposal` made: its lists, and the live ones it leaves alone. */
+export function proposed(live: Settings, proposal: TrialProposal): Scorable {
+    return {
+        sources: live.sources,
+        interests: proposal.interests ?? live.interests,
+        exclusions: proposal.exclusions ?? live.exclusions,
+        styleRules: proposal.styleRules ?? live.styleRules,
+        examples: proposal.examples ?? live.examples,
+    };
+}
+
+/**
+ * What a trial holds the preferences to have been when it started: the four lists, and each stance the scorer is told.
+ * A trial whose preferences have since changed is one whose scores are no longer those of its proposal.
+ */
+export function basis(live: Settings): string {
+    const { interests, exclusions, styleRules, examples } = live;
+    return JSON.stringify({
+        interests,
+        exclusions,
+        styleRules,
+        examples,
+        stances: scoringPreferences(live).sourceStances,
+    });
+}

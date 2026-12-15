@@ -371,3 +371,88 @@ describe('a settings change row', () => {
         await expect(db.select().from(schema.settingsChange).all()).resolves.toHaveLength(2);
     });
 });
+
+describe('a trial row', () => {
+    const TRIAL = { username: 'ada', proposal: '{}', base: '{}' } as const;
+    const FINISHED = '2026-12-07T08:00:00.000Z';
+
+    async function withReader(): Promise<Orm> {
+        const db = await withItem();
+        await db.insert(schema.user).values({ username: 'ada' });
+        return db;
+    }
+
+    it.each<{ name: string; row: Partial<typeof schema.trial.$inferInsert>; constraint: string }>([
+        { name: 'a blank note', row: { note: ' ' }, constraint: 'trial_note_check' },
+        { name: 'a proposal that is not a JSON object', row: { proposal: '[]' }, constraint: 'trial_proposal_check' },
+        { name: 'a base that is not a JSON object', row: { base: 'none' }, constraint: 'trial_base_check' },
+        { name: 'an outcome before it has ended', row: { outcome: '{}' }, constraint: 'trial_ending_needs_finished' },
+        {
+            name: 'an error before it has ended',
+            row: { error: 'It broke.' },
+            constraint: 'trial_ending_needs_finished',
+        },
+        {
+            name: 'an outcome that is not a JSON object',
+            row: { finishedAt: FINISHED, outcome: '[]' },
+            constraint: 'trial_outcome_check',
+        },
+        { name: 'a blank error', row: { finishedAt: FINISHED, error: '' }, constraint: 'trial_error_check' },
+    ])('refuses $name', async ({ row, constraint }) => {
+        const db = await withReader();
+
+        const insert = db.insert(schema.trial).values({ ...TRIAL, ...row });
+
+        await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+
+    it('is the only one its reader has', async () => {
+        const db = await withReader();
+        await db.insert(schema.trial).values(TRIAL);
+
+        const second = db.insert(schema.trial).values(TRIAL);
+
+        await expect(second).rejects.toMatchObject({ cause: { message: expect.stringContaining('trial.username') } });
+    });
+
+    it.each<{ name: string; row: Partial<typeof schema.trialScore.$inferInsert>; constraint: string }>([
+        { name: 'a score over 100', row: { score: 101 }, constraint: 'trial_score_score_range' },
+        { name: 'a blank category', row: { category: '' }, constraint: 'trial_score_category_check' },
+        { name: 'a blank topic', row: { topic: ' ' }, constraint: 'trial_score_topic_check' },
+        { name: 'a blank model', row: { model: '' }, constraint: 'trial_score_model_check' },
+    ])('refuses a score of its own with $name', async ({ row, constraint }) => {
+        const db = await withReader();
+        await db.insert(schema.trial).values({ ...TRIAL, id: 1 });
+
+        const insert = db.insert(schema.trialScore).values({
+            trialId: 1,
+            itemId: ITEM.id,
+            score: 60,
+            category: 'keep',
+            topic: 'Science',
+            reason: '',
+            model: 'test-model',
+            ...row,
+        });
+
+        await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+
+    it('takes its scores with it when it is removed', async () => {
+        const db = await withReader();
+        await db.insert(schema.trial).values({ ...TRIAL, id: 1 });
+        await db.insert(schema.trialScore).values({
+            trialId: 1,
+            itemId: ITEM.id,
+            score: 60,
+            category: 'keep',
+            topic: 'Science',
+            reason: '',
+            model: 'm',
+        });
+
+        await db.delete(schema.trial);
+
+        await expect(db.select().from(schema.trialScore).all()).resolves.toStrictEqual([]);
+    });
+});

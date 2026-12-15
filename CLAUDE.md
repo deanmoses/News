@@ -5,7 +5,8 @@ sources, has a model score each against his stated preferences, and serves a pag
 want to read each item. He opens it with morning coffee, mostly on an iPad, also on iPhone and Mac.
 
 Built: the page, login, deploy, the daily pipeline, which runs at 13:00 UTC and adds to the items imported
-from the Python prototype it replaced, grouping of items that repeat one another, and a status page of its runs. Not built: what is under Later.
+from the Python prototype it replaced, grouping of items that repeat one another, a status page of its runs, and
+trials of a change to the preferences. Not built: what is under Later.
 `docs/pipeline.md` covers the pipeline and scoring; `README.md` covers setting up a checkout.
 
 ## Standing rules
@@ -72,6 +73,7 @@ npm run invite --workspace api -- <name> --local   # print a one-time link that 
 npm run token --workspace api -- <name> <purpose> --local  # print an access token for a script or session; or --remote
 npm run session:local --workspace api -- <name>    # print a cookie that logs a browser in to the local Worker for a day
 npm run pipeline:local --workspace api             # one pipeline run against the local database; needs the dev server
+npm run trial --workspace api -- <file>            # try a proposal for the preferences against the page; see Trials
 ```
 
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
@@ -184,6 +186,37 @@ a write to these tables anywhere else.
 - No operation rescores: a change bears on what is scored after it. `POST /api/runs` takes `rescore`, the ids
   of sources or `page`, to score again what a change bears on, and `GET /api/runs/rescore` counts it first
   (`docs/pipeline.md`).
+
+## Trials
+
+A change to the preferences is tried before it is made (deanmoses/News#96 is the design). A trial is a proposal, the
+scores it gives what the page could show, and nothing else: no setting and no live score changes until it is accepted.
+The code is `api/src/trial/`, the shapes `shared/src/trial.ts`.
+
+- `POST /api/trial` takes any of `interests`, `exclusions`, `styleRules` and `examples`, each the whole list as it would
+  be, in the shape `GET /api/settings` answers: a row with an `id` is that row, one without is new, one left out is
+  removed. It replaces a trial that has finished and is refused while one is scoring. A reader has at most one.
+- A Workflow of its own, `news-trial`, scores what a rescore of the page would, into `trial_score`. It is not a run:
+  it is not on the status page. About a cent per hundred items.
+- `GET /api/trial` answers how it stands and, once scored, what would join the page, leave it and move, with both
+  scores of each. Scores are in that answer for whoever is tuning; the reading page still shows none.
+- `GET /api/trial/page` is `GET /api/page` under the trial. Every read of the page goes through `scoredRows()` in
+  `api/src/page/read.ts`, which takes a trial's judgment of an item where it has one and the live score where it has
+  not, as for an item the reader closed or one collected since.
+- `POST /api/trial/accept` makes each proposed list the list, through the settings' own operations with the trial's
+  note as their `why` (`matchRows` in `api/src/settings/lists.ts`), copies the trial's scores over the live ones and
+  removes the trial, so the page is the one the trial showed and nothing is scored twice. It is refused once the
+  preferences differ from what they were as the trial started. `DELETE /api/trial` rejects it.
+- **From a session:** `npm run trial --workspace api -- settings private/proposal.json` writes the lists as they are;
+  edit that file, then `npm run trial --workspace api -- private/proposal.json --note='<why>'` starts a trial, waits
+  and prints what it would change, each item with its score now and under the trial. `-- show`, `-- accept` and
+  `-- reject` do those; `--local` talks to the local Worker. It sends `NEWS_TOKEN`, an access token, from the
+  environment or `.env`. What it prints is personal: never paste it into anything git or GitHub keeps.
+- **Say what a trial costs before starting one,** and never accept one the reader has not seen: accepting is his.
+- **The preview:** `/?trial=<id>` is the reading page under the trial, with a bar over it that names the trial and has
+  Accept and Reject (`web/src/lib/page/TrialBar.svelte`); either loads the page afresh as it then is. The route's
+  loader reads `trial` from the address without depending on it, and every place in the page keeps it
+  (`web/src/lib/page/place.ts`). Without it the page says nothing of a trial; an address naming one that is gone says so.
 
 ## Login
 

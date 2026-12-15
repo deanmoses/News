@@ -1,0 +1,63 @@
+import { type Page, TRIAL_BODY, type Trial } from '@news/shared';
+import { orm } from '../db';
+import { parsedBody } from '../http/body';
+import { failure, json } from '../http/responses';
+import { readPage } from '../page/read';
+import { readHealth } from '../pipeline/runs';
+import { type Actor, Refused } from '../settings/changes';
+import { acceptTrial, readTrial, rejectTrial, startTrial, trialId } from '../trial/trial';
+
+type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
+
+const NO_TRIAL = 'There is no trial';
+
+/** Starts a trial of the proposal the body holds, and answers it as it starts: scoring. */
+export async function start(request: Request, env: TrialEnv, reader: string): Promise<Response> {
+    const body = await parsedBody(request, TRIAL_BODY);
+    if ('response' in body) {
+        return body.response;
+    }
+    try {
+        return json((await startTrial(env, reader, body.output)) satisfies Trial, 202);
+    } catch (error) {
+        if (error instanceof Refused) {
+            return failure(error.status, error.message);
+        }
+        throw error;
+    }
+}
+
+/** The reader's trial: how it stands and, once scored, what it would change of the page. */
+export async function trial(env: TrialEnv, reader: string): Promise<Response> {
+    const found = await readTrial(orm(env.DB), reader, new Date());
+    return found === null ? failure(404, NO_TRIAL) : json(found satisfies Trial);
+}
+
+/** The page as it would be under the reader's trial, in the shape of the page itself. */
+export async function trialPage(env: TrialEnv, reader: string): Promise<Response> {
+    const database = orm(env.DB);
+    const id = await trialId(database, reader);
+    if (id === null) {
+        return failure(404, NO_TRIAL);
+    }
+    const [read, run] = await Promise.all([readPage(database, id), readHealth(database, new Date())]);
+    return json({ ...read, run } satisfies Page);
+}
+
+/** Rejects the reader's trial, which removes it. */
+export async function reject(env: TrialEnv, reader: string): Promise<Response> {
+    return (await rejectTrial(env, reader)) ? new Response(null, { status: 204 }) : failure(404, NO_TRIAL);
+}
+
+/** Accepts the reader's trial: its proposal becomes the preferences and its scores the live ones. */
+export async function accept(env: TrialEnv, actor: Actor & { reader: string }): Promise<Response> {
+    try {
+        await acceptTrial(orm(env.DB), actor);
+        return new Response(null, { status: 204 });
+    } catch (error) {
+        if (error instanceof Refused) {
+            return failure(error.status, error.message);
+        }
+        throw error;
+    }
+}
