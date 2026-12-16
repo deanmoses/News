@@ -35,7 +35,7 @@ export interface Scored extends Aging {
  * A story with several versions shows as one item per tab, led by the best-scored version there; the others are in its
  * "Also:" line, and closing it closes every version, those below the cut too.
  */
-export function layOut(scored: readonly Scored[], now: Date): TabItem[] {
+export function layOut(scored: readonly Scored[], now: Date): Omit<TabItem, 'readBy'>[] {
     const madeCut = scored
         .map((item) => ({ ...item, score: faded(item, now) }))
         .filter((item) => item.score >= CUT)

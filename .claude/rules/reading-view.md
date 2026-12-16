@@ -1,10 +1,10 @@
 ---
 paths:
     - 'api/src/reading-view/**'
-    - 'api/src/routes/reading-view.ts'
-    - 'api/test/integration/{reading-view,search,two-users}.test.ts'
+    - 'api/src/routes/{people,reading-view}.ts'
+    - 'api/test/integration/{people,reading-view,search,two-users}.test.ts'
     - 'api/test/unit/layout.test.ts'
-    - 'shared/src/{reading-view,vocabulary}.ts'
+    - 'shared/src/{people,reading-view,vocabulary}.ts'
     - 'web/src/**'
 ---
 
@@ -38,6 +38,10 @@ Moses likes how it behaves; change it only when asked to.
 - **The invite page has one job,** creating the passkey: put nothing about the site on it.
 - **A user with no sources and nothing left from any** is shown only how to connect an AI, which is how a user is set up. One with sources who
   has said nothing of themselves is shown items and asked to say what they like (`setup.ts`).
+- **`/people` lists everyone else who reads here,** with a button to follow each and "Follows you" where they do.
+- **An item that someone the user follows has read says so in a badge** ("Ada and Grace read this", `ReadBy.svelte`), in every shape
+  and list, however long ago they read it. It is a badge, over the picture on a card, to set what is said of people apart from what is
+  said of the item. Moses turned down a coloured line under the headline and words after the date.
 - **`/sources` shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and "Favorites"
   for the stances `always shown` and `favorite`.
 
@@ -49,7 +53,13 @@ Moses likes how it behaves; change it only when asked to.
   one. Add no second answer. Two places still work part of it out themselves and must change with it: `search.ts`, for lower ranked
   against aged out, and `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed.
 - **What a user closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(username)` in `link.ts` or names the
-  user. Test a change to it with two users, as `api/test/integration/two-users.test.ts` does.
+  user. Test a change to it with two users, as `api/test/integration/two-users.test.ts` does. **The one exception is `readers()` in
+  `people.ts`:** those who follow a user are told which items that user has marked "I've read", as `readBy`. Never read another user's
+  `item_state` anywhere else.
+- **"I won't read it" is private.** To everyone else it is the same as having done nothing, in every answer of the API and of MCP. So
+  `readers()` asks for `read` alone, and nothing may hint at the rest, such as by a count or a date.
+- **Who follows whom is known only to the two of them:** a user is told whom they follow and who follows them, never who follows
+  anyone else. `api/test/integration/people.test.ts` holds both rules, by comparing all that a user is answered.
 - **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. The
   reading view alone reads every version, for where a story stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
   that rule: `read.ts` and `search.ts` each drop them with `isShort`.

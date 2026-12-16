@@ -45,6 +45,9 @@
     }
 
     .plain {
+        display: inline-flex;
+        gap: 7px;
+        align-items: center;
         padding: 6px 14px;
         background: var(--card);
         font-size: var(--fs-text);

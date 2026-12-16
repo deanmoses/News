@@ -532,3 +532,13 @@ describe('a trial row', () => {
         await expect(db.select().from(schema.trialScore).all()).resolves.toStrictEqual([]);
     });
 });
+
+describe('following another user', () => {
+    it('is never of oneself', async () => {
+        await addUser();
+
+        const insert = orm(env.DB).insert(schema.userFollow).values({ username: 'ada', followed: 'ada' });
+
+        await expect(insert).rejects.toMatchObject(refusedBy('user_follow_not_self'));
+    });
+});

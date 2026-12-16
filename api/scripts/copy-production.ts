@@ -29,8 +29,12 @@ const copied = Object.values(schema)
     .filter((value) => is(value, SQLiteTable))
     .filter((table) => !LOGIN.has(getTableName(table)));
 const tables = copied.map((table) => getTableName(table));
-/** The tables whose rows belong to a user, each of whom has to be a user here too for the rows to be let in. */
-const owned = copied.filter((table) => 'username' in getTableColumns(table)).map((table) => getTableName(table));
+/** The columns that name a user, each of whom has to be a user here too for the rows to be let in. */
+const naming = copied.flatMap((table) =>
+    Object.keys(getTableColumns(table))
+        .filter((column) => column === 'username' || column === 'followed')
+        .map((column) => ({ table: getTableName(table), column })),
+);
 
 // The dev server applies migrations as it starts, and a checkout that has never run it has no tables yet.
 wrangler(['d1', 'migrations', 'apply', 'DB', '--local']);
@@ -57,9 +61,9 @@ withScratch((scratch) => {
             'PRAGMA defer_foreign_keys = on;',
             ...tables.map((name) => `DELETE FROM "${name}";`),
             rows,
-            ...owned.map(
-                (name) =>
-                    `INSERT OR IGNORE INTO "user" ("username") SELECT DISTINCT "username" FROM "${name}" WHERE "username" IS NOT NULL;`,
+            ...naming.map(
+                ({ table, column }) =>
+                    `INSERT OR IGNORE INTO "user" ("username") SELECT DISTINCT "${column}" FROM "${table}" WHERE "${column}" IS NOT NULL;`,
             ),
         ].join('\n'),
     );

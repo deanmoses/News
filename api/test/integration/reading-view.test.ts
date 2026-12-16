@@ -34,6 +34,7 @@ describe('GET /api/reading-view', () => {
             summary: 'A summary.',
             why: 'Reason for aaaaaaaaa1',
             source: 'Paper',
+            readBy: [],
             publishedOn: '2026-12-07',
             image: null,
             icon: '/api/icon/paper.example',

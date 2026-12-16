@@ -14,6 +14,7 @@
     const PAGES = [
         { href: '/status', label: 'Status', icon: 'status' },
         { href: '/sources', label: 'Sources', icon: 'sources' },
+        { href: '/people', label: 'People', icon: 'people' },
         { href: '/prefs', label: 'Prefs', icon: 'prefs' },
         { href: '/assistant', label: 'Assistant', icon: 'assistant' },
     ] as const;
@@ -73,9 +74,9 @@
         align-items: center;
     }
 
-    /* With their labels the tabs and the M fill 532px, so a narrower window has the icons alone and each label is left
+    /* With their labels the tabs and the M fill 588px, so a narrower window has the icons alone and each label is left
        for a screen reader to say. Another tab needs this raised. */
-    @media (width < 600px) {
+    @media (width < 660px) {
         a {
             position: relative;
         }

@@ -14,6 +14,7 @@ function item(id: string, ids: string[] = [id]): TabItem {
         why: '',
         source: 'Source',
         publishedOn: '2026-12-07' as Day,
+        readBy: [],
         image: null,
         icon: null,
         also: [],
@@ -32,8 +33,18 @@ function viewOf(...ids: string[]): ReadingView {
 }
 
 function closedItem(id: string): ClosedItem {
-    const { ids, link, title, source, publishedOn } = item(id);
-    return { id, ids, link, title, source, publishedOn, state: 'read', closedAt: '2026-12-07T12:00:00.000Z' as Moment };
+    const { ids, link, title, source, publishedOn, readBy } = item(id);
+    return {
+        id,
+        ids,
+        link,
+        title,
+        source,
+        publishedOn,
+        readBy,
+        state: 'read',
+        closedAt: '2026-12-07T12:00:00.000Z' as Moment,
+    };
 }
 
 function closedList(...ids: string[]): Closed {
@@ -44,8 +55,8 @@ function closedList(...ids: string[]): Closed {
 function found(ids: string[], read: string[] = []): Found {
     return {
         items: ids.map((id) => {
-            const { link, title, source, publishedOn } = item(id);
-            return { id, ids: [id], link, title, source, publishedOn };
+            const { link, title, source, publishedOn, readBy } = item(id);
+            return { id, ids: [id], link, title, source, publishedOn, readBy };
         }),
         leftOut: [],
         read: read.map((id) => closedItem(id)),
@@ -106,8 +117,8 @@ describe(Reading, () => {
     });
 
     it('takes a left-out item out of its group, and the group with its last', async () => {
-        const { id, link, title, source, publishedOn } = item('low');
-        const leftOut = { id, ids: [id], link, title, source, publishedOn, why: '', duplicateOf: null };
+        const { id, link, title, source, publishedOn, readBy } = item('low');
+        const leftOut = { id, ids: [id], link, title, source, publishedOn, readBy, why: '', duplicateOf: null };
         const loaded = { ...viewOf('a'), leftOut: [{ reason: 'Lower ranked', items: [leftOut] }] };
         const { reading } = start(loaded);
 

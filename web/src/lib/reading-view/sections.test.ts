@@ -15,6 +15,7 @@ function items(count: number, tab: TabItem['tab']): TabItem[] {
             why: '',
             source: 'Source',
             publishedOn: '2026-12-07' as Day,
+            readBy: [],
             image: null,
             icon: null,
             also: [],

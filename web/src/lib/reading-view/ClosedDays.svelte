@@ -30,6 +30,7 @@
                 link={item.link}
                 onswipe={async () => onrestore(item)}
                 publishedOn={item.publishedOn}
+                readBy={item.readBy}
                 source={item.source}
                 title={item.title}
             />

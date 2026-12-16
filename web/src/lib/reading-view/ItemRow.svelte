@@ -10,6 +10,7 @@
     import Also from './Also.svelte';
     import Headline from './Headline.svelte';
     import Picture from './Picture.svelte';
+    import ReadBy from './ReadBy.svelte';
     import SourceLine from './SourceLine.svelte';
     import Swipe from './Swipe.svelte';
 
@@ -29,6 +30,7 @@
         <div class="headline"><Headline level={3} link={item.link} title={item.title} /></div>
         <Also versions={item.also} />
         {#if item.why !== ''}<Meta block>{item.why}</Meta>{/if}
+        {#if item.readBy.length > 0}<div class="readers"><ReadBy usernames={item.readBy} /></div>{/if}
     </div>
     <Swipe does="clear" link={item.link} onswipe={onclear} shape="row" />
 </div>
@@ -77,6 +79,10 @@
         width: var(--thumb-width);
         height: var(--thumb-height);
         border-radius: var(--radius-s);
+    }
+
+    .readers {
+        margin-top: 8px;
     }
 
     .headline {

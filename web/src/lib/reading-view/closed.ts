@@ -14,12 +14,12 @@ export interface ClosedDay {
 }
 
 /** What the closed list shows of an item, which one in the tabs and one left out both have. */
-export type Closable = Pick<TabItem, 'id' | 'ids' | 'link' | 'title' | 'source' | 'publishedOn'>;
+export type Closable = Pick<TabItem, 'id' | 'ids' | 'link' | 'title' | 'source' | 'publishedOn' | 'readBy'>;
 
 /** An item closed just now, as the closed list shows it before the server has answered it. */
 export function justClosed(item: Closable, state: ItemState): ClosedItem {
-    const { id, ids, link, title, source, publishedOn } = item;
-    return { id, ids, link, title, source, publishedOn, state, closedAt: momentOf(new Date()) };
+    const { id, ids, link, title, source, publishedOn, readBy } = item;
+    return { id, ids, link, title, source, publishedOn, readBy, state, closedAt: momentOf(new Date()) };
 }
 
 /**

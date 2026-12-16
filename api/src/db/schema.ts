@@ -588,6 +588,32 @@ export const follow = sqliteTable(
 );
 
 /**
+ * Who follows whom among the users, one way: a user follows another to be told what they read. Only the two in a row may
+ * learn of it (api/src/reading-view/people.ts). `follow` is for sources.
+ */
+export const userFollow = sqliteTable(
+    'user_follow',
+    {
+        /** The user who follows. */
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        /** The user they follow. */
+        followed: text('followed')
+            .notNull()
+            .references(() => user.username),
+        ...timestamps,
+    },
+    (table) => [
+        primaryKey({ columns: [table.username, table.followed] }),
+        // The key finds whom a user follows; this finds who follows them.
+        index('user_follow_followed').on(table.followed),
+        check('user_follow_not_self', sql.raw('username <> followed')),
+        ...timestampChecks('user_follow'),
+    ],
+);
+
+/**
  * What the scorer is told of a user before their lists: who they are, how they read and how they mean to be served, in
  * plain English. A user who has said nothing has no row.
  */

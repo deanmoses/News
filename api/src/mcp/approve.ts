@@ -130,7 +130,11 @@ function approvalForm(app: ConsentDescription, username: string, handle: string)
             <input type="hidden" name="handle" value="${handle}" />
             <label>
                 <input type="radio" name="access" value="full" checked />
-                <span>Read and make changes<small>Can change your sources and preferences when you ask</small></span>
+                <span
+                    >Read and make changes<small
+                        >Can change your sources, your preferences and who you follow when you ask</small
+                    ></span
+                >
             </label>
             <label>
                 <input type="radio" name="access" value="read" />

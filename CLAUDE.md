@@ -23,8 +23,8 @@ to read, regardless of how new it is, and then stops.
 
 Users are invited by Moses.
 
-- **Per-user:** which sources they follow and their stance on each, preferences, scores, trials, what they closed and
-  the record of their changes.
+- **Per-user:** which sources they follow and their stance on each, which other users they follow, preferences, scores,
+  trials, what they closed and the record of their changes.
 - **Globally shared:** the feeds and their details, the items, the stories, the pictures and the runs.
 
 ## Words
@@ -65,7 +65,8 @@ Use these everywhere: code, API, docs and what the user sees.
 
 - **Speed of iteration comes first.**
 - **Never mix users' data.** Any query on per-user data must filter by user. Test it with two users, `ada` and `grace`, to
-  prove that neither sees or changes the other's.
+  prove that neither sees or changes the other's. The one exception: a user's followers are told what they marked "I've
+  read", and nothing else (`.claude/rules/reading-view.md`).
 - **No dashboard clicking.** Everything about the deployment is in config or a script in the repo.
 - **Never hand-write or edit a migration.**
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
@@ -80,16 +81,16 @@ Rules for an area are in `.claude/rules/`. Each loads by itself when a file it c
 `cat`, but not by a search, a pipe or several commands in one. **So read the area's file yourself before planning or changing
 anything there, unless it is already in context.**
 
-| Area                                                                     | Code                                | Rules                           |
-| ------------------------------------------------------------------------ | ----------------------------------- | ------------------------------- |
-| Schema, migrations, constraints                                          | `api/src/db/`, `api/migrations/`    | `.claude/rules/database.md`     |
-| Daily run: fetch, score, group, images, backup                           | `api/src/pipeline/`                 | `.claude/rules/pipeline.md`     |
-| Sources and preferences                                                  | `api/src/settings/`                 | `.claude/rules/settings.md`     |
-| Trying a change to the preferences                                       | `api/src/trial/`                    | `.claude/rules/trials.md`       |
-| Passkeys, sessions, access tokens                                        | `api/src/auth/`                     | `.claude/rules/login.md`        |
-| MCP server                                                               | `api/src/mcp/`                      | `.claude/rules/mcp.md`          |
-| Reading view, search, and the status, sources, prefs and assistant pages | `api/src/reading-view/`, `web/src/` | `.claude/rules/reading-view.md` |
-| Svelte components and CSS                                                | `web/src/`                          | `.claude/rules/svelte.md`       |
+| Area                                                                             | Code                                | Rules                           |
+| -------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------- |
+| Schema, migrations, constraints                                                  | `api/src/db/`, `api/migrations/`    | `.claude/rules/database.md`     |
+| Daily run: fetch, score, group, images, backup                                   | `api/src/pipeline/`                 | `.claude/rules/pipeline.md`     |
+| Sources and preferences                                                          | `api/src/settings/`                 | `.claude/rules/settings.md`     |
+| Trying a change to the preferences                                               | `api/src/trial/`                    | `.claude/rules/trials.md`       |
+| Passkeys, sessions, access tokens                                                | `api/src/auth/`                     | `.claude/rules/login.md`        |
+| MCP server                                                                       | `api/src/mcp/`                      | `.claude/rules/mcp.md`          |
+| Reading view, search, and the status, sources, people, prefs and assistant pages | `api/src/reading-view/`, `web/src/` | `.claude/rules/reading-view.md` |
+| Svelte components and CSS                                                        | `web/src/`                          | `.claude/rules/svelte.md`       |
 
 - `shared/src/`: what the Worker and the app both import, mostly valibot schemas. `shared/src/api.ts` lists every endpoint.
 - `docs/operations.md`: running the pipeline by hand, restoring a backup, worktree trouble, a new Cloudflare account.

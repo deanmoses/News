@@ -4,6 +4,7 @@ import { CUT } from '../pipeline/cut';
 import { checkNow } from './tools/checking';
 import { removeLikeOrDislike, saveAbout, saveDislike, saveLike } from './tools/changes';
 import { findItems } from './tools/items';
+import { listPeople, setPersonFollowing } from './tools/people';
 import { getPreferences, getTrial, tryPreferences } from './tools/preferences';
 import { findAffectedItems, rescoreItems } from './tools/rescoring';
 import { addSource, listSources, setSourceFollowing, setSourceStance, turnDownSource } from './tools/sources';
@@ -20,6 +21,8 @@ const TOOLS: readonly Tool[] = [
     turnDownSource,
     setSourceFollowing,
     setSourceStance,
+    listPeople,
+    setPersonFollowing,
     getPreferences,
     saveLike,
     saveDislike,

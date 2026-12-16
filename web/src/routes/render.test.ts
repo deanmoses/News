@@ -4,6 +4,7 @@ import {
     type CLOSED,
     type CONNECTIONS,
     type FOUND,
+    type PEOPLE,
     type READING_VIEW,
     type RUNS,
     type SETTINGS,
@@ -23,6 +24,8 @@ import AssistantPage from './assistant/+page.svelte';
 import { load as loadAssistantPage } from './assistant/+page.ts';
 import InvitePage from './invite/[token]/+page.svelte';
 import LoginPage from './login/+page.svelte';
+import PeoplePage from './people/+page.svelte';
+import { load as loadPeoplePage } from './people/+page.ts';
 import PrefsPage from './prefs/+page.svelte';
 import { load as loadPrefsPage } from './prefs/+page.ts';
 import SourcesPage from './sources/+page.svelte';
@@ -319,6 +322,44 @@ describe('the sources page', () => {
     });
 });
 
+describe('the people page', () => {
+    const GRACE = { username: 'grace', following: false, followsYou: true };
+
+    it('lists everyone, says who follows the user, and follows one', async () => {
+        const people: InferInput<typeof PEOPLE> = {
+            people: [GRACE, { username: 'hedy', following: true, followsYou: false }],
+        };
+        answering({ [API.people]: people, [`${API.people}/grace/following`]: { ...GRACE, following: true } });
+
+        await draw(PeoplePage, loadPeoplePage);
+
+        await expect.poll(missing('Grace Follows you Follow', 'Hedy Unfollow')).toStrictEqual([]);
+
+        document.querySelector<HTMLButtonElement>('main li button')?.click();
+
+        await expect.poll(missing('Grace Follows you Unfollow')).toStrictEqual([]);
+    });
+
+    it('says why one could not be followed', async () => {
+        answering({ [API.people]: { people: [GRACE] } });
+
+        await draw(PeoplePage, loadPeoplePage);
+        document.querySelector<HTMLButtonElement>('main li button')?.click();
+
+        await expect
+            .poll(missing('Nothing at /api/people/grace/following', 'Grace Follows you Follow'))
+            .toStrictEqual([]);
+    });
+
+    it('says so when nobody else is here', async () => {
+        answering({ [API.people]: { people: [] } });
+
+        await draw(PeoplePage, loadPeoplePage);
+
+        await expect.poll(missing('Nobody else is here yet.')).toStrictEqual([]);
+    });
+});
+
 describe('the preferences page', () => {
     const LIKE = {
         id: 1,
@@ -382,12 +423,20 @@ describe('the reading view', () => {
         title: 'A line',
         source: 'Paper',
         publishedOn: '2026-12-07',
+        readBy: [],
     };
     const LEFT_OUT: View['leftOut'] = [
         {
             reason: 'Lower ranked',
             items: [
-                { ...LINE, id: 'low', title: 'A dull canal', why: 'Nothing new in it', duplicateOf: null },
+                {
+                    ...LINE,
+                    id: 'low',
+                    title: 'A dull canal',
+                    why: 'Nothing new in it',
+                    duplicateOf: null,
+                    readBy: ['ada'],
+                },
                 {
                     ...LINE,
                     id: 'again',
@@ -416,6 +465,7 @@ describe('the reading view', () => {
                 image: 'https://paper.example/image.jpg',
                 icon: '/api/icon/paper.example',
                 also: [{ source: 'Channel', link: `https://channel.example/${id}`, tab: 'watch' }],
+                readBy: ['ada', 'grace'],
             };
         });
     }
@@ -483,6 +533,8 @@ describe('the reading view', () => {
                     'Title of read-39.',
                     'Paper · Dec 7, 2025',
                     'Also: ▶ Channel',
+                    'Ada and Grace read this',
+                    'A dull canal Paper · Dec 7 Ada read this',
                     'Left out',
                     'Nothing new in it',
                     'Same story as The bridge first',

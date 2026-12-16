@@ -1,0 +1,29 @@
+import type { People, Person } from '@news/shared';
+import { orm } from '../db';
+import { failure, json } from '../http/responses';
+import { readPeople, setFollowingPerson } from '../reading-view/people';
+import { Refused } from '../settings/changes';
+
+type PeopleEnv = Pick<Env, 'DB'>;
+
+/** Everyone else who reads here, with whom the user follows and who follows them. */
+export async function people(env: PeopleEnv, username: string): Promise<Response> {
+    return json({ people: await readPeople(orm(env.DB), username) } satisfies People);
+}
+
+/** Has the user follow the one called `name`, or stop, and answers that one as they now stand. */
+export async function followPerson(
+    env: PeopleEnv,
+    username: string,
+    name: string,
+    following: boolean,
+): Promise<Response> {
+    try {
+        return json((await setFollowingPerson(orm(env.DB), username, name, following)) satisfies Person);
+    } catch (error) {
+        if (error instanceof Refused) {
+            return failure(error.status, error.message);
+        }
+        throw error;
+    }
+}

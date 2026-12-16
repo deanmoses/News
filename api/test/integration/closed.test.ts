@@ -53,6 +53,7 @@ describe('GET /api/closed', () => {
                 link: 'https://channel.example/aaaaaaaaa2',
                 title: 'Title of aaaaaaaaa2',
                 source: 'Channel',
+                readBy: [],
                 publishedOn: '2026-12-07',
                 state: 'skipped',
                 closedAt: '2026-12-10T08:00:02.000Z',

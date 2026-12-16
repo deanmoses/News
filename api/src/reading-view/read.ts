@@ -9,6 +9,7 @@ import { blankOf } from './blank';
 import { hasClosed } from './closed';
 import { canOpen, closedBy, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
+import { readers } from './people';
 import { setupOf } from './setup';
 import { type Standing, standings } from './standing';
 import { versionIds } from './versions';
@@ -115,8 +116,15 @@ export async function buildReadingView(
         summary: withoutPostFooter(row.summary),
         icon: withIcon.has(row.host) ? `${API.icon}/${row.host}` : null,
     }));
-    const items = layOut(scored, now).filter((placed) => isAt(placed.id, 'madeCut'));
-    const low = leftOut(shown, isAt, dislikes);
+    const readBy = await readers(
+        database,
+        username,
+        shown.map(({ id }) => id),
+    );
+    const items = layOut(scored, now)
+        .filter((placed) => isAt(placed.id, 'madeCut'))
+        .map((placed) => ({ ...placed, readBy: readBy(placed.id) }));
+    const low = leftOut(shown, isAt, dislikes, readBy);
     const isBare = items.length === 0 && low.length === 0;
     // One who has stopped following everything keeps what they had, and is asked for sources once it is gone.
     if (setup === 'sources') {
@@ -160,6 +168,7 @@ function leftOut(
     rows: readonly Candidate[],
     isAt: (id: string, where: Standing) => boolean,
     dislikes: readonly string[],
+    readBy: (id: string) => string[],
 ): LeftOut[] {
     const byId = new Map(rows.map((row) => [row.id, row]));
     const idsOf = versionIds(rows);
@@ -180,16 +189,21 @@ function leftOut(
                 why,
                 duplicateOf:
                     other === undefined ? null : { link: other.link, title: other.title, source: other.source },
+                readBy: readBy(id),
             };
         });
-    return byReason([...low, ...agedOut(rows, isAt)], dislikes);
+    return byReason([...low, ...agedOut(rows, isAt, readBy)], dislikes);
 }
 
 /**
  * What aged out, best scored first by the score it was given. A story is one row, its best scored version, and is
  * here only once none of its versions still makes the cut.
  */
-function agedOut(rows: readonly Candidate[], isAt: (id: string, where: Standing) => boolean): LeftOutItem[] {
+function agedOut(
+    rows: readonly Candidate[],
+    isAt: (id: string, where: Standing) => boolean,
+    readBy: (id: string) => string[],
+): LeftOutItem[] {
     const aged = rows.filter((row) => isAt(row.id, 'agedOut')).toSorted(byScore);
     const live = new Set(rows.filter((row) => isAt(row.id, 'madeCut')).map((row) => row.storyId));
     const stories = Map.groupBy(aged, (row) => row.storyId);
@@ -211,6 +225,7 @@ function agedOut(rows: readonly Candidate[], isAt: (id: string, where: Standing)
                 publishedOn,
                 why: '',
                 duplicateOf: null,
+                readBy: readBy(id),
             },
         ];
     });

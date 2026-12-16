@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { shownItems } from './link';
+import { readers } from './people';
 
 /** How many closed items one request answers. */
 const CLOSED_MAX = 100;
@@ -84,6 +85,11 @@ export async function readClosed(
                   .where(inArray(storyItem.storyId, stories))
                   .all();
     const byStory = Map.groupBy(versions, (version) => version.storyId);
+    const readBy = await readers(
+        database,
+        username,
+        rows.map(({ id }) => id),
+    );
 
     return {
         items: rows.map((row) => ({
@@ -98,6 +104,7 @@ export async function readClosed(
             publishedOn: row.publishedOn,
             state: row.state,
             closedAt: row.closedAt,
+            readBy: readBy(row.id),
         })),
         next: found.length > CLOSED_MAX && last !== undefined ? `${last.closedAt}_${last.id}` : null,
     };

@@ -17,6 +17,7 @@ import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { connections, disconnect, mcpRoutes } from './mcp';
 import { closed, icon, markItems, readingView, searchItems, unmarkItems } from './reading-view';
+import { followPerson, people } from './people';
 import { ROOT_DOMAIN, rootDomain } from './root-domain';
 import { rescoreCount, runNow, runs } from './runs';
 import type { UserActor } from '../settings/changes';
@@ -154,6 +155,13 @@ export function createApp(): Hono<App> {
     app.put(API.itemState, async (context) => markItems(context.req.raw, context.env, context.get('actor').username));
     app.delete(API.itemState, async (context) =>
         unmarkItems(context.req.raw, context.env, context.get('actor').username),
+    );
+    app.get(API.people, async (context) => people(context.env, context.get('actor').username));
+    app.put(`${API.people}/:name/following`, async (context) =>
+        followPerson(context.env, context.get('actor').username, context.req.param('name'), true),
+    );
+    app.delete(`${API.people}/:name/following`, async (context) =>
+        followPerson(context.env, context.get('actor').username, context.req.param('name'), false),
     );
     app.get(`${API.icon}/:host`, async (context) => icon(context.env, context.req.param('host')));
     app.get(API.runs, async (context) => runs(context.env, context.get('actor').username));

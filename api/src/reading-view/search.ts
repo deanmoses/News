@@ -6,6 +6,7 @@ import { CUT, faded } from '../pipeline/cut';
 import { isShort } from '../pipeline/feed';
 import { scoreOf } from '../pipeline/scores';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
+import { readers } from './people';
 import { type Stand, type Standing, standings } from './standing';
 import { versionIds } from './versions';
 
@@ -114,6 +115,8 @@ export interface Explained {
     dislikes: string[] | null;
     /** The better item it was left out as repeating. */
     repeats: { title: string; source: string } | null;
+    /** Those the user follows who have read it, by name. */
+    readBy: string[];
 }
 
 /**
@@ -130,6 +133,11 @@ export async function explain(
     const { matches, stands } = await matching(database, username, words, now);
     const first = matches.slice(0, limit);
     const better = await repeated(database, username, first);
+    const readBy = await readers(
+        database,
+        username,
+        first.map(({ id }) => id),
+    );
     return {
         items: first.flatMap((row): Explained[] => {
             const stand = stands.get(row.id);
@@ -151,6 +159,7 @@ export async function explain(
                     likes: row.likes,
                     dislikes: row.dislikes,
                     repeats: other === undefined ? null : { title: other.title, source: other.source },
+                    readBy: readBy(row.id),
                 },
             ];
         }),
@@ -181,6 +190,11 @@ export async function search(database: Orm, username: string, words: readonly st
 
     const byId = await repeated(database, username, out);
     const idsOf = versionIds(versions);
+    const readBy = await readers(
+        database,
+        username,
+        [...madeCut, ...out, ...read, ...skipped].map(({ id }) => id),
+    );
     const closed = (found: readonly Shut[]): ClosedItem[] =>
         found.map((row) => ({
             id: row.id,
@@ -191,6 +205,7 @@ export async function search(database: Orm, username: string, words: readonly st
             publishedOn: row.publishedOn,
             state: row.state,
             closedAt: row.closedAt,
+            readBy: readBy(row.id),
         }));
 
     return {
@@ -201,6 +216,7 @@ export async function search(database: Orm, username: string, words: readonly st
             title: row.title,
             source: row.source,
             publishedOn: row.publishedOn,
+            readBy: readBy(row.id),
         })),
         leftOut: byReason(
             out.map((row): LeftOutItem => {
@@ -215,6 +231,7 @@ export async function search(database: Orm, username: string, words: readonly st
                     publishedOn: row.publishedOn,
                     why: isLow ? row.why : '',
                     duplicateOf: (isLow && row.duplicateOf !== null ? byId.get(row.duplicateOf) : undefined) ?? null,
+                    readBy: readBy(row.id),
                 };
             }),
             await dislikesOf(database, username),

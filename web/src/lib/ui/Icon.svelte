@@ -13,6 +13,9 @@
             | 'search'
             | 'status'
             | 'sources'
+            | 'people'
+            | 'follow'
+            | 'unfollow'
             | 'prefs'
             | 'like'
             | 'dislike'
@@ -57,6 +60,13 @@
     {:else if name === 'sources'}
         <path d="M5 5a14 14 0 0 1 14 14M5 11.5a7.5 7.5 0 0 1 7.5 7.5" />
         <circle class="fill" cx="6.2" cy="17.8" r="1.3" />
+    {:else if name === 'people'}
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 13.8a6.5 6.5 0 0 1 3.5 5.7" />
+    {:else if name === 'follow'}
+        <path d="M12 5v14M5 12h14" />
+    {:else if name === 'unfollow'}
+        <path d="M5 12h14" />
     {:else if name === 'prefs'}
         <g class="small">
             <path d={THUMB} transform="scale(.56)" />

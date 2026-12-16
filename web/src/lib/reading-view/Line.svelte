@@ -11,6 +11,7 @@
     import type { Snippet } from 'svelte';
     import { displayDate } from '#lib/dates.ts';
     import Meta from '#lib/ui/Meta.svelte';
+    import ReadBy from './ReadBy.svelte';
     import Swipe from './Swipe.svelte';
 
     interface Props {
@@ -18,6 +19,8 @@
         title: string;
         source: string;
         publishedOn: Day;
+        /** The usernames of those the user follows who have read it. */
+        readBy: readonly string[];
         /**
          * What a swipe does: `clear` marks the item read or not, by its direction; `restore` restores it either way.
          */
@@ -31,7 +34,7 @@
         children?: Snippet | undefined;
     }
 
-    let { link, title, source, publishedOn, does, onswipe, children }: Props = $props();
+    let { link, title, source, publishedOn, readBy, does, onswipe, children }: Props = $props();
     let date = $derived(displayDate(publishedOn));
 </script>
 
@@ -39,6 +42,7 @@
     <div>
         <a {...opening(link)}>{title}</a>
         <span class="source"><Meta>{source} · {date}</Meta></span>
+        <ReadBy usernames={readBy} />
         {@render children?.()}
     </div>
     <Swipe {does} {link} {onswipe} shape="line" />

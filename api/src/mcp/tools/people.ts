@@ -1,0 +1,29 @@
+import { FILLED } from '@news/shared';
+import * as valibot from 'valibot';
+import { orm } from '../../db';
+import { readPeople, setFollowingPerson } from '../../reading-view/people';
+import { tool } from '../tool';
+
+export const listPeople = tool({
+    name: 'list_people',
+    title: 'List the people',
+    description:
+        'Everyone else who reads here, with whether the person follows them and whether they follow the person. Use it when asked who is here, whom they follow or who follows them. Following is one way and needs no approval: it labels the items the followed one has marked as read. Whom anyone else follows is private, and nothing here can tell.',
+    access: 'read',
+    input: valibot.strictObject({}),
+    run: async (_input, { env, actor }) => ({ people: await readPeople(orm(env.DB), actor.username) }),
+});
+
+export const setPersonFollowing = tool({
+    name: 'set_person_following',
+    title: 'Follow a person or stop following them',
+    description:
+        'Has the person follow someone else who reads here, or stop. What the followed one has marked as read is then labeled with their name wherever the person sees it. The followed one can see who follows them. Either can be undone by doing the other. For a site, channel or podcast, use set_source_following.',
+    access: 'full',
+    input: valibot.strictObject({
+        name: valibot.pipe(FILLED, valibot.description('The name of the one to follow, as list_people gives it.')),
+        following: valibot.pipe(valibot.boolean(), valibot.description('True to follow them, false to stop.')),
+    }),
+    run: async ({ name, following }, { env, actor }) =>
+        setFollowingPerson(orm(env.DB), actor.username, name, following),
+});

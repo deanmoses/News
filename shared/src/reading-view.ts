@@ -6,6 +6,12 @@ import { ITEM_STATE, SOURCE_KIND } from './vocabulary.ts';
 /** Another version of an item's story, linked from its "Also:" line. */
 const ALSO = valibot.object({ source: valibot.string(), link: valibot.string(), tab: SOURCE_KIND });
 
+/**
+ * The usernames of those the user follows who have read the item or another version of its story, in order of name. It
+ * never says who would not read it.
+ */
+const READ_BY = valibot.array(valibot.string());
+
 /** One item in the tabs of the reading view: one that made the cut and that the user has not closed. */
 export const TAB_ITEM = valibot.object({
     id: valibot.string(),
@@ -23,6 +29,7 @@ export const TAB_ITEM = valibot.object({
     /** Where the site's icon is served, when it has one. */
     icon: valibot.nullable(valibot.string()),
     also: valibot.array(ALSO),
+    readBy: READ_BY,
 });
 export type TabItem = valibot.InferOutput<typeof TAB_ITEM>;
 
@@ -47,6 +54,7 @@ const LEFT_OUT = valibot.object({
             duplicateOf: valibot.nullable(
                 valibot.object({ link: valibot.string(), title: valibot.string(), source: valibot.string() }),
             ),
+            readBy: READ_BY,
         }),
     ),
 });
@@ -100,6 +108,7 @@ export const CLOSED_ITEM = valibot.object({
     publishedOn: DAY,
     state: ITEM_STATE,
     closedAt: MOMENT,
+    readBy: READ_BY,
 });
 export type ClosedItem = valibot.InferOutput<typeof CLOSED_ITEM>;
 
@@ -119,6 +128,7 @@ export const FOUND_ITEM = valibot.object({
     title: valibot.string(),
     source: valibot.string(),
     publishedOn: DAY,
+    readBy: READ_BY,
 });
 export type FoundItem = valibot.InferOutput<typeof FOUND_ITEM>;
 

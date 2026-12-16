@@ -18,8 +18,9 @@ keeps the tokens; `oauth.ts` sets them up and `approve.ts` is the page. Connecti
 
 They keep it fit for several users.
 
-1. **Who is asking comes only from the sign-in,** as `caller.actor`. No tool takes a user as input, so no conversation can talk
-   Claude into another's data.
+1. **Who is asking comes only from the sign-in,** as `caller.actor`. No tool takes a user as input to act for or look into, so no
+   conversation can talk Claude into another's data. `set_person_following` takes the name of whom to follow, and answers no more
+   of them than `/people` shows.
 2. **A token says who, never what they are allowed.** Whatever a user may do is looked up as they do it.
 3. **There are two scopes, read and write,** and they limit the app, not the user. A role belongs in the app's own code and
    never becomes a scope: new scopes mean everyone connects again.

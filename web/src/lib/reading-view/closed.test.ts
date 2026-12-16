@@ -11,6 +11,7 @@ function closed(id: string, day: number, hour: number, ids: string[] = [id]): Cl
         title: id,
         source: 'Source',
         publishedOn: '2026-12-07' as Day,
+        readBy: [],
         state: 'read',
         closedAt: momentOf(new Date(2026, 11, day, hour)),
     };

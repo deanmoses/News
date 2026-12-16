@@ -10,6 +10,7 @@ function closed(id: string, ids: string[] = [id]): ClosedItem {
         title: id,
         source: 'Source',
         publishedOn: '2026-12-07' as Day,
+        readBy: [],
         state: 'read',
         closedAt: '2026-12-07T12:00:00.000Z' as Moment,
     };

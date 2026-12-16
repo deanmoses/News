@@ -26,6 +26,11 @@ export const API = {
     closed: '/api/closed',
     /** GET, with `q`: every scored item whose title, summary or source holds each word of it. */
     search: '/api/search',
+    /**
+     * GET: everyone else who reads here, with whom the user follows and who follows them. Under a name, PUT and DELETE
+     * `following` follow that user and stop.
+     */
+    people: '/api/people',
     /** GET, with a host after it: that site's icon. */
     icon: '/api/icon',
     /** GET: the pipeline's latest runs. POST: start one now, which may be told what to score again. */

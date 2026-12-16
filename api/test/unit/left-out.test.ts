@@ -13,6 +13,7 @@ function under(reason: string, count = 1): LeftOutItem[] {
         publishedOn: '2001-06-01' as Day,
         why: '',
         duplicateOf: null,
+        readBy: [],
     }));
 }
 

@@ -49,6 +49,7 @@
                         link={item.link}
                         onswipe={async (state: ItemState) => onclear(item, state)}
                         publishedOn={item.publishedOn}
+                        readBy={item.readBy}
                         source={item.source}
                         title={item.title}
                     >

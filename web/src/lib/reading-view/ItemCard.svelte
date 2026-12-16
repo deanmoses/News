@@ -9,6 +9,7 @@
     import Also from './Also.svelte';
     import Headline from './Headline.svelte';
     import Picture from './Picture.svelte';
+    import ReadBy from './ReadBy.svelte';
     import SourceLine from './SourceLine.svelte';
     import Swipe from './Swipe.svelte';
 
@@ -22,7 +23,10 @@
 </script>
 
 <div class="card">
-    <div class="picture"><Picture link={item.link} src={item.image} /></div>
+    <div class="picture">
+        <Picture link={item.link} src={item.image} />
+        <div class="readers"><ReadBy usernames={item.readBy} /></div>
+    </div>
     <div class="pad">
         <SourceLine icon={item.icon} publishedOn={item.publishedOn} source={item.source} />
         <div class="headline"><Headline level={2} link={item.link} title={item.title} /></div>
@@ -44,6 +48,7 @@
     }
 
     .picture {
+        position: relative;
         overflow: hidden;
         width: 100%;
         aspect-ratio: 16 / 9;
@@ -54,6 +59,14 @@
         flex: 1;
         flex-direction: column;
         padding: 14px 16px 12px;
+    }
+
+    /* Over the picture, whose link is still what a click there opens. */
+    .readers {
+        position: absolute;
+        bottom: 10px;
+        left: 10px;
+        pointer-events: none;
     }
 
     .headline {
