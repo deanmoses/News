@@ -24,6 +24,7 @@ export {
 export { AUTHORIZE_PATH, CONNECTION, type Connection, CONNECTIONS, type Connections, MCP_PATH } from './connections.ts';
 export { DAY, type Day, dayOf, MOMENT, type Moment, momentOf } from './dates.ts';
 export { HEALTH, type Health } from './health.ts';
+export { LOAD_TIME_BODY, type LoadTime } from './load-time.ts';
 export { PEOPLE, type People, PERSON, type Person } from './people.ts';
 export {
     CLOSED,

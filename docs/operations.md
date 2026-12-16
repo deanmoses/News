@@ -68,6 +68,12 @@ good, since everything of theirs is kept by it. They start with nothing: once lo
 help them set up. Their first check scores everything their sources have that could still be shown, and takes minutes; `check_now` says
 what it costs them, up to about 25 cents for someone who follows most sources.
 
+## How fast the reading view loads
+
+Each load of the page reports when its parts were over (`shared/src/load-time.ts`), and the Worker logs it. `shown` is the one to
+hold under a second. To see them as they come, from `api/`:
+`npx wrangler tail --format json | jq -c '.logs[].message[] | select(.event? == "load_time")'`
+
 ## Connecting Claude to the MCP server
 
 In Claude's settings on the web, under Connectors, add a custom connector with the address `https://news.deanmoses.com/mcp` and nothing

@@ -5,13 +5,14 @@
   `Reading` they all show, which is here so that going between them neither fetches anything nor makes a second copy
 -->
 <script lang="ts">
-    import { goto } from '$app/navigation';
+    import { afterNavigate, goto } from '$app/navigation';
     import { page } from '$app/state';
     import { MediaQuery } from 'svelte/reactivity';
     import { acceptTrial, loadTrialReadingView, rejectTrial } from '#lib/reading-view/api.ts';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import { setReading } from '#lib/reading-view/context.ts';
     import Header from '#lib/reading-view/Header.svelte';
+    import { reportLoadTime } from '#lib/reading-view/loadTime.ts';
     import { tabShown, trialOf } from '#lib/reading-view/place.ts';
     import { Reading, SERVER } from '#lib/reading-view/reading.svelte.ts';
     import { onReturn } from '#lib/reading-view/return.ts';
@@ -96,6 +97,12 @@
             window.scrollTo(0, 0);
         }
     }
+
+    afterNavigate(({ type }) => {
+        if (type === 'enter') {
+            reportLoadTime();
+        }
+    });
 
     $effect(() => onReturn(() => void comeBack()));
 

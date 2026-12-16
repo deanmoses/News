@@ -1,4 +1,12 @@
-import { type Closed, type Found, ITEM_STATE, MARK_BODY, type ReadingView, UNMARK_BODY } from '@news/shared';
+import {
+    type Closed,
+    type Found,
+    ITEM_STATE,
+    LOAD_TIME_BODY,
+    MARK_BODY,
+    type ReadingView,
+    UNMARK_BODY,
+} from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../db';
 import { parsedBody } from '../http/body';
@@ -21,6 +29,16 @@ export async function readingView(env: ReadingViewEnv, username: string): Promis
         readHealth(database, username, new Date()),
     ]);
     return json({ ...read, isComing, run } satisfies ReadingView);
+}
+
+/** Writes to the log how long a user's browser took to show the reading view, but not whose it was. */
+export async function loadTime(request: Request): Promise<Response> {
+    const body = await parsedBody(request, LOAD_TIME_BODY);
+    if ('response' in body) {
+        return body.response;
+    }
+    console.log({ event: 'load_time', ...body.output });
+    return new Response(null, { status: 204 });
 }
 
 /**

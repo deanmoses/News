@@ -54,6 +54,8 @@ const { page } = vi.hoisted(() => ({
     page: { url: new URL('https://news.example/'), params: {}, state: {}, route: { id: '/' } },
 }));
 
+// The stand-in for a browser keeps no times.
+vi.mock(import('#lib/reading-view/loadTime.ts'), () => ({ reportLoadTime: vi.fn<() => void>() }));
 vi.mock(import('$app/state'), () => ({ page }) as object);
 // Arriving at a page is a navigation too, which the reading view learns what to search for from.
 vi.mock(

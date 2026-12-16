@@ -16,7 +16,7 @@ import { tokenAccess } from '../auth/tokens';
 import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { connections, disconnect, mcpRoutes } from './mcp';
-import { closed, icon, markItems, readingView, searchItems, unmarkItems } from './reading-view';
+import { closed, icon, loadTime, markItems, readingView, searchItems, unmarkItems } from './reading-view';
 import { followPerson, people, whatWeRead } from './people';
 import { ROOT_DOMAIN, rootDomain } from './root-domain';
 import { rescoreCount, runNow, runs } from './runs';
@@ -69,9 +69,12 @@ export function createApp(): Hono<App> {
     // every API request passes, keeps the user logged in on each device they keep using. The session is read once,
     // here, for everything after it: reading it asks the database whether it is still a user's.
     app.use('/api/*', async (context, next) => {
+        // The clock moves on only while the Worker waits for something, as it does for the database.
+        const began = Date.now();
         const session = await userSession(context.req.raw, context.env);
         context.set('session', session);
         await next();
+        context.res.headers.set('server-timing', `worker;dur=${String(Date.now() - began)}`);
         if (!context.res.headers.has('cache-control')) {
             context.res.headers.set('cache-control', 'private, no-cache');
         }
@@ -146,6 +149,7 @@ export function createApp(): Hono<App> {
     });
 
     app.get(API.readingView, async (context) => readingView(context.env, context.get('actor').username));
+    app.post(API.loadTime, async (context) => loadTime(context.req.raw));
     app.get(API.closed, async (context) =>
         closed(context.env, context.get('actor').username, context.req.query('state'), context.req.query('before')),
     );

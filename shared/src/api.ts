@@ -17,6 +17,8 @@ export const API = {
     logout: `${AUTH_PREFIX}/logout`,
     /** GET: the reading view: what made the cut, and what was left out. */
     readingView: '/api/reading-view',
+    /** POST: how long the reading view took to show when its page was loaded, which the Worker writes to its log. */
+    loadTime: '/api/load-time',
     /** PUT marks items read or skipped; DELETE undoes it. */
     itemState: '/api/item-state',
     /**
