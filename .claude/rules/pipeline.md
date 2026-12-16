@@ -95,9 +95,10 @@ user, for under a cent. Stories are everyone's. Two kinds of repeat count: one p
 
 - **The answer only adds.** An item never leaves a story or moves to another, and two stories are never joined, so the reading
   view holds still when the model's answers differ from day to day.
-- **An answer that cannot be trusted changes nothing,** the whole of it: cut short or declined, holding a group of fewer than two
-  items, or starting more stories at once than `mostNewStories` allows. An item named in two groups counts in the first, which can leave the second
-  too small and lose the lot. The run then counts as finished with a part missing.
+- **An answer that cannot be trusted changes nothing,** the whole of it: cut short or declined, holding more groups of fewer than
+  two items than real ones, or starting more stories at once than `mostNewStories` allows. The run then counts as finished with a
+  part missing. A few groups too small are passed over. An item named in two groups counts in the first, which can leave the
+  second too small.
 - **A piece that joins a closed story is closed with it,** whatever it scores.
 
 ## Apple Podcasts

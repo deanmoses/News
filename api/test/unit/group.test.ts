@@ -67,15 +67,28 @@ describe(askGroups, () => {
         ]);
     });
 
-    it('trusts none of an answer that holds a group of fewer than two', async () => {
+    it('passes over a group of fewer than two, and leaves its item for a later group', async () => {
+        const { client: api } = client([
+            { story: 'A canal', ids: ['c'] },
+            { story: 'Canals', ids: ['c', 'd'] },
+        ]);
+
+        await expect(askGroups(api, ITEMS)).resolves.toMatchObject({
+            groups: [{ label: 'Canals', ids: ['c', 'd'] }],
+            stopped: null,
+        });
+    });
+
+    it('trusts none of an answer that holds more groups of fewer than two than real ones', async () => {
         const { client: api } = client([
             { story: 'The bridge', ids: ['a', 'b'] },
             { story: 'A canal', ids: ['c'] },
+            { story: 'Canals', ids: ['d'] },
         ]);
 
         await expect(askGroups(api, ITEMS)).resolves.toMatchObject({
             groups: [],
-            stopped: 'an answer with a group of fewer than two items',
+            stopped: 'an answer where most groups have fewer than two items',
             inputTokens: 500,
         });
     });

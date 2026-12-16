@@ -78,9 +78,9 @@ export interface GroupsResult {
 }
 
 /**
- * The groups among `items`. An answer cut short, declined or of the wrong shape gives none. Neither does one holding a
- * group of fewer than two: the prompt forbids them, and the one answer seen to break that rule, with 88 such groups,
- * was wrong in half of its real ones too.
+ * The groups among `items`. An answer cut short, declined or of the wrong shape gives none. A group of fewer than two,
+ * which the prompt forbids, is passed over; but an answer with more of those than real ones gives none either, since one
+ * seen with 88 of them was wrong in half of its real ones too.
  */
 export async function askGroups(
     client: Pick<Anthropic, 'messages'>,
@@ -108,16 +108,21 @@ export async function askGroups(
     const wanted = new Set(items.map((item) => item.id));
     const taken = new Set<string>();
     const groups: Group[] = [];
+    let tooSmall = 0;
     for (const { story, ids } of answer.output.groups) {
         // An id that was not sent is dropped, and an item stays in the first group that names it.
         const members = [...new Set(ids)].filter((id) => wanted.has(id) && !taken.has(id));
         if (members.length < 2 || story.trim() === '') {
-            return { groups: [], stopped: 'an answer with a group of fewer than two items', ...usage };
+            tooSmall += 1;
+            continue;
         }
         for (const id of members) {
             taken.add(id);
         }
         groups.push({ label: story.trim(), ids: members });
+    }
+    if (tooSmall > groups.length) {
+        return { groups: [], stopped: 'an answer where most groups have fewer than two items', ...usage };
     }
     return { groups, stopped: null, ...usage };
 }
