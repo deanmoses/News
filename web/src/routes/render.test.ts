@@ -18,6 +18,7 @@ import ReadingViewLayout from './(reading)/+layout.svelte';
 import { load as loadReadingView } from './(reading)/+layout.ts';
 import TabPage from './(reading)/[[tab=tab]]/+page.svelte';
 import SearchPage from './(reading)/search/+page.svelte';
+import AboutPage from './about/+page.svelte';
 import AssistantPage from './assistant/+page.svelte';
 import { load as loadAssistantPage } from './assistant/+page.ts';
 import InvitePage from './invite/[token]/+page.svelte';
@@ -811,6 +812,25 @@ describe('the login page', () => {
         await draw(LoginPage);
 
         await expect.poll(missing("You're logged in.", 'Log out')).toStrictEqual([]);
+    });
+});
+
+describe('the about page', () => {
+    it('says what the site is and what it goes by', async () => {
+        visit('/about');
+
+        await draw(AboutPage);
+
+        await expect
+            .poll(
+                missing(
+                    'This is a slow newsreader.',
+                    'Rank by interest not date',
+                    'Oldies but goodies',
+                    'By invitation only',
+                ),
+            )
+            .toStrictEqual([]);
     });
 });
 

@@ -7,6 +7,7 @@
 <script lang="ts">
     import AuthPage from '#lib/auth/AuthPage.svelte';
     import Button from '#lib/ui/Button.svelte';
+    import InlineLink from '#lib/ui/InlineLink.svelte';
     import Meta from '#lib/ui/Meta.svelte';
     import { page } from '$app/state';
     import { errorText } from '#lib/http.ts';
@@ -52,7 +53,7 @@
                     Log in with passkey
                 </Button>
             </p>
-            <p><Meta>By invitation only</Meta></p>
+            <p><Meta>By invitation only · <InlineLink href="/about">About</InlineLink></Meta></p>
         {:else}
             <p>You're logged in.</p>
             <p><Button disabled={working} onclick={() => void changeSession(logOut)} look="pill">Log out</Button></p>

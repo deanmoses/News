@@ -32,6 +32,9 @@ Moses likes how it behaves; change it only when asked to.
   tooltip.
 - **`/prefs` shows what the scorer is told of the user and changes nothing,** as `/sources` does. Leave out what the scorer is not
   told, and how scoring works: the page is about the information, not the mechanics.
+- **What the site is, is said in full at `/about` alone,** which needs no login and is linked to from the login page and the
+  welcome. Its words are Moses's, the same as in `CLAUDE.md` and `README.md`: change none without asking him, and then all three.
+- **The invite page has one job,** creating the passkey: put nothing about the site on it.
 - **A user with no sources and nothing left from any** is shown only how to connect an AI, which is how a user is set up. One with sources who
   has said nothing of themselves is shown items and asked to say what they like (`setup.ts`).
 - **`/sources` shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and "Favorites"

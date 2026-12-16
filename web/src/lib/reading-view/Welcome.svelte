@@ -36,14 +36,20 @@
         </h1>
         <p>You have no news yet.</p>
         <p><InlineLink href="/assistant">Connect an AI</InlineLink> to choose your news sources.</p>
+        <p class="about"><InlineLink href="/about">What is Mo News?</InlineLink></p>
     </div>
 {/await}
 
 <style>
     div {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: 16px;
-        padding: 60px 0;
+
+        /* Fills the window under the header (110px, with the space around it), and most of the space the reading view leaves at its foot. */
+        min-height: calc(100dvh - 142px);
+        margin-bottom: -48px;
+        padding-top: 60px;
         font-family: var(--serif);
         text-align: center;
     }
@@ -52,6 +58,11 @@
         margin: 0;
         font-size: var(--fs-display);
         font-weight: 500;
+    }
+
+    /* At the bottom of the window, or under the rest in one too short for that. */
+    .about {
+        margin-top: auto;
     }
 
     /* An initial taller than the line, standing on it, in the colours of the M above. */
