@@ -1,8 +1,8 @@
 # News
 
-A personal news reader. Once a day it collects items from slow, analytical feeds, has a model score each against the reader's
-preferences, written in plain English, and serves a reading view ranked by interest rather than date. One Cloudflare Worker that
-also serves a SvelteKit single-page app.
+A news reader for a few invited people. Once a day it collects items from slow, analytical feeds, has a model score each against
+each reader's preferences, written in plain English, and serves every reader a reading view of their own, ranked by interest rather
+than date. One Cloudflare Worker that also serves a SvelteKit single-page app.
 
 `CLAUDE.md` describes the product, the stack and the rules for changing it, and says where the rest is.
 

@@ -1,6 +1,6 @@
 /**
  * What every response from this site carries, the app's files included, since every request comes through the Worker.
- * The crawler half asks: the site is one reader's and nobody's to index. The security half the browser enforces.
+ * The crawler half asks: the site is its readers' alone and nobody's to index. The security half the browser enforces.
  */
 export const SITE_HEADERS = {
     // Reaches what the app's meta tag cannot: JSON, and crawlers that skip the body.

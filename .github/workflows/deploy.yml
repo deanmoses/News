@@ -1,7 +1,7 @@
 name: Deploy
 
 # Every push to main deploys itself to production, the only environment. Sessions push to main directly; anyone else's
-# change arrives by a pull request whose merge is that push. Not gated on CI, which runs beside it: the one reader would
+# change arrives by a pull request whose merge is that push. Not gated on CI, which runs beside it: its readers would
 # rather see a change at once and have a broken one fixed than wait, and the pre-push hook has already run the checks
 # CI runs. A run can also be started by hand on main, to deploy it again.
 on:

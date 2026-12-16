@@ -50,6 +50,13 @@ own, written in `LOCAL_ORIGINS` in its `api/.dev.vars`. The main checkout keeps 
 - **A browser shares cookies between all ports of localhost:** logging in at one checkout replaces the session at the others.
 - `scripts/clean-worktrees.sh` removes worktrees and branches whose work has reached main. A hook runs it as a new session starts.
 
+## Adding a reader
+
+Only when Moses says so. `npm run invite --workspace api -- <name> --remote` answers a link that creates their passkey. The name is for
+good, since everything of theirs is kept by it. They start with nothing: once logged in they connect Claude, as below, and ask it to
+help them set up. Their first check scores everything their sources have that could still be shown, and takes minutes; `check_now` says
+what it costs them, up to about 25 cents for someone who follows most sources.
+
 ## Connecting Claude to the MCP server
 
 In Claude's settings on the web, under Connectors, add a custom connector with the address `https://news.deanmoses.com/mcp` and nothing

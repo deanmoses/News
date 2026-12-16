@@ -69,7 +69,7 @@
         // Paths the app routes in the browser have no file, so they get the app's index.html.
         "not_found_handling": "single-page-application",
         // Every request reaches the Worker, which hands what is not under /api/ back to this binding. That costs a
-        // Worker invocation per file, which one reader never notices, and lets the Worker redirect plain HTTP and put
+        // Worker invocation per file, which a few readers never notice, and lets the Worker redirect plain HTTP and put
         // the site's headers on the app's files as well.
         "run_worker_first": true,
     },

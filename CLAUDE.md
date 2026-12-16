@@ -1,9 +1,12 @@
 # News
 
-A personal news reader. Once a day it collects items from about 80 slow, analytical sources, has a model score each
-against the reader's stated preferences, and serves a reading view ranked by how much they would want to read each
-item. Moses reads it with morning coffee, mostly on an iPad, also on iPhone and Mac. Sources, preferences, scores and
-what is read are each reader's own. What is left before anyone else is invited is in deanmoses/News#74.
+A news reader for a few people, each invited by Moses. Once a day it collects items from slow, analytical sources, has a
+model score each against each reader's stated preferences, and serves every reader a reading view of their own, ranked by
+how much they would want to read each item. It is read with morning coffee, mostly on an iPad, also on iPhone and Mac.
+
+**Each reader's own:** which sources they follow and their stance on each, preferences, scores, trials, what they closed and
+the record of their changes. **Everyone's:** the feeds and their details, the items, the stories, the pictures and the runs.
+Anything that reads or writes what is a reader's own names the reader, and is tested with two (`ada` and `grace`).
 
 ## Where things are
 
@@ -45,9 +48,9 @@ anything there, unless it is already in context.**
 
 Use these everywhere: code, API, docs and what the reader sees.
 
-- **The reading view** is the screen he reads on: the tabs, the sections folded under the first of them, and
+- **The reading view** is the screen a reader reads on: the tabs, the sections folded under the first of them, and
   the search. Never "the page": a page is a web page, such as an article's, the status page or the login page.
-- **The cut** is a score of 50 (`CUT`). An item that **made the cut** is in a tab until he closes it or it ages out.
+- **The cut** is a score of 50 (`CUT`). An item that **made the cut** is in a tab until the reader closes it or it ages out.
 - **Left out** is what did not make the cut. **Aged out** is what made it and has since faded below it; the
   reading view lists both under "Left out".
 - **Likes** and **dislikes** are the two lists of preferences, beside the text about the reader. A source is a **favorite**,

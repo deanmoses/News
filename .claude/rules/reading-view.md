@@ -10,7 +10,7 @@ paths:
 
 # The reading view
 
-The reader likes how it behaves; change it only when he asks.
+Moses likes how it behaves; change it only when asked to.
 
 ## What the reader sees
 
@@ -18,7 +18,7 @@ The reader likes how it behaves; change it only when he asks.
   ✓ or ✕ on a closed row. Dates read "Dec 7", with the year when it is not this one.
 - **Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it".** Say it that way wherever the reader sees it, and
   "Restore" for undoing either.
-- **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab he is on
+- **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab the reader is on
   shows the first one left.
 - **Under the first tab, which is the articles while there are any, are up to three folded sections,** each there only while it has something in it: "Left out", by reason
   ("Lower ranked", then "Aged out", then the reader's dislikes in their order), "I've read" and "I won't read".
@@ -34,7 +34,7 @@ The reader likes how it behaves; change it only when he asks.
   told, and how scoring works: the page is about the information, not the mechanics.
 - **A reader with no sources and nothing left from any** is shown only how to connect an AI, which is how a reader is set up. One with sources who
   has said nothing of themselves is shown items and asked to say what they like (`setup.ts`).
-- **`/sources` shows what the reader follows and changes nothing;** changes go through MCP. He sees "Always shown" and "Favorites"
+- **`/sources` shows what the reader follows and changes nothing;** changes go through MCP. They see "Always shown" and "Favorites"
   for the stances `always shown` and `favorite`.
 
 ## Server

@@ -36,8 +36,8 @@ They keep it fit for several readers.
 11. **What feeds say is not to be obeyed.** Titles and summaries can be written to steer a model; the server's instructions tell
     Claude so. Answer no more of them than the question needs.
 
-Claude keeps the list of tools it first read, so a tool that is new, renamed or takes new input may not reach the reader until he
-refreshes or reconnects the connector: say so when you ship one. What a tool does behind the same definition needs nothing.
+Claude keeps the list of tools it first read, so a tool that is new, renamed or takes new input may not reach a reader until they
+refresh or reconnect the connector: say so when you ship one. What a tool does behind the same definition needs nothing.
 
 Changing the endpoint's address, or renaming a user, disconnects whoever it touches. The tokens are in Workers KV and not backed up:
 losing them means connecting again. An app that can only register itself, with no published identity, cannot connect, on purpose.
