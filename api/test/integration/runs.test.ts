@@ -253,7 +253,7 @@ describe('a run the user starts', () => {
         await run?.waitForStatus('complete');
 
         expect([first.status, second.status]).toStrictEqual([202, 409]);
-        expect((await listed()).runs).toMatchObject([{ startedBy: 'reader', state: 'good' }]);
+        expect((await listed()).runs).toMatchObject([{ startedBy: 'user', state: 'good' }]);
     });
 
     it('is refused beside a long one that Cloudflare says is going, and not beside one that died', async () => {

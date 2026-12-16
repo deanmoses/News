@@ -81,7 +81,7 @@ export const rescoreItems = tool({
             throw new Refused(400, 'Not every id is an item. Take them from find_affected_items.');
         }
         try {
-            await startRun(env, 'reader', { rescore });
+            await startRun(env, 'user', { rescore });
         } catch (error) {
             if (error instanceof AlreadyRunning) {
                 throw new Refused(409, `${error.message}. Try again in a few minutes.`);

@@ -40,7 +40,7 @@ export const checkNow = tool({
         }
         try {
             const rescore = { username: actor.username, readingView: true };
-            await startRun(env, 'reader', everythingAgain ? { rescore } : {});
+            await startRun(env, 'user', everythingAgain ? { rescore } : {});
         } catch (error) {
             if (error instanceof AlreadyRunning) {
                 throw new Refused(409, `${error.message}. Try again in a few minutes.`);

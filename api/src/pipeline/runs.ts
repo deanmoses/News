@@ -277,7 +277,7 @@ export async function startRun(
     const [latest] = await latestRuns(database, 1);
     const isGoing =
         latest !== undefined && stateOf(latest, now) === 'running' && (await silentEnd(env, latest, now)) === null;
-    if (startedBy === 'reader' && isGoing) {
+    if (startedBy === 'user' && isGoing) {
         throw new AlreadyRunning('A run is already going');
     }
     const instanceId = crypto.randomUUID();

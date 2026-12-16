@@ -24,8 +24,8 @@ import { check, index, integer, primaryKey, sqliteTable, text, unique } from 'dr
 // that copies the rows into a new table, drops the old and renames the new. That is safe only for a table nothing
 // points at, and lint refuses it for any other; see .claude/rules/database.md before changing a check on such a table.
 //
-// A user's preferences are rows, not a document: `reader_like` and `reader_dislike`, plus the text
-// in `about_reader` and the stance each `follow` gives a source. Each row is one user's. The scoring prompt is
+// A user's preferences are rows, not a document: `user_like` and `user_dislike`, plus the text
+// in `about_user` and the stance each `follow` gives a source. Each row is one user's. The scoring prompt is
 // assembled from them, and `preferences_version` records each state they have been in. The rows themselves are personal and are never in a migration; api/src/settings/ reads and changes them.
 
 function sqlList(values: readonly string[]): string {
@@ -588,7 +588,7 @@ export const follow = sqliteTable(
  * plain English. A user who has said nothing has no row.
  */
 export const aboutUser = sqliteTable(
-    'about_reader',
+    'about_user',
     {
         username: text('username')
             .primaryKey()
@@ -596,12 +596,12 @@ export const aboutUser = sqliteTable(
         body: text('body').notNull(),
         ...timestamps,
     },
-    () => [check('about_reader_body_check', sql.raw(filledSql('body'))), ...timestampChecks('about_reader')],
+    () => [check('about_user_body_check', sql.raw(filledSql('body'))), ...timestampChecks('about_user')],
 );
 
 /** Something the user wants to read about: `like` is a word of SQL's. Likes come and go, some within weeks. */
 export const userLike = sqliteTable(
-    'reader_like',
+    'user_like',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
         username: text('username')
@@ -619,6 +619,74 @@ export const userLike = sqliteTable(
         ...timestamps,
     },
     (table) => [
+        unique('user_like_username_name').on(table.username, table.name),
+        usernameCheck('user_like'),
+        check('user_like_name_check', sql.raw(filledSql('name'))),
+        check('user_like_description_check', sql.raw(filledSql('description'))),
+        check('user_like_ends_on_format', sql.raw(daySql('ends_on', { nullable: true }))),
+        check('user_like_note_check', sql.raw(filledOrNullSql('note'))),
+        kindsCheck('user_like'),
+        positionCheck('user_like'),
+        ...timestampChecks('user_like'),
+    ],
+);
+
+/** A kind of piece the user does not want shown. */
+export const userDislike = sqliteTable(
+    'user_dislike',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        name: text('name').notNull(),
+        description: text('description').notNull(),
+        kinds,
+        position,
+        ...timestamps,
+    },
+    (table) => [
+        unique('user_dislike_username_name').on(table.username, table.name),
+        usernameCheck('user_dislike'),
+        check('user_dislike_name_check', sql.raw(filledSql('name'))),
+        check('user_dislike_description_check', sql.raw(filledSql('description'))),
+        kindsCheck('user_dislike'),
+        positionCheck('user_dislike'),
+        ...timestampChecks('user_dislike'),
+    ],
+);
+
+/**
+ * The text, likes and dislikes were kept in these three until December 2026. Nothing reads or writes them. They are here
+ * for the Worker that was running as their rows were copied, and the next release removes them.
+ */
+export const aboutReader = sqliteTable(
+    'about_reader',
+    {
+        username: text('username')
+            .primaryKey()
+            .references(() => user.username),
+        body: text('body').notNull(),
+        ...timestamps,
+    },
+    () => [check('about_reader_body_check', sql.raw(filledSql('body'))), ...timestampChecks('about_reader')],
+);
+export const readerLike = sqliteTable(
+    'reader_like',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        name: text('name').notNull(),
+        description: text('description').notNull(),
+        position,
+        endsOn: text('ends_on').$type<Day>(),
+        note: text('note'),
+        kinds,
+        ...timestamps,
+    },
+    (table) => [
         unique('reader_like_username_name').on(table.username, table.name),
         usernameCheck('reader_like'),
         check('reader_like_name_check', sql.raw(filledSql('name'))),
@@ -630,9 +698,7 @@ export const userLike = sqliteTable(
         ...timestampChecks('reader_like'),
     ],
 );
-
-/** A kind of piece the user does not want shown. */
-export const userDislike = sqliteTable(
+export const readerDislike = sqliteTable(
     'reader_dislike',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),

@@ -68,7 +68,7 @@ describe('the settings backup', () => {
         const later = new Date('2026-12-15T13:00:00.000Z');
         await expect(backUpSettings(env, later)).resolves.toStrictEqual({ settingsBackedUp: null });
 
-        await run(["UPDATE reader_like SET description = 'Things that got much better.' WHERE id = 1"]);
+        await run(["UPDATE user_like SET description = 'Things that got much better.' WHERE id = 1"]);
         await expect(backUpSettings(env, later)).resolves.toStrictEqual({ settingsBackedUp: later.toISOString() });
 
         await expect(keys()).resolves.toHaveLength(5);

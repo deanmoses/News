@@ -98,7 +98,7 @@ describe(scoringVersion, () => {
         await run([
             "UPDATE source SET cadence = 'monthly'",
             'UPDATE follow SET active = 0',
-            "UPDATE reader_like SET note = 'Still mine.' WHERE name = 'Bridges'",
+            "UPDATE user_like SET note = 'Still mine.' WHERE name = 'Bridges'",
         ]);
 
         await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({ versionId: 1 });
@@ -111,8 +111,8 @@ describe(scoringVersion, () => {
         await scoringVersion(database, 'ada');
         await run([
             "UPDATE preferences_version SET created_at = '2001-06-15T12:00:00.000Z', updated_at = '2001-06-15T12:00:00.000Z'",
-            "UPDATE reader_like SET description = 'Calmer.' WHERE name = 'Bridges'",
-            'DELETE FROM reader_dislike',
+            "UPDATE user_like SET description = 'Calmer.' WHERE name = 'Bridges'",
+            'DELETE FROM user_dislike',
         ]);
         await database.insert(schema.settingsChange).values([
             { via: 'restore', operation: 'like.edit', subject: 'like', subjectId: 1 },

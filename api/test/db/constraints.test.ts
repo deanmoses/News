@@ -232,9 +232,9 @@ describe('a preference row', () => {
         {
             name: 'an end that is not a day',
             row: { endsOn: 'next spring' },
-            constraint: 'reader_like_ends_on_format',
+            constraint: 'user_like_ends_on_format',
         },
-        { name: 'a list of no kinds', row: { kinds: [] }, constraint: 'reader_like_kinds_check' },
+        { name: 'a list of no kinds', row: { kinds: [] }, constraint: 'user_like_kinds_check' },
     ])('refuses a like with $name', async ({ row, constraint }) => {
         const insert = database()
             .insert(schema.userLike)
@@ -246,7 +246,7 @@ describe('a preference row', () => {
     it('refuses a blank text about a user', async () => {
         const insert = database().insert(schema.aboutUser).values({ username: 'ada', body: ' ' });
 
-        await expect(insert).rejects.toMatchObject(refusedBy('about_reader_body_check'));
+        await expect(insert).rejects.toMatchObject(refusedBy('about_user_body_check'));
     });
 
     it.each([-1, 1.5, 'first'])('refuses a position of %s', async (position) => {
@@ -254,7 +254,7 @@ describe('a preference row', () => {
             .insert(schema.userLike)
             .values({ username: 'ada', ...LIKE, position } as schema.NewLike);
 
-        await expect(insert).rejects.toMatchObject(refusedBy('reader_like_position_check'));
+        await expect(insert).rejects.toMatchObject(refusedBy('user_like_position_check'));
     });
 
     it('refuses a version whose snapshot is not a JSON object', async () => {

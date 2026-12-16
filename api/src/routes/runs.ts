@@ -39,7 +39,7 @@ export async function runNow(request: Request, env: RunsEnv, username: string): 
     }
     try {
         const wanted = { username, sources: names, readingView: rescore === 'readingView' };
-        await startRun(env, 'reader', rescore === undefined ? {} : { rescore: wanted });
+        await startRun(env, 'user', rescore === undefined ? {} : { rescore: wanted });
     } catch (error) {
         if (error instanceof AlreadyRunning) {
             return failure(409, error.message);

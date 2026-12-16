@@ -20,7 +20,7 @@ async function run(began: number, summary: object | null, error: string | null =
         .insert(schema.run)
         .values({
             instanceId: crypto.randomUUID(),
-            startedBy: 'reader',
+            startedBy: 'user',
             createdAt: at,
             updatedAt: at,
             finishedAt: summary === null ? null : at,

@@ -29,7 +29,7 @@ export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
  * What started a run of the pipeline: the cron trigger, the user's button on the status page, or a command given
  * by hand, which the run itself records when it finds nobody has.
  */
-export const RUN_STARTER = valibot.picklist(['schedule', 'reader', 'hand']);
+export const RUN_STARTER = valibot.picklist(['schedule', 'user', 'hand']);
 export type RunStarter = valibot.InferOutput<typeof RUN_STARTER>;
 
 /**

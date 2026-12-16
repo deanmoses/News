@@ -124,7 +124,7 @@ describe('the status page', () => {
     it('shows runs of every kind, and what went wrong in each', async () => {
         const runs: InferInput<typeof RUNS> = {
             runs: [
-                { ...RUN, id: 4, startedBy: 'reader', state: 'running', finishedAt: null, newItems: null },
+                { ...RUN, id: 4, startedBy: 'user', state: 'running', finishedAt: null, newItems: null },
                 {
                     ...RUN,
                     id: 3,
