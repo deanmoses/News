@@ -29,7 +29,7 @@
     <header>
         <Logo href="/" label="Back to the news" title="Back to the news" />
         <h1>{PAGES.find(({ href }) => href === current)?.label}</h1>
-        <SiteMenu {current} />
+        <div class="menu"><SiteMenu {current} /></div>
     </header>
     {#if tabs !== undefined}
         <nav class="tabs"><Segments>{@render tabs()}</Segments></nav>
@@ -45,10 +45,12 @@
         padding: 32px 24px 80px;
     }
 
+    /* The name is in the middle of the page, whatever the widths of the M and the menu. */
     header {
-        display: flex;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
         gap: 8px;
-        align-items: center;
+        place-items: center start;
         margin-bottom: 28px;
         padding: 3px 2px;
     }
@@ -64,9 +66,14 @@
         font-size: var(--fs-text);
     }
 
+    .menu {
+        justify-self: end;
+    }
+
+    /* Quiet, so that beside the M it does not read as part of the logo. */
     h1 {
-        flex: 1;
         margin: 0;
-        font-size: var(--fs-display);
+        font-weight: 500;
+        font-size: var(--fs-body);
     }
 </style>
