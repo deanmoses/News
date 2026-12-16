@@ -16,7 +16,7 @@
         "db:restore:local": "node scripts/restore.ts --local",
         "db:restore": "node scripts/restore.ts --remote",
         "db:copy-production": "node scripts/copy-production.ts",
-        "pipeline:local": "curl --fail-with-body --silent --show-error http://localhost:$(node scripts/local.ts)/cdn-cgi/local/scheduled",
+        "pipeline:local": "node scripts/pipeline.ts",
         "invite": "node scripts/invite.ts",
         "remove-user": "node scripts/remove-user.ts",
         "token": "node scripts/token.ts",
