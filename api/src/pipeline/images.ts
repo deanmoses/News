@@ -25,13 +25,13 @@ const HOME_BYTES = 400_000;
 const ICON_BYTES = 200_000;
 
 /** `url` against `base` as a web address, or null when it is not one. */
-function webAddress(url: string, base: string): string | null {
+export function webAddress(url: string, base: string): string | null {
     const resolved = URL.parse(decodeHTML(url).trim(), base);
     return resolved !== null && /^https?:$/v.test(resolved.protocol) ? resolved.href : null;
 }
 
 /** What a tag's attribute holds, undecoded. */
-function attributeOf(tag: string, name: string): string | undefined {
+export function attributeOf(tag: string, name: string): string | undefined {
     return new RegExp(String.raw`\s${name}\s*=\s*["'](?<value>[^"']*)`, 'iv').exec(tag)?.groups?.['value'];
 }
 

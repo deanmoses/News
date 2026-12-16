@@ -283,6 +283,65 @@ function drafts(rootName: string, root: unknown): Draft[] {
     }
 }
 
+/** The name of the document's outermost element, and the element. Throws when there is none. */
+function rootOf(xml: string): [string, unknown] {
+    const document: unknown = parser.parse(xml.trim());
+    const [rootName, [root]] = Object.entries(isElement(document) ? document : {}).find(
+        (entry): entry is [string, unknown[]] => !entry[0].startsWith('?') && Array.isArray(entry[1]),
+    ) ?? ['', []];
+    if (root === undefined) {
+        throw new Error('Not a feed: no XML element');
+    }
+    return [rootName, root];
+}
+
+/** What a feed says of itself, for a user who is choosing whether to follow it. */
+export interface FeedAbout {
+    /** Empty when the feed has no name. */
+    title: string;
+    /** Empty when it says nothing of itself. */
+    description: string;
+    /** Whether it is a podcast: most of what it holds is audio. */
+    isAudio: boolean;
+    /** The titles of its latest items, the newest first, however old they are. */
+    latest: string[];
+    /** How many days go by between its latest items; null when it has too few to tell. */
+    daysBetween: number | null;
+}
+
+/** How many of the latest titles are told. */
+const LATEST = 3;
+
+/** Reads what a feed says of itself. Throws when `xml` is not an RSS or Atom feed. */
+export function aboutFeed(xml: string): FeedAbout {
+    const [rootName, root] = rootOf(xml);
+    const dated = drafts(rootName, root)
+        .flatMap((draft) =>
+            draft.published === null || draft.title === '' || isShort(draft.link)
+                ? []
+                : [{ title: draft.title, at: draft.published.at }],
+        )
+        .toSorted((a, b) => b.at - a.at)
+        .slice(0, MAX_PER_FEED);
+    const [newest, oldest] = [dated[0], dated.at(-1)];
+    const items = rootName === 'feed' ? [] : descendants(root, 'item');
+    const audio = items.filter((item) =>
+        children(item, 'enclosure').some((each) => attribute(each, 'type')?.startsWith('audio') === true),
+    );
+    const channel = rootName === 'feed' ? root : children(root, 'channel')[0];
+    const description = childText(channel, rootName === 'feed' ? 'subtitle' : 'description') ?? '';
+    return {
+        title: clean(childText(channel, 'title') ?? '', TITLE_LENGTH),
+        description: clean(description, SUMMARY_LENGTH),
+        isAudio: audio.length * 2 > items.length,
+        latest: dated.slice(0, LATEST).map(({ title }) => title),
+        daysBetween:
+            newest === undefined || oldest === undefined || dated.length < 3
+                ? null
+                : (newest.at - oldest.at) / (dated.length - 1) / (24 * 60 * 60 * 1000),
+    };
+}
+
 /**
  * The feed's newest items from the last MAX_AGE_DAYS days, at most MAX_PER_FEED, newest first. An item without a title,
  * a web address or a date is left out, and so is a YouTube Short. Throws when `xml` is not an RSS or Atom feed, and when it has items but none
@@ -292,14 +351,7 @@ function drafts(rootName: string, root: unknown): Draft[] {
  * @param now - The moment of the run.
  */
 export function parseFeed(xml: string, now: Date): FeedItem[] {
-    const document: unknown = parser.parse(xml.trim());
-    const [rootName, [root]] = Object.entries(isElement(document) ? document : {}).find(
-        (entry): entry is [string, unknown[]] => !entry[0].startsWith('?') && Array.isArray(entry[1]),
-    ) ?? ['', []];
-    if (root === undefined) {
-        throw new Error('Not a feed: no XML element');
-    }
-
+    const [rootName, root] = rootOf(xml);
     const all = drafts(rootName, root);
     const readable = all.flatMap((draft) =>
         draft.published !== null && draft.title !== '' && isWebAddress(draft.link)

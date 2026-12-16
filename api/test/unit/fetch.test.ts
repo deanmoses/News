@@ -41,6 +41,7 @@ describe(fetchFeed, () => {
         await expect(fetchFeed('https://example.com/feed', 'agent')).resolves.toStrictEqual({
             changed: true,
             xml: '<rss/>',
+            url: 'https://example.com/feed',
             validators: known,
         });
         await expect(fetchFeed('https://example.com/feed', 'agent', known)).resolves.toStrictEqual({ changed: false });

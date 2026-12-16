@@ -7,6 +7,8 @@ import {
     API,
     EDIT_DISLIKE_BODY,
     EDIT_LIKE_BODY,
+    FIND_SOURCES_BODY,
+    type FoundSources,
     ORDER_BODY,
     SOURCE_APPLE_BODY,
     SOURCE_CADENCE_BODY,
@@ -30,6 +32,7 @@ import { bringIn } from '../pipeline/runs';
 import { setAbout } from '../settings/about';
 import { readAllSources, setFollowingAll } from '../settings/all-sources';
 import { type UserActor, Refused, readChanges } from '../settings/changes';
+import { findSources } from '../settings/find-sources';
 import { DISLIKES, LIKES, addRow, editRow, removeRow, reorderRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
 import {
@@ -139,6 +142,16 @@ function route<Shape extends valibot.GenericSchema>(
 function sourceRoutes(): Route[] {
     const sources = API.settingsSources;
     return [
+        // It changes nothing, but a POST keeps what was pasted, which may be private, out of the logs.
+        route(
+            'POST',
+            API.findSources,
+            FIND_SOURCES_BODY,
+            async ({ database, actor, body, agent }) =>
+                ({
+                    found: await findSources(database, actor.username, body.url, agent),
+                }) satisfies FoundSources,
+        ),
         route(
             'POST',
             sources,

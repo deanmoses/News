@@ -24,7 +24,7 @@
         Something went wrong with the <InlineLink href="/status">last check</InlineLink>.
     {:else if why === 'unread'}
         The people you follow haven't read anything yet. <InlineLink href="/people">Follow more people</InlineLink> or
-        <InlineLink href="/sources/not-following">choose your own news sources</InlineLink>.
+        <InlineLink href="/sources/add">choose your own news sources</InlineLink>.
     {:else}
         Your sources have nothing recent. <InlineLink href="/assistant">Ask your AI</InlineLink> to suggest more.
     {/if}

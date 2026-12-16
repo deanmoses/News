@@ -4,10 +4,10 @@ import { getJson } from '#lib/http.ts';
 import { KINDS } from '#lib/kinds.ts';
 import { displayName } from '#lib/people.ts';
 
-/** The two lists that the sources are in, each with its address. */
-export const LISTS = [
-    { following: true, href: '/sources', label: 'Following' },
-    { following: false, href: '/sources/not-following', label: 'Not following' },
+/** The two pages of the sources, each with its address: what the user follows, and where they find more. */
+export const TABS = [
+    { following: true, href: '/sources', label: 'My Sources' },
+    { following: false, href: '/sources/add', label: 'Add' },
 ] as const;
 
 /** Some sources of one kind, under a heading when they have one of their own. */
@@ -36,8 +36,8 @@ const NAMED = 3;
 const SMALL_WORDS = new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'the', 'to']);
 
 /**
- * Every source, for the page of those the user follows or of the rest. One with nothing in it goes to the other, as when
- * a new user follows nothing yet. They are for users alone to see, so anyone else is sent to log in.
+ * Every source, for the page of those the user follows or the one to add more on, which is where a user who follows nothing
+ * yet goes from the first. They are for users alone to see, so anyone else is sent to log in.
  */
 export async function loadSources(following: boolean): Promise<{ sources: SharedSource[] }> {
     const answer = await getJson(API.sources, ALL_SOURCES);
@@ -45,11 +45,8 @@ export async function loadSources(following: boolean): Promise<{ sources: Shared
         redirect(307, '/login');
     }
     const { sources } = answer;
-    const other = LISTS.find((list) => list.following !== following);
-    // With no sources at all, the first of the two says so.
-    const isOther = sources.length === 0 ? !following : sources.every((source) => source.following !== following);
-    if (isOther && other !== undefined) {
-        redirect(307, other.href);
+    if (following && sources.every((source) => !source.following)) {
+        redirect(307, '/sources/add');
     }
     return { sources };
 }
@@ -79,7 +76,7 @@ export function notFollowed(sources: readonly SharedSource[]): KindGroups[] {
 }
 
 /**
- * The sources that hold every word of `query`, followed or not, by kind, in the order they came. A word is looked for in
+ * The sources that hold every word of `query`, by kind, in the order they came. A word is looked for in
  * the source's name and description, what its kind is called and the names of those who follow it. No kind is empty.
  */
 export function matching(sources: readonly SharedSource[], query: string): KindGroups[] {

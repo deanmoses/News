@@ -125,20 +125,20 @@ describe(loadSources, () => {
         });
     }
 
-    it.each([
-        { following: true, sources: [rest], goes: '/sources/not-following' },
-        { following: false, sources: [mine], goes: '/sources' },
-        { following: false, sources: [], goes: '/sources' },
-    ])('goes to $goes from a list with nothing in it', async ({ following, sources, goes }) => {
-        answering(sources);
+    it.each([{ sources: [rest] }, { sources: [] }])(
+        'goes from what the user follows to adding more when they follow nothing',
+        async ({ sources }) => {
+            answering(sources);
 
-        await expect(loadSources(following)).rejects.toMatchObject({ location: goes });
-    });
+            await expect(loadSources(true)).rejects.toMatchObject({ location: '/sources/add' });
+        },
+    );
 
     it.each([
         { following: true, sources: [mine, rest] },
         { following: false, sources: [mine, rest] },
-        { following: true, sources: [] },
+        { following: false, sources: [mine] },
+        { following: false, sources: [] },
     ])('stays otherwise', async ({ following, sources }) => {
         answering(sources);
 

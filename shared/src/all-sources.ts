@@ -1,5 +1,5 @@
 import * as valibot from 'valibot';
-import { FILLED } from './settings.ts';
+import { ADD_SOURCE_BODY, FILLED, ID } from './settings.ts';
 import { SOURCE_KIND, SOURCE_PRIORITY } from './vocabulary.ts';
 
 /**
@@ -30,6 +30,26 @@ export type SharedSource = valibot.InferOutput<typeof SHARED_SOURCE>;
 /** What `GET /api/sources` answers: every source there is to follow or to stop following, those that most follow first and then by name. */
 export const ALL_SOURCES = valibot.object({ sources: valibot.array(SHARED_SOURCE) });
 export type AllSources = valibot.InferOutput<typeof ALL_SOURCES>;
+
+/** Where to look for something to follow: a site, a feed, a channel or a show in Apple Podcasts, as the user pasted it. */
+export const FIND_SOURCES_BODY = valibot.strictObject({ url: FILLED });
+
+/** A feed found at a URL, whether or not anyone here follows it. */
+export const FOUND_SOURCE = valibot.object({
+    /** As `GET /api/sources` would have it, of this feed alone. */
+    source: SHARED_SOURCE,
+    /** The titles of its latest items, the newest first. */
+    latest: valibot.array(valibot.string()),
+    /** What adds it. */
+    add: ADD_SOURCE_BODY,
+    /** Its id when the user stopped following it or turned it down, since it is then turned on again and not added. */
+    stoppedId: valibot.nullable(ID),
+});
+export type FoundSource = valibot.InferOutput<typeof FOUND_SOURCE>;
+
+/** What `POST /api/sources/find` answers. */
+export const FOUND_SOURCES = valibot.object({ found: valibot.array(FOUND_SOURCE) });
+export type FoundSources = valibot.InferOutput<typeof FOUND_SOURCES>;
 
 /** Which source to follow or stop following, all its feeds together. */
 export const SOURCE_FOLLOWING_BODY = valibot.strictObject({ name: FILLED, kind: SOURCE_KIND });

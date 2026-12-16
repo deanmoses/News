@@ -13,8 +13,11 @@ export interface Validators {
     lastModified: string | null;
 }
 
-/** The feed as text with its validators, or word that the copy already collected is still the feed. */
-export type Fetched = { changed: true; xml: string; validators: Validators } | { changed: false };
+/**
+ * The feed as text with its validators and the address it came from in the end, after any redirect, or word that the copy
+ * already collected is still the feed.
+ */
+export type Fetched = { changed: true; xml: string; url: string; validators: Validators } | { changed: false };
 
 /** The text of `bytes` in the encoding the XML declares, else the one the site names, else UTF-8. */
 function decode(bytes: Uint8Array, contentType: string): string {
@@ -63,6 +66,7 @@ export async function fetchFeed(url: string, agent: string, known?: Validators):
     return {
         changed: true,
         xml: decode(bytes, response.headers.get('Content-Type') ?? ''),
+        url: response.url === '' ? url : response.url,
         validators: { etag: response.headers.get('ETag'), lastModified: response.headers.get('Last-Modified') },
     };
 }

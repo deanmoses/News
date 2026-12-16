@@ -39,7 +39,7 @@ export async function followers(database: Orm): Promise<Map<number, string[]>> {
 }
 
 /** A link of the latest item of each feed that has one, by the feed's id. */
-async function latestLinks(database: Orm): Promise<Map<number, string>> {
+export async function latestLinks(database: Orm): Promise<Map<number, string>> {
     const { item } = schema;
     // SQLite takes the other columns from the row that holds the max().
     const rows = await database
@@ -55,7 +55,7 @@ async function latestLinks(database: Orm): Promise<Map<number, string>> {
  * site the latest article is on. Null for a podcast Apple does not list, whose episodes are on a host of audio files, and
  * for a site that has brought nothing yet.
  */
-function siteOf({ kind, feedUrl, applePodcastsId }: Source, latest: string | undefined): string | null {
+export function siteOf({ kind, feedUrl, applePodcastsId }: Source, latest: string | undefined): string | null {
     if (kind === 'listen') {
         return applePodcastsId === null ? null : `https://podcasts.apple.com/podcast/id${String(applePodcastsId)}`;
     }

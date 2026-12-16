@@ -44,7 +44,7 @@
         </h1>
         <p class="ways">
             <InlineLink href="/people">Follow someone</InlineLink> to read what they're reading, or <InlineLink
-                href="/sources/not-following"
+                href="/sources/add"
             >
                 choose your own news sources
             </InlineLink>, or <InlineLink href="/assistant">connect an AI</InlineLink> to help you choose.

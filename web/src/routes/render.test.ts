@@ -5,6 +5,7 @@ import {
     type CLOSED,
     type CONNECTIONS,
     type FOUND,
+    type FOUND_SOURCES,
     type PEOPLE,
     type READING_VIEW,
     type RUNS,
@@ -31,8 +32,8 @@ import PeoplePage from './people/+page.svelte';
 import { load as loadPeoplePage } from './people/+page.ts';
 import PrefsPage from './prefs/+page.svelte';
 import { load as loadPrefsPage } from './prefs/+page.ts';
-import NotFollowingPage from './sources/not-following/+page.svelte';
-import { load as loadNotFollowingPage } from './sources/not-following/+page.ts';
+import AddPage from './sources/add/+page.svelte';
+import { load as loadAddPage } from './sources/add/+page.ts';
 import SourcesPage from './sources/+page.svelte';
 import { load as loadSourcesPage } from './sources/+page.ts';
 import Within from './Within.svelte';
@@ -354,7 +355,7 @@ describe('the sources page', () => {
     it('lists the rest with who follows each, linked to where it is, and follows one and stops', async () => {
         answering({ [API.sources]: SOURCES, [FOLLOWING]: { following: true } });
 
-        await draw(NotFollowingPage, loadNotFollowingPage);
+        await draw(AddPage, loadAddPage);
 
         const row = 'Articles Canal Weekly Slow boats and those who live on them Followed by:';
         await expect.poll(missing(`${row} Grace Follow`)).toStrictEqual([]);
@@ -376,40 +377,81 @@ describe('the sources page', () => {
         });
         answering({ [API.sources]: SOURCES, [FOLLOWING]: { following: true } });
 
-        await draw(NotFollowingPage, loadNotFollowingPage);
+        await draw(AddPage, loadAddPage);
         expect(said()).not.toContain('Start reading');
         press('Follow');
 
         await expect.poll(missing('Start reading')).toStrictEqual([]);
     });
 
-    it('searches both lists at once', async () => {
+    it('searches the list that is showing alone', async () => {
         answering({ [API.sources]: SOURCES });
 
         await draw(SourcesPage, loadSourcesPage);
         search('canal');
 
-        await expect.poll(missing('Canal Weekly')).toStrictEqual([]);
-        expect(said()).not.toContain('Lock Talk');
-        expect(document.querySelector('main > nav [aria-current]')).toBeNull();
+        await expect.poll(missing('Nothing found.')).toStrictEqual([]);
+        expect(said()).not.toContain('Canal Weekly');
+    });
+
+    /** Pastes a URL and presses Find. */
+    function find(url: string): void {
+        const box = document.querySelector<HTMLInputElement>('main form input');
+        if (box === null) {
+            return;
+        }
+
+        box.value = url;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        box.form?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+
+    it('finds what there is to follow at a URL, and follows it', async () => {
+        const name = 'Bridge Review';
+        const feedUrl = 'https://bridge.example/feed';
+        const found: InferInput<typeof FOUND_SOURCES> = {
+            found: [
+                {
+                    source: { ...PAPER, kind: 'read', priority: 'normal', name, feedUrls: [feedUrl], followedBy: [] },
+                    latest: ['The long span', 'Rivets'],
+                    add: { name, feedUrl, kind: 'read', cadence: 'weekly' },
+                    stoppedId: null,
+                },
+            ],
+        };
+        answering({ [API.sources]: { sources: [] }, [API.findSources]: found, [API.settingsSources]: {} });
+
+        await draw(AddPage, loadAddPage);
+
+        // With nobody following anything, there is only the box.
+        expect(said()).not.toContain('My Sources');
+        expect(said()).not.toContain('Others here follow');
+
+        find('bridge.example');
+        await expect
+            .poll(missing(`${name} ${PAPER.description} Latest: The long span • Rivets Follow`))
+            .toStrictEqual([]);
+        press('Follow');
+
+        await expect.poll(missing('Rivets Following', 'My Sources')).toStrictEqual([]);
+    });
+
+    it('says why nothing was found at a URL', async () => {
+        answering({ [API.sources]: SOURCES });
+
+        await draw(AddPage, loadAddPage);
+        find('bridge.example');
+
+        await expect.poll(missing(`Nothing at ${API.findSources}`)).toStrictEqual([]);
     });
 
     it('says why one could not be followed', async () => {
         answering({ [API.sources]: SOURCES });
 
-        await draw(NotFollowingPage, loadNotFollowingPage);
+        await draw(AddPage, loadAddPage);
         press('Follow');
 
         await expect.poll(missing(`Followed by: Grace Follow Nothing at ${FOLLOWING}`)).toStrictEqual([]);
-    });
-
-    it('says so when there are none, and offers no choice of lists', async () => {
-        answering({ [API.sources]: { sources: [] } });
-
-        await draw(SourcesPage, loadSourcesPage);
-
-        await expect.poll(missing('Nobody follows anything yet.')).toStrictEqual([]);
-        expect(said()).not.toContain('Not following');
     });
 });
 
@@ -1025,7 +1067,7 @@ describe('the reading view', () => {
             .toStrictEqual([]);
         expect(document.querySelector('h1')?.getAttribute('aria-label')).toBe('Welcome, Ada!');
         const ways = [...document.querySelectorAll('main > :not(header) a')].map((way) => way.getAttribute('href'));
-        expect(ways).toStrictEqual(['/people', '/sources/not-following', '/assistant', '/about']);
+        expect(ways).toStrictEqual(['/people', '/sources/add', '/assistant', '/about']);
         expect(said()).not.toContain("That's everything.");
     });
 

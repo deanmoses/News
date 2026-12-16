@@ -17,8 +17,8 @@
         current: PageHref;
         /** A choice between the pages this one is made of, where it is more than one. */
         tabs?: Snippet | undefined;
-        /** What the page is for, in a sentence or two. */
-        intro: Snippet;
+        /** What the page is for, in a sentence or two, where its sections do not say. */
+        intro?: Snippet | undefined;
         children: Snippet;
     }
 
@@ -34,7 +34,7 @@
     {#if tabs !== undefined}
         <nav class="tabs"><Segments>{@render tabs()}</Segments></nav>
     {/if}
-    <p class="intro">{@render intro()}</p>
+    {#if intro !== undefined}<p class="intro">{@render intro()}</p>{/if}
     {@render children()}
 </main>
 

@@ -57,7 +57,7 @@ function feedIn({ settings }: Snapshot, id: number): Source {
 }
 
 /** Refuses the address of a private feed, since every user is shown it. */
-function refusePrivate(feedUrl: string): void {
+export function refusePrivate(feedUrl: string): void {
     const because = privateBecause(feedUrl);
     if (because !== null) {
         throw new Refused(

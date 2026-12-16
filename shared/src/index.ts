@@ -1,6 +1,11 @@
 export {
     ALL_SOURCES,
     type AllSources,
+    FIND_SOURCES_BODY,
+    FOUND_SOURCE,
+    type FoundSource,
+    FOUND_SOURCES,
+    type FoundSources,
     SHARED_SOURCE,
     type SharedSource,
     SOURCE_FOLLOWING_BODY,

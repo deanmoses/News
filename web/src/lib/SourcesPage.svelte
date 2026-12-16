@@ -2,26 +2,35 @@
   @component
 
   The sources page, at either of its two addresses: the sources the user follows, by kind and then by how they regard them,
-  or the rest of those that anyone here follows. Both are changed the same way, and the search looks in both. A source stays
-  where it is when it is changed, until the list is next opened, so that the change can be seen and undone
+  or where they add more, by URL or from the rest of those that anyone here follows. Each list has its own search, and a
+  source is changed the same way wherever it shows. It stays where it is when it is changed, until the list is next opened,
+  so that the change can be seen and undone
 -->
 <script lang="ts">
-    import { API, type SharedSource, type SourcePriority } from '@news/shared';
+    import { API, type FoundSource, type SharedSource, type SourcePriority } from '@news/shared';
+    import AddByUrl from '#lib/AddByUrl.svelte';
     import { errorText, ok, send } from '#lib/http.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import { newcomer } from '#lib/newcomer.svelte.ts';
     import SourceRow from '#lib/SourceRow.svelte';
-    import { LISTS, followed, keyOf, matching, notFollowed } from '#lib/sources.ts';
+    import { TABS, followed, keyOf, matching, notFollowed } from '#lib/sources.ts';
     import StartReading from '#lib/StartReading.svelte';
-    import InlineLink from '#lib/ui/InlineLink.svelte';
     import Note from '#lib/ui/Note.svelte';
     import SearchBox from '#lib/ui/SearchBox.svelte';
+
+    /** A change to a source, as the Worker is asked for it. */
+    interface Request {
+        method: 'POST' | 'PUT' | 'DELETE';
+        /** What comes after the address of the sources' operations. */
+        path: string;
+        body: object;
+    }
 
     interface Props {
         /** Every source, as the server had them when the list was opened. */
         sources: SharedSource[];
-        /** Which list is showing: what the user follows, or the rest. */
+        /** Which is showing: what the user follows, or where they add more. */
         following: boolean;
     }
 
@@ -30,17 +39,18 @@
     const follows = $state<Record<string, boolean>>({});
     /** The priority of each they have given one since, by its name, since all of a name have the same. */
     const priorities = $state<Record<string, SourcePriority>>({});
+    /** What is at the URL the user pasted. */
+    let found = $state.raw<FoundSource[]>([]);
     let query = $state('');
     let saving = $state<string | null>(null);
     let refusal = $state<{ key: string; text: string } | null>(null);
 
+    let listed = $derived(sources.filter((source) => source.following === following));
     let isSearch = $derived(query.trim() !== '');
-    let listed = $derived(following ? followed(sources) : notFollowed(sources));
-    let kinds = $derived(isSearch ? matching(sources, query) : listed);
-    /** Whether there is, or was when the list was opened, something in both lists to choose between. */
-    let hasBoth = $derived(
-        [true, false].every((side) => [...sources, ...sources.map(asNow)].some((source) => source.following === side)),
-    );
+    let all = $derived(following ? followed(sources) : notFollowed(sources));
+    let kinds = $derived(isSearch ? matching(listed, query) : all);
+    /** Whether the user follows anything, or did when the page was opened. Until then there is only the one page to be on. */
+    let hasOwn = $derived(sources.some((source) => source.following) || Object.values(follows).includes(true));
 
     /** The source with what the user has done since. */
     function asNow(source: SharedSource): SharedSource {
@@ -52,16 +62,12 @@
     }
 
     /** Sends a change to a source, and has `done` show it once it is made. */
-    async function change(
-        source: SharedSource,
-        request: { method: 'PUT' | 'DELETE'; path: string; body: object },
-        done: () => void,
-    ): Promise<void> {
+    async function change(source: SharedSource, request: Request, done: () => void): Promise<void> {
         const key = keyOf(source);
         saving = key;
         refusal = null;
         try {
-            await ok(await send(request.method, `${API.settingsSources}/${request.path}`, request.body));
+            await ok(await send(request.method, `${API.settingsSources}${request.path}`, request.body));
             done();
         } catch (error) {
             refusal = { key, text: errorText(error) };
@@ -69,9 +75,8 @@
         saving = null;
     }
 
-    async function follow(source: SharedSource, wanted: boolean): Promise<void> {
-        const { name, kind } = source;
-        const request = { method: wanted ? 'PUT' : 'DELETE', path: 'following', body: { name, kind } } as const;
+    /** Sends what follows or stops a source, and has the page show it once it is made. */
+    async function setFollows(source: SharedSource, wanted: boolean, request: Request): Promise<void> {
         await change(source, request, () => {
             follows[keyOf(source)] = wanted;
             if (wanted) {
@@ -80,41 +85,79 @@
         });
     }
 
+    async function follow(source: SharedSource, wanted: boolean): Promise<void> {
+        const { name, kind } = source;
+        const method = wanted ? 'PUT' : 'DELETE';
+        await setFollows(source, wanted, { method, path: '/following', body: { name, kind } });
+    }
+
+    /** Follows or stops one found at a URL. The first time, its one feed is added, or turned on again. */
+    async function followFound({ source, add, stoppedId }: FoundSource, wanted: boolean): Promise<void> {
+        if (!wanted || follows[keyOf(source)] !== undefined) {
+            await follow(source, wanted);
+        } else if (stoppedId === null) {
+            await setFollows(source, true, { method: 'POST', path: '', body: add });
+        } else {
+            await setFollows(source, true, { method: 'DELETE', path: `/${String(stoppedId)}/inactive`, body: {} });
+        }
+    }
+
+    function notesOf({ latest, stoppedId }: FoundSource): string[] {
+        return [
+            ...(latest.length === 0 ? [] : [`Latest: ${latest.join(' • ')}`]),
+            ...(stoppedId === null ? [] : ['You stopped following this']),
+        ];
+    }
+
     async function prioritize(source: SharedSource, priority: SourcePriority): Promise<void> {
         const { name } = source;
-        await change(source, { method: 'PUT', path: 'priority', body: { name, priority } }, () => {
+        await change(source, { method: 'PUT', path: '/priority', body: { name, priority } }, () => {
             priorities[name] = priority;
         });
     }
 </script>
 
 {#snippet tabs()}
-    {#each LISTS as list (list.href)}
-        <a
-            aria-current={!isSearch && list.following === following ? 'page' : undefined}
-            href={list.href}
-            onclick={() => {
-                query = '';
-            }}
-        >
-            {list.label}
-        </a>
+    {#each TABS as tab (tab.href)}
+        <a aria-current={tab.following === following ? 'page' : undefined} href={tab.href}>{tab.label}</a>
     {/each}
+{/snippet}
+
+{#snippet yours()}Your news comes from these sources.{/snippet}
+
+{#snippet row(source: SharedSource, onfollow: (wanted: boolean) => void, notes: string[] = [])}
+    {@const key = keyOf(source)}
+    <SourceRow
+        {notes}
+        {onfollow}
+        onprioritize={(priority: SourcePriority) => void prioritize(source, priority)}
+        refusal={refusal?.key === key ? refusal.text : null}
+        saving={saving === key}
+        source={asNow(source)}
+    />
 {/snippet}
 
 <svelte:head><title>Sources</title></svelte:head>
 
-<MaintenancePage current="/sources" tabs={hasBoth ? tabs : undefined}>
-    {#snippet intro()}
-        {following && sources.length > 0
-            ? 'Your news comes from these sources.'
-            : 'News sources that people on this site follow.'}
-    {/snippet}
-
-    {#if sources.length === 0}
-        <Note>Nobody follows anything yet.</Note>
-    {:else}
-        <div class="search"><SearchBox label="Search sources and people" bind:value={query} /></div>
+<MaintenancePage current="/sources" intro={following ? yours : undefined} tabs={hasOwn ? tabs : undefined}>
+    {#if !following}
+        <AddByUrl
+            onfound={(its: FoundSource[]) => {
+                found = its;
+            }}
+        >
+            <ul>
+                {#each found as each (keyOf(each.source))}
+                    {@render row(each.source, (wanted) => void followFound(each, wanted), notesOf(each))}
+                {/each}
+            </ul>
+        </AddByUrl>
+    {/if}
+    {#if listed.length > 0}
+        {#if !following}<h2>Others here follow</h2>{/if}
+        <div class="search">
+            <SearchBox label={following ? 'Search sources and people' : 'Search this list'} bind:value={query} />
+        </div>
         {#if kinds.length === 0}
             <Note>Nothing found.</Note>
         {/if}
@@ -125,26 +168,23 @@
                 {#if group.label !== null}<h3>{group.label}</h3>{/if}
                 <ul>
                     {#each group.sources as source (keyOf(source))}
-                        {@const key = keyOf(source)}
-                        <SourceRow
-                            onfollow={(wanted: boolean) => void follow(source, wanted)}
-                            onprioritize={(priority: SourcePriority) => void prioritize(source, priority)}
-                            refusal={refusal?.key === key ? refusal.text : null}
-                            saving={saving === key}
-                            source={asNow(source)}
-                        />
+                        {@render row(source, (wanted) => void follow(source, wanted))}
                     {/each}
                 </ul>
             {/each}
         </MaintenanceSection>
     {/each}
-    <Note>To follow a source that isn't here, <InlineLink href="/assistant">talk to an AI</InlineLink>.</Note>
 </MaintenancePage>
 <StartReading />
 
 <style>
     .search {
         margin-bottom: 28px;
+    }
+
+    h2 {
+        margin: 0 0 12px;
+        font-size: var(--fs-title);
     }
 
     h3 {

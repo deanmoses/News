@@ -77,15 +77,16 @@ Moses likes how it behaves; change it only when asked to.
   followed or not. It is for finding what people have in common, so it is a record and not a suggestion: never filter it by the user's
   dislikes, order it by their interests or score anything for it. The usual swipe and ✓ say that
   the user has read it too, and the item slides back with their name on it. There is no ✕, and a swipe left does nothing.
-- **`/sources` is where a user manages their sources,** and the AI is for what it cannot do, such as adding one that nobody here follows.
-  Each row has one button, "Follow", or what the source is to them ("Following", "Favorite", "Always shown"), which opens a menu to
+- **`/sources` is where a user manages their sources.** Each row has one button, "Follow", or what the source is to them ("Following", "Favorite", "Always shown"), which opens a menu to
   change that or unfollow.
 - **A source's icon there is the one its latest item has in the reading view** (`icons.ts`), so one whose site was never asked has
   none, and a podcast may have that of the host of its audio.
-- **It is two lists, "Following" and "Not following"** (`/sources/not-following`), and not one with the followed first: someone who
-  follows 86 sources would have to scroll past them all to find a new one. The search looks in both. A list with nothing in it goes
-  to the other, so a new user starts on what there is to follow.
-- "Following" is by kind, then always shown, favorites and others. "Not following" is by kind, the most followed first, and never with
+- **It is two tabs, "My Sources" and "Add"** (`/sources/add`), and not one list with the followed first: someone who
+  follows 86 sources would have to scroll past them all to find a new one. Moses dropped "Following" and "Not following", since what one
+  wants of the second is to add. One who follows nothing goes to "Add" and is shown no tabs until they follow something.
+- **"Add" has two sections, both always open:** "Add by URL", which looks outside, and "Others here follow", whose search looks in that list
+  alone. One box for both was confusing. Each tab's search is its own.
+- "My Sources" is by kind, then always shown, favorites and others. "Others here follow" is by kind, the most followed first, and never with
   a number but the "+7" of names that do not fit. A source that is changed stays where it is until the list is next opened. What
   may be said of other users is in `.claude/rules/settings.md`.
 

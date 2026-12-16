@@ -20,6 +20,8 @@
 
     interface Props {
         source: SharedSource;
+        /** What more there is to say of it, a line each. */
+        notes?: readonly string[];
         /** Whether a change to it is on its way to the server. */
         saving: boolean;
         /** Why the last change to it was not made; null when it was. */
@@ -35,7 +37,7 @@
     ];
     const ITEMS: Record<SourceKind, string> = { read: 'articles', watch: 'videos', listen: 'episodes' };
 
-    let { source, saving, refusal, onfollow, onprioritize }: Props = $props();
+    let { source, notes = [], saving, refusal, onfollow, onprioritize }: Props = $props();
     let followers = $derived(followersOf(source));
     let sections = $derived(sectionsOf(source.feedUrls));
 </script>
@@ -52,6 +54,7 @@
             {#if source.description !== null}<span class="about">{source.description}</span>{/if}
             {#if sections.length > 0}<Meta block>{sections.join(' • ')}</Meta>{/if}
             {#if followers !== ''}<Meta block>Followed by: {followers}</Meta>{/if}
+            {#each notes as note (note)}<Meta block>{note}</Meta>{/each}
         </span>
         {#if source.following}
             <Menu disabled={saving} label={CHOICES.find(({ priority }) => priority === source.priority)?.label ?? ''}>

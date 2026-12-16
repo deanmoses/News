@@ -1,7 +1,7 @@
 <!--
   @component
 
-  The sources the user does not follow
+  Where a user adds sources: by URL, or from those that others here follow
 -->
 <script lang="ts">
     import SourcesPage from '#lib/SourcesPage.svelte';

@@ -35,6 +35,8 @@ export const API = {
     whatWeRead: '/api/what-we-read',
     /** GET: every source that anyone here follows, with who does and the user's own priority for it. */
     sources: '/api/sources',
+    /** POST: the feeds to follow at a URL. It changes nothing, and is a POST so that no log has the URL. */
+    findSources: '/api/sources/find',
     /** GET, with a host after it: that site's icon. */
     icon: '/api/icon',
     /** GET: the pipeline's latest runs. POST: start one now, which may be told what to score again. */
