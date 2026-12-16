@@ -423,10 +423,19 @@ describe('the reading view', () => {
         // Enough articles for cards, rows and the compact list under them.
         items: [...items('read', 40), ...items('watch', 4), ...items('listen', 2)],
         leftOut: LEFT_OUT,
+        hasClosed: { read: true, skipped: true },
         setup: null,
+        blank: null,
         run: { at: '2026-12-07T12:00:00.000Z', health: 'warning' },
     };
-    const EMPTY: View = { items: [], leftOut: [], setup: null, run: null };
+    const EMPTY: View = {
+        items: [],
+        leftOut: [],
+        hasClosed: { read: true, skipped: true },
+        setup: null,
+        blank: null,
+        run: null,
+    };
 
     /**
      * Draws the tab or the search that the address names, inside the layout they share, until the test ends. Answers
@@ -544,6 +553,38 @@ describe('the reading view', () => {
         expect(tabs()).toStrictEqual([]);
     });
 
+    it('draws no folded section with nothing in it, nor calls it everything, before the first news comes', async () => {
+        answering({
+            [API.readingView]: { ...EMPTY, hasClosed: { read: false, skipped: false }, setup: 'preferences' },
+        });
+
+        await drawReading();
+
+        await expect.poll(missing('Finish setting up')).toStrictEqual([]);
+        expect(missing("That's everything.", 'Left out', "I've read", "I won't read")()).toHaveLength(4);
+    });
+
+    it.each<{ blank: View['blank']; says: string }>([
+        { blank: 'waiting', says: 'after the next daily check, or you can check now.' },
+        { blank: 'checking', says: "We're checking your sources now." },
+        { blank: 'failed', says: 'Something went wrong with the last check.' },
+        { blank: 'nothing', says: 'Your sources have nothing recent. Ask your AI to suggest more.' },
+    ])('says why no news has ever come: $blank', async ({ blank, says }) => {
+        answering({ [API.readingView]: { ...EMPTY, hasClosed: { read: false, skipped: false }, blank } });
+
+        await drawReading();
+
+        await expect.poll(missing(says)).toStrictEqual([]);
+    });
+
+    it('says so when news came and none of it made the cut', async () => {
+        answering({ [API.readingView]: { ...VIEW, items: [], hasClosed: { read: false, skipped: false } } });
+
+        await drawReading();
+
+        await expect.poll(missing('No news made the cut today.', 'Left out')).toStrictEqual([]);
+    });
+
     it.each<{ given: SourceKind[]; shown: string[] }>([
         { given: ['read', 'watch', 'listen'], shown: ['Articles', 'Videos', 'Podcasts'] },
         { given: ['read', 'listen'], shown: ['Articles', 'Podcasts'] },
@@ -652,7 +693,14 @@ describe('the reading view', () => {
             comparison: null,
         };
         /** The reading view as it is, which the trial's differs from. */
-        const LIVE: View = { items: [], leftOut: [], setup: null, run: null };
+        const LIVE: View = {
+            items: [],
+            leftOut: [],
+            hasClosed: { read: true, skipped: true },
+            setup: null,
+            blank: null,
+            run: null,
+        };
 
         /** Draws the trial's reading view, with `decide` to answer accepting or rejecting it. */
         async function tried(decide: () => Promise<Response>): Promise<void> {

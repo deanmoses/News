@@ -20,9 +20,11 @@ The reader likes how it behaves; change it only when he asks.
   "Restore" for undoing either.
 - **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab he is on
   shows the first one left.
-- **Under the first tab, which is the articles while there are any, are three folded sections:** "Left out", by reason
+- **Under the first tab, which is the articles while there are any, are up to three folded sections,** each there only while it has something in it: "Left out", by reason
   ("Lower ranked", then "Aged out", then the reader's dislikes in their order), "I've read" and "I won't read".
-- **The pipeline's errors show on `/status`,** never in the reading view. The M at the top left links there and has a warning beside
+- **A reader whom no news has ever reached is told why** (`blank.ts`): no check since they added a source, one going on, one that
+  failed, or nothing recent. Whether a run has been is judged by when they followed their latest source, as runs are everyone's.
+- **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a reader with no news yet. The M at the top left links there and has a warning beside
   it when all is not well.
 - **The reader is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.

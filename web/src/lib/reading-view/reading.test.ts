@@ -21,7 +21,14 @@ function item(id: string, ids: string[] = [id]): TabItem {
 }
 
 function viewOf(...ids: string[]): ReadingView {
-    return { items: ids.map((id) => item(id)), leftOut: [], setup: null, run: null };
+    return {
+        items: ids.map((id) => item(id)),
+        leftOut: [],
+        hasClosed: { read: true, skipped: true },
+        setup: null,
+        blank: null,
+        run: null,
+    };
 }
 
 function closedItem(id: string): ClosedItem {
@@ -107,6 +114,19 @@ describe(Reading, () => {
         await reading.clear(item('low'), 'skipped');
 
         expect(reading.leftOut).toStrictEqual([]);
+    });
+
+    it('has something closed from the first item closed until it is restored', async () => {
+        const { reading } = start({ ...viewOf('a'), hasClosed: { read: false, skipped: false } });
+        expect(reading.hasClosed).toStrictEqual({ read: false, skipped: false });
+
+        await reading.clear(item('a'), 'read');
+        expect(reading.hasClosed).toStrictEqual({ read: true, skipped: false });
+
+        reading.note?.undo?.();
+        await vi.waitFor(() => {
+            expect(reading.hasClosed).toStrictEqual({ read: false, skipped: false });
+        });
     });
 
     it('puts an item back when closing it could not be saved, and says why', async () => {

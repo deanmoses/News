@@ -60,12 +60,21 @@ export type LeftOut = valibot.InferOutput<typeof LEFT_OUT>;
 export const READING_VIEW = valibot.object({
     items: valibot.array(TAB_ITEM),
     leftOut: valibot.array(LEFT_OUT),
+    /** Whether the reader has closed anything in each way, so that a list with nothing in it is not offered. */
+    hasClosed: valibot.object({ read: valibot.boolean(), skipped: valibot.boolean() }),
     /**
      * What the reader has yet to do to be set up: choose `sources`, without which there is nothing to show, or say
      * anything of their `preferences`, without which the items are ranked for nobody in particular. Null once both are
      * done.
      */
     setup: valibot.nullable(valibot.picklist(['sources', 'preferences'])),
+    /**
+     * Why there is nothing at all to show a reader who follows something and has closed nothing: no check for new
+     * articles has begun since they followed their latest source (`waiting`), one is going on, the latest `failed`
+     * them, or it worked and their sources had `nothing` recent. Null when there is something, or when they follow
+     * nothing.
+     */
+    blank: valibot.nullable(valibot.picklist(['waiting', 'checking', 'failed', 'nothing'])),
     run: valibot.nullable(RUN_HEALTH),
 });
 export type ReadingView = valibot.InferOutput<typeof READING_VIEW>;

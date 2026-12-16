@@ -7,12 +7,14 @@
 <script lang="ts">
     import type { ItemState, TabItem } from '@news/shared';
     import Closed from '#lib/reading-view/Closed.svelte';
+    import Blank from '#lib/reading-view/Blank.svelte';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import { CLOSED } from '#lib/reading-view/closed.ts';
     import { getReading } from '#lib/reading-view/context.ts';
     import Entry from '#lib/reading-view/Entry.svelte';
     import LeftOut from '#lib/reading-view/LeftOut.svelte';
     import { tabShown } from '#lib/reading-view/place.ts';
+    import SetupNotice from '#lib/reading-view/SetupNotice.svelte';
     import Welcome from '#lib/reading-view/Welcome.svelte';
     import type { PageProps } from './$types';
 
@@ -20,6 +22,9 @@
     const reading = getReading();
     let tab = $derived(tabShown(reading.tabs, params.tab));
     let section = $derived(reading.shown[tab]);
+    let closed = $derived(CLOSED.filter(({ state }) => reading.hasClosed[state]));
+    /** Whether anything is to be folded away under the items. Nothing is for a reader whose first news is yet to come. */
+    let hasFolds = $derived(reading.leftOut.length > 0 || closed.length > 0);
 </script>
 
 {#snippet entries(items: TabItem[], shape: 'card' | 'row' | 'line')}
@@ -32,9 +37,7 @@
     <Welcome />
 {:else}
     {#if reading.view.setup === 'preferences'}
-        <p class="setup">
-            Finish setting up: <a href="/assistant">tell your AI</a> what you like, and you’ll get better picks.
-        </p>
+        <div class="setup"><SetupNotice /></div>
     {/if}
     <!-- Drawn afresh for each tab, so that nothing slides from its place in one to its place in another. -->
     {#key tab}
@@ -49,13 +52,18 @@
                 <hr />
                 <ul>{@render entries(list, 'line')}</ul>
             {/if}
-            {#if cards.length === 0 && rows.length === 0}
-                <div class="empty">That's everything.</div>
+            {#if cards.length === 0 && rows.length === 0 && hasFolds}
+                <div class="empty">{closed.length > 0 ? "That's everything." : 'No news made the cut today.'}</div>
             {/if}
-            {#if tab === reading.tabs[0]}
+            {#if reading.view.blank !== null}
+                <Blank why={reading.view.blank} />
+            {/if}
+            {#if tab === reading.tabs[0] && hasFolds}
                 <hr />
-                <LeftOut groups={reading.leftOut} onclear={reading.clear} unfolded={reading.unfolded} />
-                {#each CLOSED as { state, label } (state)}
+                {#if reading.leftOut.length > 0}
+                    <LeftOut groups={reading.leftOut} onclear={reading.clear} unfolded={reading.unfolded} />
+                {/if}
+                {#each closed as { state, label } (state)}
                     <Closed {label} {reading} which={state} />
                 {/each}
             {/if}
@@ -83,14 +91,7 @@
     }
 
     .setup {
-        margin: 1em 0 24px;
-        color: var(--mut);
-        font-size: var(--fs-text);
-    }
-
-    .setup a {
-        color: var(--fg);
-        text-decoration: underline;
+        margin: 16px 0 24px;
     }
 
     .empty {

@@ -1,0 +1,37 @@
+<!--
+  @component
+
+  What a reader sees in place of their news when they follow something and none of it has ever reached them: why, and
+  what there is to do about it
+-->
+<script lang="ts">
+    import type { ReadingView } from '@news/shared';
+    import InlineLink from '#lib/ui/InlineLink.svelte';
+
+    interface Props {
+        why: NonNullable<ReadingView['blank']>;
+    }
+
+    let { why }: Props = $props();
+</script>
+
+<p>
+    {#if why === 'waiting'}
+        Your news will arrive after the next daily check, or you can <InlineLink href="/status">check now</InlineLink>.
+    {:else if why === 'checking'}
+        We're checking your sources now. Your news will be here soon.
+    {:else if why === 'failed'}
+        Something went wrong with the <InlineLink href="/status">last check</InlineLink>.
+    {:else}
+        Your sources have nothing recent. <InlineLink href="/assistant">Ask your AI</InlineLink> to suggest more.
+    {/if}
+</p>
+
+<style>
+    p {
+        padding: 60px 0;
+        font-family: var(--serif);
+        text-align: center;
+        text-wrap: balance;
+    }
+</style>

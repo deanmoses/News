@@ -3,6 +3,8 @@ import { type AnyColumn, type SQL, and, eq, gte, inArray, isNotNull, sql } from 
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
 import { type Scored, layOut, seenSince } from './layout';
+import { blankOf } from './blank';
+import { hasClosed } from './closed';
 import { canOpen, closedBy, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { setupOf } from './setup';
@@ -86,10 +88,15 @@ export async function buildReadingView(
     trialId: number | null = null,
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
-    const setup = await setupOf(database, reader);
+    const [setup, read, skipped] = await Promise.all([
+        setupOf(database, reader),
+        hasClosed(database, reader, 'read'),
+        hasClosed(database, reader, 'skipped'),
+    ]);
+    const closed = { read, skipped };
     if (setup === 'sources') {
         // Items are everyone's, so one who follows nothing would otherwise be shown other readers'.
-        return { items: [], leftOut: [], setup };
+        return { items: [], leftOut: [], hasClosed: closed, setup, blank: null };
     }
     const [rows, icons, dislikes] = await Promise.all([
         scoredRows(database, reader, now, trialId),
@@ -112,7 +119,15 @@ export async function buildReadingView(
     }));
     const items = layOut(scored, now).filter((placed) => isAt(placed.id, 'madeCut'));
     // A trial is the reader saying something of their preferences.
-    return { items, leftOut: leftOut(shown, isAt, dislikes), setup: trialId === null ? setup : null };
+    const low = leftOut(shown, isAt, dislikes);
+    const isBlank = items.length === 0 && low.length === 0 && !read && !skipped;
+    return {
+        items,
+        leftOut: low,
+        hasClosed: closed,
+        blank: isBlank ? await blankOf(database, reader, now) : null,
+        setup: trialId === null ? setup : null,
+    };
 }
 
 /** A scored item as the lists of what was left out need it. */

@@ -23,19 +23,14 @@ export function parsedCursor(before: string): Cursor | undefined {
 }
 
 /**
- * What the reader read, or what they would not, the latest first, a hundred from `before` on. Closing an item closes
- * every version of its story, so a story is one row: the version closed last and, of those closed together, the best
- * scored, which is the one the tabs showed, and it is listed by what was done with that one. Only a scored item is
- * ever shown to be closed, so only those are read.
+ * The items of one closed list, those closed before `before` when it is given. Closing an item closes every version of
+ * its story, so a story is one row: the version closed last and, of those closed together, the best scored, which is
+ * the one the tabs showed, and it is listed by what was done with that one. Only a scored item is ever shown to be
+ * closed, so only those are read.
  */
-export async function readClosed(
-    database: Orm,
-    reader: string,
-    state: ItemState,
-    before: Cursor | null,
-): Promise<Closed> {
+function closedItems(database: Orm, reader: string, state: ItemState, before: Cursor | null) {
     const { itemState, score, storyItem } = schema;
-    const found = await shownItems(
+    return shownItems(
         database,
         reader,
         and(
@@ -53,7 +48,23 @@ export async function readClosed(
                         > (${itemState.updatedAt}, ${score.score}, ${itemState.itemId})
                 )`,
         ),
-    )
+    );
+}
+
+/** Whether the closed list has anything in it. */
+export async function hasClosed(database: Orm, reader: string, state: ItemState): Promise<boolean> {
+    return (await closedItems(database, reader, state, null).limit(1).all()).length > 0;
+}
+
+/** What the reader read, or what they would not, the latest first, a hundred from `before` on. */
+export async function readClosed(
+    database: Orm,
+    reader: string,
+    state: ItemState,
+    before: Cursor | null,
+): Promise<Closed> {
+    const { itemState, storyItem } = schema;
+    const found = await closedItems(database, reader, state, before)
         .orderBy(desc(itemState.updatedAt), desc(itemState.itemId))
         .limit(CLOSED_MAX + 1)
         .all();

@@ -60,8 +60,10 @@ describe('what one reader closes', () => {
         await expect(shown('ada')).resolves.toStrictEqual([SECOND, THIRD]);
         await expect(closed('ada', 'read')).resolves.toMatchObject([{ id: FIRST }]);
         expect((await found('ada')).read).toMatchObject([{ id: FIRST }]);
+        expect((await readingView('ada')).hasClosed).toStrictEqual({ read: true, skipped: false });
 
         await expect(readingView('grace')).resolves.toStrictEqual(before.view);
+        expect(before.view.hasClosed).toStrictEqual({ read: false, skipped: false });
         await expect(closed('grace', 'read')).resolves.toStrictEqual([]);
         await expect(found('grace')).resolves.toStrictEqual(before.found);
     });

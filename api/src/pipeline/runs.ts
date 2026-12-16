@@ -135,6 +135,34 @@ export async function readHealth(database: Orm, now: Date): Promise<RunHealth | 
     return { at: latest.createdAt, health: healthOf(latest, missed !== null, now) };
 }
 
+/**
+ * What the latest run means to a reader who has nothing to show for it: whether it is yet to come, is going on, failed
+ * them, or worked and found nothing.
+ *
+ * @param followed - The names of the sources they follow, and when they followed the latest of them.
+ */
+export async function checkOf(
+    database: Orm,
+    followed: { names: readonly string[]; since: number },
+    now: Date,
+): Promise<'waiting' | 'checking' | 'failed' | 'nothing'> {
+    const [latest] = await latestRuns(database, 1);
+    if (missedRun(await lastScheduled(database, now), latest, now) !== null) {
+        return 'failed';
+    }
+    if (latest === undefined || Date.parse(latest.createdAt) < followed.since) {
+        return 'waiting';
+    }
+    if (stateOf(latest, now) === 'running') {
+        return 'checking';
+    }
+    const { failedFeeds = [], unscored = 0 } = summaryOf(latest);
+    const failed = new Set(failedFeeds.map(({ source }) => source));
+    const isFailed =
+        healthOf(latest, false, now) === 'failed' || unscored > 0 || followed.names.every((name) => failed.has(name));
+    return isFailed ? 'failed' : 'nothing';
+}
+
 /** What Cloudflare says when a run is created while a deploy is replacing the Worker's code. */
 const MID_DEPLOY = 'does not implement the method';
 

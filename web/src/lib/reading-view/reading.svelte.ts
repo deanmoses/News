@@ -161,6 +161,11 @@ export class Reading {
         read: this.#daysOf('read'),
         skipped: this.#daysOf('skipped'),
     });
+    /** Whether each closed list has anything in it, as far as is known before it is opened. */
+    readonly hasClosed: Record<ItemState, boolean> = $derived({
+        read: this.#hasClosed('read'),
+        skipped: this.#hasClosed('skipped'),
+    });
     /** What the search found, without what the reader has moved since; null when there is nothing to show for it. */
     readonly found: Search | null = $derived.by(() => {
         const found = this.#found;
@@ -489,6 +494,11 @@ export class Reading {
             this.lists[state].items ?? [],
             (id) => this.#acts.hasMoved(id, this.#listsAsOf),
         );
+    }
+
+    #hasClosed(state: ItemState): boolean {
+        const { items, next } = this.lists[state];
+        return this.days[state].length > 0 || (items === null ? this.view.hasClosed[state] : next !== null);
     }
 
     #dismiss(): void {
