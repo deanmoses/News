@@ -2,9 +2,12 @@ import { type Moment, momentOf, type RunStarter } from '@news/shared';
 import { NonRetryableError } from 'cloudflare:workflows';
 import { type SQL, and, desc, eq, gt, gte, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { type Orm, orm, schema } from '../db';
-import { SILENT_MS, silentEnd } from './going';
+import { podcastsToAsk } from './apple';
+import { SILENT_MS, isGoing, silentEnd } from './going';
 import { isGroupingDue } from './grouping';
-import { type Collection, type DailySummary, type RunSummary, isDue } from './run';
+import { feedsToRetry, retriesOf } from './retries';
+import { type RunSummary, type SharedSummary, isDue } from './run';
+import { isWhole, lastDue, lastScheduled } from './schedule';
 import { type Again, hasWaiting } from './scoring';
 
 // The record of each run, as it is written: who may start one, whose turn it is to group, and how each ended. What a user
@@ -54,10 +57,8 @@ export interface Start {
 export interface RunParams {
     /** What it is to score again, when the user asks for that. */
     rescore?: Again | undefined;
-    /** The ids of the feeds it asks, when those are only the ones they have just followed; all they follow without it. */
+    /** The ids of the feeds it asks, when only some, as the ones they have just followed; all they follow without it. */
     feeds?: readonly number[] | undefined;
-    /** What became of the user's feeds, when the daily run has fetched them. */
-    collected?: Collection | undefined;
 }
 
 /**
@@ -142,11 +143,12 @@ export async function followedSince(database: Orm, username: string, since: Mome
 async function hasNews(database: Orm, username: string, ids: readonly number[], now: Date): Promise<boolean> {
     const { id, feedCollectedAt, feedParser } = schema.source;
     const feeds = await database
-        .select({ feedCollectedAt, feedParser })
+        .select({ id, feedCollectedAt, feedParser })
         .from(schema.source)
         .where(sql`${id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`)
         .all();
-    return feeds.some((feed) => isDue(feed, now)) || (await hasWaiting(database, username, now));
+    const retries = await retriesOf(database, 'feed');
+    return feeds.some((feed) => isDue(feed, retries.get(feed.id), now)) || (await hasWaiting(database, username, now));
 }
 
 /** When the latest run of `username` began, or the beginning of time before their first. */
@@ -190,23 +192,24 @@ export async function bringIn(env: Pick<Env, 'DB' | 'PIPELINE'>, username: strin
  * Brings in what came too late for a run of `username` that has just ended: what they followed after `seen`, the last it
  * took in. Nothing else starts another, so one that leaves something unscored does not repeat for ever.
  *
- * A check of what they just followed may also have stood in the way of the run the daily one had for them, which leaves
+ * A run for some of their feeds may also have stood in the way of the run the daily one had for them, which leaves
  * a user who has one going. Then they are given a whole one.
  */
 export async function bringInSince(
     env: Pick<Env, 'DB' | 'PIPELINE'>,
     username: string,
-    { seen, began, justFollowed }: { seen: Moment; began: Moment; justFollowed: boolean },
+    { seen, began, isPartial }: { seen: Moment; began: Moment; isPartial: boolean },
 ): Promise<void> {
     const database = orm(env.DB);
     const { run } = schema;
-    const daily = justFollowed
+    const daily = isPartial
         ? await database
               .select({ id: run.id })
               .from(run)
               .where(
                   and(
                       isNull(run.username),
+                      isWhole,
                       gt(run.createdAt, momentOf(new Date(Date.parse(began) - DAY_MS))),
                       or(isNull(run.finishedAt), gte(run.finishedAt, began)),
                   ),
@@ -227,16 +230,70 @@ export async function bringInSince(
     }
 }
 
-/** Starts the daily run, which fetches for everyone and then starts a run for each user. */
-export async function startDailyRun(env: Pick<Env, 'DB' | 'PIPELINE'>, cron: string): Promise<string> {
-    return launch(env, null, { startedBy: 'schedule', cron }, {});
+/**
+ * The schedule of a daily run that is owed to the users: it did not start, or it ended before it got to starting theirs.
+ * Null when there is none.
+ */
+async function dailyOwed(database: Orm, now: Date): Promise<string | null> {
+    const { run } = schema;
+    const { cron, due } = await lastScheduled(database, undefined, now);
+    if (due === null) {
+        return null;
+    }
+    const since = await database
+        .select()
+        .from(run)
+        .where(and(isNull(run.username), isWhole, gte(run.createdAt, momentOf(due))))
+        .all();
+    const isDone = since.some(
+        (row) => isGoing(row, now) || row.error === null || row.summary?.includes('"runsStarted"') === true,
+    );
+    return isDone ? null : cron;
+}
+
+/** Whether a run for everyone is going. */
+async function isSharedGoing(database: Orm, now: Date): Promise<boolean> {
+    const { run } = schema;
+    const unfinished = await database
+        .select()
+        .from(run)
+        .where(and(isNull(run.username), isNull(run.finishedAt)))
+        .all();
+    return unfinished.some((row) => isGoing(row, now));
+}
+
+/**
+ * Starts what a firing of the schedule `cron` is for. Once a day that is the daily run, for every feed and every user. Every
+ * hour it is whatever is left over: a daily run that never got to the users, else the feeds that failed and the episodes
+ * Apple did not list, when any may be asked about again. Answers the id of the run, or null when there is nothing to do.
+ */
+export async function startScheduledRun(
+    env: Pick<Env, 'DB' | 'PIPELINE'>,
+    cron: string,
+    now = new Date(),
+): Promise<string | null> {
+    const database = orm(env.DB);
+    if (lastDue(cron, now) !== null) {
+        return launch(env, null, { startedBy: 'schedule', cron }, {});
+    }
+    if (await isSharedGoing(database, now)) {
+        return null;
+    }
+    const owed = await dailyOwed(database, now);
+    if (owed !== null) {
+        return launch(env, null, { startedBy: 'schedule', cron: owed }, {});
+    }
+    const [retry, podcasts] = await Promise.all([feedsToRetry(database, now), podcastsToAsk(database, null, now)]);
+    return retry.length === 0 && podcasts.length === 0
+        ? null
+        : launch(env, null, { startedBy: 'schedule', cron }, { retry });
 }
 
 /**
  * What a run does first: settles the rows of earlier runs that never recorded their end; writes its own row if nobody
  * did, as for one started by a command; and drops rows past their keep. Answers how it was started, and when.
  *
- * @param username - Whose run it is, null for the daily one.
+ * @param username - Whose run it is, null for one for everyone.
  * @throws NonRetryableError when the run does not have its user's place, so that it goes no further.
  */
 export async function recordStart(
@@ -251,7 +308,7 @@ export async function recordStart(
     await database.insert(run).values({ instanceId, username, startedBy: 'hand' }).onConflictDoNothing();
     const own = await database.select().from(run).where(eq(run.instanceId, instanceId)).get();
     if (own?.finishedAt !== null) {
-        throw new NonRetryableError(`${username ?? 'The daily run'} has another run going`);
+        throw new NonRetryableError(`${username ?? 'The run for everyone'} has another run going`);
     }
     await database.delete(run).where(lt(run.createdAt, momentOf(new Date(now.getTime() - KEPT_MS))));
     return { startedBy: own.startedBy, cron: own.cron, began: own.createdAt };
@@ -309,7 +366,7 @@ export async function endGroupingTurn(database: Orm, instanceId: string): Promis
 export async function recordEnd(
     database: Orm,
     instanceId: string,
-    summary: Partial<RunSummary> | Partial<DailySummary>,
+    summary: Partial<RunSummary> | Partial<SharedSummary>,
     error: string | null,
 ): Promise<void> {
     await database

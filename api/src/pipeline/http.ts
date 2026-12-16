@@ -5,6 +5,24 @@ export function userAgent(siteOrigin: string): string {
     return `NewsReader/1.0 (a personal feed reader; +${siteOrigin})`;
 }
 
+/** Statuses of 4xx that may go better when the request is made again. */
+const PASSING: ReadonlySet<number> = new Set([408, 425, 429]);
+
+/** What is thrown when a site answers a request with a status that is not a success. */
+export class Unsuccessful extends Error {
+    readonly status: number;
+
+    constructor(status: number) {
+        super(`HTTP ${String(status)}`);
+        this.status = status;
+    }
+}
+
+/** Whether what kept a site from answering may pass by itself. A refusal, such as 403 or 404, does not. */
+export function mayPass(error: unknown): boolean {
+    return !(error instanceof Unsuccessful) || error.status >= 500 || PASSING.has(error.status);
+}
+
 /** A response's body up to `limit` bytes. `complete` is false when there was more, which is left unread. */
 export async function readBody(response: Response, limit: number): Promise<{ bytes: Uint8Array; complete: boolean }> {
     if (response.body === null) {

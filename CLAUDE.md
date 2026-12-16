@@ -84,7 +84,7 @@ anything there, unless it is already in context.**
 | Area                                                                             | Code                                | Rules                           |
 | -------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------- |
 | Schema, migrations, constraints                                                  | `api/src/db/`, `api/migrations/`    | `.claude/rules/database.md`     |
-| Daily run: fetch, score, group, images, backup                                   | `api/src/pipeline/`                 | `.claude/rules/pipeline.md`     |
+| Daily and hourly runs: fetch, score, group, images, backup                       | `api/src/pipeline/`                 | `.claude/rules/pipeline.md`     |
 | Sources and preferences                                                          | `api/src/settings/`                 | `.claude/rules/settings.md`     |
 | Trying a change to the preferences                                               | `api/src/trial/`                    | `.claude/rules/trials.md`       |
 | Passkeys, sessions, access tokens                                                | `api/src/auth/`                     | `.claude/rules/login.md`        |

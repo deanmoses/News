@@ -230,6 +230,32 @@ describe('a user’s side of a source', () => {
     });
 });
 
+describe('a row about asking a source again', () => {
+    const AT = '2026-12-07T08:00:00.000Z';
+
+    it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
+        { name: 'an unknown subject', row: { subject: 'page' }, constraint: 'source_retry_subject_check' },
+        { name: 'a blank error', row: { error: ' ', failingSince: AT }, constraint: 'source_retry_error_check' },
+        { name: 'an error since no time', row: { error: 'HTTP 503' }, constraint: 'source_retry_failing_has_error' },
+        { name: 'a feed with nothing wrong', row: { subject: 'feed' }, constraint: 'source_retry_feed_has_error' },
+        {
+            name: 'a next time in another format',
+            row: { nextAt: '2026-12-07 08:00' },
+            constraint: 'source_retry_next_at_format',
+        },
+    ])('refuses $name', async ({ row, constraint }) => {
+        const db = orm(env.DB);
+        await db.insert(schema.source).values(SOURCE);
+        const good = { sourceId: 1, subject: 'apple', askedAt: AT, nextAt: AT };
+
+        const insert = db
+            .insert(schema.sourceRetry)
+            .values({ ...good, ...row } as typeof schema.sourceRetry.$inferInsert);
+
+        await expect(insert).rejects.toMatchObject(refusedBy(constraint));
+    });
+});
+
 describe('a preference row', () => {
     const LIKE = { name: 'Bridges', description: 'How they are built.', position: 0 } as const;
 

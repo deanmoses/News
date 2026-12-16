@@ -126,14 +126,11 @@ describe('the status page', () => {
         startedBy: 'schedule',
         state: 'good',
         error: null,
-        feeds: 12,
         newItems: 5,
         scored: 5,
         unscored: 0,
-        failedFeeds: [],
         stopped: [],
         groupingStopped: null,
-        appleFailed: [],
     } satisfies InferInput<typeof RUNS>['runs'][number];
 
     it('shows runs of every kind, and what went wrong in each', async () => {
@@ -146,16 +143,22 @@ describe('the status page', () => {
                     startedBy: 'hand',
                     state: 'failed',
                     unscored: 2,
-                    failedFeeds: [
-                        { source: 'Canal Weekly', error: 'HTTP 503', lastCollected: '2026-12-05' },
-                        { source: 'Bridge Review', error: 'HTTP 404', lastCollected: null },
-                    ],
                     stopped: ['overloaded'],
                     groupingStopped: 'no answer',
-                    appleFailed: [{ source: 'Lock Talk', error: 'not found' }],
                 },
                 { ...RUN, id: 2, state: 'failed', error: 'The database is away', scored: null },
-                RUN,
+                { ...RUN, newItems: 7 },
+            ],
+            troubles: [
+                { source: 'Canal Weekly', subject: 'feed', error: 'HTTP 503', since: '2026-12-03', hasAnswered: true },
+                {
+                    source: 'Bridge Review',
+                    subject: 'feed',
+                    error: 'HTTP 404',
+                    since: '2026-12-03',
+                    hasAnswered: false,
+                },
+                { source: 'Lock Talk', subject: 'apple', error: 'no show', since: '2026-12-03', hasAnswered: true },
             ],
             missed: '2026-12-08T12:00:00.000Z',
             next: '2026-12-09T12:00:00.000Z',
@@ -171,21 +174,22 @@ describe('the status page', () => {
                     'Mon, Dec 7 @',
                     'Checking…',
                     'started by a user',
-                    '2 of 12 feeds failed',
-                    'Canal Weekly: HTTP 503 last answered Dec 5',
-                    'Bridge Review: HTTP 404 has never answered',
+                    '2 stories not scored',
+                    'Canal Weekly No answer since Dec 3: HTTP 503',
+                    'Bridge Review Has never answered: HTTP 404',
+                    'Lock Talk No episodes from Apple Podcasts since Dec 3: no show',
                     'Scoring: overloaded',
                     'Grouping: no answer',
-                    'Apple Podcasts, Lock Talk: not found',
                     'The database is away',
-                    'All feeds retrieved, 5 new items',
                 ),
             )
             .toStrictEqual([]);
+        // An earlier check that went well is no news.
+        expect(said()).not.toContain('7 new stories');
     });
 
     it('says so when there has been no run, and names no time', async () => {
-        answering({ [API.runs]: { runs: [], missed: null, next: null } });
+        answering({ [API.runs]: { troubles: [], runs: [], missed: null, next: null } });
 
         await draw(StatusPage, loadStatusPage);
 
@@ -204,7 +208,7 @@ describe('the status page', () => {
         const next = new Date();
         next.setDate(next.getDate() + 1);
         next.setHours(5, 0, 0, 0);
-        answering({ [API.runs]: { runs: [RUN], missed: null, next: next.toISOString() } });
+        answering({ [API.runs]: { troubles: [], runs: [RUN], missed: null, next: next.toISOString() } });
 
         await draw(StatusPage, loadStatusPage);
 
@@ -835,7 +839,7 @@ describe('the reading view', () => {
         setup: null,
         blank: null,
         isComing: false,
-        run: { at: '2026-12-07T12:00:00.000Z', health: 'warning' },
+        run: { at: '2026-12-07T12:00:00.000Z', health: 'failed' },
     };
     const EMPTY: View = {
         items: [],

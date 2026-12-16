@@ -87,11 +87,11 @@ export function isFollowed(database: Orm, username: string | null = null): SQL {
     );
 }
 
-/** The feeds `username` follows: the name of each, and when they first said something of it. */
-export async function followedBy(database: Orm, username: string): Promise<{ name: string; at: Moment }[]> {
+/** The feeds `username` follows: the id and the name of each, and when they first said something of it. */
+export async function followedBy(database: Orm, username: string): Promise<{ id: number; name: string; at: Moment }[]> {
     const { follow, source } = schema;
     return database
-        .select({ name: source.name, at: follow.createdAt })
+        .select({ id: source.id, name: source.name, at: follow.createdAt })
         .from(follow)
         .innerJoin(source, eq(source.id, follow.sourceId))
         .where(and(eq(follow.username, username), eq(follow.active, true)))

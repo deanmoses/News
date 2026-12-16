@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { call } from '../helpers';
@@ -52,6 +53,18 @@ describe('GET /api/reading-view', () => {
         expect(items.map((shown) => shown.link)).toStrictEqual([`${APPLE_SHOW}?i=aaaaaaaaa1`]);
         expect(leftOut.flatMap((group) => group.items.map((shown) => shown.link))).toStrictEqual([
             `${APPLE_SHOW}?i=aaaaaaaaa3`,
+        ]);
+    });
+
+    it('opens the show’s page for an episode Apple has not listed in two days, once the show is known', async () => {
+        await item('aaaaaaaaa1', 3, 90, { appleLink: null, seenAt: daysAgo(3) });
+        await item('aaaaaaaaa2', 3, 80, { appleLink: null, seenAt: daysAgo(1) });
+        expect((await readingView()).items).toStrictEqual([]);
+
+        await orm(env.DB).update(schema.source).set({ applePodcastsId: 1_000_000_001 }).where(eq(schema.source.id, 3));
+
+        expect((await readingView()).items).toMatchObject([
+            { id: 'aaaaaaaaa1', link: 'https://podcasts.apple.com/podcast/id1000000001' },
         ]);
     });
 

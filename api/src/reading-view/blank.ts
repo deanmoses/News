@@ -21,8 +21,7 @@ export async function blankOf(database: Orm, username: string, now: Date): Promi
     }
     const since = Math.max(...[...followed, ...people].map(({ at }) => Date.parse(at)));
     const waiting = await idsOf(database, username, isWaiting(database, username, now));
-    const viewer = { username, follows: followed.map(({ name }) => name) };
-    return checkOf(database, viewer, { since, unscored: waiting.length }, now);
+    return checkOf(database, username, { since, unscored: waiting.length }, now);
 }
 
 /** The run that `username` has going, if one is. */

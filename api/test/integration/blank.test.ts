@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
+import { keepFailure } from '../../src/pipeline/retries';
 import { addFollows, addUser } from '../helpers';
 import { close, item, readingView, sources, write } from '../reading-view';
 
@@ -13,14 +14,11 @@ function minutesAgo(minutes: number): Moment {
 }
 
 const DID = {
-    feeds: 1,
-    failedFeeds: [],
     newItems: 0,
     scored: 0,
     unscored: 0,
     stopped: [],
     groupingStopped: null,
-    appleFailed: [],
     pagesAsked: 0,
 };
 
@@ -66,16 +64,22 @@ describe('why the reading view is blank', () => {
         await expect(readingView()).resolves.toMatchObject({ blank: 'checking' });
     });
 
-    it.for([
-        { how: 'stopped', summary: DID, error: 'the database is away' },
-        {
-            how: 'had no answer from any source of theirs',
-            summary: { ...DID, failedFeeds: [{ source: 'Paper', error: '503', lastCollected: null }] },
-            error: null,
-        },
-    ])('is that the latest $how', async ({ summary, error }) => {
-        await run(30, summary, error);
+    it('is that the latest stopped', async () => {
+        await run(30, DID, 'the database is away');
 
+        await expect(readingView()).resolves.toMatchObject({ blank: 'failed' });
+    });
+
+    it('is that no source of theirs answers, and not that one of them does not', async () => {
+        const database = orm(env.DB);
+        await addFollows('ada', { sourceId: 2, createdAt: minutesAgo(60), updatedAt: minutesAgo(60) });
+        await run(30, DID);
+        const failure = { error: 'HTTP 503', mayPass: true, now: new Date() };
+
+        await keepFailure(database, { sourceId: 1, subject: 'feed' }, failure);
+        await expect(readingView()).resolves.toMatchObject({ blank: 'nothing' });
+
+        await keepFailure(database, { sourceId: 2, subject: 'feed' }, failure);
         await expect(readingView()).resolves.toMatchObject({ blank: 'failed' });
     });
 

@@ -1,21 +1,21 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
-import { RUN_STARTER } from './vocabulary.ts';
+import { RETRY_SUBJECT, RUN_STARTER } from './vocabulary.ts';
 
 /**
- * What the reading view's header needs of the pipeline: when its latest run started, and how well all is. It is a
- * `warning` when that run finished with some part missing, as a feed that did not answer, and `failed` when the run did
- * not finish, scored nothing of what it had to or is overdue: the two the status page tells apart in the same way.
+ * What the reading view's header needs of the pipeline: when its latest run started, and whether the user's news
+ * is coming. It is `failed` when the run did not finish, scored nothing of what it had to or is overdue. A feed in trouble
+ * is no part of it: the status page names those.
  */
 export const RUN_HEALTH = valibot.object({
     at: MOMENT,
-    health: valibot.picklist(['good', 'warning', 'failed']),
+    health: valibot.picklist(['good', 'failed']),
 });
 export type RunHealth = valibot.InferOutput<typeof RUN_HEALTH>;
 
 /**
  * One run of the pipeline, as the status page lists it for a user: one of their own, or a daily run that is going or
- * failed, in which only the feeds they follow are told of.
+ * failed.
  */
 export const RUN = valibot.object({
     id: valibot.number(),
@@ -23,32 +23,21 @@ export const RUN = valibot.object({
     finishedAt: valibot.nullable(MOMENT),
     startedBy: RUN_STARTER,
     /**
-     * `good` only when every part worked: no step threw, no feed failed, nothing was left unscored, grouping had no
-     * trouble and Apple answered for every podcast asked about.
+     * `good` only when every part of it worked: no step threw, nothing was left unscored and grouping had no trouble. What
+     * a site or Apple did not answer is that source's trouble and not the run's.
      */
     state: valibot.picklist(['running', 'good', 'failed']),
     /** Why the run as a whole stopped, when it did. */
     error: valibot.nullable(valibot.string()),
-    /** What the run did, each null when it did not get that far. The feeds and the scores are the user's. */
-    feeds: valibot.nullable(valibot.number()),
+    /** What the run did for the user, each null when it did not get that far. */
     newItems: valibot.nullable(valibot.number()),
     scored: valibot.nullable(valibot.number()),
     /** Items the run meant to score and did not. */
     unscored: valibot.nullable(valibot.number()),
-    /** Each feed that gave nothing, why, and the day it last answered: null if it never has. */
-    failedFeeds: valibot.array(
-        valibot.object({
-            source: valibot.string(),
-            error: valibot.string(),
-            lastCollected: valibot.nullable(DAY),
-        }),
-    ),
     /** Why each request to the scoring model that scored nothing did so. */
     stopped: valibot.array(valibot.string()),
     /** Why the model's answer about which items repeat one another was not used, when it was not. */
     groupingStopped: valibot.nullable(valibot.string()),
-    /** Each podcast that was not found in Apple Podcasts or that it gave no episodes for, and why. */
-    appleFailed: valibot.array(valibot.object({ source: valibot.string(), error: valibot.string() })),
 });
 export type Run = valibot.InferOutput<typeof RUN>;
 
@@ -70,8 +59,22 @@ export function markOf(run: Pick<Run, 'state' | 'error' | 'scored' | 'unscored'>
     return run.error === null && !scoredNothing(run) ? 'warning' : 'failed';
 }
 
-/** What `GET /api/runs` answers: the latest runs, newest first. */
+/** A source the user follows that has given no answer for days. */
+const TROUBLE = valibot.object({
+    source: valibot.string(),
+    /** What gave none: the source's own feed, or Apple Podcasts, without which its episodes have no page to open. */
+    subject: RETRY_SUBJECT,
+    error: valibot.string(),
+    /** The day it began. */
+    since: DAY,
+    /** Whether the feed has ever answered. */
+    hasAnswered: valibot.boolean(),
+});
+export type Trouble = valibot.InferOutput<typeof TROUBLE>;
+
+/** What `GET /api/runs` answers: the sources in trouble, and the latest runs, newest first. */
 export const RUNS = valibot.object({
+    troubles: valibot.array(TROUBLE),
     runs: valibot.array(RUN),
     /** When a scheduled run was due and none started, as a time; null when none is overdue. */
     missed: valibot.nullable(MOMENT),

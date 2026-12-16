@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lastDue } from '../../src/pipeline/health';
+import { lastDue } from '../../src/pipeline/schedule';
 
 describe(lastDue, () => {
     it.each([

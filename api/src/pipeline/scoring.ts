@@ -15,6 +15,9 @@ import { type ItemScore, type Judge, SCORING_MODEL, type Usage, judgeFor, scoreI
 /** Items asked about at once. */
 const AT_ONCE = 8;
 
+/** How many of the items that a fault kept from being scored are named: one fault can stop them all. */
+const FAULTS_NAMED = 20;
+
 /** The reason an item is left out when the model would not judge it. */
 const UNSCORABLE = 'Could not be scored';
 
@@ -25,6 +28,8 @@ export interface ScoringOutcome extends Usage {
     unscored: number;
     /** Why each item the model would not judge was not, and each different fault that kept one from being scored. */
     stopped: string[];
+    /** The first few of the items that a fault kept from being scored, and the fault of each, for the log. */
+    faults: { id: string; error: string }[];
 }
 
 /** What a run's scoring did, and for how many items it was the first. */
@@ -295,6 +300,9 @@ export async function scoreAll(
                 ? declined.map(({ title, stopped }) => `${String(stopped)}: left out "${title}"`)
                 : declined.slice(0, 1).map(({ stopped }) => String(stopped))),
         ],
+        faults: all
+            .flatMap((one) => ('failed' in one ? [{ id: one.id, error: one.failed }] : []))
+            .slice(0, FAULTS_NAMED),
     };
 }
 
@@ -352,7 +360,7 @@ export async function scorePlanned(
     attempt: Attempt,
 ): Promise<RunScoringOutcome> {
     if (plan === null) {
-        return { ...total([]), newItems: 0, scored: 0, unscored: 0, stopped: [] };
+        return { ...total([]), newItems: 0, scored: 0, unscored: 0, stopped: [], faults: [] };
     }
     const store = liveStore(database, plan.username, plan.versionId);
     return { newItems: plan.newItems, ...(await scoreAll(database, client, plan, store, attempt)) };

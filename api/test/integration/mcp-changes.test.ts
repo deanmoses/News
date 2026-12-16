@@ -199,7 +199,7 @@ describe('scoring again what a change bears on', () => {
             await run.disableSleeps();
             await run.mockStepResult(
                 { name: 'fetch and store' },
-                { feeds: 0, freshFeeds: 0, unchangedFeeds: 0, failedFeeds: [], itemsStored: 0 },
+                { feeds: 0, freshFeeds: 0, unchangedFeeds: 0, failedFeeds: [], itemsStored: 0, brought: [] },
             );
         });
         const input = { ids: ['aaaaaaaaa1', 'aaaaaaaaa2'], agreedCents: 1 };

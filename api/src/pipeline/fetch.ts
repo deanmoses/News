@@ -1,4 +1,4 @@
-import { readBody } from './http';
+import { Unsuccessful, readBody } from './http';
 
 // Asks a site for its feed, and only for a copy newer than the one already collected.
 
@@ -57,7 +57,7 @@ export async function fetchFeed(url: string, agent: string, known?: Validators):
     }
     if (!response.ok) {
         await response.body?.cancel();
-        throw new Error(`HTTP ${String(response.status)}`);
+        throw new Unsuccessful(response.status);
     }
     const { bytes, complete } = await readBody(response, MAX_FEED_BYTES);
     if (!complete) {

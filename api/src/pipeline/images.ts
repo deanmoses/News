@@ -1,13 +1,15 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { momentOf } from '@news/shared';
+import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { decodeHTML } from 'entities';
 import { type Orm, schema } from '../db';
-import { readBody } from './http';
+import { Unsuccessful, mayPass, readBody } from './http';
 import { pooled } from './pool';
 import { isShownTo, scoreOf } from './scores';
 
 // Pictures for the items that made the cut for a user, as the Python prototype found them: an article's own image
 // from its page when its feed gave none, and each site's icon. Every page and site is asked once, whatever it answers,
-// and always under the pipeline's own name: a site that refuses automated requests gets a plain tile.
+// and always under the pipeline's own name: a site that refuses automated requests gets a plain tile. Only a page with a
+// fault that may pass, such as a timeout, is asked again, by a later run and TRIES times in all.
 //
 // The pictures are everyone's, and the runs of two users go on at once. So each page is marked as asked before it is,
 // and only the run that marked it asks; one that a run died in the middle of asking keeps its plain tile. Two runs may
@@ -17,6 +19,9 @@ import { isShownTo, scoreOf } from './scores';
 const CONCURRENCY = 6;
 /** How long a page or an icon gets to answer. */
 const TIMEOUT_MS = 12_000;
+/** How many times a page that does not answer is asked, and how long it is left between. */
+const TRIES = 3;
+const RETRY_MS = 60 * 60 * 1000;
 /** How much of an article page is read for its image. */
 const PAGE_BYTES = 1_500_000;
 /** How much of a site's home page is read for its icon. */
@@ -72,21 +77,33 @@ interface Answer {
     complete: boolean;
 }
 
-/** Asks for `url` and reads at most `limit` bytes. Null when the site does not answer with it. */
+/**
+ * Asks for `url` and reads at most `limit` bytes. Null when what is there is not what is wanted.
+ *
+ * @throws when the site does not answer with it.
+ */
+async function fetched(url: string, agent: string, limit: number, accept: string): Promise<Answer | null> {
+    const response = await fetch(url, {
+        headers: { 'User-Agent': agent, accept },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) {
+        await response.body?.cancel();
+        throw new Unsuccessful(response.status);
+    }
+    const type = (response.headers.get('Content-Type') ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+    // A podcast episode's link can be its audio file, which is not read at all.
+    if (accept.startsWith('text/html') && !type.includes('html')) {
+        await response.body?.cancel();
+        return null;
+    }
+    return { url: response.url || url, type, ...(await readBody(response, limit)) };
+}
+
+/** What fetched() answers, or null when the site does not answer. */
 async function ask(url: string, agent: string, limit: number, accept: string): Promise<Answer | null> {
     try {
-        const response = await fetch(url, {
-            headers: { 'User-Agent': agent, accept },
-            signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
-        const type = (response.headers.get('Content-Type') ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
-        // A podcast episode's link can be its audio file, which is not read at all.
-        const wanted = response.ok && (!accept.startsWith('text/html') || type.includes('html'));
-        if (!wanted) {
-            await response.body?.cancel();
-            return null;
-        }
-        return { url: response.url || url, type, ...(await readBody(response, limit)) };
+        return await fetched(url, agent, limit, accept);
     } catch {
         return null;
     }
@@ -107,8 +124,8 @@ export interface ImageOutcome {
 }
 
 /**
- * Asks the article page of each item that made the cut for `username`, whose feed gave no image, for one. Each page is
- * asked once, whatever comes back.
+ * Asks the article page of each item that made the cut for `username`, whose feed gave no image, for one. A page that
+ * answers is asked once, whatever it says. Why one did not answer is kept with the item.
  */
 async function lookUpImages(
     database: Orm,
@@ -118,12 +135,20 @@ async function lookUpImages(
 ): Promise<{ pagesAsked: number; imagesFound: number }> {
     const { item, score } = schema;
     const wanting = await database
-        .select({ id: item.id, link: item.link })
+        .select({ id: item.id, link: item.link, failures: item.imageFailures })
         .from(item)
         .innerJoin(score, scoreOf(username))
-        .where(and(isShownTo(username, now), isNull(item.imageUrl), eq(item.imageLookedUp, false)))
+        .where(
+            and(
+                isShownTo(username, now),
+                isNull(item.imageUrl),
+                eq(item.imageLookedUp, false),
+                // The runs of several users follow one another closely.
+                or(eq(item.imageFailures, 0), lte(item.updatedAt, momentOf(new Date(now.getTime() - RETRY_MS)))),
+            ),
+        )
         .all();
-    const found = await pooled(wanting, CONCURRENCY, async ({ id, link }) => {
+    const found = await pooled(wanting, CONCURRENCY, async ({ id, link, failures }) => {
         const claimed = await database
             .update(item)
             .set({ imageLookedUp: true })
@@ -132,12 +157,25 @@ async function lookUpImages(
         if (claimed.length === 0) {
             return null;
         }
-        const page = await ask(link, agent, PAGE_BYTES, 'text/html, application/xhtml+xml');
-        const imageUrl = page === null ? null : pageImage(asText(page), page.url);
-        if (imageUrl !== null) {
-            await database.update(item).set({ imageUrl }).where(eq(item.id, id));
+        try {
+            const page = await fetched(link, agent, PAGE_BYTES, 'text/html, application/xhtml+xml');
+            const imageUrl = page === null ? null : pageImage(asText(page), page.url);
+            if (imageUrl !== null || failures > 0) {
+                await database.update(item).set({ imageUrl, imageError: null }).where(eq(item.id, id));
+            }
+            return imageUrl !== null;
+        } catch (error) {
+            const imageFailures = failures + 1;
+            await database
+                .update(item)
+                .set({
+                    imageError: error instanceof Error ? error.message : String(error),
+                    imageFailures,
+                    imageLookedUp: !mayPass(error) || imageFailures >= TRIES,
+                })
+                .where(eq(item.id, id));
+            return false;
         }
-        return imageUrl !== null;
     });
     return { pagesAsked: found.filter((one) => one !== null).length, imagesFound: found.filter(Boolean).length };
 }

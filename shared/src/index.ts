@@ -58,6 +58,7 @@ export {
     RUNS,
     type Runs,
     scoredNothing,
+    type Trouble,
 } from './runs.ts';
 export {
     ABOUT,
@@ -114,6 +115,8 @@ export {
     type ChangeVia,
     ITEM_STATE,
     type ItemState,
+    RETRY_SUBJECT,
+    type RetrySubject,
     RUN_STARTER,
     type RunStarter,
     SOURCE_CADENCE,

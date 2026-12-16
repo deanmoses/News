@@ -109,14 +109,11 @@ async function row(minutesAgo: number, fields: Partial<typeof schema.run.$inferI
 }
 
 const GOOD = JSON.stringify({
-    feeds: 1,
-    failedFeeds: [],
     newItems: 0,
     scored: 0,
     unscored: 0,
     stopped: [],
     groupingStopped: null,
-    appleFailed: [],
     pagesAsked: 0,
 });
 
@@ -142,28 +139,23 @@ describe('the record of runs', () => {
         await scheduledRun();
 
         const { runs, missed } = await listed();
-        expect(runs).toMatchObject([
-            { startedBy: 'schedule', state: 'good', error: null, feeds: 1, newItems: 1, scored: 1, failedFeeds: [] },
-        ]);
+        expect(runs).toMatchObject([{ startedBy: 'schedule', state: 'good', error: null, newItems: 1, scored: 1 }]);
         expect(runs[0]?.finishedAt).not.toBeNull();
         expect(missed).toBeNull();
         await expect(health()).resolves.toMatchObject({ health: 'good' });
     });
 
-    it('says a run with a feed that failed was not good, and names the feed', async () => {
+    it('says a run was good though a feed failed, which is the feed’s own trouble', async () => {
         world({ feed: 503 });
 
         await scheduledRun();
 
         const { runs } = await listed();
-        expect(runs).toMatchObject([
-            {
-                state: 'failed',
-                error: null,
-                failedFeeds: [{ source: 'Paper', error: 'HTTP 503', lastCollected: null }],
-            },
+        expect(runs).toMatchObject([{ state: 'good', error: null, newItems: 0 }]);
+        await expect(health()).resolves.toMatchObject({ health: 'good' });
+        await expect(orm(env.DB).select().from(schema.sourceRetry).all()).resolves.toMatchObject([
+            { sourceId: 1, subject: 'feed', error: 'HTTP 503' },
         ]);
-        await expect(health()).resolves.toMatchObject({ health: 'warning' });
     });
 
     it('says a run whose key the model refused failed, and why, though the Workflow completed', async () => {
@@ -184,7 +176,7 @@ describe('the record of runs', () => {
         await scheduledRun({ usersEnding: 'errored', failing: 'choose what to score' });
 
         expect((await listed()).runs).toMatchObject([
-            { state: 'failed', error: 'the database is away', feeds: 1, newItems: null, scored: null },
+            { state: 'failed', error: 'the database is away', newItems: null, scored: null },
         ]);
         await expect(health()).resolves.toMatchObject({ health: 'failed' });
     });
@@ -262,17 +254,12 @@ describe('the health of the pipeline', () => {
         vi.useRealTimers();
     });
 
-    it('is not well when Apple Podcasts gave nothing for a podcast, and names it', async () => {
-        await orm(env.DB)
-            .insert(schema.source)
-            .values({ id: 2, name: 'Show', feedUrl: 'https://show.example/feed', kind: 'listen' });
-        await addFollows('ada', { sourceId: 2 });
-        const appleFailed = [{ source: 'Show', error: 'HTTP 503' }];
-        const summary = JSON.stringify({ ...JSON.parse(GOOD), appleFailed });
+    it('is well when a run finished with a part missing, which the status page tells of', async () => {
+        const summary = JSON.stringify({ ...JSON.parse(GOOD), scored: 5, unscored: 1 });
         await row(5, { finishedAt: momentOf(new Date()), summary });
 
-        await expect(health()).resolves.toMatchObject({ health: 'warning' });
-        await expect(listed()).resolves.toMatchObject({ runs: [{ state: 'failed', appleFailed }] });
+        await expect(health()).resolves.toMatchObject({ health: 'good' });
+        await expect(listed()).resolves.toMatchObject({ runs: [{ state: 'failed', unscored: 1 }] });
     });
 
     it('goes by the latest run, whatever came before', async () => {
@@ -291,7 +278,7 @@ describe('the daily run', () => {
         await addFollows('grace', { sourceId: 1 }, { sourceId: 2 });
     });
 
-    it('asks each feed once, and tells each user what became of theirs on a run of their own', async () => {
+    it('asks each feed once, and gives each user a run of their own', async () => {
         world();
 
         await scheduledRun();
@@ -301,12 +288,12 @@ describe('the daily run', () => {
             'https://channel.example/feed',
         ]);
         expect((await listed('ada')).runs).toMatchObject([
-            { startedBy: 'schedule', state: 'good', feeds: 1, newItems: 1, scored: 1, failedFeeds: [] },
+            { startedBy: 'schedule', state: 'good', newItems: 1, scored: 1 },
         ]);
         expect((await listed('grace')).runs).toMatchObject([
-            { state: 'failed', feeds: 2, newItems: 1, scored: 1, failedFeeds: [{ source: 'Channel' }] },
+            { startedBy: 'schedule', state: 'good', newItems: 1, scored: 1 },
         ]);
-        expect([(await health('ada'))?.health, (await health('grace'))?.health]).toStrictEqual(['good', 'warning']);
+        expect([(await health('ada'))?.health, (await health('grace'))?.health]).toStrictEqual(['good', 'good']);
     });
 
     it('leaves a user whose own run is going to that, and scores for the others', async () => {
@@ -356,20 +343,6 @@ describe('the daily run', () => {
             expect((await listed(username)).runs).toStrictEqual([]);
         }
     });
-
-    it('names to a user, when it failed, only the feeds they follow', async () => {
-        const channel = { source: 'Channel', error: 'HTTP 503', lastCollected: null };
-        const apple = { source: 'Channel', error: 'HTTP 500' };
-        const summary = JSON.stringify({ feeds: 2, failedFeeds: [channel], appleFailed: [apple] });
-        await row(5, { username: null, finishedAt: momentOf(new Date()), summary, error: 'It broke' });
-
-        await expect(listed('ada')).resolves.toMatchObject({
-            runs: [{ state: 'failed', error: 'It broke', feeds: 1, failedFeeds: [], appleFailed: [] }],
-        });
-        await expect(listed('grace')).resolves.toMatchObject({
-            runs: [{ state: 'failed', error: 'It broke', feeds: 2, failedFeeds: [channel], appleFailed: [apple] }],
-        });
-    });
 });
 
 describe('two users with a run each', () => {
@@ -410,7 +383,7 @@ describe('two users with a run each', () => {
 
         for (const username of ['ada', 'grace']) {
             expect((await listed(username)).runs).toMatchObject([
-                { startedBy: 'user', state: 'good', feeds: 1, newItems: 1, scored: 1 },
+                { startedBy: 'user', state: 'good', newItems: 1, scored: 1 },
             ]);
         }
         const { item, score } = schema;
@@ -566,8 +539,8 @@ describe('a run the user starts', () => {
         await run('grace');
 
         expect(asked().filter((url) => url === 'https://paper.example/feed')).toHaveLength(1);
-        expect((await listed('ada')).runs).toMatchObject([{ state: 'good', feeds: 1, newItems: 0 }, { newItems: 1 }]);
-        expect((await listed('grace')).runs).toMatchObject([{ state: 'good', feeds: 1, newItems: 1, scored: 1 }]);
+        expect((await listed('ada')).runs).toMatchObject([{ state: 'good', newItems: 0 }, { newItems: 1 }]);
+        expect((await listed('grace')).runs).toMatchObject([{ state: 'good', newItems: 1, scored: 1 }]);
     });
 
     it('is refused beside a long one that Cloudflare says is going, and not beside one that died', async () => {

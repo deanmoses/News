@@ -10,7 +10,7 @@ import { addFollows } from '../helpers';
 const NOW = new Date('2001-07-01T12:00:00Z');
 const AGENT = 'NewsReader/1.0 (a personal feed reader; +https://news.deanmoses.com)';
 const SHOW = 'https://podcasts.apple.com/us/podcast/a-show/id1000000001';
-const LOOKUP = 'https://itunes.apple.com/lookup?id=1000000001&entity=podcastEpisode&limit=192';
+const LOOKUP = 'https://itunes.apple.com/lookup?id=1000000001&entity=podcastEpisode&limit=141';
 
 /** Apple's answer for the show, listing these episodes, and the requests made of it. */
 function apple(episodes: readonly { title: string; id: number; audio?: string }[], status = 200) {
@@ -24,12 +24,18 @@ function apple(episodes: readonly { title: string; id: number; audio?: string }[
             trackViewUrl: `${SHOW}?i=${String(id)}&uo=4`,
             episodeUrl: audio,
         }));
-        return request.url === LOOKUP
+        return request.url.startsWith(ANY_LOOKUP)
             ? Response.json({ resultCount: results.length, results }, { status })
             : new Response('', { status: 404 });
     });
     return asked;
 }
+
+/** The address of a lookup at any time, but for how many episodes it asks for. */
+const ANY_LOOKUP = LOOKUP.slice(0, LOOKUP.lastIndexOf('=') + 1);
+/** When what was asked at NOW is asked again, at the next hourly run. */
+const SOON = new Date(NOW.getTime() + 30 * 60_000);
+const TOMORROW = new Date(NOW.getTime() + 24 * 60 * 60_000);
 
 async function seed(): Promise<void> {
     await orm(env.DB)
@@ -90,7 +96,7 @@ describe(lookUpAppleLinks, () => {
             { title: 'Old canals', id: 13 },
         ]);
 
-        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0)).resolves.toStrictEqual({
             appleIdsFound: 0,
             podcastsAsked: 1,
             appleLinksFound: 2,
@@ -108,15 +114,18 @@ describe(lookUpAppleLinks, () => {
         });
     });
 
-    it('asks again next run for what Apple did not list, and not for what it did', async () => {
+    it('asks again within the hour for what Apple did not list, not before, and not for what it did', async () => {
         apple([{ title: 'Canals', id: 11 }]);
-        await lookUpAppleLinks(orm(env.DB), AGENT, NOW);
+        await lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0);
+        const none = apple([]);
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0)).resolves.toMatchObject({ podcastsAsked: 0 });
+        expect(none).toStrictEqual([]);
         const asked = apple([
             { title: 'Canals', id: 99 },
             { title: 'Not out yet on Apple', id: 14 },
         ]);
 
-        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, SOON, null, 0)).resolves.toStrictEqual({
             appleIdsFound: 0,
             podcastsAsked: 1,
             appleLinksFound: 1,
@@ -130,20 +139,40 @@ describe(lookUpAppleLinks, () => {
     });
 
     it('words each lookup unlike those of the day before, whose answers Apple keeps', async () => {
-        const asked = apple([]);
-        const hours = Array.from({ length: 25 }, (_unused, hour) => new Date(NOW.getTime() + hour * 3_600_000));
+        const asked = apple([{ title: 'Something else', id: 11 }]);
+        // Every half hour for a day, as an episode is looked for while it is new.
+        const times = Array.from({ length: 49 }, (_unused, index) => new Date(NOW.getTime() + index * 30 * 60_000));
 
-        for (const now of hours) {
-            await lookUpAppleLinks(orm(env.DB), AGENT, now);
+        for (const now of times) {
+            await lookUpAppleLinks(orm(env.DB), AGENT, now, null, 0);
         }
 
-        expect(new Set(asked.map(({ url }) => url)).size).toBe(hours.length);
+        expect(asked).toHaveLength(times.length);
+        expect(new Set(asked.map(({ url }) => url)).size).toBe(times.length);
+    });
+
+    it('looks for an episode that is two days old once a day, and at once when the show has a new one', async () => {
+        const asked = apple([{ title: 'Something else', id: 11 }]);
+        const later = new Date('2001-07-04T12:00:00Z');
+        const soon = new Date('2001-07-04T12:30:00Z');
+
+        await lookUpAppleLinks(orm(env.DB), AGENT, later, null, 0);
+        await lookUpAppleLinks(orm(env.DB), AGENT, soon, null, 0);
+        expect(asked).toHaveLength(1);
+
+        const createdAt = '2001-07-04T12:20:00.000Z' as Moment;
+        const fresh = { id: 'aaaaaaaaa6', sourceId: 1, title: 'New', link: 'https://show.example/new' };
+        await orm(env.DB)
+            .insert(schema.item)
+            .values({ ...fresh, publishedOn: '2001-07-04' as Day, createdAt, updatedAt: createdAt });
+        await lookUpAppleLinks(orm(env.DB), AGENT, soon, null, 0);
+        expect(asked).toHaveLength(2);
     });
 
     it('leaves everything for the next run when Apple does not answer, and names the show', async () => {
         apple([{ title: 'Canals', id: 11 }], 503);
 
-        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0)).resolves.toStrictEqual({
             appleIdsFound: 0,
             podcastsAsked: 1,
             appleLinksFound: 0,
@@ -155,7 +184,7 @@ describe(lookUpAppleLinks, () => {
     it('names a show Apple lists no episodes for, as when its id is wrong', async () => {
         apple([]);
 
-        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toMatchObject({
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0)).resolves.toMatchObject({
             appleFailed: [{ source: 'Show', error: 'Apple lists no episodes for id 1000000001' }],
         });
     });
@@ -186,7 +215,7 @@ function directory(shows: Readonly<Record<number, readonly string[]>>, searchSta
 }
 
 function lookup(id: number): string {
-    return `https://itunes.apple.com/lookup?id=${String(id)}&entity=podcastEpisode&limit=192`;
+    return `https://itunes.apple.com/lookup?id=${String(id)}&entity=podcastEpisode&limit=141`;
 }
 
 async function appleIds(): Promise<Record<string, number | null>> {
@@ -241,7 +270,7 @@ describe('finding a podcast in Apple Podcasts', () => {
             2_000_000_002: ['Aqueducts', 'Weirs', 'Earlier'],
         });
 
-        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0)).resolves.toStrictEqual({
             appleIdsFound: 1,
             podcastsAsked: 1,
             appleLinksFound: 2,
@@ -278,34 +307,36 @@ describe('finding a podcast in Apple Podcasts', () => {
             2_000_000_003: ['Aqueducts', 'Weirs', 'Locks'],
         });
 
-        await lookUpAppleLinks(orm(env.DB), AGENT, NOW);
+        await lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0);
 
         await expect(appleIds()).resolves.toMatchObject({ 'New show': 2_000_000_002 });
     });
 
-    it('names a podcast no show lists two episodes of, and asks again next run', async () => {
+    it('names a podcast no show lists two episodes of, and asks again the next day', async () => {
         directory({ 2_000_000_001: ['Locks', 'Something else'] });
         const error = 'No show Apple finds by this name lists its latest episodes';
 
-        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toStrictEqual({
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0)).resolves.toStrictEqual({
             appleIdsFound: 0,
-            podcastsAsked: 0,
+            podcastsAsked: 1,
             appleLinksFound: 0,
             appleFailed: [{ source: 'New show', error }],
         });
         await expect(appleIds()).resolves.toMatchObject({ 'New show': null });
 
         const asked = directory({ 2_000_000_002: ['Locks', 'Weirs'] });
-        await lookUpAppleLinks(orm(env.DB), AGENT, NOW);
+        await lookUpAppleLinks(orm(env.DB), AGENT, SOON, null, 0);
+        expect(asked).toStrictEqual([]);
+        await lookUpAppleLinks(orm(env.DB), AGENT, TOMORROW, null, 0);
 
-        expect(asked).toStrictEqual([SEARCH, lookup(2_000_000_002)]);
+        expect(asked).toStrictEqual([SEARCH, expect.stringContaining('lookup?id=2000000002')]);
         await expect(appleIds()).resolves.toMatchObject({ 'New show': 2_000_000_002 });
     });
 
     it('names a podcast when the search does not answer', async () => {
         directory({}, 403);
 
-        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW)).resolves.toMatchObject({
+        await expect(lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0)).resolves.toMatchObject({
             appleIdsFound: 0,
             appleFailed: [{ source: 'New show', error: 'HTTP 403' }],
         });
@@ -315,7 +346,7 @@ describe('finding a podcast in Apple Podcasts', () => {
         await orm(env.DB).update(schema.source).set({ applePodcastsId: 2_000_000_009 }).where(eq(schema.source.id, 3));
         const asked = directory({ 2_000_000_009: ['Locks'] });
 
-        await lookUpAppleLinks(orm(env.DB), AGENT, NOW);
+        await lookUpAppleLinks(orm(env.DB), AGENT, NOW, null, 0);
 
         expect(asked).toStrictEqual([lookup(2_000_000_009)]);
         await expect(appleIds()).resolves.toMatchObject({ 'New show': 2_000_000_009 });
@@ -343,7 +374,7 @@ describe('finding a podcast in Apple Podcasts', () => {
             ]),
         );
 
-        await expect(lookUpAppleLinks(orm(DB), AGENT, NOW)).resolves.toMatchObject({ appleIdsFound: 0 });
+        await expect(lookUpAppleLinks(orm(DB), AGENT, NOW, null, 0)).resolves.toMatchObject({ appleIdsFound: 0 });
 
         await expect(appleIds()).resolves.toMatchObject({ 'New show': appleId });
         await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([

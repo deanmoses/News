@@ -3,8 +3,8 @@ paths:
     - 'api/src/pipeline/**'
     - 'api/src/routes/runs.ts'
     - 'api/test/db/{apple,backup,grouping,pipeline}.test.ts'
-    - 'api/test/integration/runs.test.ts'
-    - 'api/test/unit/{feed,health,score}.test.ts'
+    - 'api/test/integration/{retries,runs}.test.ts'
+    - 'api/test/unit/{feed,schedule,score}.test.ts'
     - 'shared/src/{health,runs}.ts'
 ---
 
@@ -24,14 +24,23 @@ them, whoever started it. Its stages, in order:
 6. **Images**, only for items their score puts at 50 or more.
 
 **The daily run is everyone's.** A cron trigger, `triggers` in `api/wrangler.jsonc`, starts it at 13:00 UTC. It fetches every source
-that anyone follows, asks Apple, starts a run for each user, then backs up the settings (see Backups). It hands each of those runs
-what became of the user's feeds and podcasts, so that no site is asked twice and each user is told on a run of their own.
+that anyone follows, asks Apple, starts a run for each user, then backs up the settings (see Backups). Those runs find the feeds
+fresh and ask no site again.
+
+**The hourly run is for what is left over** (`startScheduledRun`). It does the daily run over when that stopped before it got to the
+users. Otherwise it asks the feeds that failed and Apple for the episodes it did not list, those whose time has come, and starts a run
+only for the users who follow a feed that brought something. Most hours nothing is due and no run starts. Scoring that failed waits for the daily
+run, since every try costs money.
 
 Each stage works from what the database holds, so a run picks up what an earlier one left undone, and a run with nothing new
 changes nothing. A failed step is tried again; scoring and grouping only once, since every try can spend money.
 
-- **A feed that answered within the hour is not asked again,** whoever's run asked (`collect`). One that failed is, and so is one that
-  another `PARSER_VERSION` read. What waits from it is still scored.
+- **Trouble belongs to the source, not to the run that met it.** `source_retry` (`retries.ts`) holds, for a feed or for Apple
+  Podcasts about a podcast, what went wrong, since when, and when it may be asked again. A good answer deletes the row, so there is no
+  history: that is in the Worker's logs. Any run goes by it, so never ask a feed but through `collect`.
+- **A feed that answered within the hour is not asked again,** whoever's run asked. One that another `PARSER_VERSION` read is.
+- **A feed that failed is asked again each hour for a day, then once a day.** One that refused, such as with a 403 or a 404, is asked once a
+  day from the start: asking a site more often after a no is working around it.
 - **A user has one run going at a time.** An unfinished row is the claim: a unique index, `run_one_going`, refuses a second, so two starts at
   once cannot both pay to score the same items. Never start the Workflow but through `runs.ts`. Users do not hold one another up.
 - **The daily run leaves a user whose own run is going to that run.** It has fetched their feeds within the hour, or found them so. One
@@ -58,17 +67,17 @@ Moses's rule: a user who follows something sees what it has right away, and ther
 
 ## Health
 
-Worked out when read, never stored. The Workflow says Completed even when the model refused every request, so `isGood` in
-`health.ts` decides: every stage finished, no feed failed, no request was stopped, nothing was left unscored, the grouping
-answer could be used, and Apple answered for every podcast. The header's warning is amber when the latest run finished with a
-part missing, red when it did not finish, scored none of what it had to, as when Anthropic's spending limit is reached, or a
-scheduled run is 10 minutes overdue.
+A run's health is worked out when read, never stored. The Workflow says Completed even when the model refused every request, so `isGood` in
+`health.ts` decides: every stage finished, nothing was left unscored, and the grouping answer could be used. A feed that failed
+is no part of it.
 
+- **The header warns only of what stops the news:** the latest run did not finish, or scored none of what it had to, as when
+  Anthropic's spending limit is reached, or the daily run is 10 minutes overdue. A run with a part missing shows on the status page alone.
+- **A source is in trouble after three days without an answer** (`troublesFor`). The status page and `get_status` name it to those
+  who follow it, and to nobody else.
 - **A user is told of their own runs,** in the header, the status page and `get_status`, and of the daily run only while it is going
-  and when it failed (`toldTo` in `health.ts`). It names only the feeds they follow (`didFor`). New items are the ones
+  and when it failed (`toldTo`). Nobody is told of the hourly one: what it could not do, the next does. New items are the ones
   new to them.
-- **A check of what was just followed** (`justFollowed` in its summary) says nothing of the user's other feeds. So when it goes well the
-  header goes by the run before it.
 - **A run may go on for an hour,** since it may wait for its turn to group. Its row cannot tell one that died without a word
   from one still going, so the status page and the next run ask Cloudflare about one silent for 10 minutes; the header does not, and
   shows it as going until the hour is up.
@@ -146,11 +155,20 @@ user, for under a cent. Stories are everyone's. Two kinds of repeat count: one p
 ## Apple Podcasts
 
 `apple.ts` finds a podcast's show by its name and latest episodes, so adding one takes only its feed. An id that is set is never
-replaced, so one set by hand stands. A podcast that is not found is named on the status page and looked for again each run. One
+replaced, so one set by hand stands. A podcast that is not found is looked for again once a day, and named on the status page after three. One
 that is not in Apple Podcasts at all can never be shown: its followers should turn it off, with that as the reason.
 
-**Apple answers the same address from a copy for up to a day.** On 16 December 2026, of 24 popular shows, 9 had an episode of that day
-missing from the copy, and the same lookup with another `limit` had nearly all of them. So each hour's lookup has a `limit` of its own.
+- **Apple answers the same address from a copy for up to a day.** On 16 December 2026, of 24 popular shows, 9 had an episode of that day
+  missing from the copy, and the same lookup with another `limit` had nearly all of them. So each lookup of a day has a `limit` of its own.
+- **An episode it does not list is asked about each hour for two days, then once a day.** After the two days the reading view shows it
+  anyway, and opens its show's page (`api/src/reading-view/link.ts`).
+- Requests are 3 seconds apart, since Apple asks for no more than about 20 a minute.
+
+## Images
+
+A page that answers is asked once. One with a fault that may pass, such as a timeout, is asked three times in all, by later runs, and one that
+refuses never again. Why is kept on the item (`image_error`), for whoever looks into it: no screen shows it. A run's summary
+names the first few items that could not be scored and why (`faults`), likewise.
 
 ## Feeds
 

@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { runPipeline } from '../../src/pipeline/run';
+import { picture, runPipeline } from '../../src/pipeline/run';
 import { itemId, storeItems } from '../../src/pipeline/store';
 import { addFollows, addUser } from '../helpers';
 
@@ -200,10 +200,12 @@ describe(runPipeline, () => {
             unchangedFeeds: 0,
             failedFeeds: [{ source: 'Paper', error: 'HTTP 404', lastCollected: null }],
             itemsStored: 3,
+            brought: [1],
             newItems: 3,
             scored: 3,
             unscored: 0,
             stopped: [],
+            faults: [],
             inputTokens: 300,
             cacheWriteTokens: 0,
             cacheReadTokens: 0,
@@ -267,10 +269,8 @@ describe(runPipeline, () => {
 
         expect(summary).toMatchObject({ newItems: 0, scored: 0, unscored: 0, pagesAsked: 0, sitesAsked: 0 });
         expect(create).not.toHaveBeenCalled();
-        expect(asked.map((request) => request.url)).toStrictEqual([
-            'https://paper.example/feed',
-            'https://paper.example/science/feed',
-        ]);
+        // The other feed answered 404, which another hour does not change.
+        expect(asked.map((request) => request.url)).toStrictEqual(['https://paper.example/feed']);
         await expect(read()).resolves.toStrictEqual(before);
     });
 
@@ -349,6 +349,45 @@ describe(runPipeline, () => {
             { source: 'Paper', error: 'HTTP 500', lastCollected: '2001-07-01' },
             { source: 'Paper', error: 'HTTP 404', lastCollected: null },
         ]);
+    });
+
+    it('asks a page with a fault that may pass again in later runs, three times in all, and keeps why', async () => {
+        const feed = PAGES['https://paper.example/feed'];
+        let status = 503;
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+            const { url } = new Request(input, init);
+            return url === 'https://paper.example/feed'
+                ? new Response(feed.body, { headers: { 'Content-Type': feed.type } })
+                : new Response('', { status: url === 'https://paper.example/bridge' ? status : 404 });
+        });
+        const { client } = model({ 'A bridge': 80 });
+        const database = orm(env.DB);
+        const bridge = async () =>
+            database
+                .select({ error: schema.item.imageError, isDone: schema.item.imageLookedUp })
+                .from(schema.item)
+                .where(eq(schema.item.title, 'A bridge'))
+                .get();
+        // The database's own clock says when a page was last asked.
+        const pagesAt = async (hours: number): Promise<number> => {
+            const now = new Date(Date.now() + hours * 3_600_000);
+            return (await picture(env, 'ada', now)).pagesAsked;
+        };
+        await runPipeline(env, 'ada', { now: NOW, client });
+        await database.update(schema.item).set({ createdAt: schema.NOW });
+
+        await expect(bridge()).resolves.toStrictEqual({ error: 'HTTP 503', isDone: false });
+        await expect(pagesAt(0)).resolves.toBe(0);
+        await expect(pagesAt(2)).resolves.toBe(1);
+        await expect(pagesAt(4)).resolves.toBe(1);
+        await expect(bridge()).resolves.toStrictEqual({ error: 'HTTP 503', isDone: true });
+        await expect(pagesAt(6)).resolves.toBe(0);
+
+        // A refusal is taken at its word.
+        status = 403;
+        await database.update(schema.item).set({ imageLookedUp: false, imageFailures: 0, imageError: null });
+        await expect(pagesAt(2)).resolves.toBe(1);
+        await expect(bridge()).resolves.toStrictEqual({ error: 'HTTP 403', isDone: true });
     });
 
     it('asks a page and a site once, whatever they answer', async () => {
@@ -542,10 +581,7 @@ describe(runPipeline, () => {
         await expect(askedAt('grace', new Date('2001-07-01T12:30:00Z'))).resolves.toStrictEqual([
             'https://gone.example/feed',
         ]);
-        // One that failed is asked again, however soon.
-        await expect(askedAt('ada', new Date('2001-07-01T12:59:59Z'))).resolves.toStrictEqual([
-            'https://paper.example/science/feed',
-        ]);
+        await expect(askedAt('ada', new Date('2001-07-01T12:59:59Z'))).resolves.toStrictEqual([]);
         await expect(askedAt('ada', LATER)).resolves.toContain('https://paper.example/feed');
         await expect(
             orm(env.DB).select({ username: schema.score.username }).from(schema.score).orderBy(schema.score.username),

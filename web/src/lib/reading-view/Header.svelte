@@ -50,7 +50,7 @@
         <Logo href={tabHref('read', trial)} label="Home" onclick={goHome} title="Home" />
         {#if run !== null && isUnwell}
             <a
-                class={['warning', run.health]}
+                class="warning"
                 aria-label="Something went wrong with the latest check for new articles"
                 href="/status"
                 title="Something went wrong with the latest check, {longDay(run.at)}"
@@ -79,17 +79,12 @@
         color: var(--mut);
     }
 
-    /* The status page's two colours: amber for a run with some part missing, red for one that did not finish. */
     .warning {
         display: flex;
         align-items: center;
         justify-content: center;
         min-width: 32px;
         min-height: 44px;
-        color: var(--warn);
-    }
-
-    .failed {
         color: var(--no);
     }
 

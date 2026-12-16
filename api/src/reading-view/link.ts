@@ -4,14 +4,30 @@ import { scoreOf } from '../pipeline/scores';
 
 // What the user can be shown, and where an item sends them. A podcast episode opens in Apple Podcasts and nowhere
 // else: the pipeline finds its page there, and until it has, the episode is not shown, in the tabs or in any list or
-// search. Every list reads its items through shownItems(), so none can forget that. The reading view alone reads
+// search. One that Apple does not list after two days opens its show's page there, where the user can look for it. Every list reads its items through shownItems(), so none can forget that. The reading view alone reads
 // every item, since a story stands by all its versions, and leaves out what canOpen says it cannot show.
 
-/** Where the user is sent for an item: a podcast episode's page in Apple Podcasts, anything else's own link. */
-export const opensAt = sql<string>`coalesce(${schema.item.appleLink}, ${schema.item.link})`;
+/** The page in Apple Podcasts of the show an item is from, null for anything not from a podcast known there. */
+const showPage = sql`'https://podcasts.apple.com/podcast/id' || ${schema.source.applePodcastsId}`;
 
-/** Whether an item can be shown: anything not a podcast, and a podcast episode found in Apple Podcasts. */
-export const canOpen = sql<boolean>`(${schema.source.kind} <> 'listen' OR ${schema.item.appleLink} IS NOT NULL)`;
+/**
+ * Where the user is sent for an item: a podcast episode's page in Apple Podcasts, or its show's while it has none, and
+ * anything else's own link. Only a podcast has an id there.
+ */
+export const opensAt = sql<string>`coalesce(${schema.item.appleLink}, ${showPage}, ${schema.item.link})`;
+
+/**
+ * Whether an item can be shown: anything not a podcast, a podcast episode found in Apple Podcasts, and one that has not
+ * been in two days and whose show has.
+ */
+export const canOpen = sql<boolean>`(
+    ${schema.source.kind} <> 'listen'
+    OR ${schema.item.appleLink} IS NOT NULL
+    OR (
+        ${schema.source.applePodcastsId} IS NOT NULL
+        AND ${schema.item.createdAt} <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-2 days')
+    )
+)`;
 
 /** What `username` did with an item, as the condition that joins `item_state` to `item`. */
 export function closedBy(username: string): SQL | undefined {

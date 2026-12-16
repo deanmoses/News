@@ -1,8 +1,9 @@
 <!--
   @component
 
-  The status page: the pipeline's latest runs, newest first, each a mark, when it started and a line saying how it
-  went, which opens to show what went wrong. Above them, what a run does and when, and a button that starts one
+  The status page: the user's sources that are in trouble, when there are any, and then the latest run and, of the earlier
+  ones, those that went wrong, newest first. Each run is a mark, when it started and a line saying how it
+  went, which opens to show what went wrong. Over the runs, when they happen and a button that starts one
   now. The user is told of a run as a check for new articles
 -->
 <script lang="ts">
@@ -17,8 +18,8 @@
     import Summary from '#lib/ui/Summary.svelte';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
-    import { count, went } from '#lib/runs.ts';
-    import { dayAndTime, displayDate, timeOfDay, zoneAt } from '#lib/dates.ts';
+    import { count, trouble, went } from '#lib/runs.ts';
+    import { dayAndTime, timeOfDay, zoneAt } from '#lib/dates.ts';
     import { startRun } from '#lib/reading-view/api.ts';
     import type { PageProps } from './$types';
 
@@ -31,6 +32,8 @@
     let isStarting = $state(false);
     let refusal = $state<string | null>(null);
     let isRunning = $derived(data.runs.some((run) => run.state === 'running'));
+    /** The latest, and each before it that went wrong: one that went well is no news. */
+    let shown = $derived(data.runs.filter((run, index) => index === 0 || run.state !== 'good'));
     let isChecking = $derived(isStarting || isRunning);
     /**
      * When the daily run is, as the user's clock has it. The schedule is in UTC, so by that clock it moves an hour when
@@ -64,7 +67,20 @@
 <svelte:head><title>Status</title></svelte:head>
 
 <MaintenancePage current="/status">
-    {#snippet intro()}The system checks for new articles {schedule}.{/snippet}
+    {#if data.troubles.length > 0}
+        <MaintenanceSection label="News sources with trouble">
+            <ul class="troubles">
+                {#each data.troubles as one (one)}
+                    <Row>
+                        <div>
+                            <div>{one.source}</div>
+                            <Meta block>{trouble(one)}</Meta>
+                        </div>
+                    </Row>
+                {/each}
+            </ul>
+        </MaintenanceSection>
+    {/if}
 
     <MaintenanceSection label="Recent checks">
         {#snippet action()}
@@ -73,6 +89,7 @@
             </Button>
         {/snippet}
 
+        <Note>The system checks for new articles {schedule}.</Note>
         {#if refusal !== null}
             <Note bad>{refusal}</Note>
         {/if}
@@ -85,7 +102,7 @@
         {/if}
 
         <ol>
-            {#each data.runs as run (run.id)}
+            {#each shown as run (run.id)}
                 {@const mark = markOf(run)}
                 <Row>
                     <div class="run">
@@ -106,29 +123,17 @@
                                         {#if run.error !== null}
                                             <li>{run.error}</li>
                                         {/if}
-                                        {#each run.failedFeeds as feed (feed)}
-                                            <li>
-                                                {feed.source}: {feed.error}
-                                                <Meta>
-                                                    {feed.lastCollected === null
-                                                        ? 'has never answered'
-                                                        : `last answered ${displayDate(feed.lastCollected)}`}
-                                                </Meta>
-                                            </li>
-                                        {/each}
                                         {#each run.stopped as reason, index (index)}
                                             <li>Scoring: {reason}</li>
                                         {/each}
                                         {#if run.groupingStopped !== null}
                                             <li>Grouping: {run.groupingStopped}</li>
                                         {/if}
-                                        {#each run.appleFailed as show (show)}
-                                            <li>Apple Podcasts, {show.source}: {show.error}</li>
-                                        {/each}
                                         {#if run.newItems !== null}
                                             <li>
                                                 <Meta block>
-                                                    {count(run.newItems, 'new item', 'new items')}{run.scored === null
+                                                    {count(run.newItems, 'new story', 'new stories')}{run.scored ===
+                                                    null
                                                         ? ''
                                                         : `, ${String(run.scored)} scored`}
                                                 </Meta>
@@ -172,6 +177,10 @@
         margin-top: 2px;
     }
 
+    .troubles {
+        margin-top: 0;
+    }
+
     details {
         font-size: var(--fs-text);
     }
@@ -180,7 +189,7 @@
         margin-top: 6px;
     }
 
-    ul li {
+    details li {
         margin: 4px 0;
     }
 </style>

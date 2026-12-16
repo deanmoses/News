@@ -30,8 +30,8 @@ Moses likes how it behaves; change it only when asked to.
   itself. Items are stored one at a time, so they would otherwise see one or two.
 - **News never changes what a user is reading, but for that of what they have just followed,** which comes in by itself, all at once, when
   its run ends (`isComing`). There is no push: a tab asks again every few seconds while such a run is going, for ten minutes at most.
-- **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a user with no news yet. A warning beside the M links there when all
-  is not well.
+- **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a user with no news yet. A warning beside the M links there when
+  something stops the news; a source in trouble does not light it.
 - **The M at the top left always goes home,** to the first tab. The ☰ at the right of every page opens a menu of the pages
   behind the reading view, each by name, and of "Log out" (`SiteMenu.svelte`). It is ☰ and not a gear, since most of them are not settings.
 - **An icon stands alone only where everyone knows it,** as the search's does, since a phone shows no tooltip. Whatever else is
@@ -109,7 +109,8 @@ Moses likes how it behaves; change it only when asked to.
   `people.ts` asks for `read` alone, and nothing may hint at the rest, such as by a count or a date.
 - **Who follows whom is known only to the two of them:** a user is told whom they follow and who follows them, never who follows
   anyone else. `api/test/integration/people.test.ts` and `shared-reading.test.ts` hold both rules, by comparing all that a user is answered.
-- **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. The
+- **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. After two
+  days such an episode opens its show's page there instead, so that it is not hidden for good. The
   reading view alone reads every version, for where a story stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
   that rule: `read.ts` and `search.ts` each drop them with `isShort`.
 - **`/what-we-read` reads its items without `shownItems()`,** since that asks for the user's score, and drops what `canOpen` and

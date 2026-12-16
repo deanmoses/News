@@ -32,6 +32,10 @@ export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
 export const RUN_STARTER = valibot.picklist(['schedule', 'user', 'hand']);
 export type RunStarter = valibot.InferOutput<typeof RUN_STARTER>;
 
+/** What of a source is asked again when it gave no answer: its own feed, or Apple Podcasts about a podcast's episodes. */
+export const RETRY_SUBJECT = valibot.picklist(['feed', 'apple']);
+export type RetrySubject = valibot.InferOutput<typeof RETRY_SUBJECT>;
+
 /**
  * What an access token may do: `read` asks for anything and changes nothing; `full` does whatever its user could do
  * logged in.

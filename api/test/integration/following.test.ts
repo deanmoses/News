@@ -96,14 +96,11 @@ async function ran(minutes: number, summary: object): Promise<void> {
 }
 
 const DID = {
-    feeds: 1,
-    failedFeeds: [],
     newItems: 0,
     scored: 0,
     unscored: 0,
     stopped: [],
     groupingStopped: null,
-    appleFailed: [],
     pagesAsked: 0,
 };
 
@@ -158,7 +155,7 @@ describe('following a source', () => {
         expect(asked).toStrictEqual([CHANNEL, KILNS]);
         await expect(titles()).resolves.toStrictEqual(['From channel.example', 'From kilns.example']);
         const { summary } = (await orm(env.DB).select().from(schema.run).orderBy(schema.run.id).all()).at(-1) ?? {};
-        expect(JSON.parse(summary ?? '')).toMatchObject({ justFollowed: true, feeds: 2, newItems: 2, scored: 2 });
+        expect(JSON.parse(summary ?? '')).toMatchObject({ isPartial: true, feeds: 2, newItems: 2, scored: 2 });
     });
 
     it('does the same through an AI, for a source added as for one that is here', async () => {
@@ -209,18 +206,6 @@ describe('following a source', () => {
 });
 
 describe('a check of what was just followed', () => {
-    it('leaves the warning about another feed as it was, when it goes well', async () => {
-        await ran(60, { ...DID, failedFeeds: [{ source: 'Paper', error: 'HTTP 500', lastCollected: null }] });
-        await expect(readingView()).resolves.toMatchObject({ run: { health: 'warning' } });
-
-        await ran(5, { ...DID, justFollowed: true });
-        await expect(readingView()).resolves.toMatchObject({ run: { health: 'warning' } });
-
-        // A run of everything is how things stand.
-        await ran(1, DID);
-        await expect(readingView()).resolves.toMatchObject({ run: { health: 'good' } });
-    });
-
     it('is said to be coming while it goes on, and not of a run the user started for anything else', async () => {
         const { run } = schema;
         const going = { instanceId: 'going', username: 'ada', startedBy: 'user' } as const;

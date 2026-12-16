@@ -59,6 +59,7 @@ describe('the daily run', () => {
             unchangedFeeds: 0,
             failedFeeds: [],
             itemsStored: 1,
+            brought: [1],
             appleIdsFound: 0,
             podcastsAsked: 0,
             appleLinksFound: 0,

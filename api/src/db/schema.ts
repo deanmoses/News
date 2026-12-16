@@ -4,6 +4,7 @@ import {
     type Day,
     ITEM_STATE,
     type Moment,
+    RETRY_SUBJECT,
     RUN_STARTER,
     SOURCE_CADENCE,
     SOURCE_KIND,
@@ -194,6 +195,41 @@ export const source = sqliteTable(
 );
 
 /**
+ * What is to be asked again about a source, and when: its feed, which did not answer, or Apple Podcasts, which did not
+ * answer or does not list an episode of it yet. It is how things stand now: the row goes when the answer comes, so what is in trouble is what has a row
+ * with an error. api/src/pipeline/retries.ts alone reads and writes it. What went wrong earlier is in the Worker's log.
+ */
+export const sourceRetry = sqliteTable(
+    'source_retry',
+    {
+        sourceId: integer('source_id')
+            .notNull()
+            .references(() => source.id),
+        subject: text('subject', { enum: RETRY_SUBJECT.options }).notNull(),
+        askedAt: text('asked_at').$type<Moment>().notNull(),
+        /** It is not asked before this, whoever's run it is. */
+        nextAt: text('next_at').$type<Moment>().notNull(),
+        /** What went wrong, the last time. Null when Apple answered without an episode it may yet list. */
+        error: text('error'),
+        /** When it first went wrong, with no answer since. */
+        failingSince: text('failing_since').$type<Moment>(),
+        ...timestamps,
+    },
+    (table) => [
+        primaryKey({ columns: [table.sourceId, table.subject] }),
+        check('source_retry_subject_check', sql.raw(`subject IN (${sqlList(RETRY_SUBJECT.options)})`)),
+        check('source_retry_asked_at_format', sql.raw(timestampSql('asked_at'))),
+        check('source_retry_next_at_format', sql.raw(timestampSql('next_at'))),
+        check('source_retry_error_check', sql.raw(filledOrNullSql('error'))),
+        check('source_retry_failing_since_format', sql.raw(timestampOrNullSql('failing_since'))),
+        check('source_retry_failing_has_error', sql.raw('(error IS NULL) = (failing_since IS NULL)')),
+        // A feed that answers has no row, so one that has is in trouble.
+        check('source_retry_feed_has_error', sql.raw(`subject <> 'feed' OR error IS NOT NULL`)),
+        ...timestampChecks('source_retry'),
+    ],
+);
+
+/**
  * Each site's favicon as a data URL, fetched once so the reading view never waits on one. A null `data_url` records
  * that the site was asked and had none, so it is not asked again.
  */
@@ -229,8 +265,15 @@ export const item = sqliteTable(
         /** The day the source published it. Shown in the reading view, never sorted by. */
         publishedOn: text('published_on').$type<Day>().notNull(),
         imageUrl: text('image_url'),
-        /** Whether the article page has been asked for an image, which happens at most once. Set as it is asked. */
+        /** Whether the article page has been asked for an image and is not to be asked again. Set as it is asked. */
         imageLookedUp: integer('image_looked_up', { mode: 'boolean' }).notNull().default(false),
+        /**
+         * Why the page gave no answer, the last time it was asked for an image, and how many times it has not. After a
+         * fault that may pass it is asked again, a few times. Null once it answers. api/src/pipeline/images.ts alone
+         * writes both: `item` cannot be rebuilt to check them.
+         */
+        imageError: text('image_error'),
+        imageFailures: integer('image_failures').notNull().default(0),
         /**
          * Whether the model has been asked, and gave an answer that could be used, if the item repeats another. One that
          * made the cut and has not been is what grouping still has to do, whichever run scored it.

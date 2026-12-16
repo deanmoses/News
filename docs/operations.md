@@ -17,7 +17,12 @@ npx wrangler workflows instances describe news-pipeline # what the latest run di
   `'{"username":"<a user>","rescore":{"readingView":true}}'` what their reading view could show. `.claude/rules/pipeline.md` says what scoring costs; say it first.
 - `'{"group":true}'` asks for grouping though there is nothing new to group.
 
+- `'{"retry":[3,12]}'` asks those feeds again for everyone who follows them, by id, as the hourly run does.
+
 A run for a user who has one going fails at its first step and does nothing.
+
+Which sources are failing, why and since when, of everyone's: `SELECT * FROM source_retry`. What they answered before that is in
+the Worker's logs.
 
 To undo a wrong story, delete its row. Its items stand alone again, and the model may group them again:
 `npx wrangler d1 execute news --remote --command "DELETE FROM story WHERE id = 7"`.

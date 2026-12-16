@@ -2,14 +2,15 @@ import Anthropic from '@anthropic-ai/sdk';
 import { type Day, dayOf, momentOf } from '@news/shared';
 import { and, asc, sql } from 'drizzle-orm';
 import { orm, schema } from '../db';
-import { followedBy, isFollowed } from '../settings/feeds';
+import { isFollowed } from '../settings/feeds';
 import { type AppleOutcome, lookUpAppleLinks } from './apple';
 import { PARSER_VERSION, parseFeed } from './feed';
 import { type Validators, fetchFeed } from './fetch';
 import { type GroupingOutcome, groupItems } from './grouping';
-import { userAgent } from './http';
+import { mayPass, userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
+import { type Retry, isRetryDue, keepFailure, retriesOf, settle } from './retries';
 import { type Again, type Attempt, type RunScoringOutcome, planScoring, scorePlanned } from './scoring';
 import { total } from './score';
 import { type Collected as Copy, storeFeed } from './store';
@@ -22,37 +23,29 @@ const FRESH_MS = 60 * 60 * 1000;
 /** What fetching and storing did. */
 export interface CollectOutcome {
     feeds: number;
-    /** Feeds not asked, since they answered within the hour. */
+    /** Feeds not asked: they answered within the hour, or failed and are to be asked later. */
     freshFeeds: number;
     /** Feeds whose site said nothing had changed since the copy last collected, so they were not sent or read. */
     unchangedFeeds: number;
     /**
-     * Each feed that gave nothing this run, why, and the day it last answered, null if it never has. Its source is
-     * asked again next run.
+     * Each feed that was asked and gave nothing, why, and the day it last answered, null if it never has. It is for the
+     * log: what a user is told, and when the feed is asked again, is kept with the feed (./retries.ts).
      */
     failedFeeds: { source: string; error: string; lastCollected: Day | null }[];
     /** Items the database did not have. */
     itemsStored: number;
+    /** The ids of the feeds that brought those. */
+    brought: number[];
 }
 
-/**
- * What became of a user's feeds: all of what their run did with them, or what the daily run hands to the run it starts
- * for them, having asked the sites and Apple for everyone.
- */
-export type Collection = Pick<CollectOutcome, 'feeds' | 'failedFeeds'> & Pick<AppleOutcome, 'appleFailed'>;
+/** What one user's run did, which is what its log line says. */
+export interface RunSummary extends CollectOutcome, AppleOutcome, RunScoringOutcome, GroupingOutcome, ImageOutcome {
+    /** Whether it was for some of their feeds alone, as those they had just followed, and left the others unasked. */
+    isPartial?: true;
+}
 
-/** What one user's run did, which is what its log line says. The rest of collecting is missing when it was handed over. */
-export type RunSummary = Collection &
-    Partial<CollectOutcome & AppleOutcome> &
-    RunScoringOutcome &
-    GroupingOutcome &
-    ImageOutcome & {
-        /** Whether it asked only the feeds they had just followed, and so says nothing of their others. */
-        justFollowed?: true;
-    };
-
-/** What the daily run did, which is for everyone. */
-export interface DailySummary extends CollectOutcome, AppleOutcome, Partial<GroupingOutcome> {
+/** What a run for everyone did, the daily one or the hourly one. */
+export interface SharedSummary extends CollectOutcome, AppleOutcome, Partial<GroupingOutcome> {
     /** The users it started a run for. One whose own run was going was left to that. */
     runsStarted: string[];
 }
@@ -68,17 +61,15 @@ export interface RunOptions {
     group?: boolean;
 }
 
-/** What a user's run did with their feeds: without the rest when the daily run handed it over. */
-export type Collected = Pick<CollectOutcome, 'feeds' | 'failedFeeds'> & Partial<CollectOutcome>;
-
 /** What a run's two rounds of fetching did between them. */
-export function bothCollected(one: Collected, other: CollectOutcome): Collected {
+export function bothCollected(one: CollectOutcome, other: CollectOutcome): CollectOutcome {
     return {
         feeds: one.feeds + other.feeds,
-        freshFeeds: (one.freshFeeds ?? 0) + other.freshFeeds,
-        unchangedFeeds: (one.unchangedFeeds ?? 0) + other.unchangedFeeds,
+        freshFeeds: one.freshFeeds + other.freshFeeds,
+        unchangedFeeds: one.unchangedFeeds + other.unchangedFeeds,
         failedFeeds: [...one.failedFeeds, ...other.failedFeeds],
-        itemsStored: (one.itemsStored ?? 0) + other.itemsStored,
+        itemsStored: one.itemsStored + other.itemsStored,
+        brought: [...new Set([...one.brought, ...other.brought])],
     };
 }
 
@@ -90,11 +81,8 @@ export function bothScored(one: RunScoringOutcome, other: RunScoringOutcome): Ru
         scored: one.scored + other.scored,
         unscored: one.unscored + other.unscored,
         stopped: [...new Set([...one.stopped, ...other.stopped])],
+        faults: [...one.faults, ...other.faults],
     };
-}
-
-function asError(error: unknown): Error {
-    return error instanceof Error ? error : new Error(String(error));
 }
 
 // A user's run is five stages, each working from what the database holds rather than from what the stage before did this
@@ -107,19 +95,26 @@ async function pull(feedUrl: string, agent: string, known: Validators | undefine
     return fetched.changed ? { ...fetched, items: parseFeed(fetched.xml, now) } : fetched;
 }
 
-/** Whether a feed is to be asked at `now`: not one that answered within the hour, unless another parser read it. */
+/**
+ * Whether a feed is to be asked at `now`, whoever's run it is: not one that answered within the hour, unless another
+ * parser read it, nor one that failed and whose next try, `retry`, is yet to come.
+ */
 export function isDue(
     { feedCollectedAt, feedParser }: Pick<typeof schema.source.$inferSelect, 'feedCollectedAt' | 'feedParser'>,
+    retry: Retry | undefined,
     now: Date,
 ): boolean {
+    if (retry !== undefined) {
+        return isRetryDue(retry, now);
+    }
     const freshSince = momentOf(new Date(now.getTime() - FRESH_MS));
     return feedCollectedAt === null || feedCollectedAt <= freshSince || feedParser !== PARSER_VERSION;
 }
 
 /**
  * Fetches every source that `username` follows, or that anyone does when it is null, and stores the items not seen
- * before. One that answered within the hour is not asked. Of the others, a feed is asked for only if it has changed
- * since the copy whose items were last stored. Neither holds for what another version of the parser read.
+ * before. Only one that is due is asked (isDue()), and only for what has changed since the copy whose items were last
+ * stored, unless another version of the parser read that. What fails is the feed's own trouble, kept with it.
  *
  * @param only - The ids of the sources to fetch of those, as the ones just followed; all of them without it.
  */
@@ -144,7 +139,8 @@ export async function collect(
         )
         .orderBy(asc(id))
         .all();
-    const due = sources.filter((source) => isDue(source, now));
+    const retries = await retriesOf(database, 'feed');
+    const due = sources.filter((source) => isDue(source, retries.get(source.id), now));
 
     // A feed that fails is kept as its error, so that one does not stop the rest.
     const pulled = await pooled(due, CONCURRENCY, async (source) => {
@@ -156,7 +152,7 @@ export async function collect(
                     : undefined;
             return { source, feed: await pull(source.feedUrl, agent, known, now) };
         } catch (error) {
-            return { source, feed: asError(error) };
+            return { source, feed: { error } };
         }
     });
 
@@ -167,35 +163,34 @@ export async function collect(
         unchangedFeeds: 0,
         failedFeeds: [],
         itemsStored: 0,
+        brought: [],
     };
     for (const { source, feed } of pulled) {
         try {
-            if (feed instanceof Error) {
-                throw feed;
+            if ('error' in feed) {
+                throw feed.error;
             }
-            outcome.itemsStored += await storeFeed(database, source.id, feed, now);
+            const stored = await storeFeed(database, source.id, feed, now);
+            if (retries.has(source.id)) {
+                await settle(database, source.id, 'feed');
+            }
+            outcome.itemsStored += stored;
             outcome.unchangedFeeds += feed.changed ? 0 : 1;
+            if (stored > 0) {
+                outcome.brought.push(source.id);
+            }
         } catch (error) {
+            const said = error instanceof Error ? error.message : String(error);
+            const trouble = { error: said, mayPass: mayPass(error), now };
+            await keepFailure(database, { sourceId: source.id, subject: 'feed' }, trouble);
             outcome.failedFeeds.push({
                 source: source.name,
-                error: asError(error).message,
+                error: said,
                 lastCollected: source.feedCollectedAt === null ? null : dayOf(source.feedCollectedAt),
             });
         }
     }
     return outcome;
-}
-
-/** What `username` is told of feeds collected for everyone: those of their own, by name, as a user sees them. */
-export async function shareOf(env: Env, username: string, all: Collection): Promise<Collection> {
-    const follows = await followedBy(orm(env.DB), username);
-    const names = new Set(follows.map(({ name }) => name));
-    const isTheirs = ({ source }: { source: string }): boolean => names.has(source);
-    return {
-        feeds: follows.length,
-        failedFeeds: all.failedFeeds.filter(isTheirs),
-        appleFailed: all.appleFailed.filter(isTheirs),
-    };
 }
 
 /** The real model. A request that hangs is given up on well inside a step's ten minutes, and tried once more. */

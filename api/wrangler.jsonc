@@ -54,8 +54,10 @@
     // scoring. scripts/cloudflare-setup.sh sets both, and a deploy fails while either is missing.
     "secrets": { "required": ["SESSION_SECRET", "ANTHROPIC_API_KEY"] },
     // The daily run, at 13:00 UTC: 6am in California in summer and 5am in winter, so the reading view is ready by 6 all year.
-    // Cron has no time zones. The handler starts the Workflow, whose steps are the pipeline's stages.
-    "triggers": { "crons": ["0 13 * * *"] },
+    // Cron has no time zones. The handler starts the Workflow, whose steps are the pipeline's stages. And every hour, at
+    // half past, what is left over is asked again: feeds that failed, and episodes Apple Podcasts did not list. Most hours
+    // there is nothing and no run starts (startScheduledRun in src/pipeline/runs.ts).
+    "triggers": { "crons": ["0 13 * * *", "30 * * * *"] },
     "workflows": [
         { "name": "news-pipeline", "binding": "PIPELINE", "class_name": "PipelineWorkflow" },
         // Scores a trial of the preferences, apart from the daily run (api/src/trial/workflow.ts).
