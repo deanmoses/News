@@ -107,12 +107,12 @@ describe(Reading, () => {
         expect(markItems).toHaveBeenCalledExactlyOnceWith(['a'], 'skipped');
     });
 
-    it('takes every version of a story with it', async () => {
-        const story = ['a', 'a-video'];
-        const loaded = { ...viewOf(), items: [item('a', story), item('a-video', story), item('b')] };
+    it('takes every version of a cluster with it', async () => {
+        const cluster = ['a', 'a-video'];
+        const loaded = { ...viewOf(), items: [item('a', cluster), item('a-video', cluster), item('b')] };
         const { reading } = start(loaded);
 
-        await reading.clear(item('a', story), 'read');
+        await reading.clear(item('a', cluster), 'read');
 
         expect(idsOf(reading.live)).toStrictEqual(['b']);
     });

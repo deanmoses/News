@@ -1,16 +1,16 @@
-/** An item as a version of a story. */
+/** An item as a version of a cluster. */
 interface Version {
     id: string;
-    /** The story it is a version of, when it shares one with other items. */
-    storyId: number | null;
+    /** The cluster it is a version of, when it shares one with other items. */
+    clusterId: number | null;
 }
 
 /**
- * A function answering the ids of every version of an item's story among `rows`, whatever each scored, the item's own
- * included: what closing it closes. One in no story has its own alone.
+ * A function answering the ids of every version of an item's cluster among `rows`, whatever each scored, the item's own
+ * included: what closing it closes. One in no cluster has its own alone.
  */
 export function versionIds(rows: readonly Version[]): (row: Version) => string[] {
-    const stories = Map.groupBy(rows, (row) => row.storyId);
-    return ({ id, storyId }) =>
-        (storyId === null ? undefined : stories.get(storyId))?.map((version) => version.id).toSorted() ?? [id];
+    const clusters = Map.groupBy(rows, (row) => row.clusterId);
+    return ({ id, clusterId }) =>
+        (clusterId === null ? undefined : clusters.get(clusterId))?.map((version) => version.id).toSorted() ?? [id];
 }

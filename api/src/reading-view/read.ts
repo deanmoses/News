@@ -37,7 +37,7 @@ function either<Value>(ofTrial: AnyColumn, live: AnyColumn): SQL<Value> {
  * @param trialId - The trial to read the scores of; null for the live scores alone.
  */
 export async function scoredRows(database: Orm, username: string, now: Date, trialId: number | null) {
-    const { item, itemState, score, source, storyItem, trialScore } = schema;
+    const { item, itemState, score, source, clusterItem, trialScore } = schema;
     const shared = await recentlyRead(database, username, now);
     const found = await database
         .select({
@@ -58,7 +58,7 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
             topic: either<string>(trialScore.topic, score.topic),
             cadence: source.cadence,
             seenAt: item.createdAt,
-            storyId: storyItem.storyId,
+            clusterId: clusterItem.clusterId,
             state: itemState.state,
             closedAt: itemState.updatedAt,
             live: { score: score.score, category: score.category, reason: score.reason },
@@ -66,7 +66,7 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
         .from(item)
         .innerJoin(score, scoreOf(username))
         .innerJoin(source, eq(source.id, item.sourceId))
-        .leftJoin(storyItem, eq(storyItem.itemId, item.id))
+        .leftJoin(clusterItem, eq(clusterItem.itemId, item.id))
         .leftJoin(itemState, closedBy(username))
         // No trial has the id 0, so without one every judgment is the live score's.
         .leftJoin(trialScore, and(eq(trialScore.itemId, item.id), eq(trialScore.trialId, trialId ?? 0)))
@@ -122,7 +122,7 @@ export async function buildReadingView(
     ]);
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
-    // Every version counts towards where its story stands, but only one the user can open is shown.
+    // Every version counts towards where its cluster stands, but only one the user can open is shown.
     const shown = rows.filter((row) => row.canOpen);
     const scored = shown.map((row): Scored => ({
         ...row,
@@ -176,7 +176,7 @@ interface Candidate {
     category: string;
     why: string;
     duplicateOf: string | null;
-    storyId: number | null;
+    clusterId: number | null;
 }
 
 /** Best scored first, and the same way round each time between equals. */
@@ -186,8 +186,8 @@ function byScore(first: Candidate, second: Candidate): number {
 
 /**
  * What was left out and the user has not closed, grouped by reason, each best scored first: what never made
- * the cut, under the reason the scorer gave, and what aged out. A duplicate links to the item that covers its story
- * better, when that item is still among those read, closed or not.
+ * the cut, under the reason the scorer gave, and what aged out. A duplicate links to the item that covers the same
+ * news better, when that item is still among those read, closed or not.
  */
 function leftOut(
     rows: readonly Candidate[],
@@ -221,7 +221,7 @@ function leftOut(
 }
 
 /**
- * What aged out, best scored first by the score it was given. A story is one row, its best scored version, and is
+ * What aged out, best scored first by the score it was given. A cluster is one row, its best scored version, and is
  * here only once none of its versions still makes the cut.
  */
 function agedOut(
@@ -230,12 +230,12 @@ function agedOut(
     readBy: (id: string) => string[],
 ): LeftOutItem[] {
     const aged = rows.filter((row) => isAt(row.id, 'agedOut')).toSorted(byScore);
-    const live = new Set(rows.filter((row) => isAt(row.id, 'madeCut')).map((row) => row.storyId));
-    const stories = Map.groupBy(aged, (row) => row.storyId);
+    const live = new Set(rows.filter((row) => isAt(row.id, 'madeCut')).map((row) => row.clusterId));
+    const clusters = Map.groupBy(aged, (row) => row.clusterId);
     const idsOf = versionIds(rows);
     return aged.flatMap((row): LeftOutItem[] => {
-        const versions = (row.storyId === null ? undefined : stories.get(row.storyId)) ?? [row];
-        if (versions[0] !== row || (row.storyId !== null && live.has(row.storyId))) {
+        const versions = (row.clusterId === null ? undefined : clusters.get(row.clusterId)) ?? [row];
+        if (versions[0] !== row || (row.clusterId !== null && live.has(row.clusterId))) {
             return [];
         }
         const { id, link, title, source, publishedOn } = row;

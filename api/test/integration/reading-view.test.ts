@@ -127,7 +127,7 @@ describe('GET /api/reading-view', () => {
         ]);
     });
 
-    it('says why each item was left out, and links a duplicate to the item that covers its story, even once read', async () => {
+    it('says why each item was left out, and links a duplicate to the item that covers it better, even once read', async () => {
         await item('aaaaaaaaa1', 1, 80);
         await item('aaaaaaaaa2', 1, 45, { category: 'Duplicate', reason: '', duplicateOf: 'aaaaaaaaa1' });
         await item('aaaaaaaaa3', 1, 40, { category: 'Other', reason: 'A short video clip.' });
@@ -171,7 +171,7 @@ describe('GET /api/reading-view', () => {
         ]);
     });
 
-    it('lists a story that aged out once, and not while a version of it still makes the cut or is closed', async () => {
+    it('lists a cluster that aged out once, and not while a version of it still makes the cut or is closed', async () => {
         await item('aaaaaaaaa1', 1, 70, { seenAt: daysAgo(60) });
         await item('aaaaaaaaa2', 2, 90, { seenAt: daysAgo(60) });
         await item('aaaaaaaaa3', 1, 80, { seenAt: daysAgo(60) });
@@ -179,14 +179,14 @@ describe('GET /api/reading-view', () => {
         await item('aaaaaaaaa5', 1, 80, { seenAt: daysAgo(60) });
         await item('aaaaaaaaa6', 2, 80, { seenAt: daysAgo(60) });
         const database = orm(env.DB);
-        await database.insert(schema.story).values([1, 2, 3].map((id) => ({ id, label: `Story ${String(id)}` })));
-        await database.insert(schema.storyItem).values([
-            { itemId: 'aaaaaaaaa1', storyId: 1 },
-            { itemId: 'aaaaaaaaa2', storyId: 1 },
-            { itemId: 'aaaaaaaaa3', storyId: 2 },
-            { itemId: 'aaaaaaaaa4', storyId: 2 },
-            { itemId: 'aaaaaaaaa5', storyId: 3 },
-            { itemId: 'aaaaaaaaa6', storyId: 3 },
+        await database.insert(schema.cluster).values([1, 2, 3].map((id) => ({ id, label: `Story ${String(id)}` })));
+        await database.insert(schema.clusterItem).values([
+            { itemId: 'aaaaaaaaa1', clusterId: 1 },
+            { itemId: 'aaaaaaaaa2', clusterId: 1 },
+            { itemId: 'aaaaaaaaa3', clusterId: 2 },
+            { itemId: 'aaaaaaaaa4', clusterId: 2 },
+            { itemId: 'aaaaaaaaa5', clusterId: 3 },
+            { itemId: 'aaaaaaaaa6', clusterId: 3 },
         ]);
         await write('PUT', { ids: ['aaaaaaaaa6'], state: 'read' });
         const { leftOut } = await readingView();
@@ -196,14 +196,14 @@ describe('GET /api/reading-view', () => {
         ).toStrictEqual([['Aged out', [{ id: 'aaaaaaaaa2', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] }]]]);
     });
 
-    it('keeps a closed story out of the tabs when a version joins it later, even once the closed one has aged out', async () => {
+    it('keeps a closed cluster out of the tabs when a version joins it later, even once the closed one has aged out', async () => {
         await item('aaaaaaaaa1', 1, 90, { seenAt: daysAgo(60) });
         await item('aaaaaaaaa2', 2, 80);
         const database = orm(env.DB);
-        await database.insert(schema.story).values({ id: 1, label: 'A story' });
-        await database.insert(schema.storyItem).values([
-            { itemId: 'aaaaaaaaa1', storyId: 1 },
-            { itemId: 'aaaaaaaaa2', storyId: 1 },
+        await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
+        await database.insert(schema.clusterItem).values([
+            { itemId: 'aaaaaaaaa1', clusterId: 1 },
+            { itemId: 'aaaaaaaaa2', clusterId: 1 },
         ]);
         await write('PUT', { ids: ['aaaaaaaaa1'], state: 'read' });
         const { items, leftOut } = await readingView();

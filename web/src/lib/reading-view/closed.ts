@@ -25,7 +25,7 @@ export function justClosed(item: Closable, state: ItemState): ClosedItem {
 /**
  * A list of closed items: what was closed since the reading view loaded, then what the server answered, under the day
  * each was closed. Both arrive latest first and stay so. What the server answered is left out where it is out of date:
- * a story the first already holds, and one that `hasMoved` since, which is no longer closed or is among the first. No
+ * a cluster the first already holds, and one that `hasMoved` since, which is no longer closed or is among the first. No
  * item is listed twice, whatever the two hold.
  */
 export function closedDays(

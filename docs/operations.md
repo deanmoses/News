@@ -24,7 +24,7 @@ A run for a user who has one going fails at its first step and does nothing.
 Which sources are failing, why and since when, of everyone's: `SELECT * FROM source_retry`. What they answered before that is in
 the Worker's logs.
 
-To undo a wrong story, delete its row. Its items stand alone again, and the model may group them again:
+To undo a wrong cluster, delete its row, which is in the table `story`. Its items stand alone again, and the model may group them again:
 `npx wrangler d1 execute news --remote --command "DELETE FROM story WHERE id = 7"`.
 
 ## Restoring

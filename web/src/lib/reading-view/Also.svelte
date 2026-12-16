@@ -1,7 +1,7 @@
 <!--
   @component
 
-  The other versions of an item's story, each linked to, or nothing when there are none
+  The other versions of an item's cluster, each linked to, or nothing when there are none
 -->
 <script lang="ts">
     import type { TabItem } from '@news/shared';
@@ -14,7 +14,7 @@
         tight?: boolean;
     }
 
-    /** What marks a version of the story that is not an article. */
+    /** What marks a version of the cluster that is not an article. */
     const KIND_MARKS = { read: '', watch: '▶ ', listen: '🎧 ' } as const;
 
     let { versions, tight = false }: Props = $props();

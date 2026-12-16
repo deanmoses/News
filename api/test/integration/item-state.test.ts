@@ -22,13 +22,13 @@ describe('PUT and DELETE /api/item-state', () => {
         expect(stored).toMatchObject([{ itemId: 'aaaaaaaaa1', state }]);
     });
 
-    it('takes every version of a story out of the tabs when one is marked', async () => {
-        await orm(env.DB).insert(schema.story).values({ id: 1, label: 'A story' });
+    it('takes every version of a cluster out of the tabs when one is marked', async () => {
+        await orm(env.DB).insert(schema.cluster).values({ id: 1, label: 'A story' });
         await orm(env.DB)
-            .insert(schema.storyItem)
+            .insert(schema.clusterItem)
             .values([
-                { itemId: 'aaaaaaaaa1', storyId: 1 },
-                { itemId: 'aaaaaaaaa3', storyId: 1 },
+                { itemId: 'aaaaaaaaa1', clusterId: 1 },
+                { itemId: 'aaaaaaaaa3', clusterId: 1 },
             ]);
         const before = await readingView();
         const [leader] = before.items;
@@ -39,14 +39,14 @@ describe('PUT and DELETE /api/item-state', () => {
         expect(after.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2']);
     });
 
-    it.each(['tabs', 'left out'])('closes a whole story from the %s, and restores it whole', async (from) => {
+    it.each(['tabs', 'left out'])('closes a whole cluster from the %s, and restores it whole', async (from) => {
         await item('aaaaaaaaa4', 1, 20);
-        await orm(env.DB).insert(schema.story).values({ id: 1, label: 'A story' });
+        await orm(env.DB).insert(schema.cluster).values({ id: 1, label: 'A story' });
         await orm(env.DB)
-            .insert(schema.storyItem)
+            .insert(schema.clusterItem)
             .values([
-                { itemId: 'aaaaaaaaa1', storyId: 1 },
-                { itemId: 'aaaaaaaaa4', storyId: 1 },
+                { itemId: 'aaaaaaaaa1', clusterId: 1 },
+                { itemId: 'aaaaaaaaa4', clusterId: 1 },
             ]);
         const before = await readingView();
         const row = from === 'tabs' ? before.items[0] : before.leftOut[0]?.items[0];

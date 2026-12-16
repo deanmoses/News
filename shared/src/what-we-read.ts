@@ -1,7 +1,7 @@
 import * as valibot from 'valibot';
 import { TAB_ITEM } from './reading-view.ts';
 
-/** Something that someone here has marked "I've read", a story as one whichever version of it each of them read. */
+/** Something that someone here has marked "I've read", a cluster as one whichever version of it each of them read. */
 export const SHARED_READ = valibot.object({
     ...valibot.pick(TAB_ITEM, ['id', 'ids', 'tab', 'link', 'title', 'source', 'publishedOn', 'image', 'icon', 'also'])
         .entries,

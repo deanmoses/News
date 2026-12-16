@@ -17,7 +17,7 @@ function stood(fields: Partial<Stood> & { id: string }): Stood {
         sharedBy: [],
         cadence: 'daily',
         seenAt: daysAgo(1),
-        storyId: null,
+        clusterId: null,
         state: null,
         closedAt: null,
         ...fields,
@@ -90,36 +90,36 @@ describe(standings, () => {
         });
     });
 
-    it('closes a story as one, as its version closed last was, even once that version has aged out', () => {
+    it('closes a cluster as one, as its version closed last was, even once that version has aged out', () => {
         const where = standings(
             [
-                stood({ id: 'first', storyId: 1, state: 'read', closedAt: '2026-12-10T08:00:00.000Z' as Moment }),
+                stood({ id: 'first', clusterId: 1, state: 'read', closedAt: '2026-12-10T08:00:00.000Z' as Moment }),
                 stood({
                     id: 'last',
-                    storyId: 1,
+                    clusterId: 1,
                     seenAt: daysAgo(60),
                     state: 'skipped',
                     closedAt: '2026-12-11T08:00:00.000Z' as Moment,
                 }),
-                stood({ id: 'joined-later', storyId: 1 }),
-                stood({ id: 'another-story', storyId: 2 }),
+                stood({ id: 'joined-later', clusterId: 1 }),
+                stood({ id: 'another-cluster', clusterId: 2 }),
             ],
             NOW,
         );
 
         expect(where.get('joined-later')).toStrictEqual({ is: 'skipped', closedAt: '2026-12-11T08:00:00.000Z' });
         expect(where.get('first')?.is).toBe('read');
-        expect(where.get('another-story')?.is).toBe('madeCut');
+        expect(where.get('another-cluster')?.is).toBe('madeCut');
     });
 
-    it('closes every version of a story whichever is closed, whether or not either made the cut', () => {
+    it('closes every version of a cluster whichever is closed, whether or not either made the cut', () => {
         const at = '2026-12-10T08:00:00.000Z' as Moment;
         const where = placed([
-            stood({ id: 'low-closed', storyId: 1, score: 20, state: 'skipped', closedAt: at }),
-            stood({ id: 'good', storyId: 1 }),
-            stood({ id: 'good-closed', storyId: 2, state: 'read', closedAt: at }),
-            stood({ id: 'low', storyId: 2, score: 20 }),
-            stood({ id: 'low-open', storyId: 3, score: 20 }),
+            stood({ id: 'low-closed', clusterId: 1, score: 20, state: 'skipped', closedAt: at }),
+            stood({ id: 'good', clusterId: 1 }),
+            stood({ id: 'good-closed', clusterId: 2, state: 'read', closedAt: at }),
+            stood({ id: 'low', clusterId: 2, score: 20 }),
+            stood({ id: 'low-open', clusterId: 3, score: 20 }),
         ]);
 
         expect(where).toStrictEqual({

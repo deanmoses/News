@@ -84,7 +84,7 @@ describe('the daily run', () => {
             cacheReadTokens: 0,
             outputTokens: 20,
             groupingAsked: 0,
-            storiesAdded: 0,
+            clustersAdded: 0,
             itemsGrouped: 0,
             groupingStopped: null,
             groupingInputTokens: 0,

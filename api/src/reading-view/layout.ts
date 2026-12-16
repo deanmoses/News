@@ -33,8 +33,8 @@ export interface Scored extends Aging {
     image: string | null;
     icon: string | null;
     topic: string;
-    /** The story it is a version of, when it shares one with other items. */
-    storyId: number | null;
+    /** The cluster it is a version of, when it shares one with other items. */
+    clusterId: number | null;
     category: string;
     /** Those the user follows who have read it lately, by name. */
     sharedBy: readonly string[];
@@ -49,7 +49,7 @@ export interface Scored extends Aging {
  * The items that make the cut at `now` or are shared, in the order the reading view shows them, all three tabs together,
  * without those that are gone. Each is ranked by its score as faded by age, and what is shared is given places.
  *
- * A story with several versions shows as one item per tab, led by the best-scored version there; the others are in its
+ * A cluster with several versions shows as one item per tab, led by the best-scored version there; the others are in its
  * "Also:" line, and closing it closes every version, those below the cut too.
  */
 export function layOut(scored: readonly Scored[], now: Date): Omit<TabItem, 'readBy'>[] {
@@ -57,14 +57,14 @@ export function layOut(scored: readonly Scored[], now: Date): Omit<TabItem, 'rea
         .map((item) => ({ ...item, score: faded(item, now), isShared: isShared(item) }))
         .filter((item) => item.score >= CUT || item.isShared)
         .toSorted((first, second) => second.score - first.score || first.id.localeCompare(second.id));
-    const stories = Map.groupBy(
-        madeCut.filter((item) => item.storyId !== null),
-        (item) => item.storyId,
+    const clusters = Map.groupBy(
+        madeCut.filter((item) => item.clusterId !== null),
+        (item) => item.clusterId,
     );
     const idsOf = versionIds(scored);
     const versions = new Map<string, Scored[]>();
     const absorbed = new Set<string>();
-    for (const members of stories.values()) {
+    for (const members of clusters.values()) {
         if (members.length < 2) {
             continue;
         }

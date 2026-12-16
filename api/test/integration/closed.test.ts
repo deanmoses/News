@@ -70,15 +70,15 @@ describe('GET /api/closed', () => {
         expect(items.map(({ id }) => id)).toStrictEqual(['aaaaaaaaa1']);
     });
 
-    it('answers a story once, as its best scored version, with every version to restore', async () => {
+    it('answers a cluster once, as its best scored version, with every version to restore', async () => {
         await item('aaaaaaaaa1', 1, 70);
         await item('aaaaaaaaa2', 2, 90);
         await item('aaaaaaaaa3', 1, 60);
         const database = orm(env.DB);
-        await database.insert(schema.story).values({ id: 1, label: 'A story' });
-        await database.insert(schema.storyItem).values([
-            { itemId: 'aaaaaaaaa1', storyId: 1 },
-            { itemId: 'aaaaaaaaa2', storyId: 1 },
+        await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
+        await database.insert(schema.clusterItem).values([
+            { itemId: 'aaaaaaaaa1', clusterId: 1 },
+            { itemId: 'aaaaaaaaa2', clusterId: 1 },
         ]);
         await close('aaaaaaaaa1', 1);
         await close('aaaaaaaaa2', 1);

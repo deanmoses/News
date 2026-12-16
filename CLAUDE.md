@@ -38,8 +38,8 @@ Use these everywhere: code, API, docs and what the user sees.
   the search. Never "the page": a page is a web page, such as an article's, the status page or the login page.
 - **A story** is one article, video or podcast episode. Say it on screen and to Claude over MCP, never "item"; "article" is only
   for a written one. Code, and the fields of what the API answers, call a story an `item`.
-- **A cluster** is several stories that repeat one another. No screen names it. The code and the rules for its areas have yet to be
-  renamed: there, `story` is a cluster.
+- **A cluster** is several stories that repeat one another. No screen names it. The database alone calls it by an older word:
+  the tables `story` and `story_item`.
 - **The cut** is a score of 50 (`CUT`). A story that **made the cut** is in a tab until the user closes it or it ages out.
 - **Left out** is what did not make the cut. **Aged out** is what made it and has since faded below it; the
   reading view lists both under "Left out".

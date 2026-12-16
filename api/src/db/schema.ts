@@ -417,7 +417,7 @@ const judgment = {
      */
     reason: text('reason').notNull(),
     /**
-     * For a duplicate, the id of the item that covers its story better; otherwise null. Only scores from before
+     * For a duplicate, the id of the item that covers the same news better; otherwise null. Only scores from before
      * December 2026 have one, from when items were scored in batches: grouping finds repeats now. It is not a
      * foreign key, because SQLite adds a column's key without its `ON DELETE`, which would stop an item from being
      * deleted while a duplicate names it.
@@ -562,31 +562,34 @@ export function judgmentOf(table: typeof score | typeof trialScore) {
     return { score: table.score, category, topic, reason, duplicateOf, form, likes, dislikes, model };
 }
 
-/** What several items repeat: one event, announcement or discovery, or one piece a publisher carries twice. */
-export const story = sqliteTable(
+/**
+ * What several items repeat: one event, announcement or discovery, or one piece a publisher carries twice. The
+ * table and its columns keep the older word, story, since renaming them would mean copying them in production.
+ */
+export const cluster = sqliteTable(
     'story',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
-        /** A short plain name for the story, from the grouping model. */
+        /** A short plain name for the cluster, from the grouping model. */
         label: text('label').notNull(),
         ...timestamps,
     },
     () => [check('story_label_check', sql.raw(filledSql('label'))), ...timestampChecks('story')],
 );
 
-/** Which story an item belongs to. An item is in at most one. */
-export const storyItem = sqliteTable(
+/** Which cluster an item belongs to. An item is in at most one. */
+export const clusterItem = sqliteTable(
     'story_item',
     {
         itemId: text('item_id')
             .primaryKey()
             .references(() => item.id, { onDelete: 'cascade' }),
-        storyId: integer('story_id')
+        clusterId: integer('story_id')
             .notNull()
-            .references(() => story.id, { onDelete: 'cascade' }),
+            .references(() => cluster.id, { onDelete: 'cascade' }),
         ...timestamps,
     },
-    (table) => [index('story_item_story_id').on(table.storyId), ...timestampChecks('story_item')],
+    (table) => [index('story_item_story_id').on(table.clusterId), ...timestampChecks('story_item')],
 );
 
 /**

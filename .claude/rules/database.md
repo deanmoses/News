@@ -21,7 +21,7 @@ SQLite cannot add a check to a table that exists, so drizzle-kit rebuilds the ta
 others point at (`api/src/db/rebuild.ts` says why). Lint refuses it:
 
 - **`item`, `story` and `trial` cannot be rebuilt.** Dropping one deletes every row that hangs off it: scores, closed items,
-  story memberships, a trial's scores.
+  which cluster each item is in (`story` is the table of clusters), a trial's scores.
 - **`source`, `user` and `preferences_version` can:** right after `db:generate`, run
   `npm run db:rebuild --workspace api -- '<reason>'`, which rewrites the newest migration. Try it on a local database with
   rows in every table first.

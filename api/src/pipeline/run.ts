@@ -217,7 +217,7 @@ export async function score(
     return scorePlanned(orm(env.DB), client ?? model(env), planned, attempt);
 }
 
-/** Stores as stories the items that repeat one another, when some have not been looked at or `group` asks for it. */
+/** Stores as clusters the items that repeat one another, when some have not been looked at or `group` asks for it. */
 export async function group(
     env: Env,
     { now = new Date(), client, group: isForced = false }: RunOptions,

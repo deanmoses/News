@@ -1,6 +1,6 @@
 import type { ClosedItem } from '@news/shared';
 
-/** One thing the user did: closed the versions of a story, or restored them. */
+/** One thing the user did: closed the versions of a cluster, or restored them. */
 export interface Act {
     /** Its place among all they did, from 1. */
     readonly number: number;

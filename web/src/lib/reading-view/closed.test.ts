@@ -27,13 +27,13 @@ describe(closedDays, () => {
         ]);
     });
 
-    it('lists what was just closed first, and not again when the server answers the same story', () => {
+    it('lists what was just closed first, and not again when the server answers the same cluster', () => {
         const days = closedDays([closed('a', 10, 9, ['a', 'z'])], [closed('z', 10, 9, ['a', 'z']), closed('b', 10, 8)]);
 
         expect(days.flatMap(({ items }) => items.map(({ id }) => id))).toStrictEqual(['a', 'b']);
     });
 
-    it('leaves out what the server answered of a story reopened since, in whichever list it was', () => {
+    it('leaves out what the server answered of a cluster reopened since, in whichever list it was', () => {
         const days = closedDays([], [closed('a', 10, 9, ['a', 'z']), closed('b', 10, 8)], (id) => id === 'z');
 
         expect(days.flatMap(({ items }) => items.map(({ id }) => id))).toStrictEqual(['b']);

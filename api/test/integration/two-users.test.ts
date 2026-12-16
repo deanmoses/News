@@ -92,12 +92,12 @@ describe('what one user closes', () => {
         await expect(shown('grace')).resolves.toStrictEqual([FIRST, SECOND, THIRD]);
     });
 
-    it('closes a story for them alone, whichever version the other closed last', async () => {
+    it('closes a cluster for them alone, whichever version the other closed last', async () => {
         const database = orm(env.DB);
-        await database.insert(schema.story).values({ id: 1, label: 'A story' });
-        await database.insert(schema.storyItem).values([
-            { itemId: FIRST, storyId: 1 },
-            { itemId: THIRD, storyId: 1 },
+        await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
+        await database.insert(schema.clusterItem).values([
+            { itemId: FIRST, clusterId: 1 },
+            { itemId: THIRD, clusterId: 1 },
         ]);
         await write('PUT', { ids: [FIRST], state: 'read' }, 'ada');
         await expect(shown('grace')).resolves.toStrictEqual([FIRST, SECOND, THIRD]);

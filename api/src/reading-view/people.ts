@@ -73,7 +73,7 @@ export async function setFollowingPerson(
 }
 
 /**
- * A function answering, for each of the items `ids`, which of those `username` follows have read it, by name. A story is
+ * A function answering, for each of the items `ids`, which of those `username` follows have read it, by name. A cluster is
  * read as one, so reading any version of it counts for them all.
  */
 export async function readers(
@@ -81,15 +81,15 @@ export async function readers(
     username: string,
     ids: readonly string[],
 ): Promise<(id: string) => string[]> {
-    const { itemState, storyItem, user, userFollow } = schema;
-    const version = alias(storyItem, 'version');
+    const { itemState, clusterItem, user, userFollow } = schema;
+    const version = alias(clusterItem, 'version');
     // One value however many there are, since D1 takes a hundred in a statement.
     const wanted = sql`json_each(${JSON.stringify(ids)}) wanted`;
     const versions = sql`(
         SELECT wanted.value
         UNION
-        SELECT ${version.itemId} FROM ${storyItem} JOIN ${storyItem} version ON ${version.storyId} = ${storyItem.storyId}
-        WHERE ${storyItem.itemId} = wanted.value
+        SELECT ${version.itemId} FROM ${clusterItem} JOIN ${clusterItem} version ON ${version.clusterId} = ${clusterItem.clusterId}
+        WHERE ${clusterItem.itemId} = wanted.value
     )`;
     const rows = await database
         .selectDistinct({ id: sql<string>`wanted.value`, reader: userFollow.followed })
@@ -121,7 +121,7 @@ function readsOfFollowed(username: string | AnyColumn): SQL {
     )`;
 }
 
-/** Those of readsOfFollowed() that are recent at `now`. The versions of a story are read at one time, and count once. */
+/** Those of readsOfFollowed() that are recent at `now`. The versions of a cluster are read at one time, and count once. */
 function recentReads(username: string, now: Date): SQL {
     return sql`(
         SELECT item_id, reader FROM (
@@ -143,7 +143,7 @@ export function isRecentlyRead(username: string, now: Date): SQL {
 
 /**
  * Everything that those `username` follows have read lately, by the item's id: the names of those who read it. Every
- * version of a story they read is there.
+ * version of a cluster they read is there.
  */
 export async function recentlyRead(database: Orm, username: string, now: Date): Promise<Map<string, string[]>> {
     const rows = await database.all<{ id: string; reader: string }>(sql`
@@ -158,12 +158,12 @@ export async function recentlyRead(database: Orm, username: string, now: Date): 
     );
 }
 
-/** Something read here: an item, or a story as one. */
+/** Something read here: an item, or a cluster as one. */
 export interface Read {
-    /** The versions of it that someone read, which is the one item when it is no story. */
+    /** The versions of it that someone read, which is the one item when it is no cluster. */
     ids: string[];
-    /** The story it is; null for an item in none. */
-    storyId: number | null;
+    /** The cluster it is; null for an item in none. */
+    clusterId: number | null;
     /** Everyone who read it, by name. */
     readers: string[];
 }
@@ -173,19 +173,19 @@ export interface Read {
  * the one that anyone marked latest first.
  */
 export async function readHere(database: Orm, where: SQL, from: number, limit: number): Promise<Read[]> {
-    const { item, itemState, source, storyItem, user } = schema;
-    const thing = sql`coalesce(${storyItem.storyId}, ${itemState.itemId})`;
+    const { item, itemState, source, clusterItem, user } = schema;
+    const thing = sql`coalesce(${clusterItem.clusterId}, ${itemState.itemId})`;
     const rows = await database
         .select({
             ids: sql<string>`json_group_array(DISTINCT ${itemState.itemId})`,
-            storyId: storyItem.storyId,
+            clusterId: clusterItem.clusterId,
             readers: sql<string>`json_group_array(DISTINCT ${itemState.username})`,
         })
         .from(itemState)
         .innerJoin(user, and(eq(user.username, itemState.username), isNull(user.removedAt)))
         .innerJoin(item, eq(item.id, itemState.itemId))
         .innerJoin(source, eq(source.id, item.sourceId))
-        .leftJoin(storyItem, eq(storyItem.itemId, itemState.itemId))
+        .leftJoin(clusterItem, eq(clusterItem.itemId, itemState.itemId))
         .where(and(eq(itemState.state, 'read'), where))
         .groupBy(thing)
         .orderBy(sql`max(${itemState.updatedAt}) DESC`, thing)
@@ -193,7 +193,7 @@ export async function readHere(database: Orm, where: SQL, from: number, limit: n
         .offset(from)
         .all();
     const names = (list: string): string[] => valibot.parse(NAMES, JSON.parse(list)).toSorted();
-    return rows.map(({ ids, storyId, readers: who }) => ({ ids: names(ids), storyId, readers: names(who) }));
+    return rows.map(({ ids, clusterId, readers: who }) => ({ ids: names(ids), clusterId, readers: names(who) }));
 }
 
 const NAMES = valibot.array(valibot.string());

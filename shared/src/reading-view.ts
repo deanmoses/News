@@ -3,11 +3,11 @@ import { DAY, MOMENT } from './dates.ts';
 import { RUN_HEALTH } from './runs.ts';
 import { ITEM_STATE, SOURCE_KIND } from './vocabulary.ts';
 
-/** Another version of an item's story, linked from its "Also:" line. */
+/** Another version of an item's cluster, linked from its "Also:" line. */
 const ALSO = valibot.object({ source: valibot.string(), link: valibot.string(), tab: SOURCE_KIND });
 
 /**
- * The usernames of those the user follows who have read the item or another version of its story, in order of name. It
+ * The usernames of those the user follows who have read the item or another version of its cluster, in order of name. It
  * never says who would not read it.
  */
 const READ_BY = valibot.array(valibot.string());
@@ -15,7 +15,7 @@ const READ_BY = valibot.array(valibot.string());
 /** One item in the tabs of the reading view: one that made the cut and that the user has not closed. */
 export const TAB_ITEM = valibot.object({
     id: valibot.string(),
-    /** Every item of its story, itself included, whatever each scored: what closing it closes. */
+    /** Every item of its cluster, itself included, whatever each scored: what closing it closes. */
     ids: valibot.array(valibot.string()),
     tab: SOURCE_KIND,
     link: valibot.string(),
@@ -42,7 +42,7 @@ const LEFT_OUT = valibot.object({
     items: valibot.array(
         valibot.object({
             id: valibot.string(),
-            /** Every item of its story, itself included, whatever each scored: what closing it closes. */
+            /** Every item of its cluster, itself included, whatever each scored: what closing it closes. */
             ids: valibot.array(valibot.string()),
             link: valibot.string(),
             title: valibot.string(),
@@ -50,7 +50,7 @@ const LEFT_OUT = valibot.object({
             publishedOn: DAY,
             /** Why it was left out, in a line, or empty. */
             why: valibot.string(),
-            /** For a duplicate, the item that covers its story better, when it made the cut or was left out. */
+            /** For a duplicate, the item that covers the same news better, when it made the cut or was left out. */
             duplicateOf: valibot.nullable(
                 valibot.object({ link: valibot.string(), title: valibot.string(), source: valibot.string() }),
             ),
@@ -100,10 +100,10 @@ export type MarkBody = valibot.InferOutput<typeof MARK_BODY>;
 export const UNMARK_BODY = valibot.object({ ids: IDS });
 export type UnmarkBody = valibot.InferOutput<typeof UNMARK_BODY>;
 
-/** One item the user closed, or one story of them: the version they are likeliest to have seen. */
+/** One item the user closed, or one cluster of them: the version they are likeliest to have seen. */
 export const CLOSED_ITEM = valibot.object({
     id: valibot.string(),
-    /** Every closed item of its story, itself included: what restoring it restores. */
+    /** Every closed item of its cluster, itself included: what restoring it restores. */
     ids: valibot.array(valibot.string()),
     link: valibot.string(),
     title: valibot.string(),
@@ -125,7 +125,7 @@ export type Closed = valibot.InferOutput<typeof CLOSED>;
 /** One item a search found that made the cut. */
 export const FOUND_ITEM = valibot.object({
     id: valibot.string(),
-    /** Every item of its story, itself included: what closing it closes. */
+    /** Every item of its cluster, itself included: what closing it closes. */
     ids: valibot.array(valibot.string()),
     link: valibot.string(),
     title: valibot.string(),

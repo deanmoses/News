@@ -89,14 +89,14 @@ describe('GET /api/search', () => {
         expect(leftOut.flatMap((group) => group.items)).toMatchObject([{ id: 'aaaaaaaaa2', duplicateOf: null }]);
     });
 
-    it("names every version of a found item's story", async () => {
+    it("names every version of a found item's cluster", async () => {
         await item('aaaaaaaaa1', 1, 70, { title: 'Harbour' });
         await item('aaaaaaaaa2', 2, 90);
         const database = orm(env.DB);
-        await database.insert(schema.story).values({ id: 1, label: 'A story' });
-        await database.insert(schema.storyItem).values([
-            { itemId: 'aaaaaaaaa1', storyId: 1 },
-            { itemId: 'aaaaaaaaa2', storyId: 1 },
+        await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
+        await database.insert(schema.clusterItem).values([
+            { itemId: 'aaaaaaaaa1', clusterId: 1 },
+            { itemId: 'aaaaaaaaa2', clusterId: 1 },
         ]);
         const { items } = await find('harbour');
 
@@ -105,14 +105,14 @@ describe('GET /api/search', () => {
         ]);
     });
 
-    it('answers a closed story once, as its best scored version that matched', async () => {
+    it('answers a closed cluster once, as its best scored version that matched', async () => {
         await item('aaaaaaaaa1', 1, 70, { title: 'Lighthouse, briefly' });
         await item('aaaaaaaaa2', 2, 90, { title: 'Lighthouse, at length' });
         const database = orm(env.DB);
-        await database.insert(schema.story).values({ id: 1, label: 'A story' });
-        await database.insert(schema.storyItem).values([
-            { itemId: 'aaaaaaaaa1', storyId: 1 },
-            { itemId: 'aaaaaaaaa2', storyId: 1 },
+        await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
+        await database.insert(schema.clusterItem).values([
+            { itemId: 'aaaaaaaaa1', clusterId: 1 },
+            { itemId: 'aaaaaaaaa2', clusterId: 1 },
         ]);
         await close('aaaaaaaaa1', 1);
         await close('aaaaaaaaa2', 1);
@@ -123,14 +123,14 @@ describe('GET /api/search', () => {
         ]);
     });
 
-    it('answers an open version of a story the user closed with that story, not as one that made the cut', async () => {
+    it('answers an open version of a cluster the user closed with that cluster, not as one that made the cut', async () => {
         await item('aaaaaaaaa1', 1, 90, { title: 'Viaduct, the first telling' });
         await item('aaaaaaaaa2', 2, 80, { title: 'Viaduct, told again later' });
         const database = orm(env.DB);
-        await database.insert(schema.story).values({ id: 1, label: 'A story' });
-        await database.insert(schema.storyItem).values([
-            { itemId: 'aaaaaaaaa1', storyId: 1 },
-            { itemId: 'aaaaaaaaa2', storyId: 1 },
+        await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
+        await database.insert(schema.clusterItem).values([
+            { itemId: 'aaaaaaaaa1', clusterId: 1 },
+            { itemId: 'aaaaaaaaa2', clusterId: 1 },
         ]);
         await close('aaaaaaaaa1', 1, 'skipped');
         const { items, skipped } = await find('later');

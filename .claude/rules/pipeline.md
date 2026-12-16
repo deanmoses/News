@@ -19,7 +19,7 @@ them, whoever started it. Its stages, in order:
 1. **Fetch** the sources they follow: items from the last 60 days, at most 12 a source.
 2. **Store** new items only. One already seen keeps its scores and state.
 3. **Score** for them what has no score of theirs, what the people they follow have read lately included. See Scoring.
-4. **Group** items that repeat one another into stories. See Grouping.
+4. **Group** items that repeat one another into clusters. See Grouping.
 5. **Apple Podcasts**: find each new episode's page there, the only place the reading view links one.
 6. **Images**, only for items their score puts at 50 or more.
 
@@ -127,7 +127,7 @@ No change to a setting recomputes a stored score, accepting a trial aside. `POST
   and the items they carry that are stored under another.
 - `{"rescore": "readingView"}`, after a change to the text about the user, a like or a dislike: every item young enough
   to make the cut that the user has not closed, the ones left out included. It goes by each item's own closing, not its
-  story's.
+  cluster's.
 
 - The items a change to one like or dislike bears on, over MCP alone: `find_affected_stories` lists them and their cost, and
   `rescore_stories` takes their ids. `affected.ts` chooses them: those that matched the like or dislike when they were scored, which
@@ -138,19 +138,19 @@ No change to a setting recomputes a stored score, accepting a trial aside. `POST
 ## Grouping
 
 `group.ts` is the request, `grouping.ts` what is done with its answer. One request holds everything that makes the cut for any
-user, for under a cent. Stories are everyone's. Two kinds of repeat count: one piece published twice, and several outlets on one event.
+user, for under a cent. Clusters are everyone's. Two kinds of repeat count: one piece published twice, and several outlets on one event.
 
 - **It asks only when something that made the cut has not been asked about,** which `item.grouping_asked` says, whichever run scored it.
   So a run that never got to group loses nothing, and of several that wait the first does it for all.
-- **One run groups at a time,** since two could store one story twice. `takeGroupingTurn` gives out the turn; a run waits up to half an
+- **One run groups at a time,** since two could store one cluster twice. `takeGroupingTurn` gives out the turn; a run waits up to half an
   hour for it, and then finishes with a part missing.
-- **The answer only adds.** An item never leaves a story or moves to another, and two stories are never joined, so the reading
+- **The answer only adds.** An item never leaves a cluster or moves to another, and two clusters are never joined, so the reading
   view holds still when the model's answers differ from day to day.
 - **An answer that cannot be trusted changes nothing,** the whole of it: cut short or declined, holding more groups of fewer than
-  two items than real ones, or starting more stories at once than `mostNewStories` allows. The run then counts as finished with a
+  two items than real ones, or starting more clusters at once than `mostNewClusters` allows. The run then counts as finished with a
   part missing. A few groups too small are passed over. An item named in two groups counts in the first, which can leave the
   second too small.
-- **A piece that joins a closed story is closed with it,** whatever it scores.
+- **A piece that joins a closed cluster is closed with it,** whatever it scores.
 
 ## Apple Podcasts
 
@@ -184,5 +184,5 @@ What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle i
 
 `backup.ts` writes each user's settings to the R2 bucket `news-backup` when they differ from the copy there, under `latest/` and,
 for good, `history/<time>/`, with the changes made since beside them. A user who has set nothing has no file.
-D1 itself can be restored to any minute of the last 30 days. Past that only the settings are kept: items come back from the feeds and scores from the model, but what was closed, stories and
+D1 itself can be restored to any minute of the last 30 days. Past that only the settings are kept: items come back from the feeds and scores from the model, but what was closed, clusters and
 older scores do not. `docs/operations.md` has both restores.

@@ -17,7 +17,7 @@ const PART = 50;
  * the one marked latest first. What was read since the part before moves the rest along, so an item can come twice.
  */
 export async function readWhatWeRead(database: Orm, username: string, from: number): Promise<WhatWeRead> {
-    const { item, source, storyItem } = schema;
+    const { item, source, clusterItem } = schema;
     const found = await readHere(database, canOpen, from, PART + 1);
     const part = found.slice(0, PART);
     // One value however many there are, since D1 takes a hundred in a statement.
@@ -40,16 +40,16 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
             .where(sql`${item.id} IN ${within(part.flatMap(({ ids }) => ids))}`)
             .all(),
         database
-            .select({ id: storyItem.itemId, storyId: storyItem.storyId })
-            .from(storyItem)
-            .where(sql`${storyItem.storyId} IN ${within(part.map(({ storyId }) => storyId))}`)
+            .select({ id: clusterItem.itemId, clusterId: clusterItem.clusterId })
+            .from(clusterItem)
+            .where(sql`${clusterItem.clusterId} IN ${within(part.map(({ clusterId }) => clusterId))}`)
             .all(),
         siteIcons(database),
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
-    const byStory = Map.groupBy(versions, ({ storyId }) => storyId);
+    const byCluster = Map.groupBy(versions, ({ clusterId }) => clusterId);
 
-    const items = part.flatMap(({ ids, storyId, readers }): SharedRead[] => {
+    const items = part.flatMap(({ ids, clusterId, readers }): SharedRead[] => {
         // Which version shows is the same for everyone, and says nothing of what any of them was shown: one with a
         // picture, the earliest. Shorts were collected before the pipeline began leaving them out.
         const [first, ...others] = ids
@@ -68,7 +68,7 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
         return [
             {
                 ...shown,
-                ids: storyId === null ? ids : (byStory.get(storyId) ?? []).map(({ id }) => id).toSorted(),
+                ids: clusterId === null ? ids : (byCluster.get(clusterId) ?? []).map(({ id }) => id).toSorted(),
                 link: opens,
                 icon: iconFor(link),
                 also: others.map((other) => ({ source: other.source, link: other.opens, tab: other.tab })),

@@ -6,7 +6,7 @@ import * as schema from '../src/db/schema.ts';
 import { withScratch, wrangler } from './d1.ts';
 
 // Makes the local database a copy of production's: the sources, the preferences, the items with their scores and
-// stories, what the user has closed, the icons and the runs. It replaces what the local database held in those
+// clusters, what the user has closed, the icons and the runs. It replaces what the local database held in those
 // tables. Nothing is written to production, and no model is asked anything.
 //
 // The login tables are left as they are on both sides. A passkey is bound to the site's address, so production's

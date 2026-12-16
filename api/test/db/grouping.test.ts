@@ -47,18 +47,18 @@ async function items(letters: string, score = 70, link = (letter: string) => `ht
     }
 }
 
-/** The stories as the database holds them: each one's label and the letters of its items. */
-async function stories(): Promise<Record<string, string>> {
+/** The clusters as the database holds them: each one's label and the letters of its items. */
+async function clusters(): Promise<Record<string, string>> {
     const database = orm(env.DB);
     const [all, members] = [
-        await database.select().from(schema.story).all(),
-        await database.select().from(schema.storyItem).all(),
+        await database.select().from(schema.cluster).all(),
+        await database.select().from(schema.clusterItem).all(),
     ];
     return Object.fromEntries(
-        all.map((story) => [
-            story.label,
+        all.map((cluster) => [
+            cluster.label,
             members
-                .filter((member) => member.storyId === story.id)
+                .filter((member) => member.clusterId === cluster.id)
                 .map((member) => letterOf(member.itemId))
                 .toSorted()
                 .join(''),
@@ -76,7 +76,7 @@ beforeEach(async () => {
 });
 
 describe(groupItems, () => {
-    it('asks about everything that made the cut, read or not, and stores the groups as stories', async () => {
+    it('asks about everything that made the cut, read or not, and stores the groups as clusters', async () => {
         await items('abcd');
         await items('e', 40);
         await items('f', 70, () => 'https://www.youtube.com/shorts/f');
@@ -89,14 +89,14 @@ describe(groupItems, () => {
 
         expect(outcome).toStrictEqual({
             groupingAsked: 4,
-            storiesAdded: 1,
+            clustersAdded: 1,
             itemsGrouped: 2,
             groupingStopped: null,
             groupingInputTokens: 300,
             groupingOutputTokens: 10,
         });
         expect(create.mock.calls[0]?.[0].messages[0]?.content).toMatch(/^Here are 4 items\./v);
-        await expect(stories()).resolves.toStrictEqual({ 'Story ab': 'ab' });
+        await expect(clusters()).resolves.toStrictEqual({ 'Story ab': 'ab' });
     });
 
     it('asks nothing when there are not two items to compare', async () => {
@@ -107,30 +107,30 @@ describe(groupItems, () => {
         expect(create).not.toHaveBeenCalled();
     });
 
-    it('adds a new item to the story the rest of its group is in, and changes no story it already has', async () => {
+    it('adds a new item to the cluster the rest of its group is in, and changes no cluster it already has', async () => {
         await items('abcde');
         await groupItems(orm(env.DB), model(['ab', 'cd']).client, NOW);
         await items('f');
 
-        // Now the model puts e with the first story, moves b to the second and leaves a out.
+        // Now the model puts e with the first cluster, moves b to the second and leaves a out.
         const outcome = await groupItems(orm(env.DB), model(['be', 'cdb']).client, NOW);
 
-        expect(outcome).toMatchObject({ storiesAdded: 0, itemsGrouped: 1 });
-        await expect(stories()).resolves.toStrictEqual({ 'Story ab': 'abe', 'Story cd': 'cd' });
+        expect(outcome).toMatchObject({ clustersAdded: 0, itemsGrouped: 1 });
+        await expect(clusters()).resolves.toStrictEqual({ 'Story ab': 'abe', 'Story cd': 'cd' });
     });
 
-    it('never joins two stories, and leaves where it is an item the model puts with both', async () => {
+    it('never joins two clusters, and leaves where it is an item the model puts with both', async () => {
         await items('abcde');
         await groupItems(orm(env.DB), model(['ab', 'cd']).client, NOW);
         await items('f');
 
         const outcome = await groupItems(orm(env.DB), model(['abcde']).client, NOW);
 
-        expect(outcome).toMatchObject({ storiesAdded: 0, itemsGrouped: 0, groupingStopped: null });
-        await expect(stories()).resolves.toStrictEqual({ 'Story ab': 'ab', 'Story cd': 'cd' });
+        expect(outcome).toMatchObject({ clustersAdded: 0, itemsGrouped: 0, groupingStopped: null });
+        await expect(clusters()).resolves.toStrictEqual({ 'Story ab': 'ab', 'Story cd': 'cd' });
     });
 
-    it('applies none of an answer that starts more stories than a run is trusted with', async () => {
+    it('applies none of an answer that starts more clusters than a run is trusted with', async () => {
         const letters = 'abcdefghijklmnopqrstuvwxyz';
         await items(letters);
         const pairs = Array.from({ length: 13 }, (_unused, index) => letters.slice(index * 2, index * 2 + 2));
@@ -138,16 +138,16 @@ describe(groupItems, () => {
         const outcome = await groupItems(orm(env.DB), model(pairs).client, NOW);
 
         expect(outcome).toMatchObject({
-            storiesAdded: 0,
+            clustersAdded: 0,
             itemsGrouped: 0,
             groupingStopped: 'an answer that starts 13 groups at once',
         });
-        await expect(stories()).resolves.toStrictEqual({});
+        await expect(clusters()).resolves.toStrictEqual({});
 
         // As many are likely when there is as much to look at as a new user's first items.
         await items('ABCDEFGHIJKLMN');
         await expect(groupItems(orm(env.DB), model(pairs).client, NOW)).resolves.toMatchObject({
-            storiesAdded: 13,
+            clustersAdded: 13,
             groupingStopped: null,
         });
     });
@@ -168,7 +168,7 @@ describe(groupItems, () => {
         await items('c', 10);
         await expect(groupItems(orm(env.DB), client, NOW)).resolves.toStrictEqual(NOT_GROUPED);
 
-        await expect(groupItems(orm(env.DB), client, NOW, true)).resolves.toMatchObject({ storiesAdded: 1 });
+        await expect(groupItems(orm(env.DB), client, NOW, true)).resolves.toMatchObject({ clustersAdded: 1 });
         await items('d');
         await expect(groupItems(orm(env.DB), client, NOW)).resolves.toMatchObject({ groupingAsked: 3 });
     });
@@ -184,6 +184,6 @@ describe(groupItems, () => {
 
         expect(cut).toMatchObject({ groupingAsked: 2, groupingStopped: 'max_tokens', groupingInputTokens: 300 });
         expect(failed).toMatchObject({ groupingAsked: 2, groupingStopped: 'overloaded' });
-        await expect(stories()).resolves.toStrictEqual({});
+        await expect(clusters()).resolves.toStrictEqual({});
     });
 });

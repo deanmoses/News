@@ -211,7 +211,7 @@ describe(runPipeline, () => {
             cacheReadTokens: 0,
             outputTokens: 60,
             groupingAsked: 2,
-            storiesAdded: 1,
+            clustersAdded: 1,
             itemsGrouped: 2,
             groupingStopped: null,
             groupingInputTokens: 300,
@@ -248,8 +248,8 @@ describe(runPipeline, () => {
         await expect(database.select().from(schema.siteIcon).all()).resolves.toMatchObject([
             { host: 'paper.example', dataUrl: `data:image/png;base64,${PNG.toBase64()}` },
         ]);
-        await expect(database.select().from(schema.story).all()).resolves.toMatchObject([{ label: 'One story' }]);
-        await expect(database.select().from(schema.storyItem).all()).resolves.toHaveLength(2);
+        await expect(database.select().from(schema.cluster).all()).resolves.toMatchObject([{ label: 'One story' }]);
+        await expect(database.select().from(schema.clusterItem).all()).resolves.toHaveLength(2);
     });
 
     it('changes nothing on a second run, and asks no page, site or model again', async () => {

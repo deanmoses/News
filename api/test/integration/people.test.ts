@@ -50,11 +50,11 @@ async function labels(username: string): Promise<Record<string, string[]>> {
     return Object.fromEntries(all.map(({ id, readBy }) => [id, readBy]));
 }
 
-/** Puts the items into one story. */
-async function story(...ids: string[]): Promise<void> {
+/** Puts the items into one cluster. */
+async function cluster(...ids: string[]): Promise<void> {
     const database = orm(env.DB);
-    await database.insert(schema.story).values({ id: 1, label: 'A story' });
-    await database.insert(schema.storyItem).values(ids.map((itemId) => ({ itemId, storyId: 1 })));
+    await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
+    await database.insert(schema.clusterItem).values(ids.map((itemId) => ({ itemId, clusterId: 1 })));
 }
 
 /** All that the site and a connected app answer `username` of people and items. */
@@ -155,8 +155,8 @@ describe('what a followed user has read', () => {
         await expect(labels('ada')).resolves.toMatchObject({ [HIGH]: ['grace', 'hedy'], [LOW]: [] });
     });
 
-    it('counts for every version of a story', async () => {
-        await story(HIGH, VIDEO);
+    it('counts for every version of a cluster', async () => {
+        await cluster(HIGH, VIDEO);
         await mark('grace', 'read', VIDEO);
 
         await expect(labels('ada')).resolves.toStrictEqual({ [HIGH]: ['grace'], [VIDEO]: ['grace'], [LOW]: [] });
@@ -194,7 +194,7 @@ describe('what is nobody else’s to know', () => {
     });
 
     it('is what a user would not read: it is as if they had done nothing', async () => {
-        await story(HIGH, VIDEO);
+        await cluster(HIGH, VIDEO);
         const before = await everything('ada', ada);
 
         await mark('grace', 'skipped', HIGH, LOW);
@@ -209,9 +209,9 @@ describe('what is nobody else’s to know', () => {
         await expect(everything('ada', ada)).resolves.toStrictEqual(before);
     });
 
-    it('is whether a user would not read another version of a story they read', async () => {
+    it('is whether a user would not read another version of a cluster they read', async () => {
         await mark('grace', 'read', HIGH);
-        await story(HIGH, VIDEO);
+        await cluster(HIGH, VIDEO);
         const before = await everything('ada', ada);
 
         await mark('grace', 'skipped', VIDEO);

@@ -238,7 +238,7 @@ export class Reading {
     };
 
     /**
-     * Takes the item, and every version of its story in every tab, out of the reading view, here at once and then
+     * Takes the item, and every version of its cluster in every tab, out of the reading view, here at once and then
      * everywhere. A left-out item is closed the same way, as is one the search found. Answers whether it was saved; if
      * not, the item is back.
      */
@@ -261,7 +261,7 @@ export class Reading {
     };
 
     /**
-     * Restores a closed item, with every version of its story, here at once and then everywhere. Answers whether it was
+     * Restores a closed item, with every version of its cluster, here at once and then everywhere. Answers whether it was
      * saved; if not, the item is closed again as it was. One closed before the reading view loaded is not among the
      * reading view's items, so the reading view is fetched again, and it shows where it now belongs: in the tabs if it
      * still makes the cut, or else among what was left out or has aged out.

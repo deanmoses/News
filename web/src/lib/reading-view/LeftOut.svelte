@@ -2,7 +2,7 @@
   @component
 
   What was left out and not closed, grouped by reason: what never made the cut, and what aged out. Under each item left
-  out, why, or for a duplicate, the item that covers its story better. Under the tabs it and its groups start folded;
+  out, why, or for a duplicate, the item that covers the same news better. Under the tabs it and its groups start folded;
   the search, which shows what it found the same way, starts them open. An item swipes away as one in the tabs does.
 -->
 <script lang="ts">

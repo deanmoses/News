@@ -97,7 +97,7 @@ Moses likes how it behaves; change it only when asked to.
 - **Order** is `api/src/reading-view/layout.ts`, worked out before closed items are dropped, so that closing one never reshuffles
   the rest. Nothing expires outright: a score fades with age. What was closed before the user's latest check holds no place
   (`isGone`), or what is shared would bunch up at the top as they read.
-- **Where an item stands** is `api/src/reading-view/standing.ts`, which the reading view and the search both ask. A story closes as
+- **Where an item stands** is `api/src/reading-view/standing.ts`, which the reading view and the search both ask. A cluster closes as
   one. Add no second answer. Two places still work part of it out themselves and must change with it: `search.ts`, for lower ranked
   against aged out, and `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed.
 - **What a user closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(username)` in `link.ts` or names the
@@ -111,12 +111,12 @@ Moses likes how it behaves; change it only when asked to.
   anyone else. `api/test/integration/people.test.ts` and `shared-reading.test.ts` hold both rules, by comparing all that a user is answered.
 - **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. After two
   days such an episode opens its show's page there instead, so that it is not hidden for good. The
-  reading view alone reads every version, for where a story stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
+  reading view alone reads every version, for where a cluster stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
   that rule: `read.ts` and `search.ts` each drop them with `isShort`.
 - **`/what-we-read` reads its items without `shownItems()`,** since that asks for the user's score, and drops what `canOpen` and
   `isShort` refuse itself.
 - **The search** shares the reading view's sections and components, not its order: what made the cut is by stored score, each version
-  of a story listed apart. `explain()` beside it finds the same items for the MCP tool `find_stories`, with the scores the user is
+  of a cluster listed apart. `explain()` beside it finds the same items for the MCP tool `find_stories`, with the scores the user is
   not shown.
 
 ## App

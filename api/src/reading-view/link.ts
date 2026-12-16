@@ -5,7 +5,7 @@ import { scoreOf } from '../pipeline/scores';
 // What the user can be shown, and where an item sends them. A podcast episode opens in Apple Podcasts and nowhere
 // else: the pipeline finds its page there, and until it has, the episode is not shown, in the tabs or in any list or
 // search. One that Apple does not list after two days opens its show's page there, where the user can look for it. Every list reads its items through shownItems(), so none can forget that. The reading view alone reads
-// every item, since a story stands by all its versions, and leaves out what canOpen says it cannot show.
+// every item, since a cluster stands by all its versions, and leaves out what canOpen says it cannot show.
 
 /** The page in Apple Podcasts of the show an item is from, null for anything not from a podcast known there. */
 const showPage = sql`'https://podcasts.apple.com/podcast/id' || ${schema.source.applePodcastsId}`;
@@ -36,10 +36,10 @@ export function closedBy(username: string): SQL | undefined {
 
 /**
  * Every scored item the user can be shown that `where` holds for, with all any list says of it: its source, its
- * score, what the user did with it and its story.
+ * score, what the user did with it and its cluster.
  */
 export function shownItems(database: Orm, username: string, where?: SQL) {
-    const { item, itemState, score, source, storyItem } = schema;
+    const { item, itemState, score, source, clusterItem } = schema;
     return database
         .select({
             id: item.id,
@@ -56,7 +56,7 @@ export function shownItems(database: Orm, username: string, where?: SQL) {
             duplicateOf: score.duplicateOf,
             cadence: source.cadence,
             seenAt: item.createdAt,
-            storyId: storyItem.storyId,
+            clusterId: clusterItem.clusterId,
             state: itemState.state,
             closedAt: itemState.updatedAt,
         })
@@ -64,6 +64,6 @@ export function shownItems(database: Orm, username: string, where?: SQL) {
         .innerJoin(score, scoreOf(username))
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(itemState, closedBy(username))
-        .leftJoin(storyItem, eq(storyItem.itemId, item.id))
+        .leftJoin(clusterItem, eq(clusterItem.itemId, item.id))
         .where(and(canOpen, where));
 }

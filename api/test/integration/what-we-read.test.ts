@@ -38,10 +38,10 @@ async function read(username: string, id: string, minute: number): Promise<void>
         .values({ username, itemId: id, state: 'read', createdAt: at, updatedAt: at });
 }
 
-async function story(...itemIds: string[]): Promise<void> {
+async function cluster(...itemIds: string[]): Promise<void> {
     const database = orm(env.DB);
-    await database.insert(schema.story).values({ id: 1, label: 'A story' });
-    await database.insert(schema.storyItem).values(itemIds.map((itemId) => ({ itemId, storyId: 1 })));
+    await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
+    await database.insert(schema.clusterItem).values(itemIds.map((itemId) => ({ itemId, clusterId: 1 })));
 }
 
 describe('what we are reading', () => {
@@ -62,8 +62,8 @@ describe('what we are reading', () => {
         expect((await page('grace')).items[0]).toMatchObject({ readBy: ['hedy'], youRead: true });
     });
 
-    it('lists a story once, whichever version each of them read, and marks all of it', async () => {
-        await story(FIRST, SECOND, VIDEO);
+    it('lists a cluster once, whichever version each of them read, and marks all of it', async () => {
+        await cluster(FIRST, SECOND, VIDEO);
         await read('grace', SECOND, 1);
         await read('hedy', FIRST, 2);
 

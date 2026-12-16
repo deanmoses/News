@@ -27,7 +27,7 @@ function scored(fields: Partial<Scored> & { id: string }): Scored {
         topic: `Topic of ${id}`,
         cadence: 'weekly',
         seenAt: '2026-12-01T13:00:00.000Z',
-        storyId: null,
+        clusterId: null,
         category: 'keep',
         sharedBy: [],
         isGone: false,
@@ -106,12 +106,12 @@ describe(layOut, () => {
         expect(ids(placed).slice(-2)).toStrictEqual(['a2', 'last']);
     });
 
-    it('shows a story once per tab, led by its best version there, with the others in its Also line', () => {
+    it('shows a cluster once per tab, led by its best version there, with the others in its Also line', () => {
         const placed = layOut(
             [
-                scored({ id: 'best', score: 90, storyId: 1, source: 'Paper' }),
-                scored({ id: 'second', score: 80, storyId: 1, source: 'Magazine' }),
-                scored({ id: 'video', score: 70, storyId: 1, source: 'Channel', tab: 'watch' }),
+                scored({ id: 'best', score: 90, clusterId: 1, source: 'Paper' }),
+                scored({ id: 'second', score: 80, clusterId: 1, source: 'Magazine' }),
+                scored({ id: 'video', score: 70, clusterId: 1, source: 'Channel', tab: 'watch' }),
             ],
             NOW,
         );
@@ -126,8 +126,11 @@ describe(layOut, () => {
         expect(video?.ids).toStrictEqual(['best', 'second', 'video']);
     });
 
-    it('treats a story with one version good enough to show as an item on its own', () => {
-        const placed = layOut([scored({ id: 'kept', storyId: 1 }), scored({ id: 'low', score: 30, storyId: 1 })], NOW);
+    it('treats a cluster with one version good enough to show as an item on its own', () => {
+        const placed = layOut(
+            [scored({ id: 'kept', clusterId: 1 }), scored({ id: 'low', score: 30, clusterId: 1 })],
+            NOW,
+        );
 
         expect(placed).toMatchObject([{ id: 'kept', ids: ['kept', 'low'], also: [] }]);
     });

@@ -25,12 +25,12 @@ export function parsedCursor(before: string): Cursor | undefined {
 
 /**
  * The items of one closed list, those closed before `before` when it is given. Closing an item closes every version of
- * its story, so a story is one row: the version closed last and, of those closed together, the best scored, which is
+ * its cluster, so a cluster is one row: the version closed last and, of those closed together, the best scored, which is
  * the one the tabs showed, and it is listed by what was done with that one. Only a scored item is ever shown to be
  * closed, so only those are read.
  */
 function closedItems(database: Orm, username: string, state: ItemState, before: Cursor | null) {
-    const { itemState, score, storyItem } = schema;
+    const { itemState, score, clusterItem } = schema;
     return shownItems(
         database,
         username,
@@ -41,10 +41,10 @@ function closedItems(database: Orm, username: string, state: ItemState, before: 
                 : sql`(${itemState.updatedAt}, ${itemState.itemId}) < (${before.closedAt}, ${before.id})`,
             sql`NOT EXISTS (
                     SELECT 1 FROM item_state other
-                    JOIN story_item other_story ON other_story.item_id = other.item_id
+                    JOIN story_item other_version ON other_version.item_id = other.item_id
                     JOIN score other_score ON other_score.item_id = other.item_id
                         AND other_score.username = other.username
-                    WHERE other_story.story_id = ${storyItem.storyId}
+                    WHERE other_version.story_id = ${clusterItem.clusterId}
                     AND other.username = ${username}
                     AND (other.updated_at, other_score.score, other.item_id)
                         > (${itemState.updatedAt}, ${score.score}, ${itemState.itemId})
@@ -65,7 +65,7 @@ export async function readClosed(
     state: ItemState,
     before: Cursor | null,
 ): Promise<Closed> {
-    const { itemState, storyItem } = schema;
+    const { itemState, clusterItem } = schema;
     const found = await closedItems(database, username, state, before)
         .orderBy(desc(itemState.updatedAt), desc(itemState.itemId))
         .limit(CLOSED_MAX + 1)
@@ -74,17 +74,17 @@ export async function readClosed(
     const rows = found.slice(0, CLOSED_MAX).map((row) => ({ ...row, state, closedAt: row.closedAt ?? row.seenAt }));
     const last = rows.at(-1);
 
-    const stories = rows.map((row) => row.storyId).filter((storyId) => storyId !== null);
+    const clusters = rows.map((row) => row.clusterId).filter((clusterId) => clusterId !== null);
     const versions =
-        stories.length === 0
+        clusters.length === 0
             ? []
             : await database
-                  .select({ id: storyItem.itemId, storyId: storyItem.storyId })
-                  .from(storyItem)
-                  .innerJoin(itemState, and(eq(itemState.itemId, storyItem.itemId), eq(itemState.username, username)))
-                  .where(inArray(storyItem.storyId, stories))
+                  .select({ id: clusterItem.itemId, clusterId: clusterItem.clusterId })
+                  .from(clusterItem)
+                  .innerJoin(itemState, and(eq(itemState.itemId, clusterItem.itemId), eq(itemState.username, username)))
+                  .where(inArray(clusterItem.clusterId, clusters))
                   .all();
-    const byStory = Map.groupBy(versions, (version) => version.storyId);
+    const byCluster = Map.groupBy(versions, (version) => version.clusterId);
     const readBy = await readers(
         database,
         username,
@@ -95,9 +95,9 @@ export async function readClosed(
         items: rows.map((row) => ({
             id: row.id,
             ids:
-                row.storyId === null
+                row.clusterId === null
                     ? [row.id]
-                    : (byStory.get(row.storyId) ?? []).map((version) => version.id).toSorted(),
+                    : (byCluster.get(row.clusterId) ?? []).map((version) => version.id).toSorted(),
             link: row.link,
             title: row.title,
             source: row.source,

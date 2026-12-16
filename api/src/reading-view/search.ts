@@ -51,17 +51,17 @@ export function holding(words: readonly string[]): SQL | undefined {
  * became of it, best scored first, with where each stands at `now`. Letters match whatever their case.
  */
 async function matching(database: Orm, username: string, words: readonly string[], now: Date) {
-    const { item, itemState, score, source, storyItem } = schema;
+    const { item, itemState, score, source, clusterItem } = schema;
     const [rows, shared] = await Promise.all([
         shownItems(database, username, holding(words)).orderBy(desc(score.score), item.id).limit(READ_MAX).all(),
         recentlyRead(database, username, now),
     ]);
     // Shorts collected before the pipeline began leaving them out.
     const matches = rows.filter((row) => !isShort(row.link));
-    // Every version of the stories found, matched or not: a story closes as one, and each is named in `ids`.
-    const stories = [...new Set(matches.map((row) => row.storyId).filter((storyId) => storyId !== null))];
+    // Every version of the clusters found, matched or not: a cluster closes as one, and each is named in `ids`.
+    const clusters = [...new Set(matches.map((row) => row.clusterId).filter((clusterId) => clusterId !== null))];
     const versions =
-        stories.length === 0
+        clusters.length === 0
             ? []
             : await database
                   .select({
@@ -70,19 +70,19 @@ async function matching(database: Orm, username: string, words: readonly string[
                       category: score.category,
                       cadence: source.cadence,
                       seenAt: item.createdAt,
-                      storyId: storyItem.storyId,
+                      clusterId: clusterItem.clusterId,
                       state: itemState.state,
                       closedAt: itemState.updatedAt,
                   })
-                  .from(storyItem)
-                  .innerJoin(item, eq(item.id, storyItem.itemId))
+                  .from(clusterItem)
+                  .innerJoin(item, eq(item.id, clusterItem.itemId))
                   .innerJoin(score, scoreOf(username))
                   .innerJoin(source, eq(source.id, item.sourceId))
                   .leftJoin(itemState, closedBy(username))
                   // One value however many there are, since D1 takes a hundred in a statement.
-                  .where(sql`${storyItem.storyId} IN (SELECT value FROM json_each(${JSON.stringify(stories)}))`)
+                  .where(sql`${clusterItem.clusterId} IN (SELECT value FROM json_each(${JSON.stringify(clusters)}))`)
                   .all();
-    const placed = [...matches.filter((row) => row.storyId === null), ...versions];
+    const placed = [...matches.filter((row) => row.clusterId === null), ...versions];
     const stands = standings(
         placed.map((row) => ({ ...row, sharedBy: shared.get(row.id) ?? [] })),
         now,
@@ -176,7 +176,7 @@ export async function explain(
  * Every scored item whose title, summary or source's name holds each of `words`, whatever became of it, in the reading
  * view's sections and each in the reading view's order: what made the cut, best scored first; what was left out or has
  * aged out, by reason and then score; what the user read and what they would not, each latest first. Letters match
- * whatever their case. Unlike the reading view it reaches back past the days that one reads, and an open story's
+ * whatever their case. Unlike the reading view it reaches back past the days that one reads, and an open cluster's
  * versions are each listed.
  */
 export async function search(database: Orm, username: string, words: readonly string[], now: Date): Promise<Found> {
@@ -256,15 +256,15 @@ interface Shut {
     publishedOn: Day;
     state: ItemState;
     closedAt: Moment;
-    storyId: number | null;
+    clusterId: number | null;
 }
 
 /**
- * `found`, which the user closed, the latest closed first, each as `stands` has it. A story is one row, as it is in
+ * `found`, which the user closed, the latest closed first, each as `stands` has it. A cluster is one row, as it is in
  * the closed lists: the best scored of its versions that matched, which `found` has first.
  */
 function latestFirst(found: readonly Omit<Shut, 'state' | 'closedAt'>[], stands: ReadonlyMap<string, Stand>): Shut[] {
-    const stories = new Set<number>();
+    const clusters = new Set<number>();
     return found
         .flatMap((row): Shut[] => {
             const stand = stands.get(row.id);
@@ -272,12 +272,12 @@ function latestFirst(found: readonly Omit<Shut, 'state' | 'closedAt'>[], stands:
                 stand === undefined ||
                 (stand.is !== 'read' && stand.is !== 'skipped') ||
                 stand.closedAt === null ||
-                (row.storyId !== null && stories.has(row.storyId))
+                (row.clusterId !== null && clusters.has(row.clusterId))
             ) {
                 return [];
             }
-            if (row.storyId !== null) {
-                stories.add(row.storyId);
+            if (row.clusterId !== null) {
+                clusters.add(row.clusterId);
             }
             return [{ ...row, state: stand.is, closedAt: stand.closedAt }];
         })

@@ -175,14 +175,14 @@ describe('the rows about an item', () => {
         await db.insert(schema.itemState).values({ username: 'ada', itemId: ITEM.id, state: 'read' });
         await db.insert(schema.source).values({ ...SOURCE, feedUrl: 'https://example.com/science/feed' });
         await db.insert(schema.itemAlsoIn).values({ itemId: ITEM.id, sourceId: 2 });
-        await db.insert(schema.story).values({ label: 'A new bridge' });
-        await db.insert(schema.storyItem).values({ itemId: ITEM.id, storyId: 1 });
+        await db.insert(schema.cluster).values({ label: 'A new bridge' });
+        await db.insert(schema.clusterItem).values({ itemId: ITEM.id, clusterId: 1 });
 
         await db.delete(schema.item);
 
         await expect(db.select().from(schema.score)).resolves.toStrictEqual([]);
         await expect(db.select().from(schema.itemState)).resolves.toStrictEqual([]);
-        await expect(db.select().from(schema.storyItem)).resolves.toStrictEqual([]);
+        await expect(db.select().from(schema.clusterItem)).resolves.toStrictEqual([]);
         await expect(db.select().from(schema.itemAlsoIn)).resolves.toStrictEqual([]);
     });
 });
