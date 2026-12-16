@@ -659,6 +659,38 @@ describe('the preferences page', () => {
         expect(said()).not.toContain('Scores, teams');
     });
 
+    it('moves a like with the arrow keys on its handle, which stays in focus', async () => {
+        answering({
+            [API.settings]: { ...NONE, likes: [LIKE, { ...LIKE, id: 2, name: 'Regattas' }] },
+            [`${API.settingsLikes}/order`]: {},
+            [API.rescore]: { items: 130, cents: 4 },
+        });
+        await draw(PrefsPage, loadPrefsPage);
+        const handle = document.querySelector<HTMLElement>('[aria-label^="Move Canals"]');
+
+        handle?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+
+        await expect.poll(() => handle?.getAttribute('aria-label')).toContain('2 of 2');
+        await expect.poll(() => document.activeElement === handle).toBe(true);
+        await expect.poll(missing('New articles will follow your changes')).toStrictEqual([]);
+    });
+
+    it('has the button that adds to a section only while the section is unfolded', async () => {
+        answering({ [API.settings]: { ...NONE, likes: [LIKE] } });
+        await draw(PrefsPage, loadPrefsPage);
+        const adding = (): HTMLButtonElement | undefined =>
+            [...document.querySelectorAll('button')].find((one) => said(one) === 'Add a like');
+        const likes = [...document.querySelectorAll('details')].find((one) => said(one).startsWith('Likes'));
+        expect(likes?.open).toBe(false);
+        expect(adding()).toBeUndefined();
+
+        likes?.setAttribute('open', '');
+
+        await expect.poll(adding).toBeDefined();
+        adding()?.click();
+        await expect.poll(() => likes?.querySelector('form')).not.toBeNull();
+    });
+
     it('says so when the user has said nothing', async () => {
         answering({ [API.settings]: NONE });
 

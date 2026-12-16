@@ -1,23 +1,22 @@
 <!--
   @component
 
-  The user's likes, or their dislikes: each opens to be edited where it is, and under them are a button that adds one and
-  ready-made ones to start from. Likes are also put in order, by dragging or from a row's menu. Dislikes are not, since
+  The section for the user's likes, or their dislikes: each opens to be edited where it is, a button in the heading adds
+  one, and under them are ready-made ones to start from. Likes are also put in order, by dragging a row's handle or with the arrow keys on it. Dislikes are not, since
   the scorer is told nothing by their order. Every change is saved as it is made
 -->
 <script lang="ts">
     import { momentOf } from '@news/shared';
-    import { untrack } from 'svelte';
+    import { tick, untrack } from 'svelte';
     import { SvelteSet } from 'svelte/reactivity';
     import { refreshAll } from '$app/navigation';
     import { displayDate, localDay } from '#lib/dates.ts';
     import { errorText } from '#lib/http.ts';
     import { KINDS } from '#lib/kinds.ts';
+    import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
-    import Menu from '#lib/ui/menu/Menu.svelte';
-    import MenuItem from '#lib/ui/menu/MenuItem.svelte';
-    import MenuSection from '#lib/ui/menu/MenuSection.svelte';
+    import IconButton from '#lib/ui/IconButton.svelte';
     import Meta from '#lib/ui/Meta.svelte';
     import Note from '#lib/ui/Note.svelte';
     import Row from '#lib/ui/Row.svelte';
@@ -44,6 +43,7 @@
     /** The ids of those being edited, and the names of the suggestions being added. */
     const editing = new SvelteSet<number>();
     const taking = new SvelteSet<string>();
+    let list = $state<HTMLElement>();
     let isAdding = $state(false);
     let refusal = $state<string | null>(null);
     let suggestions = $derived(
@@ -52,7 +52,7 @@
             rows.map(({ name }) => name),
         ),
     );
-    /** A user with nothing here yet is shown what there could be. */
+    /** A user with nothing here yet is shown what there could be. Neither is folded as they add the first. */
     const startsOpen = untrack(() => entries.length === 0);
     /** Orders are saved one after another, so that the last one the user made is the one that stays. */
     let saving = Promise.resolve();
@@ -83,7 +83,7 @@
         }
     }
 
-    /** Does what a row's menu or a drag asks for. When it cannot be done, the list is shown as the server has it. */
+    /** Removes, restores or reorders. When it cannot be done, the list is shown as the server has it. */
     async function attempt(act: () => Promise<void>): Promise<void> {
         refusal = null;
         try {
@@ -120,6 +120,22 @@
         saving = saveOrder(order, saving);
     }
 
+    /** Moves a row one place by the arrow keys on its handle, which keeps the focus that moving it can lose. */
+    async function step(event: KeyboardEvent & { currentTarget: HTMLElement }, from: number): Promise<void> {
+        const to = from + Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
+        if (to === from) {
+            return;
+        }
+        event.preventDefault();
+        if (to < 0 || to >= rows.length) {
+            return;
+        }
+        const handle = event.currentTarget;
+        move(from, to);
+        await tick();
+        handle.focus();
+    }
+
     /** Saves an order once the one before it is saved. */
     async function saveOrder(order: readonly Entry[], before: Promise<void>): Promise<void> {
         await before;
@@ -130,108 +146,8 @@
     }
 </script>
 
-{#if rows.length === 0}
-    <Note>You have named no {what}s yet.</Note>
-{:else if what === 'like'}
-    <Note>Most liked first.</Note>
-{/if}
-
-<ul {@attach what === 'like' ? sortable(move) : undefined}>
-    {#each rows as entry, index (entry.id)}
-        <Row>
-            {#if editing.has(entry.id)}
-                <EntryForm
-                    oncancel={() => {
-                        editing.delete(entry.id);
-                    }}
-                    onremove={() => void remove(entry)}
-                    onsave={async (fields: Fields) => edit(entry, fields)}
-                    start={entry}
-                    {what}
-                />
-            {:else}
-                <div class="entry">
-                    {#if what === 'like' && rows.length > 1}
-                        <span class="handle" aria-hidden="true" data-handle><Icon name="handle" /></span>
-                    {/if}
-                    <button
-                        class="words"
-                        onclick={() => {
-                            editing.add(entry.id);
-                        }}
-                        title="Edit"
-                        type="button"
-                    >
-                        {entry.name}
-                        {#each limitsOf(entry) as limit (limit)}<Meta>{` • ${limit}`}</Meta>{/each}
-                        <span class="description">{entry.description}</span>
-                    </button>
-                    <Menu icon="more" label="Change {entry.name}">
-                        <MenuSection>
-                            <MenuItem
-                                icon="edit"
-                                onclick={() => {
-                                    editing.add(entry.id);
-                                }}
-                            >
-                                Edit
-                            </MenuItem>
-                            <MenuItem icon="remove" onclick={() => void remove(entry)}>Remove</MenuItem>
-                        </MenuSection>
-                        {#if what === 'like' && rows.length > 1}
-                            <MenuSection>
-                                {#if index > 0}
-                                    <MenuItem
-                                        icon="top"
-                                        onclick={() => {
-                                            move(index, 0);
-                                        }}
-                                    >
-                                        Move to top
-                                    </MenuItem>
-                                    <MenuItem
-                                        icon="raise"
-                                        onclick={() => {
-                                            move(index, index - 1);
-                                        }}
-                                    >
-                                        Move up
-                                    </MenuItem>
-                                {/if}
-                                {#if index < rows.length - 1}
-                                    <MenuItem
-                                        icon="lower"
-                                        onclick={() => {
-                                            move(index, index + 1);
-                                        }}
-                                    >
-                                        Move down
-                                    </MenuItem>
-                                {/if}
-                            </MenuSection>
-                        {/if}
-                    </Menu>
-                </div>
-            {/if}
-        </Row>
-    {/each}
-</ul>
-{#if refusal !== null}<Note bad>{refusal}</Note>{/if}
-
-<div class="add">
-    {#if isAdding}
-        <EntryForm
-            oncancel={() => {
-                isAdding = false;
-            }}
-            onsave={async (fields: Fields) => {
-                await add(fields);
-                isAdding = false;
-            }}
-            start={BLANK}
-            {what}
-        />
-    {:else}
+{#snippet action()}
+    {#if !isAdding}
         <Button
             onclick={() => {
                 isAdding = true;
@@ -240,46 +156,126 @@
             <Icon name="follow" size={17} /> Add a {what}
         </Button>
     {/if}
-</div>
+{/snippet}
 
-{#if suggestions.length > 0}
-    <details open={startsOpen}>
-        <Summary look="short">Suggestions</Summary>
-        <ul>
-            {#each suggestions as suggestion (suggestion.name)}
-                <Row>
-                    {#if taking.has(suggestion.name)}
-                        <EntryForm
-                            oncancel={() => {
-                                taking.delete(suggestion.name);
-                            }}
-                            onsave={async (fields: Fields) => {
-                                await add(fields);
-                                taking.delete(suggestion.name);
-                            }}
-                            start={{ ...suggestion, kinds: null }}
-                            {what}
-                        />
-                    {:else}
-                        <div class="entry">
-                            <div class="words">
-                                {suggestion.name}
-                                <span class="description">{suggestion.description}</span>
-                            </div>
-                            <Button
-                                onclick={() => {
-                                    taking.add(suggestion.name);
-                                }}
+<MaintenanceSection {action} icon={what} label={what === 'like' ? 'Likes' : 'Dislikes'} open={startsOpen}>
+    {#if rows.length === 0}
+        <Note>You have named no {what}s yet.</Note>
+    {:else if what === 'like'}
+        <Note>Most liked first.</Note>
+    {/if}
+
+    {#if isAdding}
+        <div class="adding">
+            <EntryForm
+                oncancel={() => {
+                    isAdding = false;
+                }}
+                onsave={async (fields: Fields) => {
+                    await add(fields);
+                    isAdding = false;
+                    await tick();
+                    list?.lastElementChild?.scrollIntoView({ block: 'center' });
+                }}
+                start={BLANK}
+                {what}
+            />
+        </div>
+    {/if}
+
+    <ul bind:this={list} {@attach what === 'like' ? sortable(move) : undefined}>
+        {#each rows as entry, index (entry.id)}
+            <Row>
+                {#if editing.has(entry.id)}
+                    <EntryForm
+                        oncancel={() => {
+                            editing.delete(entry.id);
+                        }}
+                        onremove={() => void remove(entry)}
+                        onsave={async (fields: Fields) => edit(entry, fields)}
+                        start={entry}
+                        {what}
+                    />
+                {:else}
+                    <div class="entry">
+                        {#if what === 'like' && rows.length > 1}
+                            <button
+                                class="handle quiet"
+                                aria-label="Move {entry.name}, {index + 1} of {rows.length}, with the arrow keys"
+                                data-handle
+                                onkeydown={(event) => void step(event, index)}
+                                type="button"
                             >
-                                <Icon name="follow" size={17} /> Add
-                            </Button>
+                                <Icon name="handle" />
+                            </button>
+                        {/if}
+                        <button
+                            class="words"
+                            onclick={() => {
+                                editing.add(entry.id);
+                            }}
+                            title="Edit"
+                            type="button"
+                        >
+                            {entry.name}
+                            {#each limitsOf(entry) as limit (limit)}<Meta>{` • ${limit}`}</Meta>{/each}
+                            <span class="description">{entry.description}</span>
+                        </button>
+                        <div class="quiet">
+                            <IconButton
+                                icon="edit"
+                                label="Edit {entry.name}"
+                                onclick={() => {
+                                    editing.add(entry.id);
+                                }}
+                            />
                         </div>
-                    {/if}
-                </Row>
-            {/each}
-        </ul>
-    </details>
-{/if}
+                    </div>
+                {/if}
+            </Row>
+        {/each}
+    </ul>
+    {#if refusal !== null}<Note bad>{refusal}</Note>{/if}
+
+    {#if suggestions.length > 0}
+        <details open={startsOpen}>
+            <Summary look="short">Suggestions</Summary>
+            <ul>
+                {#each suggestions as suggestion (suggestion.name)}
+                    <Row>
+                        {#if taking.has(suggestion.name)}
+                            <EntryForm
+                                oncancel={() => {
+                                    taking.delete(suggestion.name);
+                                }}
+                                onsave={async (fields: Fields) => {
+                                    await add(fields);
+                                    taking.delete(suggestion.name);
+                                }}
+                                start={{ ...suggestion, kinds: null }}
+                                {what}
+                            />
+                        {:else}
+                            <div class="entry">
+                                <div class="words">
+                                    {suggestion.name}
+                                    <span class="description">{suggestion.description}</span>
+                                </div>
+                                <Button
+                                    onclick={() => {
+                                        taking.add(suggestion.name);
+                                    }}
+                                >
+                                    <Icon name="follow" size={17} /> Add
+                                </Button>
+                            </div>
+                        {/if}
+                    </Row>
+                {/each}
+            </ul>
+        </details>
+    {/if}
+</MaintenanceSection>
 
 <style>
     .entry {
@@ -293,6 +289,8 @@
         flex: none;
         margin-left: -8px;
         padding: 10px 8px;
+        border: 0;
+        background: none;
         color: var(--mut);
         cursor: grab;
         touch-action: none;
@@ -321,13 +319,27 @@
         font-size: var(--fs-text);
     }
 
-    .add {
-        margin: 14px 0;
+    .adding {
+        margin-bottom: 14px;
+    }
+
+    details {
+        margin-top: 14px;
     }
 
     @media (hover: hover) {
         button.words:hover {
             color: var(--acc);
+        }
+
+        /* Faint until the row is pointed at or reached by keyboard, for a calmer list, but never hidden. */
+        .quiet {
+            opacity: 0.45;
+            transition: opacity 120ms;
+        }
+
+        .entry:is(:hover, :has(:focus-visible)) .quiet {
+            opacity: 1;
         }
     }
 </style>

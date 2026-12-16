@@ -1,11 +1,12 @@
 <!--
   @component
 
-  The text about the user, which opens to be edited where it is. Emptying it takes it away
+  The section for the text about the user, which opens to be edited where it is. Emptying it takes it away
 -->
 <script lang="ts">
     import { API } from '@news/shared';
     import { errorText, ok, send } from '#lib/http.ts';
+    import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
     import Note from '#lib/ui/Note.svelte';
@@ -58,41 +59,47 @@
     }
 </script>
 
-{#if isEditing}
-    <form onsubmit={(event) => void save(event)} {@attach changed.editing}>
-        <TextField
-            focused
-            label="Who you are and what you want from the news"
-            lines={8}
-            placeholder="Where you live, what you do, who and what you care about, what you have had enough of."
-            bind:value={draft}
-        />
-        {#if refusal !== null}<Note bad>{refusal}</Note>{/if}
-        <div class="buttons">
-            <Button
-                disabled={isSaving}
-                onclick={() => {
-                    isEditing = false;
-                }}
-            >
-                Cancel
-            </Button>
-            <Button disabled={isSaving} look="primary" submit>Done</Button>
-        </div>
-    </form>
-{:else}
-    {#if text === null}
-        <Note>You have said nothing about yourself yet.</Note>
-    {:else}
-        <div class="about">{text}</div>
+{#snippet action()}
+    {#if !isEditing}
+        <Button onclick={edit}><Icon name="edit" size={16} /> {text === null ? 'Write something' : 'Edit'}</Button>
     {/if}
-    <Button onclick={edit}><Icon name="edit" size={16} /> {text === null ? 'Write something' : 'Edit'}</Button>
-{/if}
+{/snippet}
+
+<MaintenanceSection {action} label="About Me" open>
+    {#if isEditing}
+        <form onsubmit={(event) => void save(event)} {@attach changed.editing}>
+            <TextField
+                focused
+                label="Who you are and what you want from the news"
+                lines={8}
+                placeholder="Where you live, what you do, who and what you care about, what you have had enough of."
+                bind:value={draft}
+            />
+            {#if refusal !== null}<Note bad>{refusal}</Note>{/if}
+            <div class="buttons">
+                <Button
+                    disabled={isSaving}
+                    onclick={() => {
+                        isEditing = false;
+                    }}
+                >
+                    Cancel
+                </Button>
+                <Button disabled={isSaving} look="primary" submit>Done</Button>
+            </div>
+        </form>
+    {:else}
+        {#if text === null}
+            <Note>You have said nothing about yourself yet.</Note>
+        {:else}
+            <div class="about">{text}</div>
+        {/if}
+    {/if}
+</MaintenanceSection>
 
 <style>
     /* The user's own words, with the paragraphs they wrote them in. */
     .about {
-        margin-bottom: 14px;
         white-space: pre-line;
         overflow-wrap: anywhere;
     }

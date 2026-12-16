@@ -44,6 +44,8 @@ Moses likes how it behaves; change it only when asked to.
   note and how scoring works: the page is about the information, not the mechanics.
 - **A change there rescores nothing by itself.** A bar then offers to update the articles the user has, saying how long it takes and what it
   costs, so that they ask once, when they are done.
+- **A row there has a pencil, at most dimmed until a hover, and no menu:** an iPad has no hover to reveal it, and removing is in
+  the form. The arrow keys on a like's handle move it, for whoever cannot drag.
 - **Dislikes cannot be put in order there,** since the scorer is told nothing by their order.
 - **Ready-made likes and dislikes** (`suggestions.ts`) are there because a new user did not know what to write until he was shown someone
   else's. Adding one opens it to be edited first. Their words are Moses's: change none without asking him. Add none that is of one

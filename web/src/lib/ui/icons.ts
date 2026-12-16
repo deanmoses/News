@@ -24,10 +24,6 @@ export type IconName =
     | 'warning'
     | 'accept'
     | 'reject'
-    | 'more'
     | 'edit'
     | 'remove'
-    | 'top'
-    | 'raise'
-    | 'lower'
     | 'handle';

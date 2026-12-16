@@ -30,6 +30,7 @@
 
     let { what, start, onsave, oncancel, onremove }: Props = $props();
 
+    const id = $props.id();
     const given = untrack(() => start);
     let name = $state(given.name);
     let description = $state(given.description);
@@ -73,11 +74,19 @@
         bind:value={description}
     />
     <div class="limits">
-        {#each KINDS as { kind, label } (kind)}
-            <label><input type="checkbox" value={kind} bind:group={kinds} /> {label}</label>
-        {/each}
+        <div aria-labelledby="{id}-kinds" role="group">
+            <span id="{id}-kinds" class="label">Applies to</span>
+            <div class="kinds">
+                {#each KINDS as { kind, label } (kind)}
+                    <label class="kind"><input type="checkbox" value={kind} bind:group={kinds} /> {label}</label>
+                {/each}
+            </div>
+        </div>
         {#if what === 'like'}
-            <label>Until <input type="date" bind:value={endsOn} /></label>
+            <label>
+                <span class="label">Stop looking for this after (optional)</span>
+                <input type="date" bind:value={endsOn} />
+            </label>
         {/if}
     </div>
     {#if refusal !== null}<Note bad>{refusal}</Note>{/if}
@@ -98,15 +107,29 @@
         gap: 12px;
     }
 
+    /* Side by side where both fit, and else one under the other. */
     .limits {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px 20px;
-        align-items: center;
+        gap: 12px 40px;
+    }
+
+    /* As TextField has its own. */
+    .label {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--mut);
+        font-size: var(--fs-meta);
+    }
+
+    .kinds {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 20px;
         font-size: var(--fs-text);
     }
 
-    label {
+    .kind {
         display: inline-flex;
         gap: 7px;
         align-items: center;

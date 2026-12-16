@@ -1,7 +1,8 @@
 <!--
   @component
 
-  Something to type into in a form, under its name: one line, or a box of several that grows with what is in it
+  Something to type into in a form, under its name: one line, or a box of several that grows with what is in it. It is
+  for the user's own words, so browsers and password managers are told not to fill it in
 -->
 <script lang="ts">
     interface Props {
@@ -18,6 +19,16 @@
 
     let { label, value = $bindable(), lines = 1, required = false, placeholder, focused = false }: Props = $props();
 
+    /** What 1Password, LastPass, Bitwarden, Dashlane and Proton Pass each look for, to leave a field alone. */
+    const UNFILLED = {
+        autocomplete: 'off',
+        'data-1p-ignore': 'true',
+        'data-lpignore': 'true',
+        'data-bwignore': 'true',
+        'data-form-type': 'other',
+        'data-protonpass-ignore': 'true',
+    } as const;
+
     function start(node: HTMLElement): void {
         if (focused) {
             node.focus();
@@ -28,9 +39,10 @@
 <label>
     <span>{label}</span>
     {#if lines === 1}
-        <input {placeholder} {required} type="text" bind:value {@attach start} />
+        <input {...UNFILLED} {placeholder} {required} type="text" bind:value {@attach start} />
     {:else}
         <textarea
+            {...UNFILLED}
             style:min-height="calc({lines}lh + 22px)"
             {placeholder}
             {required}
