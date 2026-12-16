@@ -37,7 +37,8 @@
         { "pattern": "news.deanmoses.com", "custom_domain": true },
         // Only a page that has the icon and sends a browser on to the site: it is where Claude looks for the connector's
         // icon (src/routes/root-domain.ts). Second, since `wrangler dev` gives its requests the first one's hostname.
-        { "pattern": "deanmoses.com", "custom_domain": true },
+        // Off until the domain's old DNS record is deleted, without which every deploy fails:
+        // { "pattern": "deanmoses.com", "custom_domain": true },
     ],
     // No second address: the workers.dev one would be another origin, which a passkey and the session cookie are not
     // bound to, and preview URLs only exist there.
