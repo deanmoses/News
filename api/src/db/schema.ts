@@ -574,8 +574,6 @@ export const follow = sqliteTable(
         inactiveReason: text('inactive_reason'),
         /** How much the user favors the source. */
         priority: text('priority', { enum: SOURCE_PRIORITY.options }).notNull().default('normal'),
-        /** What `priority` was called, read and written by nothing: it stays only for the Worker that is running as this goes out. */
-        stance: text('stance', { enum: SOURCE_PRIORITY.options }).notNull().default('normal'),
         ...timestamps,
     },
     (table) => [
@@ -586,7 +584,6 @@ export const follow = sqliteTable(
         check('follow_inactive_reason_check', sql.raw(filledOrNullSql('inactive_reason'))),
         check('follow_inactive_reason_needs_inactive', sql.raw('inactive_reason IS NULL OR active = 0')),
         check('follow_priority_check', sql.raw(`priority IN (${sqlList(SOURCE_PRIORITY.options)})`)),
-        check('follow_stance_check', sql.raw(`stance IN (${sqlList(SOURCE_PRIORITY.options)})`)),
         ...timestampChecks('follow'),
     ],
 );

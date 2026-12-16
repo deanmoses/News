@@ -232,6 +232,13 @@
       "when": 1797415014291,
       "tag": "20261216095654_common_violations",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797415303404,
+      "tag": "20261216100143_yellow_serpent_society",
+      "breakpoints": true
     }
   ]
 }
