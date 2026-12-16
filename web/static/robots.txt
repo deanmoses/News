@@ -1,0 +1,15 @@
+# This site is private to its users. Every crawler is asked to stay away.
+User-agent: *
+Disallow: /
+
+# These may fetch only so that they see the noindex on every response, which keeps the site out of their results. A
+# search engine told not to fetch never sees it, and can still list the address from links elsewhere.
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: DuckDuckBot
+User-agent: Applebot
+Allow: /
+
+# A user's own Claude, which connects here for them.
+User-agent: Claude-User
+Allow: /

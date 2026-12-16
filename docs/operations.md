@@ -90,6 +90,13 @@ right and Claude still shows the old one, remove the connector and add it again.
 To try a tool by hand, run the Worker locally and add `http://localhost:8787/mcp`, with the worktree's own port, to Claude Code the same
 way. The approval page needs a session, which `npm run session:local` prints. Claude's own apps cannot reach a local address.
 
+## Crawlers
+
+`web/static/robots.txt` turns every crawler away but the search engines, which have to fetch to see the `noindex` that keeps the site out
+of their results. Cloudflare can put rules of its own above that file ("Enable Bot Preference Sync", under the zone's AI crawler
+policies). Leave it off: they allow everything to `User-agent: *`, and between that and our `Disallow: /` a crawler takes the `Allow`.
+`deanmoses.com` has no file, so Cloudflare answers there with its default text, which turns nobody away: Google has to fetch the icon.
+
 ## A Cloudflare account of its own
 
 `scripts/cloudflare-setup.sh` makes what a deploy does not, and is idempotent: add steps there. `.env` at the root holds
