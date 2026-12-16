@@ -87,7 +87,7 @@ describe('adding a source', () => {
             ...NEW,
             active: true,
             inactiveReason: null,
-            stance: 'normal',
+            priority: 'normal',
             applePodcastsId: null,
         });
         await expect(sources()).resolves.toStrictEqual([added]);
@@ -159,14 +159,14 @@ describe('adding a source', () => {
         await expect(changes()).resolves.toMatchObject([{ operation: 'source.add', why: 'Mostly round-ups.' }]);
     });
 
-    it('gives a new feed of a name the stance the name has', async () => {
+    it('gives a new feed of a name the priority the name has', async () => {
         world('https://paper.example/science');
         await stored(NEW);
-        await done('PUT', '/1/stance', { stance: 'favorite' });
+        await done('PUT', '/1/priority', { priority: 'favorite' });
 
         const added = await done('POST', '', { ...NEW, feedUrl: 'https://paper.example/science' }, 201);
 
-        expect(added).toMatchObject({ stance: 'favorite' });
+        expect(added).toMatchObject({ priority: 'favorite' });
     });
 
     it.for([
@@ -290,33 +290,33 @@ describe('changing a source', () => {
         ]);
     });
 
-    it('sets a stance on every feed of the name, and clears it from them all', async () => {
-        await done('PUT', '/1/stance', { stance: 'always shown' });
+    it('sets a priority on every feed of the name, and clears it from them all', async () => {
+        await done('PUT', '/1/priority', { priority: 'always shown' });
 
         const set = await sources();
-        expect(set.map(({ stance }) => stance)).toStrictEqual(['always shown', 'normal', 'always shown']);
+        expect(set.map(({ priority }) => priority)).toStrictEqual(['always shown', 'normal', 'always shown']);
         await expect(changes()).resolves.toMatchObject([
-            { operation: 'source.set_stance', subjectId: 3 },
-            { operation: 'source.set_stance', subjectId: 1 },
+            { operation: 'source.set_priority', subjectId: 3 },
+            { operation: 'source.set_priority', subjectId: 1 },
         ]);
 
-        await expect(done('DELETE', '/3/stance')).resolves.toMatchObject({ stance: 'normal' });
+        await expect(done('DELETE', '/3/priority')).resolves.toMatchObject({ priority: 'normal' });
         const cleared = await sources();
-        expect(cleared.map(({ stance }) => stance)).toStrictEqual(['normal', 'normal', 'normal']);
+        expect(cleared.map(({ priority }) => priority)).toStrictEqual(['normal', 'normal', 'normal']);
     });
 
-    it('refuses a stance of normal, which is what clearing one is for', async () => {
-        await expect(refusal('PUT', '/1/stance', { stance: 'normal' })).resolves.toStrictEqual([
+    it('refuses a priority of normal, which is what clearing one is for', async () => {
+        await expect(refusal('PUT', '/1/priority', { priority: 'normal' })).resolves.toStrictEqual([
             400,
             expect.any(String),
         ]);
     });
 
-    it('keeps the stance its user gave it when it is renamed, whatever other feeds of the name have', async () => {
-        await done('PUT', '/1/stance', { stance: 'favorite' });
+    it('keeps the priority its user gave it when it is renamed, whatever other feeds of the name have', async () => {
+        await done('PUT', '/1/priority', { priority: 'favorite' });
 
-        await expect(done('PUT', '/2/name', { name: 'Paper' })).resolves.toMatchObject({ stance: 'normal' });
-        await expect(done('PUT', '/1/name', { name: 'Gazette' })).resolves.toMatchObject({ stance: 'favorite' });
+        await expect(done('PUT', '/2/name', { name: 'Paper' })).resolves.toMatchObject({ priority: 'normal' });
+        await expect(done('PUT', '/1/name', { name: 'Gazette' })).resolves.toMatchObject({ priority: 'favorite' });
     });
 
     it.for(['/9/name', '/x/name', '/1/colour'])('answers 404 for %s', async (path) => {

@@ -60,7 +60,7 @@ export const API = {
     settingsChanges: '/api/settings/changes',
     /**
      * POST adds a source. Under a source's id: PUT `name`, `kind` or `cadence` changes that one thing for everyone, as
-     * PUT and DELETE `apple-podcasts-id` set and clear it; PUT and DELETE `inactive` and `stance` are the user's own.
+     * PUT and DELETE `apple-podcasts-id` set and clear it; PUT and DELETE `inactive` and `priority` are the user's own.
      */
     settingsSources: '/api/settings/sources',
     /** PUT sets the text about the user that the scorer is told; DELETE takes it away. */

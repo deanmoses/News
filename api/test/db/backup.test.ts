@@ -120,8 +120,8 @@ describe('the settings backup', () => {
         await addUser('grace');
         await backUpSettings(env, NOW);
         const copy = valibot.parse(SETTINGS, JSON.parse((await stored('latest/grace/settings.json')) ?? ''));
-        expect(copy.sources.map(({ feedUrl, active, stance }) => ({ feedUrl, active, stance }))).toStrictEqual(
-            SAVED.sources.map(({ feedUrl }) => ({ feedUrl, active: false, stance: 'normal' })),
+        expect(copy.sources.map(({ feedUrl, active, priority }) => ({ feedUrl, active, priority }))).toStrictEqual(
+            SAVED.sources.map(({ feedUrl }) => ({ feedUrl, active: false, priority: 'normal' })),
         );
 
         await addFollows('grace', { sourceId: 1 });

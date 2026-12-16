@@ -37,7 +37,7 @@ export interface RunScoringOutcome extends ScoringOutcome {
 export interface Rescore {
     username: string;
     /**
-     * The names of sources whose items are all scored again, as after a change to their stance: every item they carry,
+     * The names of sources whose items are all scored again, as after a change to their priority: every item they carry,
      * the ones stored under another source included.
      */
     sources?: readonly string[] | undefined;
@@ -174,7 +174,7 @@ function carriersOf(username: string): SQL<string> {
 
 /**
  * The source an item is scored as being from. Of those that carry it and the user follows, it is the one they regard
- * most highly, so that a stance holds whichever feed brought the item in first; `stored`, the one it is stored under,
+ * most highly, so that a priority holds whichever feed brought the item in first; `stored`, the one it is stored under,
  * when they follow none.
  */
 function scoredAs(stored: string, carriers: readonly string[], preferences: ScoringPreferences): string {

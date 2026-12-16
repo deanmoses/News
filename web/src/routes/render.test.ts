@@ -282,14 +282,14 @@ describe('the sources page', () => {
         cadence: 'weekly',
         active: true,
         inactiveReason: null,
-        stance: 'normal',
+        priority: 'normal',
         applePodcastsId: null,
     } satisfies Settings['sources'][number];
 
     it('shows what the user follows in its groups, each linked to the search for it', async () => {
         const sources: Settings['sources'] = [
-            { ...SOURCE, id: 1, stance: 'always shown' },
-            { ...SOURCE, id: 2, name: 'Bridge Review', stance: 'favorite' },
+            { ...SOURCE, id: 1, priority: 'always shown' },
+            { ...SOURCE, id: 2, name: 'Bridge Review', priority: 'favorite' },
             { ...SOURCE, id: 3, name: 'Paper', feedUrl: 'https://paper.example/tea/rss.xml' },
             { ...SOURCE, id: 4, name: 'Paper', feedUrl: 'https://paper.example/boats/rss.xml' },
             { ...SOURCE, id: 5, name: 'Lock Talk', kind: 'listen' },

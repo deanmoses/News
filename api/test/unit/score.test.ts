@@ -14,7 +14,7 @@ const ITEM: ScorableItem = {
 
 const PREFERENCES: ScoringPreferences = {
     about: 'Reads slowly.',
-    sourceStances: [{ source: 'A Comic', stance: 'always shown' }],
+    sourcePriorities: [{ source: 'A Comic', priority: 'always shown' }],
     likes: [
         { name: 'Bridges', description: 'Built.' },
         { name: 'Lighthouses', description: 'Kept.', endsOn: '2001-05-01' },

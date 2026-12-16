@@ -7,7 +7,7 @@ import wigginAfter from '../../migrations/meta/20261214215117_snapshot.json';
 import violet from '../../migrations/20261214070307_violet_impossible_man.sql?raw';
 import mongoose from '../../migrations/20261214202957_next_mongoose.sql?raw';
 import wiggin from '../../migrations/20261214215117_white_ender_wiggin.sql?raw';
-import { copyRenamed, respell, rewriteRebuilds } from '../../src/db/rebuild';
+import { copyRenamed, fillRenamed, respell, rewriteRebuilds } from '../../src/db/rebuild';
 import rawViolet from '../fixtures/drizzle/20261214070307_violet_impossible_man.sql?raw';
 import rawMongoose from '../fixtures/drizzle/20261214202957_next_mongoose.sql?raw';
 import rawWiggin from '../fixtures/drizzle/20261214215117_white_ender_wiggin.sql?raw';
@@ -95,6 +95,20 @@ describe(copyRenamed, () => {
         const tables = { tables: { from: old, to: renamed } };
 
         expect(() => copyRenamed('', tables, tables, new Map([['from', 'to']]))).toThrow('does not make `to`');
+    });
+});
+
+describe(fillRenamed, () => {
+    const rebuild = 'INSERT INTO `__new_pet`("id", "size", "bulk") SELECT "id", "size", "bulk" FROM `pet`;';
+
+    it('fills the new column from the old one, which stays', () => {
+        expect(fillRenamed(rebuild, 'pet', 'bulk', 'size', 'why')).toBe(
+            '-- non-additive: why\nINSERT INTO `__new_pet`("id", "size", "bulk") SELECT "id", "size", "size" FROM `pet`;',
+        );
+    });
+
+    it('refuses a column that the migration does not add', () => {
+        expect(() => fillRenamed(rebuild, 'pet', 'age', 'size', 'why')).toThrow('does not rebuild `pet`');
     });
 });
 

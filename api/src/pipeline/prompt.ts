@@ -1,4 +1,4 @@
-import type { SourceKind, SourceStance } from '@news/shared';
+import type { SourceKind, SourcePriority } from '@news/shared';
 
 // The scoring prompt. The text here knows nothing of any user, and names no subject of its own: who the user is and
 // what they like and dislike are slotted in from their settings. Change the wording only with evidence.
@@ -8,7 +8,7 @@ export interface ScoringPreferences {
     /** Who the user is and how they read, in plain English; not there when they have said nothing. */
     about?: string | undefined;
     /** Sources that are not `normal`. */
-    sourceStances: readonly { source: string; stance: SourceStance }[];
+    sourcePriorities: readonly { source: string; priority: SourcePriority }[];
     likes: readonly {
         name: string;
         description: string;
@@ -51,9 +51,9 @@ function listed(rows: readonly { name: string; description: string }[]): string[
     return rows.map(({ name, description }) => `- **${name}**: ${description}`);
 }
 
-/** The names of the sources with `stance`. */
-export function sourcesWith({ sourceStances }: ScoringPreferences, stance: SourceStance): string[] {
-    return sourceStances.filter((row) => row.stance === stance).map(({ source }) => source);
+/** The names of the sources with `priority`. */
+export function sourcesWith({ sourcePriorities }: ScoringPreferences, priority: SourcePriority): string[] {
+    return sourcePriorities.filter((row) => row.priority === priority).map(({ source }) => source);
 }
 
 /**

@@ -115,35 +115,35 @@ describe('following a source', () => {
     });
 });
 
-describe('setting a stance on a source', () => {
-    const TOOL = 'set_source_stance';
+describe('setting a priority on a source', () => {
+    const TOOL = 'set_source_priority';
 
-    /** The stance on each feed, as `username` has them. */
-    async function stances(username = 'ada'): Promise<string[]> {
+    /** The priority on each feed, as `username` has them. */
+    async function priorities(username = 'ada'): Promise<string[]> {
         const feeds = await feedsOf(orm(env.DB), username);
-        return feeds.map(({ stance }) => stance);
+        return feeds.map(({ priority }) => priority);
     }
 
     it.each([
-        { stance: 'favorite', stored: 'favorite' },
-        { stance: 'always shown', stored: 'always shown' },
-    ])('makes a source $stance by its name, for whoever signed in alone', async ({ stance, stored }) => {
+        { priority: 'favorite', stored: 'favorite' },
+        { priority: 'always shown', stored: 'always shown' },
+    ])('makes a source $priority by its name, for whoever signed in alone', async ({ priority, stored }) => {
         await addSource('A journal', 'https://journal.example.com/1');
         await addFollows('grace', { sourceId: 1 });
         const ada = await connect('ada');
         const grace = await connect('grace');
 
-        const { isError } = await useTool(ada.access_token, TOOL, { source: 'a Journal', stance, why: 'Never dull' });
+        const { isError } = await useTool(ada.access_token, TOOL, { source: 'a Journal', priority, why: 'Never dull' });
         const adas = await useTool(ada.access_token, 'list_sources');
         const graces = await useTool(grace.access_token, 'list_sources');
 
         expect(isError).toBe(false);
-        await expect(stances('ada')).resolves.toStrictEqual([stored]);
-        await expect(stances('grace')).resolves.toStrictEqual(['normal']);
-        expect(JSON.parse(adas.text)).toMatchObject({ following: [{ stance }] });
-        expect(graces.text).not.toContain('stance');
+        await expect(priorities('ada')).resolves.toStrictEqual([stored]);
+        await expect(priorities('grace')).resolves.toStrictEqual(['normal']);
+        expect(JSON.parse(adas.text)).toMatchObject({ following: [{ priority }] });
+        expect(graces.text).not.toContain('priority');
         await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
-            { username: 'ada', tokenName: 'Test app', operation: 'source.set_stance', why: 'Never dull' },
+            { username: 'ada', tokenName: 'Test app', operation: 'source.set_priority', why: 'Never dull' },
         ]);
     });
 
@@ -155,13 +155,13 @@ describe('setting a stance on a source', () => {
         const tokens = await connect('ada');
         const input = { source: 'A journal', why: 'Said so' };
 
-        const set = await useTool(tokens.access_token, TOOL, { ...input, stance: 'favorite' });
-        const afterSetting = await stances();
-        const cleared = await useTool(tokens.access_token, TOOL, { ...input, stance: 'normal' });
+        const set = await useTool(tokens.access_token, TOOL, { ...input, priority: 'favorite' });
+        const afterSetting = await priorities();
+        const cleared = await useTool(tokens.access_token, TOOL, { ...input, priority: 'normal' });
 
-        const said = { source: 'A journal', stance: 'favorite' };
+        const said = { source: 'A journal', priority: 'favorite' };
         expect(JSON.parse(set.text)).toMatchObject({
-            stance: 'favorite',
+            priority: 'favorite',
             feeds: [
                 { ...said, feedUrl: 'https://journal.example.com/2' },
                 { ...said, feedUrl: 'https://journal.example.com/3' },
@@ -169,7 +169,7 @@ describe('setting a stance on a source', () => {
         });
         expect(afterSetting).toStrictEqual(['favorite', 'favorite', 'favorite', 'normal']);
         expect(cleared.isError).toBe(false);
-        await expect(stances()).resolves.toStrictEqual(Array.from({ length: 4 }, () => 'normal'));
+        await expect(priorities()).resolves.toStrictEqual(Array.from({ length: 4 }, () => 'normal'));
     });
 
     it('refuses a source the user does not follow', async () => {
@@ -178,15 +178,15 @@ describe('setting a stance on a source', () => {
 
         const answer = await useTool(tokens.access_token, TOOL, {
             source: 'A journal',
-            stance: 'favorite',
+            priority: 'favorite',
             why: 'Said so',
         });
 
         expect(answer).toStrictEqual({
-            text: 'The user does not follow that source, and a stance is for one they follow',
+            text: 'The user does not follow that source, and a priority is for one they follow',
             isError: true,
         });
-        await expect(stances('grace')).resolves.toStrictEqual(['normal']);
+        await expect(priorities('grace')).resolves.toStrictEqual(['normal']);
     });
 
     it('offers the names that hold one it does not know', async () => {
@@ -195,7 +195,7 @@ describe('setting a stance on a source', () => {
 
         const answer = await useTool(tokens.access_token, TOOL, {
             source: 'journal',
-            stance: 'always shown',
+            priority: 'always shown',
             why: 'Said so',
         });
 
@@ -203,7 +203,7 @@ describe('setting a stance on a source', () => {
             text: 'No source is called that. Did you mean: The London Journal?',
             isError: true,
         });
-        await expect(stances()).resolves.toStrictEqual(['normal']);
+        await expect(priorities()).resolves.toStrictEqual(['normal']);
     });
 });
 
@@ -232,16 +232,16 @@ describe('listing the sources', () => {
         await addSource(DIGEST.source, DIGEST.feedUrl);
         const { follow } = schema;
         const database = orm(env.DB);
-        await database.update(follow).set({ stance: 'favorite' }).where(eq(follow.sourceId, 1));
-        await database.update(follow).set({ stance: 'always shown' }).where(eq(follow.sourceId, 2));
+        await database.update(follow).set({ priority: 'favorite' }).where(eq(follow.sourceId, 1));
+        await database.update(follow).set({ priority: 'always shown' }).where(eq(follow.sourceId, 2));
         const tokens = await connect('ada', 'read');
 
         const { text } = await useTool(tokens.access_token, 'list_sources');
 
         expect(JSON.parse(text)).toMatchObject({
             following: [
-                { ...JOURNAL, stance: 'favorite' },
-                { ...DIGEST, stance: 'always shown' },
+                { ...JOURNAL, priority: 'favorite' },
+                { ...DIGEST, priority: 'always shown' },
             ],
         });
     });

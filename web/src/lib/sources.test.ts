@@ -11,7 +11,7 @@ function source(changes: Partial<Source>): Source {
         cadence: 'weekly',
         active: true,
         inactiveReason: null,
-        stance: 'normal',
+        priority: 'normal',
         applePodcastsId: null,
         ...changes,
     };
@@ -27,8 +27,8 @@ describe(followed, () => {
         const groups = followed([
             source({ name: 'Lock Talk', kind: 'listen' }),
             source({ name: 'Plain' }),
-            source({ name: 'Liked', stance: 'favorite' }),
-            source({ name: 'Sure', stance: 'always shown' }),
+            source({ name: 'Liked', priority: 'favorite' }),
+            source({ name: 'Sure', priority: 'always shown' }),
         ]);
 
         expect(

@@ -15,11 +15,11 @@ export const SOURCE_CADENCE = valibot.picklist(['daily', 'weekly', 'monthly']);
 export type SourceCadence = valibot.InferOutput<typeof SOURCE_CADENCE>;
 
 /**
- * How the user regards a source before any one item is judged: a `favorite` starts with the benefit of the doubt, and
+ * A source's priority: how the user regards it before any one item is judged: a `favorite` starts with the benefit of the doubt, and
  * everything from an `always shown` one is shown, whatever else applies.
  */
-export const SOURCE_STANCE = valibot.picklist(['normal', 'favorite', 'always shown']);
-export type SourceStance = valibot.InferOutput<typeof SOURCE_STANCE>;
+export const SOURCE_PRIORITY = valibot.picklist(['normal', 'favorite', 'always shown']);
+export type SourcePriority = valibot.InferOutput<typeof SOURCE_PRIORITY>;
 
 /** What the user did with an item: "I've read it", or "I won't read it". */
 export const ITEM_STATE = valibot.picklist(['read', 'skipped']);

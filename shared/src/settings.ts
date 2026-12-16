@@ -1,6 +1,6 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
-import { CHANGE_SUBJECT, CHANGE_VIA, SOURCE_CADENCE, SOURCE_KIND, SOURCE_STANCE } from './vocabulary.ts';
+import { CHANGE_SUBJECT, CHANGE_VIA, SOURCE_CADENCE, SOURCE_KIND, SOURCE_PRIORITY } from './vocabulary.ts';
 
 // The user's settings: the sources the pipeline collects from and the preferences the scorer is told. Each field is
 // described here once, and what answers `GET /api/settings`, what an operation that changes a setting takes and what
@@ -37,7 +37,7 @@ export const SOURCE = valibot.pipe(
         /** Why the user does not follow it; null for one they do, and for one they have said nothing of. */
         inactiveReason: valibot.nullable(FILLED),
         /** Set on every feed the user has of a name at once, since the scorer is told it once per name. */
-        stance: SOURCE_STANCE,
+        priority: SOURCE_PRIORITY,
         /** A podcast's id in Apple Podcasts, the number after `id` in its address there; null for anything else. */
         applePodcastsId: valibot.nullable(COUNT),
     }),
@@ -171,12 +171,12 @@ export const SOURCE_CADENCE_BODY = valibot.strictObject({ cadence: SOURCE_CADENC
 export const SOURCE_APPLE_BODY = valibot.strictObject({ applePodcastsId: COUNT, why: WHY });
 /** Stops following a source, or turns it down. The reason is kept on the source, so that it is not suggested again. */
 export const SOURCE_INACTIVE_BODY = valibot.strictObject({ reason: FILLED });
-/** Sets a stance that is not `normal`; deleting the stance is how a source goes back to normal. */
-export const SOURCE_STANCE_BODY = valibot.strictObject({
-    stance: valibot.picklist(['favorite', 'always shown']),
+/** Sets a priority that is not `normal`; deleting the priority is how a source goes back to normal. */
+export const SOURCE_PRIORITY_BODY = valibot.strictObject({
+    priority: valibot.picklist(['favorite', 'always shown']),
     why: WHY,
 });
-/** What an operation that only undoes takes: turning a source back on, or clearing a stance or an Apple Podcasts id. */
+/** What an operation that only undoes takes: turning a source back on, or clearing a priority or an Apple Podcasts id. */
 export const WHY_BODY = valibot.strictObject({ why: WHY });
 
 /** Sets the text about the user; deleting it takes it away. */

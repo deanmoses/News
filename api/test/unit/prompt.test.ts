@@ -3,10 +3,10 @@ import { type ScoringPreferences, preferencesFor, scoringPrompt } from '../../sr
 
 const PREFERENCES: ScoringPreferences = {
     about: 'Reads slowly and dislikes alarm.',
-    sourceStances: [
-        { source: 'The Gazette', stance: 'favorite' },
-        { source: 'The Letter', stance: 'favorite' },
-        { source: 'A Comic', stance: 'always shown' },
+    sourcePriorities: [
+        { source: 'The Gazette', priority: 'favorite' },
+        { source: 'The Letter', priority: 'favorite' },
+        { source: 'A Comic', priority: 'always shown' },
     ],
     likes: [
         { name: 'Bridges', description: 'How they are built.' },
@@ -35,7 +35,7 @@ describe(scoringPrompt, () => {
     });
 
     it('says nothing of any user in its own words', () => {
-        const nobody = { sourceStances: [], likes: [], dislikes: [] };
+        const nobody = { sourcePriorities: [], likes: [], dislikes: [] };
 
         const prompt = scoringPrompt(nobody, '2001-06-01');
 

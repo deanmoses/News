@@ -128,18 +128,31 @@ export function respell(
     words: ReadonlyMap<string, string>,
     reason: string,
 ): string {
-    const copy = `INSERT INTO \`__new_${table}\`(`;
     const cases = [...words].map(([old, word]) => `WHEN '${old}' THEN '${word}'`).join(' ');
+    return copiedAs(migration, table, column, `CASE "${column}" ${cases} ELSE "${column}" END`, reason);
+}
+
+/**
+ * The migration with the new `column` of `table` filled from the `old` one as the table is rebuilt, for a column that takes
+ * the place of another. The old one stays for the Worker that is still running, and a later migration drops it. Headed
+ * as `respell` does.
+ */
+export function fillRenamed(migration: string, table: string, column: string, old: string, reason: string): string {
+    return copiedAs(migration, table, column, `"${old}"`, reason);
+}
+
+/** The migration with `column` given the value of `expression`, over the old row, as `table` is rebuilt. */
+function copiedAs(migration: string, table: string, column: string, expression: string, reason: string): string {
+    const copy = `INSERT INTO \`__new_${table}\`(`;
     const lines = migration.split('\n');
     const at = lines.findIndex((line) => line.startsWith(copy));
     const [into, from] = (lines[at] ?? '').split(') SELECT ', 2);
     if (into === undefined || from?.split(/, | FROM /v).includes(`"${column}"`) !== true) {
         throw new Error(`The migration does not rebuild \`${table}\` with its \`${column}\`.`);
     }
-    lines[at] =
-        `${into}) SELECT ${from.replace(`"${column}"`, () => `CASE "${column}" ${cases} ELSE "${column}" END`)}`;
-    const respelled = lines.join('\n');
-    return respelled.startsWith('-- non-additive: ') ? respelled : `-- non-additive: ${reason}\n${respelled}`;
+    lines[at] = `${into}) SELECT ${from.replace(`"${column}"`, () => expression)}`;
+    const rewritten = lines.join('\n');
+    return rewritten.startsWith('-- non-additive: ') ? rewritten : `-- non-additive: ${reason}\n${rewritten}`;
 }
 
 /** Every table others point at, with the foreign keys pointing at it. */

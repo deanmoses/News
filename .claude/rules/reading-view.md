@@ -43,7 +43,7 @@ Moses likes how it behaves; change it only when asked to.
   and list, however long ago they read it. It is a badge, over the picture on a card, to set what is said of people apart from what is
   said of the item. Moses turned down a coloured line under the headline and words after the date.
 - **`/sources` shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and "Favorites"
-  for the stances `always shown` and `favorite`.
+  for the priorities `always shown` and `favorite`.
 
 ## Server
 

@@ -75,7 +75,7 @@ export {
     SOURCE_INACTIVE_BODY,
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
-    SOURCE_STANCE_BODY,
+    SOURCE_PRIORITY_BODY,
     WHY_BODY,
 } from './settings.ts';
 export {
@@ -104,8 +104,8 @@ export {
     type SourceCadence,
     SOURCE_KIND,
     type SourceKind,
-    SOURCE_STANCE,
-    type SourceStance,
+    SOURCE_PRIORITY,
+    type SourcePriority,
     TOKEN_SCOPE,
     type TokenScope,
 } from './vocabulary.ts';

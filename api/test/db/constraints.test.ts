@@ -195,7 +195,7 @@ describe('a user’s side of a source', () => {
             row: { inactiveReason: 'Too frequent.' },
             constraint: 'follow_inactive_reason_needs_inactive',
         },
-        { name: 'an unknown stance', row: { stance: 'adored' }, constraint: 'follow_stance_check' },
+        { name: 'an unknown priority', row: { priority: 'adored' }, constraint: 'follow_priority_check' },
     ])('refuses $name', async ({ row, constraint }) => {
         const db = database();
         await db.insert(schema.source).values(SOURCE);
@@ -207,18 +207,18 @@ describe('a user’s side of a source', () => {
             sourceId,
             active,
             inactiveReason = null,
-            stance = 'normal',
+            priority = 'normal',
         } = {
             inactiveReason: undefined,
-            stance: undefined,
+            priority: undefined,
             ...values,
         };
         // Past Drizzle, whose boolean column would turn a 2 into a 1.
         const insert = env.DB.prepare(
-            `INSERT INTO follow (username, source_id, active, inactive_reason, stance)
+            `INSERT INTO follow (username, source_id, active, inactive_reason, priority)
              VALUES (?, ?, ?, ?, ?)`,
         )
-            .bind(username, sourceId, Number(active), inactiveReason, stance)
+            .bind(username, sourceId, Number(active), inactiveReason, priority)
             .run();
 
         await expect(insert).rejects.toThrow(`constraint failed: ${constraint}`);

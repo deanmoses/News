@@ -8,7 +8,7 @@
             "cadence": "weekly",
             "active": true,
             "inactiveReason": null,
-            "stance": "favorite",
+            "priority": "favorite",
             "applePodcastsId": null
         },
         {
@@ -19,7 +19,7 @@
             "cadence": "monthly",
             "active": true,
             "inactiveReason": null,
-            "stance": "normal",
+            "priority": "normal",
             "applePodcastsId": null
         },
         {
@@ -30,7 +30,7 @@
             "cadence": "weekly",
             "active": true,
             "inactiveReason": null,
-            "stance": "normal",
+            "priority": "normal",
             "applePodcastsId": 1000000001
         },
         {
@@ -41,7 +41,7 @@
             "cadence": "daily",
             "active": true,
             "inactiveReason": null,
-            "stance": "always shown",
+            "priority": "always shown",
             "applePodcastsId": null
         },
         {
@@ -52,7 +52,7 @@
             "cadence": "weekly",
             "active": false,
             "inactiveReason": "Tried it: shorter versions of what Example Magazine already carries.",
-            "stance": "normal",
+            "priority": "normal",
             "applePodcastsId": null
         }
     ],

@@ -2,17 +2,18 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import * as valibot from 'valibot';
-import { copyRenamed, respell, rewriteRebuilds, SNAPSHOT, type Snapshot } from '../src/db/rebuild.ts';
+import { copyRenamed, fillRenamed, respell, rewriteRebuilds, SNAPSHOT, type Snapshot } from '../src/db/rebuild.ts';
 
 // Rewrites the newest migration in place when drizzle-kit rebuilt a table that other tables point at, such as `source`,
 // into the order D1 can run: see src/db/rebuild.ts. Run it right after `npm run db:generate`, with the reason the
 // migration's `-- non-additive:` line gives; it leaves any other migration as it is.
 //
-// What cannot be seen from the schema is asked for: `--copy` fills a table that takes the place of another, and `--respell`
-// changes a word in a column whose check has a new list of them. Either can be given more than once.
+// What cannot be seen from the schema is asked for: `--copy` fills a table that takes the place of another, `--fill` a
+// column that does, in a table being rebuilt, and `--respell` changes a word in a column whose check has a new list of
+// them. Each can be given more than once.
 //
 // Usage, from api/: node scripts/rebuild-migration.ts '<reason>' [--copy=<old table>:<new table>]
-//     [--respell=<table>.<column>:<old word>:<new word>]
+//     [--fill=<table>.<old column>:<new column>] [--respell=<table>.<column>:<old word>:<new word>]
 
 const MIGRATIONS = path.resolve(import.meta.dirname, '../migrations');
 const read = (file: string): string => readFileSync(path.join(MIGRATIONS, file), 'utf8');
@@ -31,6 +32,7 @@ const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
         copy: { type: 'string', multiple: true, default: [] },
+        fill: { type: 'string', multiple: true, default: [] },
         respell: { type: 'string', multiple: true, default: [] },
     },
 });
@@ -40,7 +42,7 @@ const snapshots = [snapshot(previous), snapshot(newest)] as const;
 const why = reason || 'none given';
 const renames = new Map(values.copy.map((given) => parts(given, 2)));
 const filled = copyRenamed(migration, ...snapshots, renames);
-const rewritten = respelled(rewriteRebuilds(filled, ...snapshots, why));
+const rewritten = respelled(withFilled(rewriteRebuilds(filled, ...snapshots, why)));
 
 if (rewritten === migration) {
     console.log(`${file} has nothing that needs rewriting; left as it is.`);
@@ -65,6 +67,15 @@ function parts(given: string, count: number): string[] {
         throw new Error(`Not ${String(count)} parts with a colon between: ${given}`);
     }
     return found;
+}
+
+function withFilled(sql: string): string {
+    return values.fill
+        .map((given) => parts(given, 2))
+        .reduce((text, [from, column]) => {
+            const [table = '', old = ''] = from.split('.', 2);
+            return fillRenamed(text, table, column, old, why);
+        }, sql);
 }
 
 function respelled(sql: string): string {

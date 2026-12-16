@@ -7,7 +7,7 @@ import { findItems } from './tools/items';
 import { listPeople, setPersonFollowing } from './tools/people';
 import { getPreferences, getTrial, tryPreferences } from './tools/preferences';
 import { findAffectedItems, rescoreItems } from './tools/rescoring';
-import { addSource, listSources, setSourceFollowing, setSourceStance, turnDownSource } from './tools/sources';
+import { addSource, listSources, setSourceFollowing, setSourcePriority, turnDownSource } from './tools/sources';
 import { getStatus } from './tools/status';
 
 // The MCP server: the tools, and what an app is told about them all.
@@ -20,7 +20,7 @@ const TOOLS: readonly Tool[] = [
     addSource,
     turnDownSource,
     setSourceFollowing,
-    setSourceStance,
+    setSourcePriority,
     listPeople,
     setPersonFollowing,
     getPreferences,

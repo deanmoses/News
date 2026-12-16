@@ -159,7 +159,7 @@ export async function underTrial(
 }
 
 /**
- * What a trial holds the preferences to have been when it started: the text about the user, the two lists, and each stance the scorer is told.
+ * What a trial holds the preferences to have been when it started: the text about the user, the two lists, and each priority the scorer is told.
  * A trial whose preferences have since changed is one whose scores are no longer those of its proposal.
  */
 export function basis(live: Settings): string {
@@ -168,6 +168,6 @@ export function basis(live: Settings): string {
         ...(about === null ? {} : { about }),
         likes,
         dislikes,
-        stances: scoringPreferences(live).sourceStances,
+        priorities: scoringPreferences(live).sourcePriorities,
     });
 }

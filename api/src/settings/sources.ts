@@ -13,12 +13,12 @@ import { privateBecause } from './private-feed';
 // was turned down is the record that keeps it from being suggested again.
 //
 // A feed's name, kind, cadence and Apple Podcasts id are everyone's, and any user may change them. Its address is
-// nobody's to change: a feed that has moved is added as a new one. Whether a user follows it, why not, and their
-// stance on it are theirs alone.
+// nobody's to change: a feed that has moved is added as a new one. Whether a user follows it, why not, and its
+// priority for them are theirs alone.
 //
-// Several feeds can share a name, and the scorer is told a stance once per name. So setting a stance sets it on each of
+// Several feeds can share a name, and the scorer is told a priority once per name. So setting a priority sets it on each of
 // the user's feeds of that name, and one they come to follow takes it. Each feed keeps its own, though, so a feed
-// that someone renames keeps the stance its users gave it.
+// that someone renames keeps the priority its users gave it.
 
 /** How many names are offered in place of one that no source has. */
 const NEAR_NAMES = 10;
@@ -26,12 +26,12 @@ const NEAR_NAMES = 10;
 /** What is true of a feed for everyone, apart from its address, which never changes. */
 type Shared = Partial<Pick<Source, 'name' | 'kind' | 'cadence' | 'applePodcastsId'>>;
 /** What a user says of a feed for themselves. */
-type Own = Pick<Source, 'active' | 'inactiveReason' | 'stance'>;
+type Own = Pick<Source, 'active' | 'inactiveReason' | 'priority'>;
 
 /** A source's settings without its id, as a change to the user's side of it records each side of itself. */
 function fieldsOf(source: Source): Omit<Source, 'id'> {
-    const { active, inactiveReason, stance } = source;
-    return { ...sharedOf(source), active, inactiveReason, stance };
+    const { active, inactiveReason, priority } = source;
+    return { ...sharedOf(source), active, inactiveReason, priority };
 }
 
 /** The part of a source that is everyone's, as a change to it records each side of itself. */
@@ -72,17 +72,17 @@ async function checkFeed(feedUrl: string, agent: string): Promise<void> {
     }
 }
 
-/** The stance the user's feeds of `name` carry, or `normal` when they have said none. */
-async function stanceOfName(database: Orm, username: string, name: string): Promise<Pick<Source, 'stance'>> {
+/** The priority the user's feeds of `name` carry, or `normal` when they have said none. */
+async function priorityOfName(database: Orm, username: string, name: string): Promise<Pick<Source, 'priority'>> {
     const { follow, source } = schema;
     const said = await database
-        .select({ stance: follow.stance })
+        .select({ priority: follow.priority })
         .from(follow)
         .innerJoin(source, eq(source.id, follow.sourceId))
-        .where(and(eq(follow.username, username), eq(source.name, name), ne(follow.stance, 'normal')))
+        .where(and(eq(follow.username, username), eq(source.name, name), ne(follow.priority, 'normal')))
         .orderBy(asc(source.id))
         .get();
-    return said ?? { stance: 'normal' };
+    return said ?? { priority: 'normal' };
 }
 
 /**
@@ -132,8 +132,8 @@ function say(
 ): [BatchItem<'sqlite'>, BatchItem<'sqlite'>] {
     const { follow, settingsChange } = schema;
     const changed = { ...feed, ...own };
-    const { active, inactiveReason, stance } = changed;
-    const set = { active, inactiveReason, stance };
+    const { active, inactiveReason, priority } = changed;
+    const set = { active, inactiveReason, priority };
     return [
         database
             .insert(follow)
@@ -192,7 +192,7 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
     const own = {
         active: inactiveReason === undefined,
         inactiveReason: inactiveReason ?? null,
-        ...(await stanceOfName(database, actor.username, body.name)),
+        ...(await priorityOfName(database, actor.username, body.name)),
     };
     const id = sql<number>`(SELECT id FROM source WHERE feed_url = ${body.feedUrl})`;
     const [[row]] = await database.batch([
@@ -216,7 +216,7 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
     return { id: row.id, ...shared, ...own };
 }
 
-/** Changes the name shown beside the source's items, for everyone. Nobody's stance on it changes. */
+/** Changes the name shown beside the source's items, for everyone. Its priority changes for nobody. */
 export async function renameSource(
     database: Orm,
     actor: Actor,
@@ -288,7 +288,7 @@ export async function turnOffSource(database: Orm, actor: UserActor, id: number,
 }
 
 /**
- * Has the user follow the source, and clears the reason they did not. It takes the stance they gave the other feeds
+ * Has the user follow the source, and clears the reason they did not. It takes the priority they gave the other feeds
  * of its name, unless they gave it one.
  */
 export async function turnOnSource(database: Orm, actor: UserActor, id: number, why?: string): Promise<Source> {
@@ -299,7 +299,7 @@ export async function turnOnSource(database: Orm, actor: UserActor, id: number, 
     const own = {
         active: true,
         inactiveReason: null,
-        ...(feed.stance === 'normal' ? await stanceOfName(database, actor.username, feed.name) : {}),
+        ...(feed.priority === 'normal' ? await priorityOfName(database, actor.username, feed.name) : {}),
     };
     await database.batch(say(database, actor, feed, 'source.turn_on', why, own));
     return { ...feed, ...own };
@@ -362,14 +362,14 @@ function standingText(feed: Source): string {
 }
 
 /**
- * Sets the user's stance on the source and on every other feed of its name that they follow or have turned down,
+ * Sets the priority for the user of the source and of every other feed of its name that they follow or have turned down,
  * each recorded as a change.
  */
-export async function setStance(
+export async function setPriority(
     database: Orm,
     actor: UserActor,
     id: number,
-    stance: Source['stance'],
+    priority: Source['priority'],
     why?: string,
 ): Promise<Source> {
     const { follow, source } = schema;
@@ -380,33 +380,33 @@ export async function setStance(
         actor.username,
         and(eq(source.name, feed.name), or(eq(source.id, id), inArray(source.id, theirs))),
     );
-    const operation = stance === 'normal' ? 'source.clear_stance' : 'source.set_stance';
+    const operation = priority === 'normal' ? 'source.clear_priority' : 'source.set_priority';
     const [first, ...rest] = named
-        .filter((other) => other.stance !== stance)
-        .flatMap((other) => say(database, actor, other, operation, why, { stance }));
+        .filter((other) => other.priority !== priority)
+        .flatMap((other) => say(database, actor, other, operation, why, { priority }));
     if (first !== undefined) {
         await database.batch([first, ...rest]);
     }
-    return { ...feed, stance };
+    return { ...feed, priority };
 }
 
 /**
- * Sets the user's stance on a source by its name, because that is how a person says it, on each of the feeds they
+ * Sets the priority for the user of a source by its name, because that is how a person says it, on each of the feeds they
  * have of it at once. Refuses a source they follow no feed of. Answers the feeds of it that they follow.
  */
-export async function setStanceByName(
+export async function setPriorityByName(
     database: Orm,
     actor: UserActor,
-    wanted: { name: string; stance: Source['stance']; why: string },
+    wanted: { name: string; priority: Source['priority']; why: string },
 ): Promise<Source[]> {
-    const { name, stance, why } = wanted;
+    const { name, priority, why } = wanted;
     const followed = (await feedsNamed(database, actor.username, name)).filter(({ active }) => active);
     if (followed.length === 0) {
-        throw new Refused(409, 'The user does not follow that source, and a stance is for one they follow');
+        throw new Refused(409, 'The user does not follow that source, and a priority is for one they follow');
     }
-    // setStance() reaches every feed of one exact name, so one of each is enough, however the names are capitalised.
+    // setPriority() reaches every feed of one exact name, so one of each is enough, however the names are capitalised.
     const oneOfEach = new Map(followed.map((feed) => [feed.name, feed.id]));
-    await Promise.all([...oneOfEach.values()].map(async (id) => setStance(database, actor, id, stance, why)));
+    await Promise.all([...oneOfEach.values()].map(async (id) => setPriority(database, actor, id, priority, why)));
     return feedsOf(
         database,
         actor.username,

@@ -1,4 +1,4 @@
-import type { Day, Settings } from '@news/shared';
+import type { Day, Settings, Source } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -13,9 +13,17 @@ const SOURCE = {
     cadence: 'weekly',
     active: true,
     inactiveReason: null,
-    stance: 'normal',
+    priority: 'normal',
     applePodcastsId: null,
 } as const;
+
+/** A source as an older backup has it, its priority called its stance. */
+function stanced(
+    { priority, ...source }: Source,
+    stance: string = priority,
+): Omit<Source, 'priority'> & { stance: string } {
+    return { ...source, stance };
+}
 
 const SAVED: Settings = {
     sources: [
@@ -26,7 +34,7 @@ const SAVED: Settings = {
             name: 'Example Comic',
             feedUrl: 'https://comic.example/rss',
             kind: 'read',
-            stance: 'always shown',
+            priority: 'always shown',
         },
         {
             ...SOURCE,
@@ -92,7 +100,7 @@ describe('restoring the settings', () => {
             { id: 10, name: 'Old name', feedUrl: 'https://example.com/feed', kind: 'watch' },
             { id: 11, name: 'Added since', feedUrl: 'https://since.example/feed', kind: 'read' },
         ]);
-        const favorite = { stance: 'favorite' } as const;
+        const favorite = { priority: 'favorite' } as const;
         await addFollows('ada', { sourceId: 10, ...favorite }, { sourceId: 11, ...favorite });
         await addFollows('grace', { sourceId: 11, ...favorite });
         await database.insert(schema.userLike).values({ username: 'ada', name: 'Gone', description: 'x', position: 0 });
@@ -114,7 +122,7 @@ describe('restoring the settings', () => {
         expect(likes).toStrictEqual(SAVED.likes);
         // What another user follows is not this restore's to change.
         const { sources: graces } = await readSettings(database, 'grace');
-        expect(graces.filter(({ active }) => active)).toMatchObject([{ id: 11, stance: 'favorite' }]);
+        expect(graces.filter(({ active }) => active)).toMatchObject([{ id: 11, priority: 'favorite' }]);
     });
 
     it("leaves another user's preferences alone, and gives a row whose id one of theirs has another", async () => {
@@ -137,10 +145,10 @@ describe('restoring the settings', () => {
         expect(valibot.parse(BACKUP, older).about).toBeNull();
     });
 
-    it('takes a file from when there were style rules, examples and notes on a stance, and leaves them out', () => {
+    it("takes a file from when there were style rules, examples and notes on a source's priority, and leaves them out", () => {
         const older = {
             ...SAVED,
-            sources: SAVED.sources.map((source) => ({ ...source, stanceNote: null })),
+            sources: SAVED.sources.map((source) => ({ ...stanced(source), stanceNote: null })),
             likes: SAVED.likes.map((row) => ({ ...row, strength: 'boost', itemCap: null })),
             styleRules: [{ id: 1, body: 'Calm.' }],
             examples: [],
@@ -149,19 +157,25 @@ describe('restoring the settings', () => {
         expect(valibot.parse(BACKUP, older)).toStrictEqual(SAVED);
     });
 
-    it('takes a file from when likes were called interests, and a stance was called another word', () => {
+    it('takes a file from when the priority of a source was called its stance', () => {
+        const older = { ...SAVED, sources: SAVED.sources.map((source) => stanced(source)) };
+
+        expect(valibot.parse(BACKUP, older)).toStrictEqual(SAVED);
+    });
+
+    it('takes a file from when likes were called interests, and the priorities had other words', () => {
         const { likes, dislikes, ...rest } = SAVED;
-        const [magazine, comic, ...others] = SAVED.sources;
+        const words = ['favourite', 'exempt'];
         const older = {
             ...rest,
-            sources: [{ ...magazine, stance: 'favourite' }, { ...comic, stance: 'exempt' }, ...others],
+            sources: SAVED.sources.map((source, index) => stanced(source, words[index])),
             interests: likes.map((row) => ({ ...row, fedBy: 'both', wants: 'briefing' })),
             exclusions: dislikes,
         };
 
         expect(valibot.parse(BACKUP, older)).toStrictEqual({
             ...SAVED,
-            sources: [{ ...magazine, stance: 'favorite' }, comic, ...others],
+            sources: SAVED.sources.map((source) => (source.id === 1 ? { ...source, priority: 'favorite' } : source)),
         });
     });
 

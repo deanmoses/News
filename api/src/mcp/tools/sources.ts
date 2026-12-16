@@ -1,4 +1,4 @@
-import { FEED_URL, FILLED, SOURCE_CADENCE, SOURCE_KIND, SOURCE_STANCE, type Source } from '@news/shared';
+import { FEED_URL, FILLED, SOURCE_CADENCE, SOURCE_KIND, SOURCE_PRIORITY, type Source } from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { userAgent } from '../../pipeline/http';
@@ -13,9 +13,9 @@ function described({ name, feedUrl, kind, cadence }: Source): Pick<Source, 'feed
     return { source: name, feedUrl, kind, cadence };
 }
 
-/** The person's stance on a feed; nothing for a normal one. */
-function stanceOn({ stance }: Source): { stance?: string } {
-    return stance === 'normal' ? {} : { stance };
+/** The priority a feed has for the person; nothing for a normal one. */
+function priorityOf({ priority }: Source): { priority?: string } {
+    return priority === 'normal' ? {} : { priority };
 }
 
 /** What a tool that changed the person's side of a feed answers: the feed as they now have it. */
@@ -27,7 +27,7 @@ export const listSources = tool({
     name: 'list_sources',
     title: 'List the sources',
     description:
-        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other users have added, which they could follow. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A source with several feeds, such as the sections of a magazine, is listed once for each. One they follow that is a favorite or always shown says so as its stance; any other is normal.',
+        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other users have added, which they could follow. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A source with several feeds, such as the sections of a magazine, is listed once for each. One they follow that is a favorite or always shown says so as its priority; any other is normal.',
     access: 'read',
     input: valibot.strictObject({
         matching: valibot.optional(
@@ -47,7 +47,7 @@ export const listSources = tool({
         const standing = (wanted: ReturnType<typeof standingOn>): Source[] =>
             feeds.filter((feed) => standingOn(feed) === wanted);
         return {
-            following: standing('followed').map((feed) => ({ ...described(feed), ...stanceOn(feed) })),
+            following: standing('followed').map((feed) => ({ ...described(feed), ...priorityOf(feed) })),
             stopped: standing('stopped').map((feed) => ({ ...described(feed), because: feed.inactiveReason })),
             notFollowed: standing('not followed').map((feed) => described(feed)),
         };
@@ -160,16 +160,16 @@ export const setSourceFollowing = tool({
         changed(await operations.setFollowing(orm(env.DB), actor, { name: source, following, why, feedUrl })),
 });
 
-export const setSourceStance = tool({
-    name: 'set_source_stance',
+export const setSourcePriority = tool({
+    name: 'set_source_priority',
     title: 'Make a source a favorite or always shown',
     description:
-        "Makes a source the person follows a favorite or always shown, or puts it back to normal. A favorite gets the benefit of the doubt when its items are scored, but what they dislike is still left out. Everything from an always shown source is shown, even what they would otherwise have left out, so when it is not clear which they mean, ask. A source is one or the other, never both. It applies to every feed they have of the source at once, such as all the sections of a magazine, and only for them: other users' are untouched. It bears only on items scored after it, from the next daily run on: those already collected keep the scores they have, so tell the person not to expect a change today, unless they want check_now to score everything again. Setting another stance undoes it. list_sources says what each source is now.",
+        "Makes a source the person follows a favorite or always shown, or puts it back to normal. A favorite gets the benefit of the doubt when its items are scored, but what they dislike is still left out. Everything from an always shown source is shown, even what they would otherwise have left out, so when it is not clear which they mean, ask. A source is one or the other, never both. It applies to every feed they have of the source at once, such as all the sections of a magazine, and only for them: other users' are untouched. It bears only on items scored after it, from the next daily run on: those already collected keep the scores they have, so tell the person not to expect a change today, unless they want check_now to score everything again. Setting another priority undoes it. list_sources says what each source is now.",
     access: 'full',
     input: valibot.strictObject({
         source: valibot.pipe(FILLED, valibot.description('The name of the source, as the reading view shows it.')),
-        stance: valibot.pipe(
-            SOURCE_STANCE,
+        priority: valibot.pipe(
+            SOURCE_PRIORITY,
             valibot.description('What the source is to be for the person. normal takes away either of the others.'),
         ),
         why: valibot.pipe(
@@ -179,12 +179,12 @@ export const setSourceStance = tool({
             ),
         ),
     }),
-    run: async ({ source, stance, why }, { env, actor }) => {
-        const feeds = await operations.setStanceByName(orm(env.DB), actor, {
+    run: async ({ source, priority, why }, { env, actor }) => {
+        const feeds = await operations.setPriorityByName(orm(env.DB), actor, {
             name: source,
-            stance,
+            priority,
             why,
         });
-        return { stance, feeds: feeds.map((feed) => ({ ...described(feed), ...stanceOn(feed) })) };
+        return { priority, feeds: feeds.map((feed) => ({ ...described(feed), ...priorityOf(feed) })) };
     },
 });

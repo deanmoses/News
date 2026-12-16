@@ -52,7 +52,7 @@ describe('reading the settings', () => {
             ]);
         await addFollows(
             'ada',
-            { sourceId: 1, stance: 'always shown' },
+            { sourceId: 1, priority: 'always shown' },
             { sourceId: 2 },
             { sourceId: 3, active: false, inactiveReason: 'Shorter versions of the magazine.' },
         );
@@ -68,7 +68,7 @@ describe('reading the settings', () => {
                 cadence: 'daily',
                 active: true,
                 inactiveReason: null,
-                stance: 'always shown',
+                priority: 'always shown',
                 applePodcastsId: null,
             },
             {
@@ -79,7 +79,7 @@ describe('reading the settings', () => {
                 cadence: 'weekly',
                 active: true,
                 inactiveReason: null,
-                stance: 'normal',
+                priority: 'normal',
                 applePodcastsId: 1_000_000_001,
             },
             {
@@ -90,7 +90,7 @@ describe('reading the settings', () => {
                 cadence: 'weekly',
                 active: false,
                 inactiveReason: 'Shorter versions of the magazine.',
-                stance: 'normal',
+                priority: 'normal',
                 applePodcastsId: null,
             },
         ]);

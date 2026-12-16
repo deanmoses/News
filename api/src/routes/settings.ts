@@ -12,7 +12,7 @@ import {
     SOURCE_INACTIVE_BODY,
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
-    SOURCE_STANCE_BODY,
+    SOURCE_PRIORITY_BODY,
     type Settings,
     type SettingsChanges,
     WHY_BODY,
@@ -32,7 +32,7 @@ import {
     setApplePodcastsId,
     setCadence,
     setKind,
-    setStance,
+    setPriority,
     turnOffSource,
     turnOnSource,
 } from '../settings/sources';
@@ -152,11 +152,11 @@ function sourceRoutes(): Route[] {
         route('DELETE', `${sources}/:id/inactive`, WHY_BODY, async ({ database, actor, id, body }) =>
             turnOnSource(database, actor, id, body.why),
         ),
-        route('PUT', `${sources}/:id/stance`, SOURCE_STANCE_BODY, async ({ database, actor, id, body }) =>
-            setStance(database, actor, id, body.stance, body.why),
+        route('PUT', `${sources}/:id/priority`, SOURCE_PRIORITY_BODY, async ({ database, actor, id, body }) =>
+            setPriority(database, actor, id, body.priority, body.why),
         ),
-        route('DELETE', `${sources}/:id/stance`, WHY_BODY, async ({ database, actor, id, body }) =>
-            setStance(database, actor, id, 'normal', body.why),
+        route('DELETE', `${sources}/:id/priority`, WHY_BODY, async ({ database, actor, id, body }) =>
+            setPriority(database, actor, id, 'normal', body.why),
         ),
     ];
 }

@@ -1,4 +1,4 @@
-import type { Source, SourceKind, SourceStance } from '@news/shared';
+import type { Source, SourceKind, SourcePriority } from '@news/shared';
 import { KINDS } from '#lib/kinds.ts';
 
 /** A source as the user knows it: one name, however many feeds go by it. */
@@ -21,10 +21,10 @@ export interface KindGroups {
     groups: Group[];
 }
 
-const STANCES: readonly { stance: SourceStance; label: string }[] = [
-    { stance: 'always shown', label: 'Always shown' },
-    { stance: 'favorite', label: 'Favorites' },
-    { stance: 'normal', label: 'Others' },
+const PRIORITIES: readonly { priority: SourcePriority; label: string }[] = [
+    { priority: 'always shown', label: 'Always shown' },
+    { priority: 'favorite', label: 'Favorites' },
+    { priority: 'normal', label: 'Others' },
 ];
 
 /** Words a title leaves in small letters, but for its first. */
@@ -36,9 +36,9 @@ export function followed(sources: readonly Source[]): KindGroups[] {
     return KINDS.map(({ kind, label }) => ({
         kind,
         label,
-        groups: STANCES.map(({ stance, label: regarded }) => ({
+        groups: PRIORITIES.map(({ priority, label: regarded }) => ({
             label: regarded,
-            sources: named(active.filter((source) => source.kind === kind && source.stance === stance)),
+            sources: named(active.filter((source) => source.kind === kind && source.priority === priority)),
         })).filter((group) => group.sources.length > 0),
     })).filter(({ groups }) => groups.length > 0);
 }

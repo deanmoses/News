@@ -10,7 +10,7 @@ import { NOW_SQL, insert, literal } from '../seed/sql.ts';
 // shows one.
 
 /** What a backup from before December 2026 calls what has been renamed since. */
-const ONCE_STANCES = new Map<unknown, string>([
+const ONCE_PRIORITIES = new Map<unknown, string>([
     ['favourite', 'favorite'],
     ['exempt', 'always shown'],
 ]);
@@ -18,7 +18,7 @@ const ONCE_STANCES = new Map<unknown, string>([
 /** A settings backup of any age: what it has that there no longer is, such as style rules, is left out. */
 export const BACKUP = valibot.pipe(
     valibot.looseObject({
-        sources: valibot.array(valibot.looseObject({ stance: valibot.unknown() })),
+        sources: valibot.array(valibot.looseObject({ stance: valibot.optional(valibot.unknown()) })),
         interests: valibot.optional(valibot.unknown()),
         exclusions: valibot.optional(valibot.unknown()),
     }),
@@ -26,7 +26,10 @@ export const BACKUP = valibot.pipe(
         likes: interests,
         dislikes: exclusions,
         ...file,
-        sources: sources.map((source) => ({ ...source, stance: ONCE_STANCES.get(source.stance) ?? source.stance })),
+        sources: sources.map(({ stance, ...source }) => ({
+            priority: ONCE_PRIORITIES.get(stance) ?? stance,
+            ...source,
+        })),
     })),
     SETTINGS,
 );
@@ -60,7 +63,7 @@ export function restoreStatements(username: string, settings: Settings): string[
                 replacing('feed_url', ['name', 'kind', 'cadence', 'apple_podcasts_id']),
             ),
         ),
-        `UPDATE follow SET active = 0, inactive_reason = NULL, stance = 'normal', updated_at = ${NOW_SQL.raw} WHERE username = ${owner}`,
+        `UPDATE follow SET active = 0, inactive_reason = NULL, priority = 'normal', updated_at = ${NOW_SQL.raw} WHERE username = ${owner}`,
         ...sources.filter(isSaid).map((row) =>
             insert(
                 'follow',
@@ -69,9 +72,9 @@ export function restoreStatements(username: string, settings: Settings): string[
                     source_id: { raw: `(SELECT id FROM source WHERE feed_url = ${literal(row.feedUrl)})` },
                     active: row.active,
                     inactive_reason: row.inactiveReason,
-                    stance: row.stance,
+                    priority: row.priority,
                 },
-                replacing('username, source_id', ['active', 'inactive_reason', 'stance']),
+                replacing('username, source_id', ['active', 'inactive_reason', 'priority']),
             ),
         ),
         `DELETE FROM about_user WHERE username = ${owner}`,
@@ -112,8 +115,8 @@ function preferenceRow(
 }
 
 /** Whether the file says anything of the user's about a feed, and does not only list it as one there is. */
-function isSaid({ active, inactiveReason, stance }: Source): boolean {
-    return active || inactiveReason !== null || stance !== 'normal';
+function isSaid({ active, inactiveReason, priority }: Source): boolean {
+    return active || inactiveReason !== null || priority !== 'normal';
 }
 
 /** The conflict clause that has a row already there, by `key`, take the new values of `columns`. */

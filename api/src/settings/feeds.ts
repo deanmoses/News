@@ -2,7 +2,7 @@ import type { Moment, Source } from '@news/shared';
 import { type SQL, and, asc, eq, exists, isNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
-// The feeds are everyone's; whether one is followed, and its stance, are each user's own. A `Source` is the two
+// The feeds are everyone's; whether one is followed, and its priority, are each user's own. A `Source` is the two
 // together: a feed as one user has it.
 
 /**
@@ -20,7 +20,7 @@ export async function feedsOf(database: Orm, username: string | null, where?: SQ
             cadence: source.cadence,
             active: follow.active,
             inactiveReason: follow.inactiveReason,
-            stance: follow.stance,
+            priority: follow.priority,
             applePodcastsId: source.applePodcastsId,
         })
         .from(source)
@@ -31,7 +31,7 @@ export async function feedsOf(database: Orm, username: string | null, where?: SQ
         .where(where)
         .orderBy(asc(source.id))
         .all();
-    return rows.map((row) => ({ ...row, active: row.active ?? false, stance: row.stance ?? 'normal' }));
+    return rows.map((row) => ({ ...row, active: row.active ?? false, priority: row.priority ?? 'normal' }));
 }
 
 /** Where the user stands on a feed: they follow it, have stopped it or turned it down, or have said nothing of it. */

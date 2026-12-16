@@ -21,10 +21,10 @@ async function preferences(): Promise<void> {
         },
         { name: 'Gone', feedUrl: 'https://gone.example/feed', kind: 'read' },
     ]);
-    const trusted = { stance: 'favorite' } as const;
+    const trusted = { priority: 'favorite' } as const;
     await addFollows('ada', { sourceId: 1, ...trusted }, { sourceId: 2, ...trusted }, { sourceId: 3, active: false });
-    // Another user's stance is nothing to ada's scorer.
-    await addFollows('grace', { sourceId: 3, stance: 'always shown' });
+    // A priority another user gave is nothing to ada's scorer.
+    await addFollows('grace', { sourceId: 3, priority: 'always shown' });
     await database.insert(schema.userLike).values([
         {
             username: 'ada',
@@ -56,19 +56,19 @@ describe(scoringVersion, () => {
 
         await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toStrictEqual({
             versionId: 1,
-            preferences: { sourceStances: [], likes: [], dislikes: [] },
+            preferences: { sourcePriorities: [], likes: [], dislikes: [] },
         });
         await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toMatchObject({ versionId: 1 });
         await expect(versions()).resolves.toHaveLength(1);
     });
 
-    it('reads the rows in their order, each stance once, and writes the first version', async () => {
+    it('reads the rows in their order, each priority once, and writes the first version', async () => {
         await preferences();
 
         await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toStrictEqual({
             versionId: 1,
             preferences: {
-                sourceStances: [{ source: 'Paper', stance: 'favorite' }],
+                sourcePriorities: [{ source: 'Paper', priority: 'favorite' }],
                 likes: [
                     {
                         name: 'Bridges',

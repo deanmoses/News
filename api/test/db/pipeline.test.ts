@@ -85,8 +85,8 @@ async function seed(): Promise<void> {
     ]);
     await addFollows(
         'ada',
-        { sourceId: 1, stance: 'favorite' },
-        { sourceId: 2, stance: 'favorite' },
+        { sourceId: 1, priority: 'favorite' },
+        { sourceId: 2, priority: 'favorite' },
         { sourceId: 3, active: false },
     );
     await database.insert(schema.userLike).values([
@@ -565,7 +565,7 @@ describe(runPipeline, () => {
         expect(pages()).toStrictEqual(['https://paper.example/match', 'https://paper.example/bridge']);
     });
 
-    it('holds to the stance on a source that carries an item another source brought in first', async () => {
+    it('holds to the priority on a source that carries an item another source brought in first', async () => {
         site({
             'https://first.example/feed': {
                 type: 'application/rss+xml',
@@ -581,9 +581,9 @@ describe(runPipeline, () => {
             { id: 11, name: 'First', feedUrl: 'https://first.example/feed', kind: 'read' },
             { id: 12, name: 'Second', feedUrl: 'https://second.example/feed', kind: 'read' },
         ]);
-        await addFollows('grace', { sourceId: 12, stance: 'always shown' });
+        await addFollows('grace', { sourceId: 12, priority: 'always shown' });
         // One who stopped following the second feed is not held to what they once thought of it.
-        await addFollows('joan', { sourceId: 11 }, { sourceId: 12, active: false, stance: 'always shown' });
+        await addFollows('joan', { sourceId: 11 }, { sourceId: 12, active: false, priority: 'always shown' });
         const { create, client } = model({ 'A bridge': 10 });
         const scores = async (): Promise<Record<string, number>> => {
             const found = await database.select().from(schema.score).all();

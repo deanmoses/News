@@ -7,7 +7,7 @@ import {
     RUN_STARTER,
     SOURCE_CADENCE,
     SOURCE_KIND,
-    SOURCE_STANCE,
+    SOURCE_PRIORITY,
     type SourceKind,
     TOKEN_SCOPE,
 } from '@news/shared';
@@ -25,7 +25,7 @@ import { check, index, integer, primaryKey, sqliteTable, text, unique, uniqueInd
 // points at, and lint refuses it for any other; see .claude/rules/database.md before changing a check on such a table.
 //
 // A user's preferences are rows, not a document: `user_like` and `user_dislike`, plus the text
-// in `about_user` and the stance each `follow` gives a source. Each row is one user's. The scoring prompt is
+// in `about_user` and the priority each `follow` gives a source. Each row is one user's. The scoring prompt is
 // assembled from them, and `preferences_version` records each state they have been in. The rows themselves are personal and are never in a migration; api/src/settings/ reads and changes them.
 
 function sqlList(values: readonly string[]): string {
@@ -572,7 +572,10 @@ export const follow = sqliteTable(
          * or by a restore whose file did not list it.
          */
         inactiveReason: text('inactive_reason'),
-        stance: text('stance', { enum: SOURCE_STANCE.options }).notNull().default('normal'),
+        /** How much the user favors the source. */
+        priority: text('priority', { enum: SOURCE_PRIORITY.options }).notNull().default('normal'),
+        /** What `priority` was called, read and written by nothing: it stays only for the Worker that is running as this goes out. */
+        stance: text('stance', { enum: SOURCE_PRIORITY.options }).notNull().default('normal'),
         ...timestamps,
     },
     (table) => [
@@ -582,7 +585,8 @@ export const follow = sqliteTable(
         check('follow_active_check', sql.raw('active IN (0, 1)')),
         check('follow_inactive_reason_check', sql.raw(filledOrNullSql('inactive_reason'))),
         check('follow_inactive_reason_needs_inactive', sql.raw('inactive_reason IS NULL OR active = 0')),
-        check('follow_stance_check', sql.raw(`stance IN (${sqlList(SOURCE_STANCE.options)})`)),
+        check('follow_priority_check', sql.raw(`priority IN (${sqlList(SOURCE_PRIORITY.options)})`)),
+        check('follow_stance_check', sql.raw(`stance IN (${sqlList(SOURCE_PRIORITY.options)})`)),
         ...timestampChecks('follow'),
     ],
 );

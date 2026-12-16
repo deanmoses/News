@@ -139,22 +139,22 @@ async function changesOf(username: string): Promise<string[]> {
 describe('what one user follows', () => {
     const FEED = 'https://paper.example/feed';
 
-    it('is nothing to the other: following, the reason for stopping, the stance and the record of it', async () => {
+    it('is nothing to the other: following, the reason for stopping, the priority and the record of it', async () => {
         await addFollows('ada', { sourceId: 1 });
         await addFollows('grace', { sourceId: 1 });
 
-        await change('PUT', 'sources/1/stance', { stance: 'favorite' }, 'ada');
+        await change('PUT', 'sources/1/priority', { priority: 'favorite' }, 'ada');
         await change('PUT', 'sources/1/inactive', { reason: 'Dull.' }, 'grace');
 
         const [adas, graces] = [await settingsOf('ada'), await settingsOf('grace')];
-        expect(adas.sources[0]).toMatchObject({ active: true, inactiveReason: null, stance: 'favorite' });
-        expect(graces.sources[0]).toMatchObject({ active: false, inactiveReason: 'Dull.', stance: 'normal' });
-        await expect(changesOf('ada')).resolves.toStrictEqual(['source.set_stance']);
+        expect(adas.sources[0]).toMatchObject({ active: true, inactiveReason: null, priority: 'favorite' });
+        expect(graces.sources[0]).toMatchObject({ active: false, inactiveReason: 'Dull.', priority: 'normal' });
+        await expect(changesOf('ada')).resolves.toStrictEqual(['source.set_priority']);
         await expect(changesOf('grace')).resolves.toStrictEqual(['source.turn_off']);
     });
 
     it('can be a feed the other added, which keeps the details it has', async () => {
-        await addFollows('ada', { sourceId: 1, stance: 'favorite' });
+        await addFollows('ada', { sourceId: 1, priority: 'favorite' });
         const body = { name: 'My paper', feedUrl: FEED, kind: 'watch', cadence: 'daily' };
 
         const added = await change('POST', 'sources', body, 'grace');
@@ -162,17 +162,17 @@ describe('what one user follows', () => {
 
         expect([added.status, again.status]).toStrictEqual([201, 409]);
         const { sources: graces } = await settingsOf('grace');
-        expect(graces[0]).toMatchObject({ id: 1, name: 'Paper', kind: 'read', active: true, stance: 'normal' });
+        expect(graces[0]).toMatchObject({ id: 1, name: 'Paper', kind: 'read', active: true, priority: 'normal' });
         expect(graces).toHaveLength(3);
     });
 
     it('shares the name, which either can change', async () => {
-        await addFollows('ada', { sourceId: 1, stance: 'favorite' });
+        await addFollows('ada', { sourceId: 1, priority: 'favorite' });
 
         await change('PUT', 'sources/1/name', { name: 'The Paper' }, 'grace');
 
         const { sources: adas } = await settingsOf('ada');
-        expect(adas[0]).toMatchObject({ name: 'The Paper', stance: 'favorite' });
+        expect(adas[0]).toMatchObject({ name: 'The Paper', priority: 'favorite' });
     });
 
     it('is collected while anyone who may log in follows it', async () => {
