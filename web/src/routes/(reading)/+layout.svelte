@@ -7,6 +7,7 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
+    import { MediaQuery } from 'svelte/reactivity';
     import { acceptTrial, loadTrialReadingView, rejectTrial } from '#lib/reading-view/api.ts';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import { setReading } from '#lib/reading-view/context.ts';
@@ -15,6 +16,7 @@
     import { Reading, SERVER } from '#lib/reading-view/reading.svelte.ts';
     import { onReturn } from '#lib/reading-view/return.ts';
     import { leaveSearch, openSearch } from '#lib/reading-view/steps.ts';
+    import Tabs from '#lib/reading-view/Tabs.svelte';
     import Together from '#lib/reading-view/Together.svelte';
     import Toast from '#lib/reading-view/Toast.svelte';
     import TrialBar from '#lib/reading-view/TrialBar.svelte';
@@ -43,6 +45,15 @@
     setReading(reading);
 
     let searching = $derived(page.route.id === '/(reading)/search');
+    let tab = $derived(searching ? null : tabShown(reading.tabs, params.tab));
+    let trial = $derived(trialOf(page.url));
+
+    /** Whether the window is too narrow for the header to hold the tabs with their names. */
+    const narrow = new MediaQuery('(width < 640px)');
+    /** One tab alone is no choice, and is not shown. */
+    let hasTabs = $derived(reading.tabs.length > 1);
+    /** Whether the tabs are a bar along the foot of the window. */
+    let hasBar = $derived(hasTabs && narrow.current);
 
     /** Takes the trial's bar away, and the trial out of the address. */
     function leaveTrial(): void {
@@ -103,19 +114,23 @@
     <TrialBar onaccept={accept} onclose={leaveTrial} onreject={reject} preview={data.preview} />
 {/if}
 
-<main {@attach closeUp}>
+<main class={{ above: hasBar }} {@attach closeUp}>
     <Header
+        hasTabs={hasTabs && !hasBar}
         onsearch={searching ? leaveSearch : openSearch}
         run={reading.view.run}
-        tab={searching ? null : tabShown(reading.tabs, params.tab)}
+        {tab}
         tabs={reading.tabs}
-        trial={trialOf(page.url)}
+        {trial}
     />
     {@render children()}
 </main>
 
+{#if hasBar}
+    <Tabs look="bar" {tab} tabs={reading.tabs} {trial} />
+{/if}
 {#if reading.note !== null}
-    <Toast message={reading.note.message} onundo={reading.note.undo ?? undefined} />
+    <Toast isAboveBar={hasBar} message={reading.note.message} onundo={reading.note.undo ?? undefined} />
 {/if}
 <Together together={reading.together} />
 
@@ -124,5 +139,10 @@
         max-width: 1040px;
         margin: 0 auto;
         padding: 32px 24px 80px;
+    }
+
+    /* The end of the list clears the bar. */
+    .above {
+        padding-bottom: calc(104px + env(safe-area-inset-bottom));
     }
 </style>

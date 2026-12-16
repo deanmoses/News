@@ -8,12 +8,14 @@
         message: string;
         /** Puts back what was just removed. Absent when there is nothing to undo. */
         onundo?: (() => void) | undefined;
+        /** Whether the tabs are a bar along the foot of the window, which it must not cover. */
+        isAboveBar?: boolean;
     }
 
-    let { message, onundo }: Props = $props();
+    let { message, onundo, isAboveBar = false }: Props = $props();
 </script>
 
-<div role="status">
+<div class={{ above: isAboveBar }} role="status">
     {message}
     {#if onundo !== undefined}
         <button onclick={onundo} type="button">Undo</button>
@@ -37,6 +39,10 @@
         color: var(--bg);
         font-size: var(--fs-title);
         transform: translateX(-50%);
+    }
+
+    .above {
+        bottom: calc(70px + env(safe-area-inset-bottom));
     }
 
     /* With no button at its right end, the message sits in the middle. */

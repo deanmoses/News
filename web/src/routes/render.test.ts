@@ -731,14 +731,14 @@ describe('the reading view', () => {
         };
     }
 
-    /** What each tab in the header is called. */
-    function tabs(): (string | null)[] {
-        return [...document.querySelectorAll('nav[aria-label="Tabs"] a')].map((tab) => tab.getAttribute('aria-label'));
+    /** What each tab is called. */
+    function tabs(): string[] {
+        return [...document.querySelectorAll('nav[aria-label="Tabs"] a')].map((tab) => tab.textContent.trim());
     }
 
     /** What the tab showing is called. */
-    function current(): string | null | undefined {
-        return document.querySelector('nav[aria-label="Tabs"] a[aria-current="page"]')?.getAttribute('aria-label');
+    function current(): string | undefined {
+        return document.querySelector('nav[aria-label="Tabs"] a[aria-current="page"]')?.textContent.trim();
     }
 
     it('shows the items of the first tab in every shape, and what was left out', async () => {

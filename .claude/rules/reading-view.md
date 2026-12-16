@@ -33,7 +33,10 @@ Moses likes how it behaves; change it only when asked to.
 - **The M at the top left always goes home,** to the first tab. The ☰ at the right of every page opens a menu of the pages
   behind the reading view, each by name, and of "Log out" (`SiteMenu.svelte`). It is ☰ and not a gear, since most of them are not settings.
 - **An icon stands alone only where everyone knows it,** as the search's does, since a phone shows no tooltip. Whatever else is
-  added to the header goes in the menu, with its name. The tabs are icons alone because Moses chose to keep them so.
+  added to the header goes in the menu, with its name.
+- **Each tab has its icon and its name.** On a phone, or any window too narrow for the names to fit in the header, the tabs are a bar
+  along the foot of the window (`Tabs.svelte`), in reach of a thumb at the end of a list. The bar holds the tabs alone and stays put
+  as the user scrolls; whatever else is fixed to the foot of the reading view goes above it, as the toast does.
 - **The user is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.
 - **`/prefs` shows what the scorer is told of the user and changes nothing.** Leave out what the scorer is not

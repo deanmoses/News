@@ -2,8 +2,8 @@
   @component
 
   The reading view's header: at left the M, which goes to the first tab, and beside it, when all is not well, a warning that
-  links to the status page; at right a link to each tab and the search button, each an icon with a tooltip, and the menu of
-  the pages behind the reading view. One tab alone is no choice, and is not shown
+  links to the status page; at right the tabs, unless they are elsewhere, the search button and the menu of the pages behind
+  the reading view
 -->
 <script lang="ts">
     import type { RunHealth, SourceKind } from '@news/shared';
@@ -11,14 +11,15 @@
     import Icon from '#lib/ui/Icon.svelte';
     import IconButton from '#lib/ui/IconButton.svelte';
     import Logo from '#lib/Logo.svelte';
-    import Segments from '#lib/ui/Segments.svelte';
     import SiteMenu from '#lib/SiteMenu.svelte';
-    import { KINDS } from '#lib/kinds.ts';
     import { tabHref } from './place.ts';
+    import Tabs from './Tabs.svelte';
 
     interface Props {
         /** The tabs with anything in them. */
         tabs: readonly SourceKind[];
+        /** Whether the tabs are shown here. */
+        hasTabs: boolean;
         /** The tab showing; null while the search is. */
         tab: SourceKind | null;
         /** The trial the reading view is shown under, which the links keep; null for none. */
@@ -29,7 +30,7 @@
         onsearch: () => void;
     }
 
-    let { tabs, tab, trial, run, onsearch }: Props = $props();
+    let { tabs, hasTabs, tab, trial, run, onsearch }: Props = $props();
     /** Whether the first tab is showing, which is where the M goes. */
     let isHome = $derived(tab !== null && tab === (tabs[0] ?? 'read'));
     let isUnwell = $derived(run !== null && run.health !== 'good');
@@ -59,28 +60,8 @@
         {/if}
     </div>
     <div class="right">
-        {#if tabs.length > 1}
-            <nav aria-label="Tabs">
-                <Segments>
-                    {#each KINDS.filter(({ kind }) => tabs.includes(kind)) as { kind, label } (kind)}
-                        <a
-                            aria-current={kind === tab ? 'page' : undefined}
-                            aria-label={label}
-                            href={tabHref(kind, trial)}
-                            onclick={(event) => {
-                                // SvelteKit takes a link to where the user is for a reload, which would fetch
-                                // everything again, and fail offline.
-                                if (kind === tab) {
-                                    event.preventDefault();
-                                }
-                            }}
-                            title={label}
-                        >
-                            <Icon name={kind} />
-                        </a>
-                    {/each}
-                </Segments>
-            </nav>
+        {#if hasTabs}
+            <Tabs look="tray" {tab} {tabs} {trial} />
         {/if}
         <IconButton icon="search" label="Search" onclick={onsearch} pressed={tab === null} />
         <SiteMenu />
@@ -121,16 +102,5 @@
         display: flex;
         gap: 8px;
         align-items: center;
-    }
-
-    /* Three tabs, the search, the menu and the warning fill a small iPhone to within 3px at these sizes. */
-    @media (width < 420px) {
-        header {
-            gap: 4px;
-        }
-
-        .right {
-            gap: 2px;
-        }
     }
 </style>
