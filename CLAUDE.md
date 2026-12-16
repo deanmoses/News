@@ -1,12 +1,75 @@
 # News
 
-A news reader for a few people, each invited by Moses. Once a day it collects items from slow, analytical sources, has a
-model score each against each reader's stated preferences, and serves every reader a reading view of their own, ranked by
-how much they would want to read each item. It is read with morning coffee, mostly on an iPad, also on iPhone and Mac.
+## What the project is
 
-**Each reader's own:** which sources they follow and their stance on each, preferences, scores, trials, what they closed and
-the record of their changes. **Everyone's:** the feeds and their details, the items, the stories, the pictures and the runs.
-Anything that reads or writes what is a reader's own names the reader, and is tested with two (`ada` and `grace`).
+This is a **slow newsreader** service. Traditional feed readers show everything, newest first. News apps attempt to keep
+you clicking regardless of whether it's healthy. This one's different: it tries to give you only what you will most want
+to read, regardless of how new it is, and then stops.
+
+### Principles
+
+- **Rank by interest not date.** Oldies but goodies beat newer but less good.
+- **No gamification.** No counts, streaks, rewards, progress indicators. No `Save for Later` that gives you yet another
+  inbox of tasks.
+- **Take you at your word.** You say what you want, in plain English. Doesn't infer preferences from your clicks, which
+  often gets you snack food you didn't want.
+- **Prioritize getting rid of the unwanted.** If you say you don't like a type of content, it's left out. Promos, op-eds,
+  political news, whatever you don't want. It might get rid of too much, but that's better than not taking enough away.
+  Your attention is too valuable to be spent on triggering crap.
+- **Ethical content consumption.** You do your reading on the actual publisher's site, where they can monetize your
+  eyeball.
+
+### Users
+
+Users are invited by Moses.
+
+- **Per-user:** which sources they follow and their stance on each, preferences, scores, trials, what they closed and
+  the record of their changes.
+- **Globally shared:** the feeds and their details, the items, the stories, the pictures and the runs.
+
+## Words
+
+Use these everywhere: code, API, docs and what the user sees.
+
+- **The reading view** is the screen a user reads on: the tabs, the sections folded under the first of them, and
+  the search. Never "the page": a page is a web page, such as an article's, the status page or the login page.
+- **The cut** is a score of 50 (`CUT`). An item that **made the cut** is in a tab until the user closes it or it ages out.
+- **Left out** is what did not make the cut. **Aged out** is what made it and has since faded below it; the
+  reading view lists both under "Left out".
+- **Likes** and **dislikes** are the two lists of preferences, beside the text about the user. A source is a **favorite**,
+  **always shown** or normal. The scoring prompt alone keeps some older words (`api/src/pipeline/prompt.ts`).
+- **Closing** an item is saying "I've read it" or "I won't read it".
+
+## Standing rules
+
+### Product
+
+- Show the headline, summary, image and link only, never the article's text: reading happens on the publisher's site.
+  Never work around a site that blocks automated requests or a paywall.
+- Finding sources is part of the value. Before suggesting any, read the ones already turned down, with their reasons, in
+  `GET /api/settings`. Record each one rejected or dropped, saying who decided.
+
+### Safety and money
+
+- **The repo is public, so no personal details in git:** not in code, example data, fixtures, docs, tests,
+  commit messages, pull requests, issues or CI logs. The user's news preferences and news source list live only in
+  D1; `private/` (git-ignored) is where a copy goes.
+- **Secrets** live in `.env` and `api/.dev.vars` locally, in Wrangler secrets when deployed. Never print or commit them.
+- **Keep model spend low.** Score only what is new. Say what a run or a trial will cost before starting a large one.
+- **Never write to the sources or preferences tables directly.** They change only through `/api/settings/`.
+
+### Code
+
+- **Speed of iteration comes first.**
+- **Never mix users' data.** Any query on per-user data must filter by user. Test it with two users, `ada` and `grace`, to
+  prove that neither sees or changes the other's.
+- **No dashboard clicking.** Everything about the deployment is in config or a script in the repo.
+- **Never hand-write or edit a migration.**
+- **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
+  asking; say so. Ask before turning off one that catches bugs.
+- New checks go in `scripts/lint.sh` or `scripts/test.sh`, never only in a hook or workflow.
+- A date that crosses the API is a `Day` (`2001-06-15`) or a `Moment` (a UTC timestamp), distinct types in
+  `shared/src/dates.ts`. Make one with `momentOf` or `dayOf`; only a test writes `'2001-06-15' as Day`.
 
 ## Where things are
 
@@ -28,60 +91,7 @@ anything there, unless it is already in context.**
 - `shared/src/`: what the Worker and the app both import, mostly valibot schemas. `shared/src/api.ts` lists every endpoint.
 - `docs/operations.md`: running the pipeline by hand, restoring a backup, worktree trouble, a new Cloudflare account.
 - `docs/scoring-evidence.md`: what was measured about scoring and grouping. Read it before changing a prompt or a model.
-- The `tune-preferences` skill: changing what the reader is shown, through a trial.
-
-## Standing rules
-
-- **The repo is public, so no personal details in git:** not in code, example data, fixtures, docs, tests,
-  commit messages, pull requests, issues or CI logs. The reader's preferences and source list live only in
-  D1; `private/` (git-ignored) is where a copy goes.
-- **Commit and push to `main` without asking,** once the work is done. No pull request: that is explicit permission, for
-  a cloud session too. The push deploys.
-- **Speed of iteration comes first.**
-- **Secrets** live in `.env` and `api/.dev.vars` locally, in Wrangler secrets when deployed. Never print or commit them.
-- **Keep model spend low.** Score only what is new. Say what a run or a trial will cost before starting a large one.
-- **No dashboard clicking.** Everything about the deployment is in config or a script in the repo.
-- **Never write to the sources or preferences tables directly.** They change only through `/api/settings/`.
-- **Never hand-write or edit a migration.**
-
-## Words
-
-Use these everywhere: code, API, docs and what the reader sees.
-
-- **The reading view** is the screen a reader reads on: the tabs, the sections folded under the first of them, and
-  the search. Never "the page": a page is a web page, such as an article's, the status page or the login page.
-- **The cut** is a score of 50 (`CUT`). An item that **made the cut** is in a tab until the reader closes it or it ages out.
-- **Left out** is what did not make the cut. **Aged out** is what made it and has since faded below it; the
-  reading view lists both under "Left out".
-- **Likes** and **dislikes** are the two lists of preferences, beside the text about the reader. A source is a **favorite**,
-  **always shown** or normal. The scoring prompt alone keeps some older words (`api/src/pipeline/prompt.ts`).
-- **Closing** an item is saying "I've read it" or "I won't read it".
-
-## What the project is
-
-This is a **slow newsreader** service. Traditional feed readers show everything, newest first. News apps attempt to keep
-you clicking regardless of whether it's healthy. This one's different: it tries to give you only what you will most want
-to read, regardless of how new it is, and then stops.
-
-### Principles
-
-- **Rank by interest not date.** Oldies but goodies beat newer but less good.
-- **No gamification.** No counts, streaks, rewards, progress indicators. No `Save for Later` that gives you yet another
-  inbox of tasks.
-- **Take you at your word.** You say what you want, in plain English. Doesn't infer preferences from your clicks, which
-  often gets you snack food you didn't want.
-- **Prioritize getting rid of the unwanted.** If you say you don't like a type of content, it's left out. Promos, op-eds,
-  political news, whatever you don't want. It might get rid of too much, but that's better than not taking enough away.
-  Your attention is too valuable to be spent on triggering crap.
-- **Ethical content consumption.** You do your reading on the actual publisher's site, where they can monetize your
-  eyeball.
-
-### Rules that follow from them
-
-- Headline, summary, image and link only. Never fetch article text, and never work around a site that blocks automated
-  requests.
-- Finding sources is part of the value. Before suggesting any, read the ones already turned down, with their reasons, in
-  `GET /api/settings`. Record each one rejected or dropped, saying who decided.
+- The `tune-preferences` skill: changing what the user is shown, through a trial.
 
 ## Stack
 
@@ -94,8 +104,6 @@ One Cloudflare Worker at `news.deanmoses.com`, production only, in an account of
 - Node 26. Browsers: the latest Safari, Firefox and Chrome only.
 - Models: `claude-haiku-5-5` for scoring and grouping; `claude-opus-5-5` only as an occasional check.
 - Tests are Vitest; the Worker's run inside workerd against a local D1. No browser tests, no staging, no OpenTofu.
-- A date that crosses the API is a `Day` (`2001-06-15`) or a `Moment` (a UTC timestamp), distinct types in
-  `shared/src/dates.ts`. Make one with `momentOf` or `dayOf`; only a test writes `'2001-06-15' as Day`.
 
 `~/dev/tacocat-gallery-cloudflare` is the reference for approach; read it, never change it.
 
@@ -121,12 +129,11 @@ npm run remove-user --workspace api -- <name> --local        # take a login away
 - `invite`, `token` and `session:local` make a user of a name that is not one yet, so a typo makes a stray user.
 - What reaches production from a terminal (`--remote`, `db:restore`, `db:copy-production`) runs on Moses's Mac, under
   his `wrangler login`.
-- **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without
-  asking; say so. Ask before turning off one that catches bugs.
-- New checks go in `scripts/lint.sh` or `scripts/test.sh`, never only in a hook or workflow.
-- Commit subjects are Conventional Commits of type feat, fix, docs, style, refactor, test or chore, at most 72 characters.
 
 ## Landing a change
+
+**Commit and push to `main` without asking,** once the work is done. No pull request: that is explicit permission, for
+a cloud session too. The push deploys.
 
 Several Claude sessions work at once, each in its own worktree under `.claude/worktrees/`. The main checkout stays on
 `main` with no changes of its own. Never switch branches, stash or commit in another checkout.
@@ -139,6 +146,7 @@ Several Claude sessions work at once, each in its own worktree under `.claude/wo
 3. **Push each change as soon as it works,** as one commit on the latest `main`:
    `git fetch origin main && git rebase origin/main`, then `git push origin HEAD:main`. The pre-push hook runs the
    checks, about a minute; never skip it with `--no-verify`. Refused because another session pushed: rebase and push again.
+   Commit subjects are Conventional Commits of type feat, fix, docs, style, refactor, test or chore, at most 72 characters.
 4. **Look at CI's run** for the commit on `main`. If it fails, fix it forward at once: the change is already live.
 5. **Run `git pull --ff-only` in the main checkout.** A desktop-app session leaves its worktree alone; any other removes its
    own from there, with `git worktree remove` and `git branch -D`.

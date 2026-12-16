@@ -42,7 +42,7 @@ The sources and preferences are personal and not in the repo. `api/settings.exam
 npm install
 npm run dev --workspace api                       # migrates the local database; serves localhost:8787
 npm run invite --workspace api -- <name> --local  # in a second terminal; prints a link that creates a passkey
-npm run db:restore:local --workspace api -- <name> api/settings.example.json  # gives that reader sources to follow
+npm run db:restore:local --workspace api -- <name> api/settings.example.json  # gives that user sources to follow
 npm run pipeline:local --workspace api            # fetch and score, for a few cents
 ```
 
