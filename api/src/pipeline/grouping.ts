@@ -130,7 +130,7 @@ export async function groupItems(
     });
     const starting = additions.filter((addition) => addition.storyId === null).length;
     if (starting > mostNewStories(madeCut.filter(({ isAsked }) => !isAsked).length)) {
-        return { ...outcome, groupingStopped: `an answer that starts ${String(starting)} stories at once` };
+        return { ...outcome, groupingStopped: `an answer that starts ${String(starting)} groups at once` };
     }
 
     for (const { label, storyId, joining } of additions) {

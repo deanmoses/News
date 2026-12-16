@@ -2,7 +2,7 @@
   @component
 
   The bar along the foot of the preferences page once something was changed: a way to undo a removal, and a button that has
-  the articles the user already has scored again, which no change does by itself since it takes a while and costs money
+  the stories the user already has scored again, which no change does by itself since it takes a while and costs money
 -->
 <script lang="ts">
     import { API, RESCORE_COUNT } from '@news/shared';
@@ -78,13 +78,13 @@
                 {#if known}
                     <div class="line">
                         <span>
-                            New articles will follow your changes.
+                            New stories will follow your changes.
                             <Meta block>
                                 Updating the ones you have takes about {minutes(known.items)} and costs {known.cents}¢.
                             </Meta>
                         </span>
                         <Button disabled={progress === 'starting'} look="primary" onclick={() => void update()}>
-                            Update the articles I have now
+                            Update the stories I have now
                         </Button>
                     </div>
                 {/if}
@@ -95,7 +95,7 @@
 {:else if progress === 'started'}
     <aside class={{ floating: !changed.isEditing }} aria-label="Changes">
         <p role="status">
-            Your articles are being updated. <InlineLink href="/status">See how it is going</InlineLink>.
+            Your stories are being updated. <InlineLink href="/status">See how it is going</InlineLink>.
         </p>
     </aside>
 {/if}

@@ -67,7 +67,7 @@ describe('a new user', () => {
     it('gets from nothing to a reading view of their own', async () => {
         const adas = await readingView('ada');
         await expect(readingView('joan')).resolves.toMatchObject({ setup: 'sources', items: [], leftOut: [] });
-        await expect(ask('find_items', { words: 'friend' })).resolves.toMatchObject({ items: [] });
+        await expect(ask('find_stories', { words: 'friend' })).resolves.toMatchObject({ items: [] });
 
         await ask('save_about', { about: 'Makes pots.', why: 'Theirs.' });
         await ask('save_like', { name: 'Pottery', description: 'Any of it.', why: 'Theirs.' });
@@ -99,10 +99,10 @@ describe('a new user', () => {
         const { items, setup, blank } = await readingView('joan');
         expect({ setup, blank }).toStrictEqual({ setup: null, blank: null });
         expect(items).toHaveLength(3);
-        await expect(ask('find_items', { words: 'kiln' })).resolves.toMatchObject({
+        await expect(ask('find_stories', { words: 'kiln' })).resolves.toMatchObject({
             items: [{ place: 'made the cut' }],
         });
-        await expect(ask('find_items', { words: 'only for ada' })).resolves.toMatchObject({ items: [] });
+        await expect(ask('find_stories', { words: 'only for ada' })).resolves.toMatchObject({ items: [] });
 
         // Nothing is scored for ada by joan's check, not even what it brought from a paper they both follow.
         const after = await readingView('ada');

@@ -9,9 +9,9 @@ A change is tried on what the reading view could show now, looked at by the user
 personal: never paste it into anything git or GitHub keeps.
 
 One whose effect is plain, such as two likes made one or a date moved, needs no trial. Over MCP, show the user the wording, save it with
-`save_like` or the tools beside it, then offer to score again only what `find_affected_items` finds.
+`save_like` or the tools beside it, then offer to score again only what `find_affected_stories` finds.
 
-1. **Find the cause.** `find_items` over MCP says how an item was scored and why. Is it the preferences, or the item's source, age or repeats? A single source is better stopped, or made a
+1. **Find the cause.** `find_stories` over MCP says how an item was scored and why. Is it the preferences, or the item's source, age or repeats? A single source is better stopped, or made a
    favorite or always shown (`set_source_priority` over MCP), than worded around.
 2. **Write the preferences as they are:** `npm run trial --workspace api -- settings private/proposal.json`.
 3. **Edit that file.** Each list is the whole list as it would be: a row with an `id` is that row, one without is new, one left out is

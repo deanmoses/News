@@ -11,7 +11,7 @@ import { tool } from '../tool';
 const FIRST =
     'Call get_preferences first. Show the person the exact wording you would save, keeping their own words, and call this only once they agree to it. If get_preferences says a trial is waiting, tell them that it can no longer be accepted after this.';
 const AFTER =
-    'It costs nothing and bears on what is collected from then on. Items already collected keep their scores until they are scored again: find_affected_items says which those are and what it would cost.';
+    'It costs nothing and bears on what is collected from then on. Stories already collected keep their scores until they are scored again: find_affected_stories says which those are and what it would cost.';
 
 const WHY = valibot.pipe(
     FILLED,
@@ -86,7 +86,7 @@ export const removeLikeOrDislike = tool({
 export const saveAbout = tool({
     name: 'save_about',
     title: 'Save the text about you',
-    description: `Replaces the text about who the person is and how they read, at once and without a trial. ${FIRST} Give the whole text as it would be, and change no word that they did not ask to have changed. It bears on how everything is judged, so for more than a small change suggest try_preferences instead, which also scores again what is already collected. It costs nothing, and items already collected keep their scores.`,
+    description: `Replaces the text about who the person is and how they read, at once and without a trial. ${FIRST} Give the whole text as it would be, and change no word that they did not ask to have changed. It bears on how everything is judged, so for more than a small change suggest try_preferences instead, which also scores again what is already collected. It costs nothing, and stories already collected keep their scores.`,
     access: 'full',
     input: valibot.strictObject({
         about: valibot.pipe(

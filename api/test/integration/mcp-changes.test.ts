@@ -139,7 +139,7 @@ describe('scoring again what a change bears on', () => {
     });
 
     it('finds what matched the old wording or holds the new, and could still be shown', async () => {
-        const found = await ask(ada, 'find_affected_items', {
+        const found = await ask(ada, 'find_affected_stories', {
             matched: ['Bridges'],
             searches: ['kiln', 'glaze'],
         });
@@ -155,24 +155,24 @@ describe('scoring again what a change bears on', () => {
     });
 
     it('finds nothing when asked about nothing, and only what holds every word of a search', async () => {
-        await expect(ask(ada, 'find_affected_items')).resolves.toMatchObject({ count: 0, items: [], costInCents: 0 });
-        await expect(ask(ada, 'find_affected_items', { searches: ['barn kiln', 'barn stone'] })).resolves.toMatchObject(
-            { items: [{ id: 'aaaaaaaaa1' }] },
-        );
+        await expect(ask(ada, 'find_affected_stories')).resolves.toMatchObject({ count: 0, items: [], costInCents: 0 });
+        await expect(
+            ask(ada, 'find_affected_stories', { searches: ['barn kiln', 'barn stone'] }),
+        ).resolves.toMatchObject({ items: [{ id: 'aaaaaaaaa1' }] });
     });
 
     it('takes as much to look for as it says it does', async () => {
         const matched = Array.from({ length: 10 }, (_, index) => `Like ${String(index)}`);
         const searches = Array.from({ length: 12 }, (_, index) => `one two three four five ${String(index)}`);
 
-        await expect(ask(ada, 'find_affected_items', { matched, searches })).resolves.toMatchObject({ count: 0 });
+        await expect(ask(ada, 'find_affected_stories', { matched, searches })).resolves.toMatchObject({ count: 0 });
     });
 
     it.for([
         { name: 'less than it costs', input: { ids: ['aaaaaaaaa1'], agreedCents: 0 }, says: 'It would cost 1 cents' },
         { name: 'an item that is not one', input: { ids: ['aaaaaaaaa1', 'no'], agreedCents: 1 }, says: 'Not every id' },
     ])('starts nothing for $name', async ({ input, says }) => {
-        const { text, isError } = await useTool(ada, 'rescore_items', input);
+        const { text, isError } = await useTool(ada, 'rescore_stories', input);
 
         expect(isError).toBe(true);
         expect(text).toContain(says);
@@ -183,11 +183,13 @@ describe('scoring again what a change bears on', () => {
         await orm(env.DB).update(schema.follow).set({ active: false }).where(eq(schema.follow.sourceId, 2));
         await item('aaaaaaaaa6', 2, 40, { title: 'A kiln elsewhere', users: ['grace'] });
 
-        await expect(ask(ada, 'find_affected_items', { searches: ['elsewhere'] })).resolves.toMatchObject({ count: 0 });
-        await expect(ask(grace, 'find_affected_items', { searches: ['kiln'] })).resolves.toMatchObject({
+        await expect(ask(ada, 'find_affected_stories', { searches: ['elsewhere'] })).resolves.toMatchObject({
+            count: 0,
+        });
+        await expect(ask(grace, 'find_affected_stories', { searches: ['kiln'] })).resolves.toMatchObject({
             items: [{ id: 'aaaaaaaaa6' }],
         });
-        await expect(useTool(ada, 'rescore_items', { ids: ['aaaaaaaaa6'], agreedCents: 1 })).resolves.toMatchObject({
+        await expect(useTool(ada, 'rescore_stories', { ids: ['aaaaaaaaa6'], agreedCents: 1 })).resolves.toMatchObject({
             isError: true,
         });
         await expect(orm(env.DB).select().from(schema.run).all()).resolves.toStrictEqual([]);
@@ -204,8 +206,8 @@ describe('scoring again what a change bears on', () => {
         });
         const input = { ids: ['aaaaaaaaa1', 'aaaaaaaaa2'], agreedCents: 1 };
 
-        await expect(ask(ada, 'rescore_items', input)).resolves.toStrictEqual({ items: 2, costInCents: 1 });
-        await expect(useTool(ada, 'rescore_items', input)).resolves.toMatchObject({ isError: true });
+        await expect(ask(ada, 'rescore_stories', input)).resolves.toStrictEqual({ items: 2, costInCents: 1 });
+        await expect(useTool(ada, 'rescore_stories', input)).resolves.toMatchObject({ isError: true });
 
         const [run] = await runs.get();
         await expect(run?.waitForStepResult({ name: 'choose what to score' })).resolves.toMatchObject({

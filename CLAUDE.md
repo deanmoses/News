@@ -25,7 +25,7 @@ Users are invited by Moses.
 
 - **Per-user:** which sources they follow and the priority of each, which other users they follow, preferences, scores,
   trials, what they closed and the record of their changes.
-- **Globally shared:** the feeds and their details, the items, the stories, the pictures and the runs.
+- **Globally shared:** the feeds and their details, the stories, their clusters, the pictures and the runs.
 
 ## Words
 
@@ -36,12 +36,16 @@ Use these everywhere: code, API, docs and what the user sees.
   measured.
 - **The reading view** is the screen a user reads on: the tabs, the sections folded under the first of them, and
   the search. Never "the page": a page is a web page, such as an article's, the status page or the login page.
-- **The cut** is a score of 50 (`CUT`). An item that **made the cut** is in a tab until the user closes it or it ages out.
+- **A story** is one article, video or podcast episode. Say it on screen and to Claude over MCP, never "item"; "article" is only
+  for a written one. Code, and the fields of what the API answers, call a story an `item`.
+- **A cluster** is several stories that repeat one another. No screen names it. The code and the rules for its areas have yet to be
+  renamed: there, `story` is a cluster.
+- **The cut** is a score of 50 (`CUT`). A story that **made the cut** is in a tab until the user closes it or it ages out.
 - **Left out** is what did not make the cut. **Aged out** is what made it and has since faded below it; the
   reading view lists both under "Left out".
 - **Likes** and **dislikes** are the two lists of preferences, beside the text about the user. A source's **priority** is
   **favorite**, **always shown** or normal. The scoring prompt alone keeps some older words (`api/src/pipeline/prompt.ts`).
-- **Closing** an item is saying "I've read it" or "I won't read it".
+- **Closing** a story is saying "I've read it" or "I won't read it".
 
 ## Standing rules
 

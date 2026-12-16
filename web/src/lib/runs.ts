@@ -1,7 +1,7 @@
 import { type Run, scoredNothing, type Trouble } from '@news/shared';
 import { displayDate } from './dates.ts';
 
-// The user is told of a run as a check for new articles.
+// The user is told of a run as a check for new stories.
 
 /** A number of things, as "1 new story" or "3 new stories". */
 export function count(number: number, one: string, many: string): string {

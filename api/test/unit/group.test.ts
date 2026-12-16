@@ -88,7 +88,7 @@ describe(askGroups, () => {
 
         await expect(askGroups(api, ITEMS)).resolves.toMatchObject({
             groups: [],
-            stopped: 'an answer where most groups have fewer than two items',
+            stopped: 'an answer where most groups have fewer than two stories',
             inputTokens: 500,
         });
     });

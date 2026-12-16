@@ -195,11 +195,7 @@ describe('the status page', () => {
 
         await expect
             .poll(
-                missing(
-                    'The system checks for new articles every day. ',
-                    'Check now',
-                    'There have been no checks yet.',
-                ),
+                missing('The system checks for new stories every day. ', 'Check now', 'There have been no checks yet.'),
             )
             .toStrictEqual([]);
     });
@@ -213,7 +209,7 @@ describe('the status page', () => {
         await draw(StatusPage, loadStatusPage);
 
         const zone = next.toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').at(-1) ?? '';
-        await expect.poll(missing(`new articles every day at 5am ${zone}.`)).toStrictEqual([]);
+        await expect.poll(missing(`new stories every day at 5am ${zone}.`)).toStrictEqual([]);
     });
 });
 
@@ -698,7 +694,7 @@ describe('the preferences page', () => {
             .poll(
                 missing(
                     'Sports Scores, but not chess',
-                    'New articles will follow your changes',
+                    'New stories will follow your changes',
                     'about 3 minutes and costs 4¢',
                 ),
             )
@@ -720,7 +716,7 @@ describe('the preferences page', () => {
 
         await expect.poll(() => handle?.getAttribute('aria-label')).toContain('2 of 2');
         await expect.poll(() => document.activeElement === handle).toBe(true);
-        await expect.poll(missing('New articles will follow your changes')).toStrictEqual([]);
+        await expect.poll(missing('New stories will follow your changes')).toStrictEqual([]);
     });
 
     it('moves a dislike too, and does not offer to update what they have for it', async () => {
@@ -747,7 +743,7 @@ describe('the preferences page', () => {
 
         // The second order is sent only once the first is saved and done with.
         await expect.poll(() => asked.mock.calls.filter(([address]) => address === order)).toHaveLength(2);
-        expect(said()).not.toContain('New articles will follow your changes');
+        expect(said()).not.toContain('New stories will follow your changes');
     });
 
     it('has the button that adds to a section only while the section is unfolded', async () => {

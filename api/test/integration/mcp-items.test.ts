@@ -4,7 +4,7 @@ import { addUsers, connect, publishApp, useTool } from '../mcp';
 import { close, item, sources } from '../reading-view';
 
 describe('finding items', () => {
-    const TOOL = 'find_items';
+    const TOOL = 'find_stories';
     let ada = '';
     let grace = '';
 

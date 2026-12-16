@@ -4,7 +4,7 @@
   The status page: the user's sources that are in trouble, when there are any, and then the latest run and, of the earlier
   ones, those that went wrong, newest first. Each run is a mark, when it started and a line saying how it
   went, which opens to show what went wrong. Over the runs, when they happen and a button that starts one
-  now. The user is told of a run as a check for new articles
+  now. The user is told of a run as a check for new stories
 -->
 <script lang="ts">
     import { markOf } from '@news/shared';
@@ -89,7 +89,7 @@
             </Button>
         {/snippet}
 
-        <Note>The system checks for new articles {schedule}.</Note>
+        <Note>The system checks for new stories {schedule}.</Note>
         {#if refusal !== null}
             <Note bad>{refusal}</Note>
         {/if}

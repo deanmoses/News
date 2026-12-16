@@ -140,7 +140,7 @@ describe(groupItems, () => {
         expect(outcome).toMatchObject({
             storiesAdded: 0,
             itemsGrouped: 0,
-            groupingStopped: 'an answer that starts 13 stories at once',
+            groupingStopped: 'an answer that starts 13 groups at once',
         });
         await expect(stories()).resolves.toStrictEqual({});
 

@@ -195,7 +195,7 @@ describe('what a followed user reads', () => {
 
         const found = await callAsUser(`/api/search?q=${THEIRS}`, {}, 'ada');
         await expect(found.json()).resolves.toMatchObject({ items: [{ id: THEIRS }], leftOut: [] });
-        const { text } = await useTool(token, 'find_items', { words: THEIRS });
+        const { text } = await useTool(token, 'find_stories', { words: THEIRS });
         expect(JSON.parse(text)).toMatchObject({ items: [{ place: 'made the cut', score: 12, readBy: ['grace'] }] });
     });
 });

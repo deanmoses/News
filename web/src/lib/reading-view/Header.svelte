@@ -51,7 +51,7 @@
         {#if run !== null && isUnwell}
             <a
                 class="warning"
-                aria-label="Something went wrong with the latest check for new articles"
+                aria-label="Something went wrong with the latest check for new stories"
                 href="/status"
                 title="Something went wrong with the latest check, {longDay(run.at)}"
             >

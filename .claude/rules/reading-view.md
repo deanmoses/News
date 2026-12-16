@@ -39,17 +39,17 @@ Moses likes how it behaves; change it only when asked to.
 - **Each tab has its icon and its name.** On a phone, or any window too narrow for the names to fit in the header, the tabs are a bar
   along the foot of the window (`Tabs.svelte`), in reach of a thumb at the end of a list. The bar holds the tabs alone and stays put
   as the user scrolls; whatever else is fixed to the foot of the reading view goes above it, as the toast does.
-- **The user is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
+- **The user is told of a run as a "check for new stories"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.
 - **`/prefs` is where a user says what they want** (`web/src/lib/prefs/`). Every change is saved as it is made and is live for what is
   scored next: no draft, and no trial, which Moses found could not be made obvious there. Trials are for the AI. Leave out a like's
   note and how scoring works: the page is about the information, not the mechanics.
-- **A change there rescores nothing by itself.** A bar then offers to update the articles the user has, saying how long it takes and what it
+- **A change there rescores nothing by itself.** A bar then offers to update the stories the user has, saying how long it takes and what it
   costs, so that they ask once, when they are done.
 - **A row there has a pencil, at most dimmed until a hover, and no menu:** an iPad has no hover to reveal it, and removing is in
   the form. The arrow keys on a row's handle move it, for whoever cannot drag.
 - **Dislikes are put in order there too,** since Moses wants to order the reasons in "Left out". It bears on nothing else, so it
-  never brings up the bar that offers to update the articles.
+  never brings up the bar that offers to update the stories.
 - **Ready-made likes and dislikes** (`suggestions.ts`) are there because a new user did not know what to write until he was shown someone
   else's. Adding one opens it to be edited first. Their words are Moses's: change none without asking him. Add none that is of one
   person, place or trip, since the repo is public.
@@ -116,7 +116,7 @@ Moses likes how it behaves; change it only when asked to.
 - **`/what-we-read` reads its items without `shownItems()`,** since that asks for the user's score, and drops what `canOpen` and
   `isShort` refuse itself.
 - **The search** shares the reading view's sections and components, not its order: what made the cut is by stored score, each version
-  of a story listed apart. `explain()` beside it finds the same items for the MCP tool `find_items`, with the scores the user is
+  of a story listed apart. `explain()` beside it finds the same items for the MCP tool `find_stories`, with the scores the user is
   not shown.
 
 ## App

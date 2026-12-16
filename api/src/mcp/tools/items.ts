@@ -18,16 +18,16 @@ const PLACES = {
     skipped: 'closed as not wanted',
 } as const satisfies Record<Standing, string>;
 
-export const findItems = tool({
-    name: 'find_items',
-    title: 'Find items and why they were shown or left out',
-    description: `Finds collected articles, videos and podcast episodes by words in their title, summary or source's name, and says what became of each and why: whether it made the cut, was left out, aged out or was closed by the person; its score; and the reason the scoring gave. Use it when asked why something was shown, ranked high or low, or left out, or whether something was collected, and before suggesting a change to their preferences because of an item. score is what it was given and fadedScore what is left of that with age: one aged out when that fell below ${String(CUT)}. leftOutAs is the kind of reason it was left out for, and repeats the better item it repeats. readBy names the people they follow who have read it: what one of them read lately makes the cut whatever its score, unless it matches a dislike, and is given every third place. The order of the reading view also spreads out subjects and sources, so it is not by score alone. One not found was never collected from a source they followed or read by someone they follow, is not scored yet, or is a podcast episode not found in Apple Podcasts; get_status and list_sources help tell which.`,
+export const findStories = tool({
+    name: 'find_stories',
+    title: 'Find stories and why they were shown or left out',
+    description: `Finds collected articles, videos and podcast episodes by words in their title, summary or source's name, and says what became of each and why: whether it made the cut, was left out, aged out or was closed by the person; its score; and the reason the scoring gave. Use it when asked why something was shown, ranked high or low, or left out, or whether something was collected, and before suggesting a change to their preferences because of a story. score is what it was given and fadedScore what is left of that with age: one aged out when that fell below ${String(CUT)}. leftOutAs is the kind of reason it was left out for, and repeats the better story it repeats. readBy names the people they follow who have read it: what one of them read lately makes the cut whatever its score, unless it matches a dislike, and is given every third place. The order of the reading view also spreads out subjects and sources, so it is not by score alone. One not found was never collected from a source they followed or read by someone they follow, is not scored yet, or is a podcast episode not found in Apple Podcasts; get_status and list_sources help tell which.`,
     access: 'read',
     input: valibot.strictObject({
         words: valibot.pipe(
             valibot.string(),
             valibot.description(
-                'Up to six words, every one of which the item must hold. Give the two or three most telling words of a title rather than all of it, or the name of a source.',
+                'Up to six words, every one of which the story must hold. Give the two or three most telling words of a title rather than all of it, or the name of a source.',
             ),
         ),
     }),

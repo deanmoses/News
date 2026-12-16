@@ -111,7 +111,7 @@ function described(trial: Trial): string {
         ...(trial.error === null ? [] : [`It failed: ${trial.error}`]),
         ...(trial.scored === null
             ? []
-            : [`Scored ${String(trial.scored)} of ${String(trial.scored + (trial.unscored ?? 0))} items.`]),
+            : [`Scored ${String(trial.scored)} of ${String(trial.scored + (trial.unscored ?? 0))} stories.`]),
         ...trial.stopped.map((reason) => `A request scored nothing: ${reason}`),
     ];
     if (trial.comparison === null) {

@@ -35,7 +35,7 @@
 
 <div class="box">
     <input
-        aria-label="Search every item"
+        aria-label="Search every story"
         autocapitalize="off"
         autocomplete="off"
         enterkeyhint="search"

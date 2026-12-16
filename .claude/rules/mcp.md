@@ -29,7 +29,7 @@ They keep it fit for several users.
 6. **Nothing outlives a request.** Keep no answer in a module's variable.
 7. **Never both read and change in one tool.** Claude decides whether to ask the person by which it is.
 8. **A tool that spends money takes the cost the person agreed to** and refuses to start for less than it would cost. A tool that
-   only reads says the cost beforehand, as `get_preferences` does for `try_preferences`, `find_affected_items` for `rescore_items` and `get_status` for `check_now`.
+   only reads says the cost beforehand, as `get_preferences` does for `try_preferences`, `find_affected_stories` for `rescore_stories` and `get_status` for `check_now`.
 9. **No tool accepts a trial.** It answers the preview's address, where the user presses Accept. `try_preferences` removes one
    that waits to be decided on only when told that the person agreed to lose it.
 10. **A preference can be changed with or without a trial.** The trial is for a change the user is unsure of. One they are sure

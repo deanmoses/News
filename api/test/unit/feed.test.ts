@@ -139,7 +139,7 @@ describe(parseFeed, () => {
         const unreadable = rss(item({ date: 'yesterday' }) + item({ date: 'the day before' }));
         const old = rss(item({ date: 'Tue, 01 May 2001 10:00:00 GMT' }));
 
-        expect(() => parseFeed(unreadable, NOW)).toThrow("None of the feed's 2 items");
+        expect(() => parseFeed(unreadable, NOW)).toThrow("None of the feed's 2 stories");
         expect(parseFeed(old, NOW)).toStrictEqual([]);
         expect(parseFeed(rss(''), NOW)).toStrictEqual([]);
     });

@@ -91,7 +91,7 @@ const KINDS = valibot.pipe(
         ),
     ),
     valibot.description(
-        'The kinds of item it is for: read for articles, watch for videos, listen for podcasts. null is every kind, as it is for a new one that does not say.',
+        'The kinds of story it is for: read for articles, watch for videos, listen for podcasts. null is every kind, as it is for a new one that does not say.',
     ),
 );
 

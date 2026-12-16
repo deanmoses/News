@@ -359,7 +359,7 @@ export function parseFeed(xml: string, now: Date): FeedItem[] {
             : [],
     );
     if (all.length > 0 && readable.length === 0) {
-        throw new Error(`None of the feed's ${String(all.length)} items has a title, a web address and a date`);
+        throw new Error(`None of the feed's ${String(all.length)} stories has a title, a web address and a date`);
     }
 
     const cutoff = now.getTime() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000;

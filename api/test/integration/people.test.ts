@@ -66,7 +66,7 @@ async function everything(username: string, token: string): Promise<unknown> {
         read: await closed(username, 'read'),
         skipped: await closed(username, 'skipped'),
         whatWeRead: await (await callAsUser('/api/what-we-read', {}, username)).json(),
-        tools: [await useTool(token, 'list_people'), await useTool(token, 'find_items', { words: 'title' })],
+        tools: [await useTool(token, 'list_people'), await useTool(token, 'find_stories', { words: 'title' })],
     };
 }
 
@@ -257,7 +257,7 @@ describe('following over MCP', () => {
         await follow('ada', 'grace');
         await mark('grace', 'read', HIGH);
 
-        const { text } = await useTool(ada, 'find_items', { words: HIGH });
+        const { text } = await useTool(ada, 'find_stories', { words: HIGH });
 
         expect(JSON.parse(text)).toMatchObject({ items: [{ readBy: ['grace'] }] });
     });

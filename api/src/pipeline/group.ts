@@ -122,7 +122,7 @@ export async function askGroups(
         groups.push({ label: story.trim(), ids: members });
     }
     if (tooSmall > groups.length) {
-        return { groups: [], stopped: 'an answer where most groups have fewer than two items', ...usage };
+        return { groups: [], stopped: 'an answer where most groups have fewer than two stories', ...usage };
     }
     return { groups, stopped: null, ...usage };
 }

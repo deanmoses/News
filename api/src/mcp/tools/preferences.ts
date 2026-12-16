@@ -41,7 +41,7 @@ export const getPreferences = tool({
     name: 'get_preferences',
     title: 'Look up your preferences',
     description:
-        'What the news is told about the person to rank by: the text about them, then their likes and what they want left out, each list in its order. Use it when asked what they have said they like or do not, with find_items when asked why something is shown or hidden, and always before changing any of it. When they know what they want, save_like, save_dislike, remove_like_or_dislike and save_about make the change; when they want to see first what it would do, try_preferences tries it. trialCostInCents is what trying a change would cost now. waitingTrial is one that is ready and that they have not yet accepted or rejected, which trying another would remove.',
+        'What the news is told about the person to rank by: the text about them, then their likes and what they want left out, each list in its order. Use it when asked what they have said they like or do not, with find_stories when asked why something is shown or hidden, and always before changing any of it. When they know what they want, save_like, save_dislike, remove_like_or_dislike and save_about make the change; when they want to see first what it would do, try_preferences tries it. trialCostInCents is what trying a change would cost now. waitingTrial is one that is ready and that they have not yet accepted or rejected, which trying another would remove.',
     access: 'read',
     input: valibot.strictObject({}),
     run: async (_input, { env, actor }): Promise<PreferencesAnswer> => {
@@ -69,7 +69,7 @@ export const getTrial = tool({
     name: 'get_trial',
     title: 'See how a trial turned out',
     description:
-        "How the person's trial of a change to their preferences stands: scoring, ready or failed and, once ready, which items it would bring in, drop or move, each with its score now and under the trial, and the address where they can see it and accept or reject it. It names the first of each group, those that matter most, with how many there are: give a group to have more of that one, with the reason for each score. A few items change whenever anything is scored again, so not every one is the change's doing. Accepting is the person's to do there; no tool does it.",
+        "How the person's trial of a change to their preferences stands: scoring, ready or failed and, once ready, which stories it would bring in, drop or move, each with its score now and under the trial, and the address where they can see it and accept or reject it. It names the first of each group, those that matter most, with how many there are: give a group to have more of that one, with the reason for each score. A few stories change whenever anything is scored again, so not every one is the change's doing. Accepting is the person's to do there; no tool does it.",
     access: 'read',
     input: valibot.strictObject({
         group: valibot.optional(
