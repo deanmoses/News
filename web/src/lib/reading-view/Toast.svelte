@@ -1,7 +1,8 @@
 <!--
   @component
 
-  The note that shows for a few seconds after an item is removed, with a way to undo it
+  The note that shows for a few seconds after an item is removed, with a way to undo it. Whoever draws it does so in an
+  element with the role of a status that is always there, or a screen reader may not announce it
 -->
 <script lang="ts">
     interface Props {
@@ -13,7 +14,7 @@
     let { message, onundo }: Props = $props();
 </script>
 
-<div role="status">
+<div>
     {message}
     {#if onundo !== undefined}
         <button onclick={onundo} type="button">Undo</button>

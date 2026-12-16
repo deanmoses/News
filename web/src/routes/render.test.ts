@@ -932,6 +932,23 @@ describe('the reading view', () => {
         await expect.poll(missing('You, Ada, and Grace all read this')).toStrictEqual([]);
     });
 
+    it('announces each story removed, in a status that was there before', async () => {
+        answering({ [API.itemState]: {}, [API.readingView]: VIEW });
+        await drawReading();
+        const status = document.querySelector('.toast[role="status"]');
+        expect(status?.textContent.trim()).toBe('');
+        const close = (): void => document.querySelector<HTMLButtonElement>(`[aria-label="I won't read it"]`)?.click();
+
+        close();
+        await expect.poll(() => status?.textContent).toContain('Removed');
+        const first = status?.firstElementChild;
+        close();
+
+        await expect.poll(() => status?.firstElementChild === first).toBe(false);
+        expect(status?.textContent).toContain('Removed');
+        expect(status?.isConnected).toBe(true);
+    });
+
     it('takes a story closed in one tab out of the others too', async () => {
         visit('/videos', { tab: 'watch' });
         const ids = ['read-0', 'watch-0'];

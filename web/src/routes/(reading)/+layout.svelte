@@ -135,11 +135,15 @@
     </main>
 
     <div class="foot">
-        {#if reading.note !== null}
-            <div class="toast">
-                <Toast message={reading.note.message} onundo={reading.note.undo ?? undefined} />
-            </div>
-        {/if}
+        <!-- There even when empty, as a screen reader announces only what comes into a status it already knows of. Each
+             note is drawn afresh, so that one with the same words as the last is announced too. -->
+        <div class="toast" role="status">
+            {#key reading.note}
+                {#if reading.note !== null}
+                    <Toast message={reading.note.message} onundo={reading.note.undo ?? undefined} />
+                {/if}
+            {/key}
+        </div>
         {#if hasBar}
             <Tabs look="bar" {tab} tabs={reading.tabs} {trial} />
         {/if}
