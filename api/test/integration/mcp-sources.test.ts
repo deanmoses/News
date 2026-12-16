@@ -321,6 +321,20 @@ describe('adding a source', () => {
         await expect(sources()).resolves.toStrictEqual([]);
     });
 
+    it.each(['add_source', 'turn_down_source'])('refuses a private feed through %s, and says why', async (name) => {
+        const tokens = await connect('ada');
+
+        const { text, isError } = await useTool(tokens.access_token, name, {
+            ...INPUT,
+            feedUrl: `${FEED}?token=hunter2`,
+        });
+
+        expect(isError).toBe(true);
+        expect(text).toContain('looks private');
+        expect(text).not.toContain('hunter2');
+        await expect(sources()).resolves.toStrictEqual([]);
+    });
+
     it('refuses one the user stopped, with the reason they gave', async () => {
         await addSource('A journal', FEED, 'Dull');
         const tokens = await connect('ada');

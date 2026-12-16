@@ -123,6 +123,35 @@ describe('adding a source', () => {
         await expect(changes()).resolves.toStrictEqual([]);
     });
 
+    it.for([
+        { name: 'a login', feedUrl: 'https://ada:hunter2@paper.example/feed', says: 'a login' },
+        { name: 'a secret', feedUrl: 'https://paper.example/feed?auth=hunter2', says: '"auth"' },
+        {
+            name: 'a private format',
+            feedUrl: 'https://api.substack.com/feed/podcast/1/private/hunter2.rss',
+            says: 'Substack',
+        },
+    ])('refuses an address with $name, to follow or turn down, and asks no site', async ({ feedUrl, says }) => {
+        world(feedUrl);
+
+        const [followed, message] = await refusal('POST', '', { ...NEW, feedUrl });
+        const [turnedDown] = await refusal('POST', '', { ...NEW, feedUrl, inactiveReason: 'Dull' });
+
+        expect([followed, turnedDown]).toStrictEqual([400, 400]);
+        expect(message).toContain(says);
+        expect(message).not.toContain('hunter2');
+        expect(fetch).not.toHaveBeenCalled();
+        await expect(sources()).resolves.toStrictEqual([]);
+        await expect(changes()).resolves.toStrictEqual([]);
+    });
+
+    it('adds a feed whose address has an ordinary parameter', async () => {
+        const feedUrl = 'https://www.youtube.com/feeds/videos.xml?channel_id=UCabc';
+        world(feedUrl);
+
+        await expect(done('POST', '', { ...NEW, feedUrl }, 201)).resolves.toMatchObject({ feedUrl });
+    });
+
     it('adds one that was turned down without asking its feed, turned off with the reason', async () => {
         const added = await done('POST', '', { ...NEW, inactiveReason: 'Mostly round-ups.' }, 201);
 

@@ -6,6 +6,7 @@ import { parseFeed } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
 import { type Actor, type UserActor, Refused, changeRow } from './changes';
 import { feedsOf, standingOn } from './feeds';
+import { privateBecause } from './private-feed';
 
 // The operations on a source. Each does one thing, refuses what would break a rule by throwing Refused, and stores the
 // change with the row that records it in one batch. Nothing deletes a source: its items point at it, and a source that
@@ -45,6 +46,17 @@ async function feedOf(database: Orm, actor: Actor, id: number): Promise<Source> 
         throw new Refused(404, 'No such source');
     }
     return feed;
+}
+
+/** Refuses the address of a private feed, since every user is shown it. */
+function refusePrivate(feedUrl: string): void {
+    const because = privateBecause(feedUrl);
+    if (because !== null) {
+        throw new Refused(
+            400,
+            `That feed looks private: its address ${because}. Every user can see the address of every source, so only public feeds are kept. Use the public address, if there is one`,
+        );
+    }
 }
 
 /** Refuses an address that does not answer with a feed the pipeline can read. A site that refuses is left alone. */
@@ -142,7 +154,8 @@ function say(
 
 /**
  * Adds a source, which the user then follows; with `inactiveReason`, one they turned down, which they do not. One
- * to follow has its feed asked once first, and is refused if what answers is not a feed.
+ * to follow has its feed asked once first, and is refused if what answers is not a feed. A private feed is refused
+ * either way.
  *
  * A feed that is already there, because another user added it, is followed or turned down as it is: its name, kind
  * and cadence stay what they are. One the user has already followed or turned down is refused.
@@ -154,6 +167,7 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
     if (body.applePodcastsId !== undefined && body.kind !== 'listen') {
         throw new Refused(400, 'Only a podcast has an id in Apple Podcasts');
     }
+    refusePrivate(body.feedUrl);
     const { inactiveReason } = body;
     const [known] = await feedsOf(database, actor.username, eq(source.feedUrl, body.feedUrl));
     if (known !== undefined) {

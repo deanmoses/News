@@ -58,7 +58,7 @@ export const addSource = tool({
     name: 'add_source',
     title: 'Add a source',
     description:
-        "Adds a feed the news does not know yet and has the person follow it, from the next daily run on, or sooner with check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Call list_sources first. Tell the person the name, kind and cadence you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one they do not want, turn_down_source.",
+        "Adds a feed the news does not know yet and has the person follow it, from the next daily run on, or sooner with check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Never add a private feed, such as one made for a paying subscriber or one whose address holds a login or a secret, since every user can see the address: the plain cases are refused, but not all can be told, so when one looks paid or personal, ask the person first. Call list_sources first. Tell the person the name, kind and cadence you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one they do not want, turn_down_source.",
     access: 'full',
     asksOutside: true,
     onlyAdds: true,
@@ -98,7 +98,7 @@ export const turnDownSource = tool({
     name: 'turn_down_source',
     title: 'Turn down a source',
     description:
-        'Records that the person considered a feed the news does not know yet and does not want it, so that it is not suggested again. Nothing is followed, and the site is not asked for anything. Use it when they say no to a source you suggested. To stop one they follow, or turn down one that list_sources already lists, use set_source_following.',
+        'Records that the person considered a feed the news does not know yet and does not want it, so that it is not suggested again. Nothing is followed, and the site is not asked for anything. Never give the address of a private feed, such as one made for a paying subscriber, since every user can see it: give the address of the site itself instead, and ask the person when an address looks paid or personal. Use it when they say no to a source you suggested. To stop one they follow, or turn down one that list_sources already lists, use set_source_following.',
     access: 'full',
     onlyAdds: true,
     input: valibot.strictObject({
