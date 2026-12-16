@@ -80,7 +80,7 @@ export const SUGGESTIONS: Record<'like' | 'dislike', readonly Suggestion[]> = {
         {
             name: 'Teasers',
             description:
-                'Articles that mainly point to a podcast episode, video or newsletter, rather than telling the story themselves.',
+                'Articles that mainly point to a podcast episode, video or newsletter, rather than telling the story themselves. Actual newsletters are fine; when in doubt whether the article contains the actual newsletter content, leave it in.',
         },
         {
             name: 'First-person',
