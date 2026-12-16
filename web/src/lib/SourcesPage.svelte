@@ -14,8 +14,11 @@
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import { newcomer } from '#lib/newcomer.svelte.ts';
     import SourceRow from '#lib/SourceRow.svelte';
-    import { TABS, followed, keyOf, matching, notFollowed } from '#lib/sources.ts';
+    import { followed, keyOf, matching, notFollowed } from '#lib/sources.ts';
     import StartReading from '#lib/StartReading.svelte';
+    import Button from '#lib/ui/Button.svelte';
+    import Icon from '#lib/ui/Icon.svelte';
+    import InlineLink from '#lib/ui/InlineLink.svelte';
     import Note from '#lib/ui/Note.svelte';
     import SearchBox from '#lib/ui/SearchBox.svelte';
 
@@ -49,8 +52,10 @@
     let isSearch = $derived(query.trim() !== '');
     let all = $derived(following ? followed(sources) : notFollowed(sources));
     let kinds = $derived(isSearch ? matching(listed, query) : all);
-    /** Whether the user follows anything, or did when the page was opened. Until then there is only the one page to be on. */
+    /** Whether the user follows anything, or did when the page was opened. Until then there is nothing to go back to. */
     let hasOwn = $derived(sources.some((source) => source.following) || Object.values(follows).includes(true));
+
+    let wayBack = $derived(hasOwn ? back : undefined);
 
     /** The source with what the user has done since. */
     function asNow(source: SharedSource): SharedSource {
@@ -117,13 +122,13 @@
     }
 </script>
 
-{#snippet tabs()}
-    {#each TABS as tab (tab.href)}
-        <a aria-current={tab.following === following ? 'page' : undefined} href={tab.href}>{tab.label}</a>
-    {/each}
-{/snippet}
-
 {#snippet yours()}Your news comes from these sources.{/snippet}
+
+{#snippet back()}<InlineLink href="/sources">‹ Sources</InlineLink>{/snippet}
+
+{#snippet add()}
+    <Button href="/sources/add" look="primary"><Icon name="follow" size={17} /> Add</Button>
+{/snippet}
 
 {#snippet row(source: SharedSource, onfollow: (wanted: boolean) => void, notes: string[] = [])}
     {@const key = keyOf(source)}
@@ -139,7 +144,7 @@
 
 <svelte:head><title>Sources</title></svelte:head>
 
-<MaintenancePage current="/sources" intro={following ? yours : undefined} tabs={hasOwn ? tabs : undefined}>
+<MaintenancePage action={following ? add : undefined} current="/sources" intro={following ? yours : wayBack}>
     {#if !following}
         <AddByUrl
             onfound={(its: FoundSource[]) => {
@@ -156,7 +161,7 @@
     {#if listed.length > 0}
         {#if !following}<h2>Others here follow</h2>{/if}
         <div class="search">
-            <SearchBox label={following ? 'Search sources and people' : 'Search this list'} bind:value={query} />
+            <SearchBox label={following ? 'Search my sources' : "Search others' sources"} bind:value={query} />
         </div>
         {#if kinds.length === 0}
             <Note>Nothing found.</Note>

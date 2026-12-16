@@ -4,12 +4,6 @@ import { getJson } from '#lib/http.ts';
 import { KINDS } from '#lib/kinds.ts';
 import { displayName } from '#lib/people.ts';
 
-/** The two pages of the sources, each with its address: what the user follows, and where they find more. */
-export const TABS = [
-    { following: true, href: '/sources', label: 'My Sources' },
-    { following: false, href: '/sources/add', label: 'Add' },
-] as const;
-
 /** Some sources of one kind, under a heading when they have one of their own. */
 interface Group {
     label: string | null;

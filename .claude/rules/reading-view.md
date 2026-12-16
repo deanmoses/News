@@ -82,12 +82,13 @@ Moses likes how it behaves; change it only when asked to.
   change that or unfollow.
 - **A source's icon there is the one its latest item has in the reading view** (`icons.ts`), so one whose site was never asked has
   none, and a podcast may have that of the host of its audio.
-- **It is two tabs, "My Sources" and "Add"** (`/sources/add`), and not one list with the followed first: someone who
-  follows 86 sources would have to scroll past them all to find a new one. Moses dropped "Following" and "Not following", since what one
-  wants of the second is to add. One who follows nothing goes to "Add" and is shown no tabs until they follow something.
+- **It is the sources they follow, with an "Add" button that leads to a page of its own** (`/sources/add`), and not one list with the
+  followed first: someone who follows 86 sources would have to scroll past them all to find a new one. Moses turned down tabs, since
+  adding is something to do and not another view. "‹ Sources" leads back, as an iPhone's Home Screen app has no Back. One who follows
+  nothing goes to "Add" at once, and sees no way back until they follow something.
 - **"Add" has two sections, both always open:** "Add by URL", which looks outside, and "Others here follow", whose search looks in that list
-  alone. One box for both was confusing. Each tab's search is its own.
-- "My Sources" is by kind, then always shown, favorites and others. "Others here follow" is by kind, the most followed first, and never with
+  alone. One box for both was confusing. Each page's search is its own.
+- What the user follows is by kind, then always shown, favorites and others. "Others here follow" is by kind, the most followed first, and never with
   a number but the "+7" of names that do not fit. A source that is changed stays where it is until the list is next opened. What
   may be said of other users is in `.claude/rules/settings.md`.
 

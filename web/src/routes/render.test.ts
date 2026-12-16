@@ -424,8 +424,8 @@ describe('the sources page', () => {
 
         await draw(AddPage, loadAddPage);
 
-        // With nobody following anything, there is only the box.
-        expect(said()).not.toContain('My Sources');
+        // With nobody following anything, there is only the box, and nothing to go back to.
+        expect(said()).not.toContain('‹ Sources');
         expect(said()).not.toContain('Others here follow');
 
         find('bridge.example');
@@ -434,7 +434,7 @@ describe('the sources page', () => {
             .toStrictEqual([]);
         press('Follow');
 
-        await expect.poll(missing('Rivets Following', 'My Sources')).toStrictEqual([]);
+        await expect.poll(missing('Rivets Following', '‹ Sources')).toStrictEqual([]);
     });
 
     it('says why nothing was found at a URL', async () => {

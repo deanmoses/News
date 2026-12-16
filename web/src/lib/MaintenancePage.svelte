@@ -10,19 +10,18 @@
     import Logo from '#lib/Logo.svelte';
     import { PAGES, type PageHref } from '#lib/pages.ts';
     import SiteMenu from '#lib/SiteMenu.svelte';
-    import Segments from '#lib/ui/Segments.svelte';
 
     interface Props {
         /** The page showing. */
         current: PageHref;
-        /** A choice between the pages this one is made of, where it is more than one. */
-        tabs?: Snippet | undefined;
         /** What the page is for, in a sentence or two, where its sections do not say. */
         intro?: Snippet | undefined;
+        /** The button at the right of that. */
+        action?: Snippet | undefined;
         children: Snippet;
     }
 
-    let { current, tabs, intro, children }: Props = $props();
+    let { current, intro, action, children }: Props = $props();
 </script>
 
 <main>
@@ -31,10 +30,12 @@
         <h1>{PAGES.find(({ href }) => href === current)?.label}</h1>
         <div class="menu"><SiteMenu {current} /></div>
     </header>
-    {#if tabs !== undefined}
-        <nav class="tabs"><Segments>{@render tabs()}</Segments></nav>
+    {#if intro !== undefined}
+        <div class="intro">
+            <p>{@render intro()}</p>
+            {@render action?.()}
+        </div>
     {/if}
-    {#if intro !== undefined}<p class="intro">{@render intro()}</p>{/if}
     {@render children()}
 </main>
 
@@ -55,12 +56,11 @@
         padding: 3px 2px;
     }
 
-    .tabs {
-        display: flex;
-        margin-bottom: 20px;
-    }
-
     .intro {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
         margin-bottom: 28px;
         color: var(--mut);
         font-size: var(--fs-text);
