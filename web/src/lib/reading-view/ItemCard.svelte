@@ -1,7 +1,7 @@
 <!--
   @component
 
-  An item as a card with a large image, as the first few of a tab are
+  An item as a card with a large image, as the first few of a tab are on anything wider than a phone
 -->
 <script lang="ts">
     import type { ItemState, TabItem } from '@news/shared';

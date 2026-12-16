@@ -20,6 +20,7 @@ Moses likes how it behaves; change it only when asked to.
   "Restore" for undoing either.
 - **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab the user is on
   shows the first one left.
+- **On a phone a tab has no cards:** its first items are rows like the rest, as users found the large images took too much space.
 - **Under the first tab, which is the articles while there are any, are up to three folded sections,** each there only while it has something in it: "Left out", by reason
   ("Lower ranked", then "Aged out", then the user's dislikes in their order), "I've read" and "I won't read".
 - **A user whom no news has ever reached is told why** (`blank.ts`): no check since they added a source, one going on, one that

@@ -7,7 +7,7 @@ const LIST = 40;
 
 /**
  * A tab's items as the reading view lays them out: cards with a large image, then rows with a thumbnail, then a compact
- * list.
+ * list. On a phone the tab draws the cards as rows.
  */
 export interface Section {
     cards: TabItem[];

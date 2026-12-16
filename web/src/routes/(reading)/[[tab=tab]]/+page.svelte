@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
     import type { ItemState, TabItem } from '@news/shared';
+    import { MediaQuery } from 'svelte/reactivity';
     import Closed from '#lib/reading-view/Closed.svelte';
     import Blank from '#lib/reading-view/Blank.svelte';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
@@ -21,7 +22,12 @@
     let { params }: PageProps = $props();
     const reading = getReading();
     let tab = $derived(tabShown(reading.tabs, params.tab));
-    let section = $derived(reading.shown[tab]);
+    /** A phone, where cards would stack and fill the screen. The same width as ItemRow.svelte's smaller thumbnail. */
+    const phone = new MediaQuery('(width < 500px)');
+    let section = $derived.by(() => {
+        const { cards, rows, list } = reading.shown[tab];
+        return phone.current ? { cards: [], rows: [...cards, ...rows], list } : { cards, rows, list };
+    });
     let closed = $derived(CLOSED.filter(({ state }) => reading.hasClosed[state]));
     /** Whether anything is to be folded away under the items. Nothing is for a user whose first news is yet to come. */
     let hasFolds = $derived(reading.leftOut.length > 0 || closed.length > 0);

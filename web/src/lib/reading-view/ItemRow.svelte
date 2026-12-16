@@ -1,7 +1,8 @@
 <!--
   @component
 
-  An item as a row with a thumbnail, as those under a tab's cards are. A podcast's thumbnail is square, as its art is
+  An item as a row with a thumbnail, as those under a tab's cards are, and on a phone the first few too. A podcast's
+  thumbnail is square, as its art is
 -->
 <script lang="ts">
     import type { ItemState, TabItem } from '@news/shared';
