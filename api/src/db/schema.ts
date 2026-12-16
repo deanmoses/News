@@ -104,9 +104,8 @@ const position = integer('position').notNull();
 const kinds = text('kinds', { mode: 'json' }).$type<SourceKind[]>();
 
 /**
- * The check of a `username` given to a table that had rows. The foreign key already refuses a blank one; this is what
- * has drizzle-kit rebuild the table, which `npm run db:rebuild` then fills, where it would otherwise add a column that
- * SQLite does not take.
+ * The check that a `username` is not blank. The foreign key already refuses a blank one, so a new table needs none: these
+ * stay only because taking one off rebuilds its table.
  */
 function usernameCheck(table: string): ReturnType<typeof check> {
     return check(`${table}_username_check`, sql.raw(filledSql('username')));

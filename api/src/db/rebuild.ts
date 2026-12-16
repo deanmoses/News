@@ -33,9 +33,6 @@ export const SNAPSHOT = valibot.object({
 });
 export type Snapshot = valibot.InferOutput<typeof SNAPSHOT>;
 
-/** Whose the rows are that were there before rows had a `username`: the first user's, who was then the only one. */
-const FIRST_USER = `(SELECT "username" FROM "user" WHERE "removed_at" IS NULL ORDER BY "created_at" LIMIT 1)`;
-
 /**
  * The migration with each rebuild of a table others point at reordered, headed by `-- non-additive: <reason>`, or the
  * migration unchanged when it has none. `before` is the snapshot of the migration before it, `after` its own.
@@ -74,10 +71,6 @@ export function rewriteRebuilds(migration: string, before: Snapshot, after: Snap
             .split(', ')
             .filter((column) => oldColumns.includes(column.slice(1, -1)))
             .join(', ');
-        // A table that gains users has its rows given to the first user, as fillOwners() gives those of other tables.
-        const isOwned = columns.split(', ').includes('"username"') && !oldColumns.includes('username');
-        const into = isOwned ? `"username", ${kept}` : kept;
-        const from = isOwned ? `${FIRST_USER}, ${kept}` : kept;
         const off = statements[create - 1] === 'PRAGMA foreign_keys=OFF;' ? 1 : 0;
         const on = statements[create + 4] === 'PRAGMA foreign_keys=ON;' ? 1 : 0;
         statements.splice(
@@ -86,7 +79,7 @@ export function rewriteRebuilds(migration: string, before: Snapshot, after: Snap
             `CREATE TABLE \`__old_${table}\` AS SELECT * FROM \`${table}\`;`,
             drop,
             (statements[create] ?? '').replace(`\`__new_${table}\``, () => `\`${table}\``),
-            `INSERT INTO \`${table}\`(${into}) SELECT ${from} FROM \`__old_${table}\`;`,
+            `INSERT INTO \`${table}\`(${kept}) SELECT ${kept} FROM \`__old_${table}\`;`,
             `DROP TABLE \`__old_${table}\`;`,
         );
         rebuilt.push(table);
@@ -96,82 +89,6 @@ export function rewriteRebuilds(migration: string, before: Snapshot, after: Snap
         return migration;
     }
     return [header(rebuilt, pointers, reason), ...statements].join(`${BREAKPOINT}\n`);
-}
-
-/**
- * The migration with the rows of each table it rebuilds to add a `username` given to the first user, headed by
- * `-- non-additive: <reason>` unless it is already, or the migration unchanged when it adds none. drizzle-kit copies
- * the new column from the old table, which has none, and SQLite can take the quoted name of a column that is not there
- * for text: every row would then belong to someone called `username`. With no user to give rows to, the copy fails.
- */
-export function fillOwners(migration: string, before: Snapshot, after: Snapshot, reason: string): string {
-    let filled = migration;
-    for (const [table, { columns }] of Object.entries(after.tables)) {
-        const old = before.tables[table];
-        if (old === undefined || !('username' in columns) || 'username' in old.columns) {
-            continue;
-        }
-        if (migration.includes(`ALTER TABLE \`${table}\` ADD \`username\` text NOT NULL`)) {
-            throw new Error(
-                `SQLite cannot add a \`username\` that must be filled to \`${table}\`, which may have rows. ` +
-                    `Give the table usernameCheck() in schema.ts, so that drizzle-kit rebuilds it, and generate again.`,
-            );
-        }
-        filled = filled
-            .split('\n')
-            .map((line) => {
-                const [into = '', from] = line.split(') SELECT ', 2);
-                return from !== undefined && into.startsWith(`INSERT INTO \`__new_${table}\`(`)
-                    ? `${into}) SELECT ${from.replace('"username"', () => FIRST_USER)}`
-                    : line;
-            })
-            .join('\n');
-    }
-    return filled === migration || filled.startsWith('-- non-additive: ')
-        ? filled
-        : `-- non-additive: ${reason}\n${filled}`;
-}
-
-/** The columns every table has, which say nothing of where a new table's rows come from. */
-const TIMESTAMPS = new Set(['created_at', 'updated_at']);
-
-/**
- * The migration with each new table that takes over columns of the table it points at filled from them, for the first
- * user, or the migration unchanged when it makes none. Such a table has a `username`, a key to one other table, and
- * besides those only columns that table has too, as `follow` has of `source`. With no user there is nobody's row to
- * write, and none is. The old columns stay for the Worker that is still running, so this only adds.
- */
-export function fillTakenOver(migration: string, before: Snapshot, after: Snapshot): string {
-    const fills: string[] = [];
-    for (const [table, { columns, foreignKeys }] of Object.entries(after.tables)) {
-        const [key, another] = Object.values(foreignKeys).filter(({ tableTo }) => tableTo !== 'user');
-        const [pointer] = key?.columnsFrom ?? [];
-        const [pointed] = key?.columnsTo ?? [];
-        if (
-            before.tables[table] !== undefined ||
-            !('username' in columns) ||
-            key === undefined ||
-            another !== undefined ||
-            pointer === undefined ||
-            pointed === undefined
-        ) {
-            continue;
-        }
-        const old = before.tables[key.tableTo]?.columns ?? {};
-        const taken = Object.keys(columns).filter(
-            (column) => column !== 'username' && column !== pointer && !TIMESTAMPS.has(column),
-        );
-        if (taken.length === 0 || taken.some((column) => old[column] === undefined)) {
-            continue;
-        }
-        const into = ['username', pointer, ...taken].map((column) => `"${column}"`).join(', ');
-        const from = [pointed, ...taken].map((column) => `"${column}"`).join(', ');
-        fills.push(
-            `INSERT INTO \`${table}\`(${into}) SELECT ${FIRST_USER}, ${from} FROM \`${key.tableTo}\` ` +
-                `WHERE ${FIRST_USER} IS NOT NULL;`,
-        );
-    }
-    return [migration, ...fills].join(`${BREAKPOINT}\n`);
 }
 
 /**

@@ -58,12 +58,14 @@ function regenerate(tags: string[]): void {
     });
 
     if (filled) {
-        console.log('A deleted migration filled a new table. Run: npm run db:rebuild --workspace api');
+        console.log(
+            'A deleted migration filled a new table. Run npm run db:rebuild --workspace api, with its --copy again.',
+        );
     }
     for (const reason of reasons) {
         console.log(
             `A deleted migration was non-additive: ${reason}\n` +
-                `If it rebuilt a table others point at, or to add a username, run: npm run db:rebuild --workspace api -- '${reason}'\n` +
+                `If it rebuilt a table others point at, copied one or respelled a word, run, with any --copy and --respell again: npm run db:rebuild --workspace api -- '${reason}'\n` +
                 `Otherwise head the new migration with: -- non-additive: ${reason}`,
         );
     }

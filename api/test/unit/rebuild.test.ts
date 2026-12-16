@@ -3,23 +3,13 @@ import violetBefore from '../../migrations/meta/20261214064920_snapshot.json';
 import violetAfter from '../../migrations/meta/20261214070307_snapshot.json';
 import mongooseBefore from '../../migrations/meta/20261214075822_snapshot.json';
 import mongooseAfter from '../../migrations/meta/20261214202957_snapshot.json';
-import rictorAfter from '../../migrations/meta/20261215050035_snapshot.json';
-import ozymandiasAfter from '../../migrations/meta/20261215050918_snapshot.json';
 import wigginAfter from '../../migrations/meta/20261214215117_snapshot.json';
 import violet from '../../migrations/20261214070307_violet_impossible_man.sql?raw';
 import mongoose from '../../migrations/20261214202957_next_mongoose.sql?raw';
 import wiggin from '../../migrations/20261214215117_white_ender_wiggin.sql?raw';
-import ozymandias from '../../migrations/20261215050918_abandoned_ozymandias.sql?raw';
-import tiresomeAfter from '../../migrations/meta/20261215054849_snapshot.json';
-import tiresome from '../../migrations/20261215054849_tiresome_bug.sql?raw';
-import rawTiresome from '../fixtures/drizzle/20261215054849_tiresome_bug.sql?raw';
-import waspAfter from '../../migrations/meta/20261215072036_snapshot.json';
-import wasp from '../../migrations/20261215072036_complete_wasp.sql?raw';
-import rawWasp from '../fixtures/drizzle/20261215072036_complete_wasp.sql?raw';
-import { copyRenamed, fillOwners, fillTakenOver, respell, rewriteRebuilds } from '../../src/db/rebuild';
+import { copyRenamed, respell, rewriteRebuilds } from '../../src/db/rebuild';
 import rawViolet from '../fixtures/drizzle/20261214070307_violet_impossible_man.sql?raw';
 import rawMongoose from '../fixtures/drizzle/20261214202957_next_mongoose.sql?raw';
-import rawOzymandias from '../fixtures/drizzle/20261215050918_abandoned_ozymandias.sql?raw';
 import rawWiggin from '../fixtures/drizzle/20261214215117_white_ender_wiggin.sql?raw';
 
 // The fixtures are what drizzle-kit wrote for the three migrations that rebuilt `source` before this rewrite existed,
@@ -80,44 +70,6 @@ describe(rewriteRebuilds, () => {
     it('refuses a rebuild in an order it does not know', () => {
         const migration = rawMongoose.replace('DROP TABLE `source`;', 'DELETE FROM `source`;');
         expect(() => rewriteRebuilds(migration, mongooseAfter, wigginAfter, 'why')).toThrow(/rewrite it by hand/v);
-    });
-});
-
-describe(fillOwners, () => {
-    it('gives the rows of a table that gains users to the first user', () => {
-        const filled = fillOwners(rawOzymandias, rictorAfter, ozymandiasAfter, reason(ozymandias));
-        expect(filled).toBe(ozymandias);
-        expect(filled).toContain('SELECT (SELECT "username" FROM "user"');
-    });
-
-    it('gives them the rows of one others point at too, beside tables nothing points at', () => {
-        const why = reason(wasp);
-        const rewritten = rewriteRebuilds(rawWasp, tiresomeAfter, waspAfter, why);
-        expect(fillOwners(rewritten, tiresomeAfter, waspAfter, why)).toBe(wasp);
-        expect(wasp).toContain('INSERT INTO `preferences_version`("username", "id",');
-        expect(wasp).not.toContain('SELECT "id", "username", "name"');
-    });
-
-    it('refuses a column added in place, which SQLite does not take', () => {
-        const migration = 'ALTER TABLE `interest` ADD `username` text NOT NULL REFERENCES user(username);';
-        expect(() => fillOwners(migration, tiresomeAfter, waspAfter, 'why')).toThrow(/usernameCheck\(\)/v);
-    });
-
-    it('leaves alone a migration that gives no table users', () => {
-        expect(fillOwners(rawMongoose, mongooseBefore, mongooseAfter, 'why')).toBe(rawMongoose);
-    });
-});
-
-describe(fillTakenOver, () => {
-    it('fills a new table of the users’ from the columns it takes over, for the first user', () => {
-        const filled = fillTakenOver(rawTiresome, ozymandiasAfter, tiresomeAfter);
-        expect(filled).toBe(tiresome);
-        expect(filled).toContain('"stance", "stance_note" FROM `source` WHERE (SELECT "username" FROM "user"');
-    });
-
-    it('leaves alone a migration that makes no such table', () => {
-        expect(fillTakenOver(rawOzymandias, rictorAfter, ozymandiasAfter)).toBe(rawOzymandias);
-        expect(fillTakenOver(rawMongoose, mongooseBefore, mongooseAfter)).toBe(rawMongoose);
     });
 });
 
