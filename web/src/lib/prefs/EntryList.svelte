@@ -2,8 +2,9 @@
   @component
 
   The section for the user's likes, or their dislikes: each opens to be edited where it is, a button in the heading adds
-  one, and under them are ready-made ones to start from. Likes are also put in order, by dragging a row's handle or with the arrow keys on it. Dislikes are not, since
-  the scorer is told nothing by their order. Every change is saved as it is made
+  one, and under them are ready-made ones to start from. They are put in order by dragging a row's handle or with the
+  arrow keys on it: the order of the likes bears on scoring, that of the dislikes is only the order of the reasons in
+  "Left out". Every change is saved as it is made
 -->
 <script lang="ts">
     import { momentOf } from '@news/shared';
@@ -141,7 +142,10 @@
         await before;
         await attempt(async () => {
             await orderEntries(what, order);
-            changed.record();
+            // The order of the dislikes is not worth paying to score anything again.
+            if (what === 'like') {
+                changed.record();
+            }
         });
     }
 </script>
@@ -183,7 +187,7 @@
         </div>
     {/if}
 
-    <ul bind:this={list} {@attach what === 'like' ? sortable(move) : undefined}>
+    <ul bind:this={list} {@attach sortable(move)}>
         {#each rows as entry, index (entry.id)}
             <Row>
                 {#if editing.has(entry.id)}
@@ -198,7 +202,7 @@
                     />
                 {:else}
                     <div class="entry">
-                        {#if what === 'like' && rows.length > 1}
+                        {#if rows.length > 1}
                             <button
                                 class="handle quiet"
                                 aria-label="Move {entry.name}, {index + 1} of {rows.length}, with the arrow keys"

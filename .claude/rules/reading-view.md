@@ -47,8 +47,9 @@ Moses likes how it behaves; change it only when asked to.
 - **A change there rescores nothing by itself.** A bar then offers to update the articles the user has, saying how long it takes and what it
   costs, so that they ask once, when they are done.
 - **A row there has a pencil, at most dimmed until a hover, and no menu:** an iPad has no hover to reveal it, and removing is in
-  the form. The arrow keys on a like's handle move it, for whoever cannot drag.
-- **Dislikes cannot be put in order there,** since the scorer is told nothing by their order.
+  the form. The arrow keys on a row's handle move it, for whoever cannot drag.
+- **Dislikes are put in order there too,** since Moses wants to order the reasons in "Left out". It bears on nothing else, so it
+  never brings up the bar that offers to update the articles.
 - **Ready-made likes and dislikes** (`suggestions.ts`) are there because a new user did not know what to write until he was shown someone
   else's. Adding one opens it to be edited first. Their words are Moses's: change none without asking him. Add none that is of one
   person, place or trip, since the repo is public.

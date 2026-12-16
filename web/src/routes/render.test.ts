@@ -19,6 +19,7 @@ import type { InferInput } from 'valibot';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { newcomer } from '#lib/newcomer.svelte.ts';
+import { changed } from '#lib/prefs/changed.svelte.ts';
 import ReadingViewLayout from './(reading)/+layout.svelte';
 import { load as loadReadingView } from './(reading)/+layout.ts';
 import TabPage from './(reading)/[[tab=tab]]/+page.svelte';
@@ -715,6 +716,33 @@ describe('the preferences page', () => {
         await expect.poll(() => handle?.getAttribute('aria-label')).toContain('2 of 2');
         await expect.poll(() => document.activeElement === handle).toBe(true);
         await expect.poll(missing('New articles will follow your changes')).toStrictEqual([]);
+    });
+
+    it('moves a dislike too, and does not offer to update what they have for it', async () => {
+        changed.update();
+        const weather = { id: 1, name: 'Weather', description: 'Even local', kinds: null };
+        const order = `${API.settingsDislikes}/order`;
+        answering({
+            [API.settings]: { ...NONE, dislikes: [weather, { ...weather, id: 2, name: 'Adverts' }] },
+            [order]: {},
+            [API.rescore]: { items: 130, cents: 4 },
+        });
+        const asked = vi.spyOn(globalThis, 'fetch');
+        await draw(PrefsPage, loadPrefsPage);
+        const handle = document.querySelector<HTMLElement>('[aria-label^="Move Weather"]');
+        const press = (key: string): void => {
+            handle?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        };
+
+        press('ArrowDown');
+
+        await expect.poll(() => handle?.getAttribute('aria-label')).toContain('2 of 2');
+
+        press('ArrowUp');
+
+        // The second order is sent only once the first is saved and done with.
+        await expect.poll(() => asked.mock.calls.filter(([address]) => address === order)).toHaveLength(2);
+        expect(said()).not.toContain('New articles will follow your changes');
     });
 
     it('has the button that adds to a section only while the section is unfolded', async () => {
