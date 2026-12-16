@@ -167,6 +167,8 @@
         <Note>You have named no {what}s yet.</Note>
     {:else if what === 'like'}
         <Note>Most liked first.</Note>
+    {:else}
+        <Note>Stories matching any of these are removed from your news and listed under “Left out”.</Note>
     {/if}
 
     {#if isAdding}

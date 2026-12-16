@@ -664,6 +664,7 @@ describe('the preferences page', () => {
                     'Regattas • until Feb 28, 2999 • videos only',
                     'Weather • articles and videos only Even local',
                     'Adverts In disguise',
+                    'removed from your news',
                 ),
             )
             .toStrictEqual([]);
