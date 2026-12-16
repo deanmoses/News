@@ -76,7 +76,12 @@ export const SUGGESTIONS: Record<'like' | 'dislike', readonly Suggestion[]> = {
             description: 'Clickbait, alarmist or sensational framing; rewrites of a single press release.',
         },
         { name: 'Protests and campaigning', description: 'Who is demonstrating or demanding what.' },
-        { name: 'Opinion', description: 'Editorials, opinion columns, and newsletter teasers.' },
+        { name: 'Opinion', description: 'Editorials and opinion columns.' },
+        {
+            name: 'Teasers',
+            description:
+                'Articles that mainly point to a podcast episode, video or newsletter, rather than telling the story themselves.',
+        },
         {
             name: 'First-person',
             description:
