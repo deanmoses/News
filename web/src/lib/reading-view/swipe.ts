@@ -42,6 +42,8 @@ export interface Slide {
 export interface SwipeOptions {
     /** Where a click on the item goes; null for an item only its own links open. */
     link: () => string | null;
+    /** Whether only the way that means "I've read it" does anything. The item does not move the other way. */
+    onlyRead: () => boolean;
     /** Called as the item moves, and with null once it is back at rest. */
     onslide: (slide: Slide | null) => void;
     /** Called once the item has slid away, with what the user meant. An item it answers false for springs back. */
@@ -75,10 +77,15 @@ function wayOf(state: ItemState): number {
     return state === 'read' ? READ_WAY : -READ_WAY;
 }
 
-export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
+export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe {
     let item: HTMLElement | null = null;
     /** Whether the item has slid away and what that means is being done, when it answers nothing more. */
     let leaving = false;
+
+    /** How far the item goes for a pointer that went `dx`: nowhere on the side that means nothing. */
+    function reach(dx: number): number {
+        return onlyRead() && stateOf(dx) !== 'read' ? 0 : dx;
+    }
 
     /** Moves the item with the pointer. */
     function slide(dx: number): void {
@@ -155,8 +162,8 @@ export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
                     return;
                 }
             }
-            drag.dx = dx;
-            slide(dx);
+            drag.dx = reach(dx);
+            slide(drag.dx);
         };
 
         const endDrag = (): void => {
@@ -224,7 +231,7 @@ export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
                     wheeling = { node, travelled: 0, timer: undefined, settle };
                 }
                 const gesture = wheeling;
-                gesture.travelled -= event.deltaX;
+                gesture.travelled = reach(gesture.travelled - event.deltaX);
                 clearTimeout(gesture.timer);
                 if (Math.abs(gesture.travelled) > THRESHOLD) {
                     lockedUntil = now + WHEEL_LOCK_MS;

@@ -65,6 +65,7 @@ async function everything(username: string, token: string): Promise<unknown> {
         found: await found(username),
         read: await closed(username, 'read'),
         skipped: await closed(username, 'skipped'),
+        whatWeRead: await (await callAsUser('/api/what-we-read', {}, username)).json(),
         tools: [await useTool(token, 'list_people'), await useTool(token, 'find_items', { words: 'title' })],
     };
 }

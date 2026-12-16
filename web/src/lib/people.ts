@@ -5,7 +5,7 @@ export function displayName(username: string): string {
 
 const LIST = new Intl.ListFormat('en', { type: 'conjunction' });
 
-/** What an item says of those the user follows who have read it: "Ada and Grace read this". */
-export function readThis(usernames: readonly string[]): string {
-    return `${LIST.format(usernames.map((username) => displayName(username)))} read this`;
+/** What an item says of those who have read it: "Ada and Grace read this", or "You and Ada" when `you` have too. */
+export function readThis(usernames: readonly string[], you = false): string {
+    return `${LIST.format([...(you ? ['You'] : []), ...usernames.map((username) => displayName(username))])} read this`;
 }

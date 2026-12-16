@@ -1,9 +1,10 @@
-import type { People, Person } from '@news/shared';
+import type { People, Person, WhatWeRead } from '@news/shared';
 import { orm } from '../db';
 import { failure, json } from '../http/responses';
 import { AlreadyRunning, startRun } from '../pipeline/runs';
 import { hasUnscoredReads } from '../pipeline/scoring';
 import { readPeople, setFollowingPerson } from '../reading-view/people';
+import { readWhatWeRead } from '../reading-view/what-we-read';
 import { Refused } from '../settings/changes';
 
 type PeopleEnv = Pick<Env, 'DB' | 'PIPELINE'>;
@@ -50,4 +51,12 @@ export async function followPerson(
         }
         throw error;
     }
+}
+
+/** What everyone here has read, the user included, and who read it: the part that starts at `from`, or the first. */
+export async function whatWeRead(env: Pick<Env, 'DB'>, username: string, from = '0'): Promise<Response> {
+    if (!/^\d{1,9}$/v.test(from)) {
+        return failure(400, 'from is not a place in the list');
+    }
+    return json((await readWhatWeRead(orm(env.DB), username, Number(from))) satisfies WhatWeRead);
 }

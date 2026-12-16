@@ -11,6 +11,8 @@ import {
     type Runs,
     TRIAL,
     type Trial,
+    WHAT_WE_READ,
+    type WhatWeRead,
 } from '@news/shared';
 import * as valibot from 'valibot';
 import { getJson, ok, okJson, post, send } from '#lib/http.ts';
@@ -43,6 +45,11 @@ export async function loadClosed(state: ItemState, before: string | null): Promi
 /** Every item that holds each word of `query`, in the reading view's sections, or null when nobody is logged in. */
 export async function findItems(query: string): Promise<Found | null> {
     return getJson(`${API.search}?${new URLSearchParams({ q: query }).toString()}`, FOUND);
+}
+
+/** What everyone here has read, the part that starts at `from`, or null when nobody is logged in. */
+export async function loadWhatWeRead(from = 0): Promise<WhatWeRead | null> {
+    return getJson(`${API.whatWeRead}?from=${String(from)}`, WHAT_WE_READ);
 }
 
 /** Records that the user has read these items, or won't, so they are gone on every device. */

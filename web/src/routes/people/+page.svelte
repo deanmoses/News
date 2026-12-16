@@ -41,8 +41,8 @@
 
 <MaintenancePage current="/people">
     {#snippet intro()}
-        Follow someone and what they read comes into your news. Whoever follows you sees what you mark “I’ve read”,
-        never what you mark “I won’t read”.
+        Follow someone and what they read comes into your news. Everyone here sees what you mark “I’ve read”, never what
+        you mark “I won’t read”.
     {/snippet}
 
     {#if people.length === 0}

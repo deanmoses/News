@@ -65,7 +65,7 @@ Use these everywhere: code, API, docs and what the user sees.
 
 - **Speed of iteration comes first.**
 - **Never mix users' data.** Any query on per-user data must filter by user. Test it with two users, `ada` and `grace`, to
-  prove that neither sees or changes the other's. The one exception: a user's followers are told what they marked "I've
+  prove that neither sees or changes the other's. The one exception: everyone is told what a user marked "I've
   read", and nothing else (`.claude/rules/reading-view.md`).
 - **No dashboard clicking.** Everything about the deployment is in config or a script in the repo.
 - **Never hand-write or edit a migration.**

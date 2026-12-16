@@ -1,11 +1,13 @@
 import { type Person, momentOf } from '@news/shared';
 import { type AnyColumn, type SQL, and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
+import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { Refused } from '../settings/changes';
 
 // The other users, as one of them may know them. What a user closes is theirs alone but for one thing, and this file is
-// the only place that reads it: what a user has read is told to those who follow them and comes into their reading view.
+// the only place that reads it: what a user has read. Everyone here is told of it on the page of what we are reading, and
+// in the reading view those who follow them are, and are given it.
 // What they would not read is nobody else's to know, so nothing here may answer differently for it. Nor may anything
 // here tell a user who follows anyone but themselves.
 
@@ -144,3 +146,43 @@ export async function recentlyRead(database: Orm, username: string, now: Date): 
         [...Map.groupBy(rows, ({ id }) => id)].map(([id, reads]) => [id, reads.map(({ reader }) => reader)]),
     );
 }
+
+/** Something read here: an item, or a story as one. */
+export interface Read {
+    /** The versions of it that someone read, which is the one item when it is no story. */
+    ids: string[];
+    /** The story it is; null for an item in none. */
+    storyId: number | null;
+    /** Everyone who read it, by name. */
+    readers: string[];
+}
+
+/**
+ * What everyone who may log in has read, of the items that `where` holds for: `limit` of them from the one at `from` on,
+ * the one that anyone marked latest first.
+ */
+export async function readHere(database: Orm, where: SQL, from: number, limit: number): Promise<Read[]> {
+    const { item, itemState, source, storyItem, user } = schema;
+    const thing = sql`coalesce(${storyItem.storyId}, ${itemState.itemId})`;
+    const rows = await database
+        .select({
+            ids: sql<string>`json_group_array(DISTINCT ${itemState.itemId})`,
+            storyId: storyItem.storyId,
+            readers: sql<string>`json_group_array(DISTINCT ${itemState.username})`,
+        })
+        .from(itemState)
+        .innerJoin(user, and(eq(user.username, itemState.username), isNull(user.removedAt)))
+        .innerJoin(item, eq(item.id, itemState.itemId))
+        .innerJoin(source, eq(source.id, item.sourceId))
+        .leftJoin(storyItem, eq(storyItem.itemId, itemState.itemId))
+        .where(and(eq(itemState.state, 'read'), where))
+        .groupBy(thing)
+        .orderBy(sql`max(${itemState.updatedAt}) DESC`, thing)
+        .limit(limit)
+        .offset(from)
+        .all();
+    const names = (list: string): string[] => valibot.parse(NAMES, JSON.parse(list)).toSorted();
+    return rows.map(({ ids, storyId, readers: who }) => ({ ids: names(ids), storyId, readers: names(who) }));
+}
+
+const NAMES = valibot.array(valibot.string());

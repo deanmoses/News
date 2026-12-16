@@ -100,6 +100,7 @@ export {
     TRIAL_PROPOSAL,
     type TrialProposal,
 } from './trial.ts';
+export { SHARED_READ, type SharedRead, WHAT_WE_READ, type WhatWeRead } from './what-we-read.ts';
 export {
     CHANGE_SUBJECT,
     type ChangeSubject,

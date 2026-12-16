@@ -17,7 +17,7 @@ import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { connections, disconnect, mcpRoutes } from './mcp';
 import { closed, icon, markItems, readingView, searchItems, unmarkItems } from './reading-view';
-import { followPerson, people } from './people';
+import { followPerson, people, whatWeRead } from './people';
 import { ROOT_DOMAIN, rootDomain } from './root-domain';
 import { rescoreCount, runNow, runs } from './runs';
 import type { UserActor } from '../settings/changes';
@@ -162,6 +162,9 @@ export function createApp(): Hono<App> {
     );
     app.delete(`${API.people}/:name/following`, async (context) =>
         followPerson(context.env, context.get('actor').username, context.req.param('name'), false),
+    );
+    app.get(API.whatWeRead, async (context) =>
+        whatWeRead(context.env, context.get('actor').username, context.req.query('from')),
     );
     app.get(API.sources, async (context) => allSources(context.env, context.get('actor').username));
     app.get(`${API.icon}/:host`, async (context) => icon(context.env, context.req.param('host')));

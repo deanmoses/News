@@ -15,9 +15,10 @@
         /** Where a click on the item goes; null for an item only its own links open. */
         link: string | null;
         /**
-         * What a swipe does: `clear` marks the item read or not, by its direction; `restore` restores it either way.
+         * What a swipe does: `clear` marks the item read or not, by its direction; `read` marks it read one way and
+         * does nothing the other; `restore` restores it either way.
          */
-        does: 'clear' | 'restore';
+        does: 'clear' | 'read' | 'restore';
         /** The item's shape, which sizes and places the buttons. */
         shape: 'card' | 'row' | 'line';
         /**
@@ -29,6 +30,7 @@
 
     const LABELS = {
         clear: { read: "✓  I've read it", skipped: "✕  I won't read it" },
+        read: { read: "✓  I've read it", skipped: '' },
         // A swipe either way means the same when it restores an item.
         restore: { read: '↩  Restore', skipped: '↩  Restore' },
     } as const;
@@ -39,6 +41,7 @@
 
     const gesture = swipe({
         link: () => link,
+        onlyRead: () => does === 'read',
         onslide: (next) => {
             slide = next;
         },
@@ -82,6 +85,8 @@
             >
                 ✓
             </button>
+        {/if}
+        {#if does === 'clear'}
             <button
                 class="skipped"
                 aria-label="I won't read it"

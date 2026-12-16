@@ -31,6 +31,8 @@ export const API = {
      * `following` follow that user and stop.
      */
     people: '/api/people',
+    /** GET: what everyone here has read and who read it, the latest first, in parts; `from` asks for a later one. */
+    whatWeRead: '/api/what-we-read',
     /** GET: every source that anyone here follows, with who does. */
     sources: '/api/sources',
     /** GET, with a host after it: that site's icon. */

@@ -2,9 +2,9 @@
 paths:
     - 'api/src/reading-view/**'
     - 'api/src/routes/{people,reading-view}.ts'
-    - 'api/test/integration/{people,reading-view,search,shared-reading,two-users}.test.ts'
+    - 'api/test/integration/{people,reading-view,search,shared-reading,two-users,what-we-read}.test.ts'
     - 'api/test/unit/layout.test.ts'
-    - 'shared/src/{people,reading-view,vocabulary}.ts'
+    - 'shared/src/{people,reading-view,vocabulary,what-we-read}.ts'
     - 'web/src/**'
 ---
 
@@ -48,6 +48,10 @@ Moses likes how it behaves; change it only when asked to.
   their last week of reading, or the last ten times they marked something read if that is longer; after that it stands on its own score and
   age. It has every third place of a tab (`layout.ts`), not points: with points, one person's reading took 14 of the first 20 places of a
   real reading view. People take turns, and following more of them gives them no more places.
+- **`/what-we-read`, "What We're Reading", is everything anyone here has marked "I've read",** the latest marked first, with who read it,
+  followed or not. It is for finding what people have in common, so it is a record and not a suggestion: never filter it by the user's
+  dislikes, order it by their interests or score anything for it. The usual swipe and ✓ say that
+  the user has read it too, and the item slides back with their name on it. There is no ✕, and a swipe right does nothing.
 - **`/sources`, "My Sources", shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and
   "Favorites" for the priorities `always shown` and `favorite`.
 - **`/sources/all`, "All Sources", lists every source that anyone follows,** with who does and a button to follow it. By kind, the
@@ -64,7 +68,8 @@ Moses likes how it behaves; change it only when asked to.
   against aged out, and `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed.
 - **What a user closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(username)` in `link.ts` or names the
   user. Test a change to it with two users, as `api/test/integration/two-users.test.ts` does. **The one exception is
-  `people.ts`:** those who follow a user are told which items that user has marked "I've read", as `readBy`, and are given them. Never read
+  `people.ts`:** everyone is told which items a user has marked "I've read" on `/what-we-read` (`what-we-read.ts`), and in the reading view
+  those who follow them are, as `readBy`, and are given them. When they read it is told to nobody. Never read
   another user's `item_state` anywhere else.
 - **"I won't read it" is private.** To everyone else it is the same as having done nothing, in every answer of the API and of MCP. So
   `people.ts` asks for `read` alone, and nothing may hint at the rest, such as by a count or a date.
@@ -73,6 +78,8 @@ Moses likes how it behaves; change it only when asked to.
 - **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. The
   reading view alone reads every version, for where a story stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
   that rule: `read.ts` and `search.ts` each drop them with `isShort`.
+- **`/what-we-read` reads its items without `shownItems()`,** since that asks for the user's score, and drops what `canOpen` and
+  `isShort` refuse itself.
 - **The search** shares the reading view's sections and components, not its order: what made the cut is by stored score, each version
   of a story listed apart. `explain()` beside it finds the same items for the MCP tool `find_items`, with the scores the user is
   not shown.

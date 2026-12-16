@@ -1,7 +1,7 @@
 <!--
   @component
 
-  A badge saying who has read an item, of those the user follows, or nothing when none has. It is a badge because it is
+  A badge saying who has read an item, of those the page tells of, or nothing when none has. It is a badge because it is
   about people, which sets it apart from all that is said of the item itself. It is not to be tapped
 -->
 <script lang="ts">
@@ -11,13 +11,15 @@
     interface Props {
         /** Their usernames. */
         usernames: readonly string[];
+        /** Whether to name the user too, who has read it. */
+        you?: boolean;
     }
 
-    let { usernames }: Props = $props();
+    let { usernames, you = false }: Props = $props();
 </script>
 
-{#if usernames.length > 0}
-    <span><Icon name="people" size={14} />{readThis(usernames)}</span>
+{#if you || usernames.length > 0}
+    <span><Icon name="people" size={14} />{readThis(usernames, you)}</span>
 {/if}
 
 <style>

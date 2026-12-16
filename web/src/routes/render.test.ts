@@ -11,6 +11,7 @@ import {
     type SETTINGS,
     type SourceKind,
     type TRIAL,
+    type WHAT_WE_READ,
 } from '@news/shared';
 import { type Component, mount, onMount, unmount } from 'svelte';
 import type { InferInput } from 'valibot';
@@ -36,6 +37,8 @@ import { load as loadSourcesPage } from './sources/+page.ts';
 import Within from './Within.svelte';
 import StatusPage from './status/+page.svelte';
 import { load as loadStatusPage } from './status/+page.ts';
+import WhatWeReadPage from './what-we-read/+page.svelte';
+import { load as loadWhatWeReadPage } from './what-we-read/+page.ts';
 
 // Every page, drawn in a stand-in for a browser from what the Worker would answer. A push to main deploys, and a page
 // that throws while it draws passes the type check, the lint and the tests of the logic under it. These ask only that
@@ -425,6 +428,90 @@ describe('the people page', () => {
     });
 });
 
+describe('the page of what we are reading', () => {
+    type WhatWeRead = InferInput<typeof WHAT_WE_READ>;
+
+    const CANAL = {
+        id: 'canal',
+        ids: ['canal', 'canal-again'],
+        tab: 'read',
+        link: 'https://paper.example/canal',
+        title: 'A canal reopens',
+        source: 'Paper',
+        publishedOn: '2025-12-07',
+        image: null,
+        icon: null,
+        also: [{ source: 'Letter', link: 'https://letter.example/canal', tab: 'read' }],
+        readBy: ['grace', 'hedy'],
+        youRead: false,
+    } satisfies WhatWeRead['items'][number];
+    const BRIDGE = { ...CANAL, id: 'bridge', ids: ['bridge'], title: 'A bridge closes', also: [] };
+
+    function button(name: string): HTMLButtonElement | undefined {
+        return [...document.querySelectorAll('button')].find(({ textContent }) => textContent.trim() === name);
+    }
+
+    /** The first of the round buttons that a hover shows, by what it does. */
+    function mark(label: string): HTMLButtonElement | null {
+        return document.querySelector<HTMLButtonElement>(`[aria-label="${CSS.escape(label)}"]`);
+    }
+
+    it('names everyone who read each thing, and the user once they say they have', async () => {
+        const items = [CANAL, { ...BRIDGE, readBy: [], youRead: true }];
+        answering({ [API.whatWeRead]: { items, next: null } satisfies WhatWeRead, [API.itemState]: {} });
+
+        await draw(WhatWeReadPage, loadWhatWeReadPage);
+
+        await expect
+            .poll(
+                missing(
+                    'Paper · Dec 7, 2025 A canal reopens Also: Letter Grace and Hedy read this',
+                    'A bridge closes You read this',
+                ),
+            )
+            .toStrictEqual([]);
+        expect(button('More')).toBeUndefined();
+
+        expect(mark("I won't read it")).toBeNull();
+        mark("I've read it")?.click();
+        await expect.poll(missing('You, Grace, and Hedy read this')).toStrictEqual([]);
+
+        expect(mark("I've read it")).toBeNull();
+        mark('Restore')?.click();
+        await expect.poll(missing('Grace and Hedy read this')).toStrictEqual([]);
+    });
+
+    it('says why the user could not be said to have read one', async () => {
+        answering({ [API.whatWeRead]: { items: [CANAL], next: null } satisfies WhatWeRead });
+
+        await draw(WhatWeReadPage, loadWhatWeReadPage);
+        mark("I've read it")?.click();
+
+        await expect.poll(missing(`Grace and Hedy read this Nothing at ${API.itemState}`)).toStrictEqual([]);
+    });
+
+    it('fetches the rest in parts, and lists what comes twice once', async () => {
+        answering({ [API.whatWeRead]: { items: [CANAL], next: 50 } satisfies WhatWeRead });
+        await draw(WhatWeReadPage, loadWhatWeReadPage);
+        expect(said()).not.toContain('A bridge closes');
+
+        answering({ [API.whatWeRead]: { items: [CANAL, BRIDGE], next: null } satisfies WhatWeRead });
+        button('More')?.click();
+
+        await expect.poll(missing('A bridge closes')).toStrictEqual([]);
+        expect(said().split('A canal reopens')).toHaveLength(2);
+        expect(button('More')).toBeUndefined();
+    });
+
+    it('says so when nobody has read anything', async () => {
+        answering({ [API.whatWeRead]: { items: [], next: null } satisfies WhatWeRead });
+
+        await draw(WhatWeReadPage, loadWhatWeReadPage);
+
+        await expect.poll(missing('Nobody has read anything yet.')).toStrictEqual([]);
+    });
+});
+
 describe('the menu', () => {
     function menu(): Element | null {
         return document.querySelector('nav[aria-label="Pages"]');
@@ -444,6 +531,7 @@ describe('the menu', () => {
         const links = [...(menu()?.querySelectorAll('a') ?? [])];
 
         expect(links.map((link) => [link.textContent.trim(), link.getAttribute('href')])).toStrictEqual([
+            ["What We're Reading", '/what-we-read'],
             ['People', '/people'],
             ['Sources', '/sources'],
             ['Preferences', '/prefs'],

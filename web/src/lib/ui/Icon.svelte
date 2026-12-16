@@ -41,6 +41,10 @@
     {:else if name === 'people'}
         <circle cx="9" cy="8" r="3.5" />
         <path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 13.8a6.5 6.5 0 0 1 3.5 5.7" />
+    {:else if name === 'book'}
+        <path
+            d="M12 6.5C10 4.8 6.5 4.3 3 4.5v13.8c3.5-.2 7 .3 9 2 2-1.7 5.5-2.2 9-2V4.5c-3.5-.2-7 .3-9 2zM12 6.5v13.8"
+        />
     {:else if name === 'follow'}
         <path d="M12 5v14M5 12h14" />
     {:else if name === 'unfollow'}
