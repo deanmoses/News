@@ -25,7 +25,7 @@
     /** How often the list is read again while a run is going. */
     const REREAD_MS = 3000;
     /** Said after a run's time when the schedule did not start it. */
-    const STARTED_BY = { schedule: null, reader: 'started by you', hand: 'started by command' } as const;
+    const STARTED_BY = { schedule: null, reader: 'started by a reader', hand: 'started by command' } as const;
 
     let { data }: PageProps = $props();
     let isStarting = $state(false);

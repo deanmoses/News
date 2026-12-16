@@ -136,7 +136,9 @@ export async function group(
     scoring: Pick<ScoringOutcome, 'scored'>,
     { now = new Date(), client, group: isAsked = false }: RunOptions,
 ): Promise<GroupingOutcome> {
-    return scoring.scored > 0 || isAsked ? groupItems(orm(env.DB), client ?? model(env), now) : NOT_GROUPED;
+    return scoring.scored > 0 || isAsked
+        ? groupItems(orm(env.DB), client ?? model(env), now, scoring.scored)
+        : NOT_GROUPED;
 }
 
 /** Links each podcast episode that could make the cut to its page in Apple Podcasts, when Apple lists it. */

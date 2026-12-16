@@ -190,8 +190,8 @@ describe('the health of the pipeline', () => {
         expect((await listed()).runs).toMatchObject([{ state: 'running', error: null }]);
     });
 
-    it('is not well once a run has been silent for ten minutes, and says the run did not finish', async () => {
-        await row(11);
+    it('is not well once a run has been silent for an hour, and says the run did not finish', async () => {
+        await row(61);
 
         await expect(health()).resolves.toMatchObject({ health: 'failed' });
         const [run] = (await listed()).runs;
@@ -254,6 +254,33 @@ describe('a run the reader starts', () => {
 
         expect([first.status, second.status]).toStrictEqual([202, 409]);
         expect((await listed()).runs).toMatchObject([{ startedBy: 'reader', state: 'good' }]);
+    });
+
+    it('is refused beside a long one that Cloudflare says is going, and not beside one that died', async () => {
+        world();
+        const { promise: released, resolve: release } = Promise.withResolvers<undefined>();
+        const answer = vi.mocked(fetch).getMockImplementation() ?? fetch;
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+            await released;
+            return answer(input, init);
+        });
+        await using runs = await introspectWorkflow(env.PIPELINE);
+        const start = async (): Promise<number> => (await callAsReader('/api/runs', { method: 'POST' })).status;
+        await expect(start()).resolves.toBe(202);
+        const began = momentOf(new Date(Date.now() - 20 * 60_000));
+        await orm(env.DB).update(schema.run).set({ createdAt: began });
+
+        await expect(start()).resolves.toBe(409);
+        expect((await listed()).runs).toMatchObject([{ state: 'running', error: null }]);
+
+        release(undefined);
+        const [run] = await runs.get();
+        await run?.waitForStatus('complete');
+        await orm(env.DB).delete(schema.run);
+        // No Workflow was ever started for this one.
+        await row(20);
+        expect((await listed()).runs).toMatchObject([{ state: 'failed' }]);
+        await expect(start()).resolves.toBe(202);
     });
 
     it('scores again the sources it is told to, where a plain run scores only what is new', async () => {

@@ -11,10 +11,13 @@ import { bestScores } from './scores';
 /** Rows per insert. D1 takes at most 100 bound values in a statement. */
 const ROWS_PER_INSERT = 10;
 /**
- * The most new stories one answer may start. A day brings one or two; the first run, over items never grouped, found
- * eight. An answer with more is the model gone wrong, and none of it is applied.
+ * The most new stories one answer may start after a run that scored `scored` items. A day brings one or two; the first
+ * run, over some 450 items never grouped, found eight, and a new reader's first is as that was. An answer with more is
+ * the model gone wrong, and none of it is applied.
  */
-const MOST_NEW_STORIES = 12;
+function mostNewStories(scored: number): number {
+    return 12 + Math.floor(scored / 40);
+}
 
 /** What a run's grouping did. */
 export interface GroupingOutcome {
@@ -47,11 +50,14 @@ export const NOT_GROUPED: GroupingOutcome = {
  * Its answer only ever adds: an item with no story joins the one story the rest of its group is in, or a group with no
  * story starts one. An item never leaves a story or changes to another, and two stories are never joined, so the
  * reading view holds still however the model's answers differ from day to day.
+ *
+ * @param newlyScored - How many items the run scored, which is what there may be new stories among.
  */
 export async function groupItems(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
     now: Date,
+    newlyScored = 0,
 ): Promise<GroupingOutcome> {
     const { item, source, story, storyItem } = schema;
     const best = bestScores(database);
@@ -104,7 +110,7 @@ export async function groupItems(
         return stories.size > 1 || joining.length === 0 ? [] : [{ label, storyId, joining }];
     });
     const starting = additions.filter((addition) => addition.storyId === null).length;
-    if (starting > MOST_NEW_STORIES) {
+    if (starting > mostNewStories(newlyScored)) {
         return { ...outcome, groupingStopped: `an answer that starts ${String(starting)} stories at once` };
     }
 

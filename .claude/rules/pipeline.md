@@ -36,8 +36,9 @@ answer could be used, and Apple answered for every podcast. The header's warning
 part missing, red when it did not finish, scored none of what it had to, as when Anthropic's spending limit is reached, or a
 scheduled run is 10 minutes overdue.
 
-- **A run counts as going only for 10 minutes from its start** (`GRACE_MS`), though scoring may take 45. A large rescore
-  therefore shows as failed while it works, and `POST /api/runs` would start another beside it.
+- **A run may go on for an hour,** since it scores for one reader after another. Its row cannot tell one that died without a word
+  from one still going, so the status page and `startRun` ask Cloudflare about one silent for 10 minutes; the header does not, and
+  shows it as going until the hour is up.
 - The schedule is written nowhere else: each firing hands the Worker its cron expression, kept on the run's row.
 
 ## Scoring
@@ -95,7 +96,7 @@ reader, for under a cent. Stories are everyone's. Two kinds of repeat count: one
 - **The answer only adds.** An item never leaves a story or moves to another, and two stories are never joined, so the reading
   view holds still when the model's answers differ from day to day.
 - **An answer that cannot be trusted changes nothing,** the whole of it: cut short or declined, holding a group of fewer than two
-  items, or starting more than 12 stories at once. An item named in two groups counts in the first, which can leave the second
+  items, or starting more stories at once than `mostNewStories` allows. An item named in two groups counts in the first, which can leave the second
   too small and lose the lot. The run then counts as finished with a part missing.
 - **A piece that joins a closed story is closed with it,** whatever it scores.
 

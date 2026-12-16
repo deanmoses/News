@@ -155,7 +155,7 @@ describe('the status page', () => {
                     'The check due Tue, Dec 8 @',
                     'Mon, Dec 7 @',
                     'Checking…',
-                    'started by you',
+                    'started by a reader',
                     '2 of 12 feeds failed',
                     'Canal Weekly: HTTP 503 last answered Dec 5',
                     'Bridge Review: HTTP 404 has never answered',

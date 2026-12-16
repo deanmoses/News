@@ -9,8 +9,13 @@ import type { Rescore } from './scoring';
 // is read, from the rows and the clock, so that a run which never started or died without a word shows as plainly as
 // one that recorded its own failure.
 
-/** How long a run gets, from its start or from when it was due, before its silence is a failure. */
+/** How late a scheduled run may start before it counts as missed, and how long one may be silent before Cloudflare is asked. */
 const GRACE_MS = 10 * 60 * 1000;
+/**
+ * How long a run may go on before its silence is a failure. Scoring nine hundred items took eight minutes, and a run
+ * scores for one reader after another.
+ */
+const GOING_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long a run's row is kept. */
 const KEPT_MS = 90 * DAY_MS;
@@ -63,9 +68,15 @@ function isGood(row: Row): boolean {
     );
 }
 
+/** How long ago a run started, in milliseconds. */
+function ageOf(row: Row, now: Date): number {
+    return now.getTime() - Date.parse(row.createdAt);
+}
+
+/** How a run stands by its row alone, which takes one that died without a word to be going until its time is up. */
 function stateOf(row: Row, now: Date): Run['state'] {
     if (row.finishedAt === null) {
-        return now.getTime() - Date.parse(row.createdAt) < GRACE_MS ? 'running' : 'failed';
+        return ageOf(row, now) < GOING_MS ? 'running' : 'failed';
     }
     return isGood(row) ? 'good' : 'failed';
 }
@@ -193,6 +204,11 @@ async function fate(env: Pick<Env, 'PIPELINE'>, instanceId: string): Promise<{ e
     }
 }
 
+/** What became of a run that has been silent for long enough to ask. Null for any other, and for one still going. */
+async function silentEnd(env: Pick<Env, 'PIPELINE'>, row: Row, now: Date): Promise<{ error: string | null } | null> {
+    return row.finishedAt === null && ageOf(row, now) >= GRACE_MS ? fate(env, row.instanceId) : null;
+}
+
 function report(row: Row, now: Date, error: string | null): Run {
     const summary = summaryOf(row);
     return {
@@ -219,9 +235,10 @@ export async function readRuns(env: Pick<Env, 'DB' | 'PIPELINE'>, now: Date): Pr
     const rows = await latestRuns(database, LISTED);
     const runs = await Promise.all(
         rows.map(async (row) => {
-            const isSilent = row.finishedAt === null && stateOf(row, now) === 'failed';
-            const ending = isSilent ? await fate(env, row.instanceId) : null;
-            return report(row, now, row.error ?? ending?.error ?? (isSilent ? 'The run has not finished' : null));
+            const ending = await silentEnd(env, row, now);
+            const isSilent = row.finishedAt === null && (ending !== null || stateOf(row, now) === 'failed');
+            const error = row.error ?? ending?.error ?? (isSilent ? 'The run has not finished' : null);
+            return { ...report(row, now, error), ...(isSilent ? { state: 'failed' as const } : {}) };
         }),
     );
     const due = await lastScheduled(database, now);
@@ -258,7 +275,9 @@ export async function startRun(
 ): Promise<string> {
     const database = orm(env.DB);
     const [latest] = await latestRuns(database, 1);
-    if (startedBy === 'reader' && latest !== undefined && stateOf(latest, now) === 'running') {
+    const isGoing =
+        latest !== undefined && stateOf(latest, now) === 'running' && (await silentEnd(env, latest, now)) === null;
+    if (startedBy === 'reader' && isGoing) {
         throw new AlreadyRunning('A run is already going');
     }
     const instanceId = crypto.randomUUID();

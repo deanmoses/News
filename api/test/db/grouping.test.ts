@@ -141,6 +141,12 @@ describe(groupItems, () => {
             groupingStopped: 'an answer that starts 13 stories at once',
         });
         await expect(stories()).resolves.toStrictEqual({});
+
+        // As many are likely when the run scored a new reader's first items.
+        await expect(groupItems(orm(env.DB), model(pairs).client, NOW, 40)).resolves.toMatchObject({
+            storiesAdded: 13,
+            groupingStopped: null,
+        });
     });
 
     it('says why and stores nothing when the model stops early or the request fails', async () => {
