@@ -17,18 +17,30 @@
 
     interface Props {
         groups: LeftOut[];
-        /** Whether it and its groups start unfolded. */
-        open?: boolean | undefined;
+        /**
+         * The labels of the sections that are unfolded, which this keeps its own and its groups' in. Without it, all
+         * of them start unfolded.
+         */
+        unfolded?: Set<string> | undefined;
         /** Called once an item has slid away, with what the reader meant. It answers whether the item was closed. */
         onclear: (item: Closable, state: ItemState) => Promise<boolean>;
     }
 
-    let { groups, open = false, onclear }: Props = $props();
+    let { groups, unfolded, onclear }: Props = $props();
 </script>
 
-<Fold label="Left out" {open}>
+<Fold label="Left out" {unfolded}>
     {#each groups as group (group.reason)}
-        <details {open}>
+        <details
+            open={unfolded?.has(group.reason) ?? true}
+            ontoggle={(event) => {
+                if (event.currentTarget.open) {
+                    unfolded?.add(group.reason);
+                } else {
+                    unfolded?.delete(group.reason);
+                }
+            }}
+        >
             <Summary>{group.reason} <Meta>({group.items.length})</Meta></Summary>
             <ul {@attach closeUp}>
                 {#each group.items as item (item.id)}

@@ -29,6 +29,7 @@
     onopen={() => {
         reading.openClosed(which);
     }}
+    unfolded={reading.unfolded}
 >
     <ClosedDays {days} onrestore={reading.restore} />
     {#if list.problem !== null}

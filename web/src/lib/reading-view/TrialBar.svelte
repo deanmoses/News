@@ -17,9 +17,11 @@
         onaccept: () => Promise<void>;
         /** Rejects the trial, or throws why it was not. */
         onreject: () => Promise<void>;
+        /** Called when the reader has read that the trial is gone. */
+        onclose: () => void;
     }
 
-    let { preview, onaccept, onreject }: Props = $props();
+    let { preview, onaccept, onreject, onclose }: Props = $props();
 
     const STATES = { scoring: 'Still scoring', ready: null, failed: 'The scoring failed' } as const;
 
@@ -52,7 +54,7 @@
     <div class="inner">
         {#if preview === 'gone'}
             <p class="said">That trial is no longer there. This is the reading view as it is.</p>
-            <div class="ways-out"><Button href="/" look="strong">Close</Button></div>
+            <div class="ways-out"><Button look="strong" onclick={onclose}>Close</Button></div>
         {:else}
             <div class="said">
                 <p class="note"><strong>Trial</strong> {preview.note ?? 'The reading view as it would be.'}</p>

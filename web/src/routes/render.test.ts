@@ -14,8 +14,10 @@ import { type Component, mount, onMount, unmount } from 'svelte';
 import type { InferInput } from 'valibot';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { goto } from '$app/navigation';
-import ReadingViewPage from './+page.svelte';
-import { load as loadReadingViewPage } from './+page.ts';
+import ReadingViewLayout from './(reading)/+layout.svelte';
+import { load as loadReadingView } from './(reading)/+layout.ts';
+import TabPage from './(reading)/[[tab=tab]]/+page.svelte';
+import SearchPage from './(reading)/search/+page.svelte';
 import AssistantPage from './assistant/+page.svelte';
 import { load as loadAssistantPage } from './assistant/+page.ts';
 import InvitePage from './invite/[token]/+page.svelte';
@@ -24,6 +26,7 @@ import PrefsPage from './prefs/+page.svelte';
 import { load as loadPrefsPage } from './prefs/+page.ts';
 import SourcesPage from './sources/+page.svelte';
 import { load as loadSourcesPage } from './sources/+page.ts';
+import Within from './Within.svelte';
 import StatusPage from './status/+page.svelte';
 import { load as loadStatusPage } from './status/+page.ts';
 
@@ -35,7 +38,7 @@ const ORIGIN = 'https://news.example';
 
 /** The address the page is drawn at, as SvelteKit would tell it. */
 const { page } = vi.hoisted(() => ({
-    page: { url: new URL('https://news.example/'), params: {}, state: {} },
+    page: { url: new URL('https://news.example/'), params: {}, state: {}, route: { id: '/' } },
 }));
 
 vi.mock(import('$app/state'), () => ({ page }) as object);
@@ -74,10 +77,15 @@ function answering(answers: Record<string, unknown>): void {
     });
 }
 
+/** What a loader answers for the address being drawn. */
+async function loaded(load: unknown): Promise<object> {
+    const event = { url: page.url, params: page.params, untrack: <Value>(read: () => Value) => read() };
+    return (load as (given: object) => Promise<object>)(event);
+}
+
 /** Draws a page until the test ends, given what its loader answered when it has one. */
 async function draw(component: unknown, load?: unknown): Promise<void> {
-    const event = { url: page.url, params: page.params, untrack: <Value>(read: () => Value) => read() };
-    const data = load === undefined ? undefined : await (load as (given: object) => Promise<object>)(event);
+    const data = load === undefined ? undefined : await loaded(load);
     const drawn = mount(component as Component<{ data: unknown }>, { target: document.body, props: { data } });
     onTestFinished(async () => unmount(drawn));
 }
@@ -298,7 +306,7 @@ describe('the sources page', () => {
             )
             .toStrictEqual([]);
         expect(said()).not.toContain('Dull Daily');
-        expect(document.querySelector('a[href="/?q=Bridge+Review"]')).not.toBeNull();
+        expect(document.querySelector('a[href="/search?q=Bridge+Review"]')).not.toBeNull();
     });
 
     it('says so when the reader follows nothing', async () => {
@@ -420,15 +428,42 @@ describe('the reading view', () => {
     };
     const EMPTY: View = { items: [], leftOut: [], setup: null, run: null };
 
-    /** What each tab in the header is called. */
-    function tabs(): (string | null)[] {
-        return [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.getAttribute('aria-label'));
+    /**
+     * Draws the tab or the search that the address names, inside the layout they share, until the test ends. Answers
+     * what goes to another tab.
+     */
+    async function drawReading(): Promise<(tab: SourceKind) => void> {
+        const isSearch = page.url.pathname === '/search';
+        page.route.id = isSearch ? '/(reading)/search' : '/(reading)/[[tab=tab]]';
+        const drawn: { go: (params: object) => void } = mount(Within, {
+            target: document.body,
+            props: {
+                layout: ReadingViewLayout as Component<object>,
+                page: (isSearch ? SearchPage : TabPage) as Component<object>,
+                data: await loaded(loadReadingView),
+                params: page.params,
+            },
+        });
+        onTestFinished(async () => unmount(drawn));
+        return (tab) => {
+            drawn.go({ tab });
+        };
     }
 
-    it('shows the items of every tab in every shape, and what was left out', async () => {
+    /** What each tab in the header is called. */
+    function tabs(): (string | null)[] {
+        return [...document.querySelectorAll('header nav a')].map((tab) => tab.getAttribute('aria-label'));
+    }
+
+    /** What the tab showing is called. */
+    function current(): string | null | undefined {
+        return document.querySelector('header nav a[aria-current="page"]')?.getAttribute('aria-label');
+    }
+
+    it('shows the items of the first tab in every shape, and what was left out', async () => {
         answering({ [API.readingView]: VIEW });
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        await drawReading();
 
         await expect
             .poll(
@@ -436,8 +471,6 @@ describe('the reading view', () => {
                     'Title of read-0.',
                     'Summary of read-0.',
                     'Title of read-39.',
-                    'Title of watch-3.',
-                    'Title of listen-1.',
                     'Paper · Dec 7, 2025',
                     'Also: ▶ Channel',
                     'Left out',
@@ -451,10 +484,61 @@ describe('the reading view', () => {
         );
     });
 
+    it.each<{ address: string; tab: SourceKind; label: string }>([
+        { address: '/videos', tab: 'watch', label: 'Videos' },
+        { address: '/podcasts', tab: 'listen', label: 'Podcasts' },
+    ])('shows $label alone at $address, without the folded sections', async ({ address, tab, label }) => {
+        visit(address, { tab });
+        answering({ [API.readingView]: VIEW });
+
+        await drawReading();
+
+        await expect.poll(missing(`Title of ${tab}-1.`)).toStrictEqual([]);
+        expect(current()).toBe(label);
+        expect(said()).not.toContain('Title of read-0.');
+        expect(said()).not.toContain('Left out');
+    });
+
+    it('takes a story closed in one tab out of the others too', async () => {
+        visit('/videos', { tab: 'watch' });
+        const ids = ['read-0', 'watch-0'];
+        const all = [...items('read', 2), ...items('watch', 2)];
+        answering({
+            [API.itemState]: {},
+            [API.readingView]: { ...VIEW, items: all.map((each) => (ids.includes(each.id) ? { ...each, ids } : each)) },
+        });
+        const show = await drawReading();
+        await expect.poll(missing('Title of watch-0.', 'Title of watch-1.')).toStrictEqual([]);
+
+        document.querySelector<HTMLButtonElement>(`[aria-label="I've read it"]`)?.click();
+        await expect.poll(() => said().includes('Title of watch-0.')).toBe(false);
+        show('read');
+
+        await expect.poll(missing('Title of read-1.')).toStrictEqual([]);
+        expect(said()).not.toContain('Title of read-0.');
+    });
+
+    it('leaves a folded section as the reader left it when they come back to the first tab', async () => {
+        answering({ [API.readingView]: VIEW });
+        const show = await drawReading();
+        const leftOut = (): HTMLDetailsElement | undefined =>
+            [...document.querySelectorAll('details')].find(({ textContent }) => textContent.includes('Left out'));
+        leftOut()?.toggleAttribute('open', true);
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+
+        show('watch');
+        await expect.poll(leftOut).toBeUndefined();
+        show('read');
+
+        await expect.poll(() => leftOut()?.open).toBe(true);
+    });
+
     it('says so when there is nothing in it', async () => {
         answering({ [API.readingView]: EMPTY });
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        await drawReading();
 
         await expect.poll(missing("That's everything.", "I've read", "I won't read")).toStrictEqual([]);
         expect(tabs()).toStrictEqual([]);
@@ -469,28 +553,27 @@ describe('the reading view', () => {
     ])('has a tab for each kind there is of $given, and none for one alone', async ({ given, shown }) => {
         answering({ [API.readingView]: { ...VIEW, items: given.flatMap((kind) => items(kind, 1)) } });
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        await drawReading();
 
         expect(tabs()).toStrictEqual(shown);
         // The first is showing, with the folded sections under it.
-        const panel = document.querySelector('[id^="panel-"]:not([hidden])');
-        expect(panel?.id).toBe(`panel-${String(given[0])}`);
-        expect(panel?.textContent).toContain('Left out');
+        expect(missing(`Title of ${String(given[0])}-0.`, 'Left out')()).toStrictEqual([]);
     });
 
     it('shows the first tab when its address names one with nothing in it', async () => {
-        visit('/?tab=watch');
+        visit('/videos', { tab: 'watch' });
         answering({ [API.readingView]: { ...VIEW, items: [...items('read', 1), ...items('listen', 1)] } });
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        await drawReading();
 
-        expect(document.querySelector('[id^="panel-"]:not([hidden])')?.id).toBe('panel-read');
+        expect(current()).toBe('Articles');
+        expect(said()).toContain('Title of read-0.');
     });
 
     it('has a reader with no sources connect an AI, and shows no tab to be empty', async () => {
         answering({ [API.readingView]: { ...EMPTY, setup: 'sources' } });
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        await drawReading();
 
         await expect.poll(missing('Connect an AI to choose your sources.')).toStrictEqual([]);
         expect(document.querySelector('main a[href="/assistant"]')?.textContent).toBe('Connect an AI');
@@ -500,7 +583,7 @@ describe('the reading view', () => {
     it('shows a reader who has said nothing of what they like the items, and asks them to', async () => {
         answering({ [API.readingView]: { ...VIEW, setup: 'preferences' } });
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        await drawReading();
 
         await expect
             .poll(missing('Finish setting up: tell your AI what you like', 'Title of read-0.'))
@@ -514,7 +597,7 @@ describe('the reading view', () => {
         };
         answering({ [API.readingView]: EMPTY, [API.closed]: closed });
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        await drawReading();
         [...document.querySelectorAll('details')]
             .find((section) => section.textContent.includes("I've read"))
             ?.toggleAttribute('open', true);
@@ -532,10 +615,10 @@ describe('the reading view', () => {
             ],
             more: true,
         };
-        visit('/?q=canal');
+        visit('/search?q=canal');
         answering({ [API.readingView]: EMPTY, [API.search]: found });
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        await drawReading();
 
         await expect
             .poll(
@@ -576,7 +659,7 @@ describe('the reading view', () => {
             vi.stubGlobal('fetch', async (address: string, init?: RequestInit) =>
                 init?.method === undefined ? read(address, init) : decide(),
             );
-            await draw(ReadingViewPage, loadReadingViewPage);
+            await drawReading();
             await expect.poll(missing('Trial More canals', 'Accept', 'Title of read-0.')).toStrictEqual([]);
         }
 
@@ -624,9 +707,14 @@ describe('the reading view', () => {
         visit('/?trial=3');
         answering({ [API.readingView]: VIEW });
 
-        await draw(ReadingViewPage, loadReadingViewPage);
+        await drawReading();
 
         await expect.poll(missing('That trial is no longer there.', 'Title of read-0.')).toStrictEqual([]);
+
+        [...document.querySelectorAll('button')].find(({ textContent }) => textContent.trim() === 'Close')?.click();
+
+        await expect.poll(() => document.querySelector('aside')).toBeNull();
+        expect(goto).toHaveBeenLastCalledWith('/', expect.objectContaining({ replace: true }));
     });
 });
 

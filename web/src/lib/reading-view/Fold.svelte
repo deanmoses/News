@@ -11,21 +11,27 @@
 
     interface Props {
         label: string;
-        /** Whether it starts unfolded. */
-        open?: boolean | undefined;
+        /**
+         * The labels of the sections that are unfolded, which this adds its own to and takes it from, so that it is as
+         * the reader left it when it is drawn again. Without it, it starts unfolded.
+         */
+        unfolded?: Set<string> | undefined;
         /** Called each time it is opened. */
         onopen?: (() => void) | undefined;
         children: Snippet;
     }
 
-    let { label, open = false, onopen, children }: Props = $props();
+    let { label, unfolded, onopen, children }: Props = $props();
 </script>
 
 <details
-    {open}
+    open={unfolded?.has(label) ?? true}
     ontoggle={(event) => {
         if (event.currentTarget.open) {
+            unfolded?.add(label);
             onopen?.();
+        } else {
+            unfolded?.delete(label);
         }
     }}
     {@attach closeUp}

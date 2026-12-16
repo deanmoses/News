@@ -1,0 +1,127 @@
+<!--
+  @component
+
+  What the tabs and the search have in common: the header, the note with its Undo, the bar of a trial, and the one
+  `Reading` they all show, which is here so that going between them neither fetches anything nor makes a second copy
+-->
+<script lang="ts">
+    import { goto } from '$app/navigation';
+    import { page } from '$app/state';
+    import { acceptTrial, loadTrialReadingView, rejectTrial } from '#lib/reading-view/api.ts';
+    import { closeUp } from '#lib/reading-view/closeUp.ts';
+    import { setReading } from '#lib/reading-view/context.ts';
+    import Header from '#lib/reading-view/Header.svelte';
+    import { tabShown, trialOf } from '#lib/reading-view/place.ts';
+    import { Reading, SERVER } from '#lib/reading-view/reading.svelte.ts';
+    import { onReturn } from '#lib/reading-view/return.ts';
+    import { leaveSearch, openSearch } from '#lib/reading-view/steps.ts';
+    import Toast from '#lib/reading-view/Toast.svelte';
+    import TrialBar from '#lib/reading-view/TrialBar.svelte';
+    import type { LayoutProps } from './$types';
+
+    let { data, params, children }: LayoutProps = $props();
+
+    /** Whether the trial has been accepted or rejected here, so that the reading view is again the reader's own. */
+    let isDecided = $state(false);
+    /** Whether the trial's bar has done its work. */
+    let isBarDone = $state(false);
+
+    const reading = new Reading({
+        loaded: () => data,
+        onloggedout: () => void goto('/login'),
+        // Under a trial the reading view is asked for as the trial has it, each time it is asked for again, until the
+        // trial is decided.
+        server: {
+            ...SERVER,
+            loadReadingView: async () =>
+                data.preview === null || data.preview === 'gone' || isDecided
+                    ? SERVER.loadReadingView()
+                    : loadTrialReadingView(),
+        },
+    });
+    setReading(reading);
+
+    let searching = $derived(page.route.id === '/(reading)/search');
+
+    /** Takes the trial's bar away, and the trial out of the address. */
+    function leaveTrial(): void {
+        isBarDone = true;
+        const { pathname, searchParams } = page.url;
+        const rest = [...searchParams].filter(([name]) => name !== 'trial');
+        const query = new URLSearchParams(rest).toString();
+        void goto(query === '' ? pathname : `${pathname}?${query}`, {
+            replace: true,
+            reset: false,
+            state: page.state,
+            persistState: true,
+        });
+    }
+
+    /**
+     * Accepts the trial. What is showing is already what the trial's scores make of it, so it stays as it is, and is
+     * only brought up to date behind the reader's back.
+     */
+    async function accept(): Promise<void> {
+        await acceptTrial();
+        isDecided = true;
+        leaveTrial();
+        reading.say('Your new preferences are saved');
+        void reading.refresh();
+    }
+
+    /** Rejects the trial, and puts the reading view as it is in the place of the trial's. */
+    async function reject(): Promise<void> {
+        await rejectTrial();
+        isDecided = true;
+        const trials = reading.view;
+        const isChanged = await reading.refresh();
+        if (reading.view === trials) {
+            // It could not be fetched, and the trial's must not pass for it.
+            location.assign('/');
+            return;
+        }
+        leaveTrial();
+        if (isChanged) {
+            window.scrollTo(0, 0);
+        }
+    }
+
+    $effect(() => onReturn(() => void comeBack()));
+
+    /** Shows the reading view as it is now, from the top if its list changed while the reader was away. */
+    async function comeBack(): Promise<void> {
+        if (await reading.refresh()) {
+            window.scrollTo(0, 0);
+        }
+    }
+</script>
+
+<!-- Every page names itself: a title stays in the browser after its page is left, until another is set. -->
+<svelte:head><title>Mo News</title></svelte:head>
+
+{#if data.preview !== null && !isBarDone}
+    <TrialBar onaccept={accept} onclose={leaveTrial} onreject={reject} preview={data.preview} />
+{/if}
+
+<main {@attach closeUp}>
+    <Header
+        onsearch={searching ? leaveSearch : openSearch}
+        run={reading.view.run}
+        tab={searching ? null : tabShown(reading.tabs, params.tab)}
+        tabs={reading.tabs}
+        trial={trialOf(page.url)}
+    />
+    {@render children()}
+</main>
+
+{#if reading.note !== null}
+    <Toast message={reading.note.message} onundo={reading.note.undo ?? undefined} />
+{/if}
+
+<style>
+    main {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 32px 24px 80px;
+    }
+</style>

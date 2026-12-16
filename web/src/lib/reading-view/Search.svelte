@@ -81,11 +81,11 @@
             <hr />
         {/if}
         {#if found.leftOut.length > 0}
-            <LeftOut groups={found.leftOut} onclear={reading.clear} open />
+            <LeftOut groups={found.leftOut} onclear={reading.clear} />
         {/if}
         {#each CLOSED as { state, label } (state)}
             {#if found[state].length > 0}
-                <Fold {label} open>
+                <Fold {label}>
                     <ClosedDays days={closedDays([], found[state])} onrestore={reading.restore} />
                 </Fold>
             {/if}

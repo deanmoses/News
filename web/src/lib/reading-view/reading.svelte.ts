@@ -9,6 +9,7 @@ import type {
     SourceKind,
     TabItem,
 } from '@news/shared';
+import { SvelteSet } from 'svelte/reactivity';
 import { errorText } from '#lib/http.ts';
 import { KINDS } from '#lib/kinds.ts';
 import { Acts } from './acts.svelte.ts';
@@ -92,6 +93,8 @@ export class Reading {
     query = $state('');
     /** Why the latest search failed; null when it did not. */
     searchProblem = $state<string | null>(null);
+    /** The folded sections the reader has opened, by label, so that each is as they left it when they come back to it. */
+    readonly unfolded = new SvelteSet<string>();
     /** The note showing now. */
     note = $state<Note | null>(null);
 
@@ -133,10 +136,11 @@ export class Reading {
     );
     /** What each tab shows of them. */
     readonly shown: Record<TabItem['tab'], Section> = $derived(sections(this.live));
-    /** The tabs with anything in them, in their order. */
-    readonly kinds: SourceKind[] = $derived(
-        KINDS.map(({ kind }) => kind).filter((kind) => this.live.some((item) => item.tab === kind)),
-    );
+    /** The tabs there are, in their order: those with anything in them, or the articles when none has. */
+    readonly tabs: SourceKind[] = $derived.by(() => {
+        const filled = KINDS.map(({ kind }) => kind).filter((kind) => this.live.some((item) => item.tab === kind));
+        return filled.length > 0 ? filled : ['read'];
+    });
     /** What was left out or aged out and is not closed, without the reasons that have nothing left under them. */
     readonly leftOut: LeftOut[] = $derived(
         this.view.leftOut

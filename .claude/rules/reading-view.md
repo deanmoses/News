@@ -59,9 +59,14 @@ The reader likes how it behaves; change it only when he asks.
 - **Every row that is not a card is drawn by `Line.svelte`,** in the tabs' compact list, the folded sections and the search, so that each
   swipes, hovers and opens the same way. Keep it so.
 - **Every link and click on an item goes through `opening.ts`,** which opens an episode in the Podcasts app on a computer.
-- **The address holds the tab, the search and a trial's preview** (`place.ts`), and the route reads them from it. Only the search box
-  may run ahead of it, while the reader types. Leaving the first tab, and opening the search, are each a step Back undoes; going
-  between the other tabs, and typing, replace the current step.
+- **Each tab, and the search, has an address of its own** (`place.ts`), under one layout, `web/src/routes/(reading)/+layout.svelte`, which
+  loads the reading view and makes the one `Reading` they all show (`context.ts`). Never load or hold a second copy in a tab, and
+  never let the layout's loader depend on the tab, or going between them fetches it all again. The search box alone may run
+  ahead of the address, while the reader types.
+- **Back goes to wherever the reader last was,** tab or search. The tabs are plain links, so the browser does that. Only typing in the
+  search replaces the current step. Cancel in the search is Back when it was opened from a tab, and goes to the first tab
+  when the reader came from elsewhere, as from `/sources` (`steps.ts`).
+- **Only the tab showing is drawn,** so what must outlive leaving it is in `Reading`, as which folded sections are open is.
 - **What is under an item that leaves slides into place** (`closeUp.ts`), in lists but not in cards or the two-column list.
 - **A page behind the M** is framed by `MaintenancePage.svelte`, whose header links them all. Add a new one to its list. Its
   sections are `MaintenanceSection.svelte`, and its buttons, rows and notes come from `web/src/lib/ui/`: give a page no look of its

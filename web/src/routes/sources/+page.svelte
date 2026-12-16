@@ -9,7 +9,7 @@
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import InlineLink from '#lib/ui/InlineLink.svelte';
     import Meta from '#lib/ui/Meta.svelte';
-    import { hrefOf } from '#lib/reading-view/place.ts';
+    import { searchHref } from '#lib/reading-view/place.ts';
     import { followed } from '#lib/sources.ts';
     import type { PageProps } from './$types';
 
@@ -35,7 +35,7 @@
                 <ul>
                     {#each group.sources as { name, sections } (name)}
                         <li>
-                            <a href={hrefOf({ tab: kind, query: name, trial: null })}>
+                            <a href={searchHref(name)}>
                                 {name}
                                 {#if sections.length > 0}
                                     <Meta>{sections.join(' • ')}</Meta>
