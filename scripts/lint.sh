@@ -173,6 +173,12 @@ if [ "$DOCS" = "1" ]; then
     exit 0
 fi
 
+# The typed rules below read the route types SvelteKit generates, which git ignores. A new worktree can have node_modules
+# without them, and ESLint then reports every use of a page's data as unsafe, never saying what is missing.
+sync_types() { (cd web && svelte-kit sync); }
+echo -n "Types: SvelteKit's are generated... "
+check sync_types
+
 echo -n "Lint: ESLint (code, Svelte and JSON)... "
 over_files eslint --max-warnings 0 --no-warn-ignored -- '*.ts' '*.mjs' '*.js' '*.svelte' '*.json' '*.jsonc'
 
