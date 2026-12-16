@@ -30,7 +30,7 @@
     }
 </script>
 
-<svelte:head><title>Prefs</title></svelte:head>
+<svelte:head><title>Preferences</title></svelte:head>
 
 {#snippet row({ name, description, kinds }: Like | Dislike, until: string | null)}
     <Row>

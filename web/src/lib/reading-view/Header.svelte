@@ -2,15 +2,17 @@
   @component
 
   The reading view's header: at left the M, which goes to the first tab, and beside it, when all is not well, a warning that
-  links to the status page; at right a link to each tab, the search button and a gear that leads to the pages behind the
-  reading view, each an icon with a tooltip. One tab alone is no choice, and is not shown
+  links to the status page; at right a link to each tab and the search button, each an icon with a tooltip, and the menu of
+  the pages behind the reading view. One tab alone is no choice, and is not shown
 -->
 <script lang="ts">
     import type { RunHealth, SourceKind } from '@news/shared';
     import { longDay } from '#lib/dates.ts';
     import Icon from '#lib/ui/Icon.svelte';
+    import IconButton from '#lib/ui/IconButton.svelte';
     import Logo from '#lib/Logo.svelte';
     import Segments from '#lib/ui/Segments.svelte';
+    import SiteMenu from '#lib/SiteMenu.svelte';
     import { KINDS } from '#lib/kinds.ts';
     import { tabHref } from './place.ts';
 
@@ -58,7 +60,7 @@
     </div>
     <div class="right">
         {#if tabs.length > 1}
-            <nav>
+            <nav aria-label="Tabs">
                 <Segments>
                     {#each KINDS.filter(({ kind }) => tabs.includes(kind)) as { kind, label } (kind)}
                         <a
@@ -80,19 +82,8 @@
                 </Segments>
             </nav>
         {/if}
-        <button
-            class="tool"
-            aria-label="Search"
-            aria-pressed={tab === null}
-            onclick={onsearch}
-            title="Search"
-            type="button"
-        >
-            <Icon name="search" />
-        </button>
-        <a class="tool" aria-label="Settings" href="/sources" title="Settings">
-            <Icon name="settings" />
-        </a>
+        <IconButton icon="search" label="Search" onclick={onsearch} pressed={tab === null} />
+        <SiteMenu />
     </div>
 </header>
 
@@ -132,29 +123,7 @@
         align-items: center;
     }
 
-    .tool {
-        display: flex;
-        padding: 5px 14px;
-        border: 0;
-        border-radius: var(--radius-s);
-        background: none;
-        color: var(--mut);
-        cursor: pointer;
-    }
-
-    .tool[aria-pressed='true'] {
-        background: var(--tile);
-        color: var(--fg);
-    }
-
-    @media (hover: hover) {
-        .tool:not([aria-pressed='true']):hover {
-            background: var(--hover);
-            color: var(--fg);
-        }
-    }
-
-    /* Three tabs, the search, the gear and the warning fill a small iPhone to within 3px at these sizes. */
+    /* Three tabs, the search, the menu and the warning fill a small iPhone to within 3px at these sizes. */
     @media (width < 420px) {
         header {
             gap: 4px;
@@ -162,10 +131,6 @@
 
         .right {
             gap: 2px;
-        }
-
-        .tool {
-            padding-inline: 10px;
         }
     }
 </style>

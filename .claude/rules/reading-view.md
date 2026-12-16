@@ -27,8 +27,10 @@ Moses likes how it behaves; change it only when asked to.
   failed, or nothing recent. Whether a run has been is judged by when they followed their latest source.
 - **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a user with no news yet. A warning beside the M links there when all
   is not well.
-- **The M at the top left always goes home,** to the first tab. The gear at the right leads to the pages behind the reading view, and
-  opens `/sources`, which means more to a new user than `/status`.
+- **The M at the top left always goes home,** to the first tab. The ☰ at the right of every page opens a menu of the pages
+  behind the reading view, each by name, and of "Log out" (`SiteMenu.svelte`). It is ☰ and not a gear, since most of them are not settings.
+- **An icon stands alone only where everyone knows it,** as the search's does, since a phone shows no tooltip. Whatever else is
+  added to the header goes in the menu, with its name. The tabs are icons alone because Moses chose to keep them so.
 - **The user is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.
 - **`/prefs` shows what the scorer is told of the user and changes nothing,** as `/sources` does. Leave out what the scorer is not
@@ -86,7 +88,8 @@ Moses likes how it behaves; change it only when asked to.
   when the user came from elsewhere, as from `/sources` (`steps.ts`).
 - **Only the tab showing is drawn,** so what must outlive leaving it is in `Reading`, as which folded sections are open is.
 - **What is under an item that leaves slides into place** (`closeUp.ts`), in lists but not in cards or the two-column list.
-- **A page behind the gear** is framed by `MaintenancePage.svelte`, whose header links them all. Add a new one to its list. Its
+- **A page behind the menu** is framed by `MaintenancePage.svelte`, whose header names it. Add a new one to `web/src/lib/pages.ts`, which the
+  menu lists. Its
   sections are `MaintenanceSection.svelte`, and its buttons, rows and notes come from `web/src/lib/ui/`: give a page no look of its
   own for them (`.claude/rules/svelte.md`).
 - **`web/src/routes/render.test.ts` draws every page** from made-up answers of the Worker: give it a new page, and whatever an

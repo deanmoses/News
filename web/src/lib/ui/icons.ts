@@ -1,0 +1,23 @@
+/** The icons that Icon.svelte draws. */
+export type IconName =
+    | 'read'
+    | 'watch'
+    | 'listen'
+    | 'search'
+    | 'status'
+    | 'sources'
+    | 'people'
+    | 'follow'
+    | 'unfollow'
+    | 'prefs'
+    | 'like'
+    | 'dislike'
+    | 'assistant'
+    | 'menu'
+    | 'logout'
+    | 'good'
+    | 'running'
+    | 'failed'
+    | 'warning'
+    | 'accept'
+    | 'reject';

@@ -335,7 +335,7 @@ describe('the people page', () => {
 
         await expect.poll(missing('Grace Follows you Follow', 'Hedy Unfollow')).toStrictEqual([]);
 
-        document.querySelector<HTMLButtonElement>('main li button')?.click();
+        document.querySelector<HTMLButtonElement>('main > ul button')?.click();
 
         await expect.poll(missing('Grace Follows you Unfollow')).toStrictEqual([]);
     });
@@ -344,7 +344,7 @@ describe('the people page', () => {
         answering({ [API.people]: { people: [GRACE] } });
 
         await draw(PeoplePage, loadPeoplePage);
-        document.querySelector<HTMLButtonElement>('main li button')?.click();
+        document.querySelector<HTMLButtonElement>('main > ul button')?.click();
 
         await expect
             .poll(missing('Nothing at /api/people/grace/following', 'Grace Follows you Follow'))
@@ -357,6 +357,54 @@ describe('the people page', () => {
         await draw(PeoplePage, loadPeoplePage);
 
         await expect.poll(missing('Nobody else is here yet.')).toStrictEqual([]);
+    });
+});
+
+describe('the menu', () => {
+    function menu(): Element | null {
+        return document.querySelector('nav[aria-label="Pages"]');
+    }
+
+    function logOut(): void {
+        [...document.querySelectorAll('button')].find(({ textContent }) => textContent.trim() === 'Log out')?.click();
+    }
+
+    beforeEach(async () => {
+        visit('/people');
+        answering({ [API.people]: { people: [] } });
+        await draw(PeoplePage, loadPeoplePage);
+    });
+
+    it('links to each page by name, and marks the one showing', () => {
+        const links = [...(menu()?.querySelectorAll('a') ?? [])];
+
+        expect(links.map((link) => [link.textContent.trim(), link.getAttribute('href')])).toStrictEqual([
+            ['People', '/people'],
+            ['Sources', '/sources'],
+            ['Preferences', '/prefs'],
+            ['Assistant', '/assistant'],
+            ['Status', '/status'],
+        ]);
+        expect(menu()?.querySelector('[aria-current="page"]')?.textContent.trim()).toBe('People');
+        expect(document.querySelector('h1')?.textContent).toBe('People');
+    });
+
+    it('logs out, and goes to the login page', async () => {
+        const assign = vi.spyOn(location, 'assign').mockReturnValue();
+        answering({ [API.logout]: {} });
+
+        logOut();
+
+        await expect.poll(() => assign.mock.calls).toStrictEqual([['/login']]);
+    });
+
+    it('says why, and offers it again, when logging out fails', async () => {
+        const assign = vi.spyOn(location, 'assign').mockReturnValue();
+
+        logOut();
+
+        await expect.poll(missing(`Nothing at ${API.logout}`, 'Log out')).toStrictEqual([]);
+        expect(assign).not.toHaveBeenCalled();
     });
 });
 
@@ -512,12 +560,12 @@ describe('the reading view', () => {
 
     /** What each tab in the header is called. */
     function tabs(): (string | null)[] {
-        return [...document.querySelectorAll('header nav a')].map((tab) => tab.getAttribute('aria-label'));
+        return [...document.querySelectorAll('nav[aria-label="Tabs"] a')].map((tab) => tab.getAttribute('aria-label'));
     }
 
     /** What the tab showing is called. */
     function current(): string | null | undefined {
-        return document.querySelector('header nav a[aria-current="page"]')?.getAttribute('aria-label');
+        return document.querySelector('nav[aria-label="Tabs"] a[aria-current="page"]')?.getAttribute('aria-label');
     }
 
     it('shows the items of the first tab in every shape, and what was left out', async () => {
@@ -673,7 +721,7 @@ describe('the reading view', () => {
             .poll(missing('You have no news yet.', 'Connect an AI to choose your news sources.'))
             .toStrictEqual([]);
         expect(document.querySelector('h1')?.getAttribute('aria-label')).toBe('Welcome, ada!');
-        expect(document.querySelector('main a[href="/assistant"]')?.textContent).toBe('Connect an AI');
+        expect(document.querySelector('main > :not(header) a[href="/assistant"]')?.textContent).toBe('Connect an AI');
         expect(said()).not.toContain("That's everything.");
     });
 

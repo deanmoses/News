@@ -1,0 +1,11 @@
+/** The pages behind the reading view, in the order of the menu that leads to them. */
+export const PAGES = [
+    { href: '/people', label: 'People', icon: 'people' },
+    { href: '/sources', label: 'Sources', icon: 'sources' },
+    { href: '/prefs', label: 'Preferences', icon: 'prefs' },
+    { href: '/assistant', label: 'Assistant', icon: 'assistant' },
+    { href: '/status', label: 'Status', icon: 'status' },
+] as const;
+
+/** The address of one of them. */
+export type PageHref = (typeof PAGES)[number]['href'];
