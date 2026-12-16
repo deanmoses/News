@@ -11,7 +11,10 @@
     import { getMenu } from './context.ts';
 
     interface Props {
-        icon: IconName;
+        /** One of a choice has none: a tick stands there instead when it is chosen. */
+        icon?: IconName | undefined;
+        /** Whether it is the one chosen, for one of a choice. */
+        chosen?: boolean | undefined;
         /** Where it goes, for one that is a link. */
         href?: string | undefined;
         /** Whether it is a link to the page showing. Choosing it then only closes the menu. */
@@ -22,7 +25,7 @@
         children: Snippet;
     }
 
-    let { icon, href, current = false, stays = false, onclick, children }: Props = $props();
+    let { icon, chosen, href, current = false, stays = false, onclick, children }: Props = $props();
     const menu = getMenu();
 
     function choose(event: MouseEvent): void {
@@ -37,13 +40,19 @@
 </script>
 
 {#snippet line()}
-    <Icon name={icon} />
+    {#if icon !== undefined}
+        <Icon name={icon} />
+    {:else}
+        <span class="tick">
+            {#if chosen}<Icon name="accept" />{/if}
+        </span>
+    {/if}
     <span>{@render children()}</span>
 {/snippet}
 
 <li>
     {#if href === undefined}
-        <button onclick={choose} type="button">{@render line()}</button>
+        <button aria-pressed={chosen} onclick={choose} type="button">{@render line()}</button>
     {:else}
         <a aria-current={current ? 'page' : undefined} {href} onclick={choose}>{@render line()}</a>
     {/if}
@@ -70,6 +79,12 @@
     [aria-current='page'] {
         background: var(--tile);
         font-weight: 600;
+    }
+
+    /* As wide as an icon, so that the words of a choice line up. */
+    .tick {
+        flex: none;
+        width: 20px;
     }
 
     @media (hover: hover) {

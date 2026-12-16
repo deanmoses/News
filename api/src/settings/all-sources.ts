@@ -1,4 +1,4 @@
-import type { SharedSource, Source, SourceKind } from '@news/shared';
+import type { SharedSource, Source, SourceKind, SourcePriority } from '@news/shared';
 import { and, asc, eq, isNull, max } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { type UserActor, Refused } from './changes';
@@ -65,20 +65,36 @@ function siteOf({ kind, feedUrl, applePodcastsId }: Source, latest: string | und
     return latest === undefined || !URL.canParse(latest) ? null : new URL(latest).origin;
 }
 
-/** Every source that anyone follows, as `username` may know it: those that most follow first, and then by name. */
+/**
+ * What the source of a name is to the user. The feeds they follow say, since the scorer goes by those alone; one they
+ * follow none of says what it would be if they did.
+ */
+function priorityIn(feeds: readonly Source[], name: string): SourcePriority {
+    const named = feeds.filter((feed) => feed.name === name);
+    const followed = named.filter(({ active }) => active);
+    const telling = followed.length > 0 ? followed : named;
+    return telling.find(({ priority }) => priority !== 'normal')?.priority ?? 'normal';
+}
+
+/**
+ * Every source that anyone follows, as `username` may know it: those that most follow first, and then by name. One that
+ * `username` stopped with the button is there too, though nobody else follows it, so that they can follow it again. Only
+ * they are told of it.
+ */
 export async function readAllSources(database: Orm, username: string): Promise<SharedSource[]> {
     const [feeds, byFeed, latest] = await Promise.all([
         feedsKnownTo(database, username),
         followers(database),
         latestLinks(database),
     ]);
-    const followed = feeds.filter(({ id }) => byFeed.has(id));
-    return [...Map.groupBy(followed, keyOf).values()]
+    const offered = feeds.filter(({ id, inactiveReason }) => byFeed.has(id) || inactiveReason === UNFOLLOWED);
+    return [...Map.groupBy(offered, keyOf).values()]
         .flatMap((its) => {
             const [first] = its;
             if (first === undefined) {
                 return [];
             }
+            const own = its.filter(({ active }) => active);
             const names = new Set(its.flatMap(({ id }) => byFeed.get(id) ?? []));
             return {
                 name: first.name,
@@ -86,6 +102,8 @@ export async function readAllSources(database: Orm, username: string): Promise<S
                 description: its.find(({ description }) => description !== null)?.description ?? null,
                 site: its.map((feed) => siteOf(feed, latest.get(feed.id))).find((site) => site !== null) ?? null,
                 following: names.has(username),
+                priority: priorityIn(feeds, first.name),
+                feedUrls: (own.length > 0 ? own : its).map(({ feedUrl }) => feedUrl),
                 followedBy: [...names].filter((name) => name !== username).toSorted(),
             };
         })

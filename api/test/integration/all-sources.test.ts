@@ -148,7 +148,8 @@ describe('following a source from there', () => {
         await addFollows('ada', { sourceId: 4 }, { sourceId: 5 });
 
         await press('DELETE', MAGAZINE);
-        await expect(all()).resolves.toStrictEqual([]);
+        await expect(all()).resolves.toMatchObject([{ ...MAGAZINE, following: false, followedBy: [] }]);
+        await expect(all('grace')).resolves.toStrictEqual([]);
         await press('PUT', MAGAZINE);
 
         await expect(feeds()).resolves.toStrictEqual([4, 5]);
@@ -175,6 +176,47 @@ describe('following a source from there', () => {
 
         expect([turnedDown.status, unknown.status]).toStrictEqual([404, 404]);
         await expect(turnedDown.text()).resolves.toBe(await unknown.text());
+    });
+});
+
+describe('the priority of a source', () => {
+    async function prioritize(body: object, username = 'ada'): Promise<Response> {
+        const init = { method: 'PUT', headers: { origin: ORIGIN }, body: JSON.stringify(body) };
+        return callAsUser('/api/settings/sources/priority', init, username);
+    }
+
+    it('is set on all the user follows of it, for them alone, and outlasts their stopping it', async () => {
+        await addFollows('ada', { sourceId: 4 }, { sourceId: 5 });
+        await addFollows('grace', { sourceId: 4 }, { sourceId: 6 });
+
+        expect((await prioritize({ name: 'Magazine', priority: 'favorite' })).status).toBe(200);
+
+        await expect(all()).resolves.toMatchObject([
+            {
+                priority: 'favorite',
+                feedUrls: ['https://magazine.example/boats/rss.xml', 'https://magazine.example/tea/rss.xml'],
+            },
+        ]);
+        await expect(all('grace')).resolves.toMatchObject([{ priority: 'normal' }]);
+
+        await press('DELETE', MAGAZINE);
+
+        await expect(all()).resolves.toMatchObject([{ following: false, priority: 'favorite' }]);
+
+        await press('PUT', MAGAZINE);
+        await prioritize({ name: 'Magazine', priority: 'normal' });
+
+        await expect(all()).resolves.toMatchObject([{ following: true, priority: 'normal' }]);
+    });
+
+    it('is refused for a source the user does not follow, and when there is no such priority', async () => {
+        await addFollows('grace', { sourceId: 1 });
+
+        const unfollowed = await prioritize({ name: 'The Paper', priority: 'favorite' });
+        const unknown = await prioritize({ name: 'The Paper', priority: 'best' }, 'grace');
+
+        expect([unfollowed.status, unknown.status]).toStrictEqual([409, 400]);
+        await expect(all('grace')).resolves.toMatchObject([{ priority: 'normal' }]);
     });
 });
 

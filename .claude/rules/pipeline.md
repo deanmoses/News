@@ -84,7 +84,7 @@ figure the code goes by. This is the one place the docs give it.
   not charged for its archive. The score stays when they stop following it. Every list joins by `scoreOf(username)`.
 - **What the user has through people alone is marked so** (`score.through_people`): they follow no feed that carries it. `scoreOf()` leaves it
   out once nobody they follow has read it, unless they closed it. It is scored so that their dislikes can leave it out.
-- **Following someone on `/people`, or a source on `/sources/all`, starts a run** when that brings something still to be scored
+- **Following someone on `/people`, or a source on `/sources`, starts a run** when that brings something still to be scored
   (`bringIn`), so that it comes in a minute. It costs what the next daily run would have. Over MCP it does not, since a tool that spends
   money asks first. What is followed while a run is going is brought in by another as that one ends (`bringInSince`), over MCP too.
 - **An item is stored under the first feed that brought it, which its user may not follow.** So it is scored as being from the source

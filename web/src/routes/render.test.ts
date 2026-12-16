@@ -17,6 +17,7 @@ import { type Component, mount, onMount, unmount } from 'svelte';
 import type { InferInput } from 'valibot';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { goto } from '$app/navigation';
+import { newcomer } from '#lib/newcomer.svelte.ts';
 import ReadingViewLayout from './(reading)/+layout.svelte';
 import { load as loadReadingView } from './(reading)/+layout.ts';
 import TabPage from './(reading)/[[tab=tab]]/+page.svelte';
@@ -30,8 +31,8 @@ import PeoplePage from './people/+page.svelte';
 import { load as loadPeoplePage } from './people/+page.ts';
 import PrefsPage from './prefs/+page.svelte';
 import { load as loadPrefsPage } from './prefs/+page.ts';
-import AllSourcesPage from './sources/all/+page.svelte';
-import { load as loadAllSourcesPage } from './sources/all/+page.ts';
+import NotFollowingPage from './sources/not-following/+page.svelte';
+import { load as loadNotFollowingPage } from './sources/not-following/+page.ts';
 import SourcesPage from './sources/+page.svelte';
 import { load as loadSourcesPage } from './sources/+page.ts';
 import Within from './Within.svelte';
@@ -282,61 +283,14 @@ type Settings = InferInput<typeof SETTINGS>;
 const NONE: Settings = { sources: [], about: null, likes: [], dislikes: [] };
 
 describe('the sources page', () => {
-    const SOURCE = {
-        id: 1,
-        name: 'Canal Weekly',
-        feedUrl: 'https://canal.example/feed',
-        kind: 'read',
-        cadence: 'weekly',
-        active: true,
-        inactiveReason: null,
-        priority: 'normal',
-        applePodcastsId: null,
-    } satisfies Settings['sources'][number];
-
-    it('shows what the user follows in its groups, each linked to the search for it', async () => {
-        const sources: Settings['sources'] = [
-            { ...SOURCE, id: 1, priority: 'always shown' },
-            { ...SOURCE, id: 2, name: 'Bridge Review', priority: 'favorite' },
-            { ...SOURCE, id: 3, name: 'Paper', feedUrl: 'https://paper.example/tea/rss.xml' },
-            { ...SOURCE, id: 4, name: 'Paper', feedUrl: 'https://paper.example/boats/rss.xml' },
-            { ...SOURCE, id: 5, name: 'Lock Talk', kind: 'listen' },
-            { ...SOURCE, id: 6, name: 'Dull Daily', active: false, inactiveReason: 'Too fast' },
-        ];
-        answering({ [API.settings]: { ...NONE, sources } });
-
-        await draw(SourcesPage, loadSourcesPage);
-
-        await expect
-            .poll(
-                missing(
-                    'Articles Always shown Canal Weekly',
-                    'Favorites Bridge Review',
-                    'Others Paper Boats • Tea',
-                    'Podcasts Lock Talk',
-                ),
-            )
-            .toStrictEqual([]);
-        expect(said()).not.toContain('Dull Daily');
-        expect(document.querySelector('a[href="/search?q=Bridge+Review"]')).not.toBeNull();
-    });
-
-    it('says so when the user follows nothing', async () => {
-        answering({ [API.settings]: NONE });
-
-        await draw(SourcesPage, loadSourcesPage);
-
-        await expect.poll(missing('You follow no sources yet.')).toStrictEqual([]);
-    });
-});
-
-describe('the page of all sources', () => {
     const PAPER = {
         name: 'Canal Weekly',
         kind: 'read',
         description: 'Slow boats and those who live on them',
         site: 'https://canal.example',
         following: false,
+        priority: 'normal',
+        feedUrls: ['https://canal.example/feed'],
         followedBy: ['grace'],
     };
     const SHOW = {
@@ -345,50 +299,114 @@ describe('the page of all sources', () => {
         description: null,
         site: null,
         following: true,
+        priority: 'favorite',
+        feedUrls: ['https://lock.example/tea/rss.xml', 'https://lock.example/boats/rss.xml'],
         followedBy: ['hedy'],
     };
     const SOURCES = { sources: [PAPER, SHOW] } as InferInput<typeof ALL_SOURCES>;
     const FOLLOWING = `${API.settingsSources}/following`;
+    const PRIORITY = `${API.settingsSources}/priority`;
 
-    it('lists each by kind with who follows it, linked to where it is, and follows one', async () => {
+    beforeEach(() => {
+        // Choosing from a menu closes it, and happy-dom has no popovers.
+        Object.assign(HTMLElement.prototype, { hidePopover: vi.fn<() => void>() });
+    });
+
+    /** Presses the button of the first source that has these words on it, in its menu or not. */
+    function press(words: string): void {
+        [...document.querySelectorAll<HTMLButtonElement>('main section button')]
+            .find((button) => button.textContent.trim() === words)
+            ?.click();
+    }
+
+    /** Types in the search box. */
+    function search(words: string): void {
+        const box = document.querySelector<HTMLInputElement>('input[type=search]');
+        if (box === null) {
+            return;
+        }
+
+        box.value = words;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    it('shows what the user follows in its groups, and gives one another priority', async () => {
+        answering({ [API.sources]: SOURCES, [PRIORITY]: [] });
+
+        await draw(SourcesPage, loadSourcesPage);
+
+        await expect
+            .poll(missing('Podcasts Favorites Lock Talk Boats • Tea Followed by: You, Hedy Favorite'))
+            .toStrictEqual([]);
+        expect(said()).not.toContain('Canal Weekly');
+        expect(document.querySelector('a[href="/search?q=Lock+Talk"]')).not.toBeNull();
+
+        press('Always shown');
+
+        // It stays under the heading it had.
+        await expect
+            .poll(missing('Favorites Lock Talk Boats • Tea Followed by: You, Hedy Always shown'))
+            .toStrictEqual([]);
+    });
+
+    it('lists the rest with who follows each, linked to where it is, and follows one and stops', async () => {
         answering({ [API.sources]: SOURCES, [FOLLOWING]: { following: true } });
 
-        await draw(AllSourcesPage, loadAllSourcesPage);
+        await draw(NotFollowingPage, loadNotFollowingPage);
 
-        await expect
-            .poll(
-                missing(
-                    'Articles Canal Weekly Slow boats and those who live on them Followed by: Grace Follow',
-                    'Podcasts Lock Talk Followed by: You, Hedy Unfollow',
-                ),
-            )
-            .toStrictEqual([]);
+        const row = 'Articles Canal Weekly Slow boats and those who live on them Followed by:';
+        await expect.poll(missing(`${row} Grace Follow`)).toStrictEqual([]);
+        expect(said()).not.toContain('Lock Talk');
         expect(document.querySelector('a[href="https://canal.example"]')).not.toBeNull();
 
-        document.querySelector<HTMLButtonElement>('main section li button')?.click();
+        press('Follow');
+        await expect.poll(missing(`${row} You, Grace Following`)).toStrictEqual([]);
+        press('Unfollow');
 
-        await expect
-            .poll(missing('Slow boats and those who live on them Followed by: You, Grace Unfollow'))
-            .toStrictEqual([]);
+        await expect.poll(missing(`${row} Grace Follow`)).toStrictEqual([]);
+    });
+
+    it('is the way on from following one, for a user who came from the welcome', async () => {
+        newcomer.welcome();
+        onTestFinished(() => {
+            newcomer.arrive();
+        });
+        answering({ [API.sources]: SOURCES, [FOLLOWING]: { following: true } });
+
+        await draw(NotFollowingPage, loadNotFollowingPage);
+        expect(said()).not.toContain('Start reading');
+        press('Follow');
+
+        await expect.poll(missing('Start reading')).toStrictEqual([]);
+    });
+
+    it('searches both lists at once', async () => {
+        answering({ [API.sources]: SOURCES });
+
+        await draw(SourcesPage, loadSourcesPage);
+        search('canal');
+
+        await expect.poll(missing('Canal Weekly')).toStrictEqual([]);
+        expect(said()).not.toContain('Lock Talk');
+        expect(document.querySelector('main > nav [aria-current]')).toBeNull();
     });
 
     it('says why one could not be followed', async () => {
         answering({ [API.sources]: SOURCES });
 
-        await draw(AllSourcesPage, loadAllSourcesPage);
-        document.querySelector<HTMLButtonElement>('main section li button')?.click();
+        await draw(NotFollowingPage, loadNotFollowingPage);
+        press('Follow');
 
-        await expect
-            .poll(missing(`Slow boats and those who live on them Followed by: Grace Follow Nothing at ${FOLLOWING}`))
-            .toStrictEqual([]);
+        await expect.poll(missing(`Followed by: Grace Follow Nothing at ${FOLLOWING}`)).toStrictEqual([]);
     });
 
-    it('says so when there are none', async () => {
+    it('says so when there are none, and offers no choice of lists', async () => {
         answering({ [API.sources]: { sources: [] } });
 
-        await draw(AllSourcesPage, loadAllSourcesPage);
+        await draw(SourcesPage, loadSourcesPage);
 
         await expect.poll(missing('Nobody follows anything yet.')).toStrictEqual([]);
+        expect(said()).not.toContain('Not following');
     });
 });
 
@@ -940,7 +958,7 @@ describe('the reading view', () => {
             .toStrictEqual([]);
         expect(document.querySelector('h1')?.getAttribute('aria-label')).toBe('Welcome, Ada!');
         const ways = [...document.querySelectorAll('main > :not(header) a')].map((way) => way.getAttribute('href'));
-        expect(ways).toStrictEqual(['/people', '/sources/all', '/assistant', '/about']);
+        expect(ways).toStrictEqual(['/people', '/sources/not-following', '/assistant', '/about']);
         expect(said()).not.toContain("That's everything.");
     });
 

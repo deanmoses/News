@@ -4,6 +4,7 @@ export {
     SHARED_SOURCE,
     type SharedSource,
     SOURCE_FOLLOWING_BODY,
+    SOURCE_PRIORITY_BY_NAME_BODY,
 } from './all-sources.ts';
 export {
     API,

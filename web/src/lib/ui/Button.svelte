@@ -16,15 +16,21 @@
         /** Where it goes, for one that is a link. */
         href?: string | undefined;
         disabled?: boolean;
+        /** Whether what it opens is open, for one that opens something. */
+        expanded?: boolean | undefined;
+        /** The id of the popover it opens and closes. */
+        popovertarget?: string | undefined;
         onclick?: (() => void) | undefined;
         children: Snippet;
     }
 
-    let { look = 'secondary', href, disabled = false, onclick, children }: Props = $props();
+    let { look = 'secondary', href, disabled = false, expanded, popovertarget, onclick, children }: Props = $props();
 </script>
 
 {#if href === undefined}
-    <button class={look} {disabled} {onclick} type="button">{@render children()}</button>
+    <button class={look} aria-expanded={expanded} {disabled} {onclick} {popovertarget} type="button">
+        {@render children()}
+    </button>
 {:else}
     <a class={look} {href}>{@render children()}</a>
 {/if}

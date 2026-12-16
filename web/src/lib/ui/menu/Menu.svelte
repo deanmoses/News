@@ -9,25 +9,31 @@
           </MenuSection>
       </Menu>
 
+  One without an icon has its label on the button, with an arrow, as for a choice whose button says what is chosen.
+
   It is a popover, so the browser itself puts it over everything else, closes it on Escape, gives the focus back to the
   button and tells a screen reader what opens what. To a screen reader it is a button and a list of links, not the `menu`
   role, which is for the commands of an application and takes Tab away
 -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import Button from '../Button.svelte';
+    import Icon from '../Icon.svelte';
     import IconButton from '../IconButton.svelte';
     import type { IconName } from '../icons.ts';
     import { setMenu } from './context.ts';
     import { menuKeys } from './keys.ts';
 
     interface Props {
-        icon: IconName;
+        icon?: IconName | undefined;
         /** What the button is called. */
         label: string;
+        /** Whether a button with words on it cannot be pressed. */
+        disabled?: boolean;
         children: Snippet;
     }
 
-    let { icon, label, children }: Props = $props();
+    let { icon, label, disabled = false, children }: Props = $props();
     const id = $props.id();
     let popover = $state<HTMLElement>();
     let isOpen = $state(false);
@@ -36,7 +42,11 @@
 </script>
 
 <div class="menu" {@attach menuKeys}>
-    <IconButton expanded={isOpen} {icon} {label} popovertarget={id} />
+    {#if icon === undefined}
+        <Button {disabled} expanded={isOpen} popovertarget={id}>{label} <Icon name="down" size={15} /></Button>
+    {:else}
+        <IconButton expanded={isOpen} {icon} {label} popovertarget={id} />
+    {/if}
     <div
         bind:this={popover}
         {id}
@@ -61,16 +71,18 @@
 <style>
     /* The scope keeps each menu to its own button when a page has several. */
     .menu {
+        flex: none;
         anchor-name: --menu;
         anchor-scope: --menu;
     }
 
-    /* Only a place under the button, its right edge on the button's, and above it where there is no room below. The look is
-       the panel's. */
+    /* Only a place under the button, its right edge on the button's, and above it where there is more room there. It has to
+       be told to compare the two: it shrinks to fit, so it never runs out of room below. The look is the panel's. */
     .popover {
         position-anchor: --menu;
         position-area: block-end span-inline-start;
         position-try-fallbacks: flip-block;
+        position-try-order: most-height;
         inset: auto;
         max-width: 100%;
         max-height: 100%;

@@ -1,26 +1,19 @@
-import type { Source } from '@news/shared';
-import { describe, expect, it } from 'vitest';
-import { followed } from './sources.ts';
+import { API, type SharedSource } from '@news/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { followed, followersOf, loadSources, matching, notFollowed, sectionsOf } from './sources.ts';
 
-function source(changes: Partial<Source>): Source {
+function source(changes: Partial<SharedSource>): SharedSource {
     return {
-        id: 1,
         name: 'Canal Weekly',
-        feedUrl: 'https://canal.example/feed',
         kind: 'read',
-        cadence: 'weekly',
-        active: true,
-        inactiveReason: null,
-        priority: 'normal',
-        applePodcastsId: null,
         description: null,
+        site: null,
+        following: true,
+        priority: 'normal',
+        feedUrls: ['https://canal.example/feed'],
+        followedBy: ['ada'],
         ...changes,
     };
-}
-
-/** The sections of one source whose feeds have these addresses. */
-function sections(...addresses: string[]): string[] | undefined {
-    return followed(addresses.map((feedUrl) => source({ feedUrl })))[0]?.groups[0]?.sources[0]?.sections;
 }
 
 describe(followed, () => {
@@ -43,12 +36,18 @@ describe(followed, () => {
                     ['Others', 'Plain'],
                 ],
             ],
-            ['Podcasts', [['Others', 'Lock Talk']]],
+            ['Podcasts', [[null, 'Lock Talk']]],
         ]);
     });
 
-    it('leaves out what the user does not follow', () => {
-        expect(followed([source({ active: false, inactiveReason: 'Too fast' })])).toStrictEqual([]);
+    it('leaves out what the user does not follow, which is all that the other list has', () => {
+        const sources = [source({ following: false }), source({ name: 'Plain' })];
+
+        const names = [followed(sources), notFollowed(sources)].map((kinds) =>
+            kinds.flatMap(({ groups }) => groups.flatMap((group) => group.sources.map(({ name }) => name))),
+        );
+
+        expect(names).toStrictEqual([['Plain'], ['Canal Weekly']]);
     });
 
     it('lists names alphabetically, whatever their capitals, with "The" passed over', () => {
@@ -56,25 +55,92 @@ describe(followed, () => {
 
         expect(articles?.groups[0]?.sources.map(({ name }) => name)).toStrictEqual(['bridge', 'The Canal', 'Dam']);
     });
+});
 
-    it('lists feeds that share a name once, with the section each is of', () => {
+describe(matching, () => {
+    const SOURCES = [
+        source({ name: 'Lock Talk', kind: 'listen', followedBy: ['grace'] }),
+        source({ name: 'Canal Weekly', followedBy: ['ada', 'grace'], following: false }),
+        source({ name: 'Bridge Review', description: 'Essays on ironwork' }),
+    ];
+
+    it.each([
+        { query: '', finds: ['Canal Weekly', 'Bridge Review', 'Lock Talk'] },
+        { query: ' WEEK canal ', finds: ['Canal Weekly'] },
+        { query: 'grace', finds: ['Canal Weekly', 'Lock Talk'] },
+        { query: 'podcast grace', finds: ['Lock Talk'] },
+        { query: 'ironwork', finds: ['Bridge Review'] },
+        { query: 'tram', finds: [] },
+    ])('finds $finds for "$query", by kind and in the order given', ({ query, finds }) => {
         expect(
-            sections(
+            matching(SOURCES, query).flatMap(({ groups }) =>
+                groups.flatMap(({ sources }) => sources.map(({ name }) => name)),
+            ),
+        ).toStrictEqual(finds);
+    });
+});
+
+describe(followersOf, () => {
+    it.each([
+        { following: false, followedBy: ['ada'], says: 'Ada' },
+        { following: true, followedBy: ['ada', 'grace'], says: 'You, Ada, Grace' },
+        { following: false, followedBy: ['ada', 'grace', 'hedy', 'joan', 'mary'], says: 'Ada, Grace, Hedy +2' },
+        { following: true, followedBy: [], says: '' },
+    ])('says "$says"', ({ says, ...who }) => {
+        expect(followersOf(source(who))).toBe(says);
+    });
+});
+
+describe(sectionsOf, () => {
+    it('names the section each of several feeds is of', () => {
+        expect(
+            sectionsOf([
                 'https://paper.example/the-lakes/rss.xml',
                 'https://paper.example/tea-and-cake/rss.xml',
                 'https://paper.example/boats/rss.xml',
-            ),
+            ]),
         ).toStrictEqual(['Boats', 'The Lakes', 'Tea and Cake']);
     });
 
     it('names no section for a source with one feed', () => {
-        expect(sections('https://paper.example/boats/rss.xml')).toStrictEqual([]);
+        expect(sectionsOf(['https://paper.example/boats/rss.xml'])).toStrictEqual([]);
     });
 
     it('gives feeds whose paths are the same by their addresses', () => {
-        expect(sections('https://paper.example/feed?id=2', 'https://paper.example/feed?id=1')).toStrictEqual([
+        expect(sectionsOf(['https://paper.example/feed?id=2', 'https://paper.example/feed?id=1'])).toStrictEqual([
             'paper.example/feed?id=1',
             'paper.example/feed?id=2',
         ]);
+    });
+});
+
+describe(loadSources, () => {
+    const [mine, rest] = [source({}), source({ name: 'Plain', following: false })];
+
+    function answering(sources: SharedSource[]): void {
+        vi.stubGlobal('fetch', async (address: string) => {
+            expect(address).toBe(API.sources);
+            return Response.json({ sources });
+        });
+    }
+
+    it.each([
+        { following: true, sources: [rest], goes: '/sources/not-following' },
+        { following: false, sources: [mine], goes: '/sources' },
+        { following: false, sources: [], goes: '/sources' },
+    ])('goes to $goes from a list with nothing in it', async ({ following, sources, goes }) => {
+        answering(sources);
+
+        await expect(loadSources(following)).rejects.toMatchObject({ location: goes });
+    });
+
+    it.each([
+        { following: true, sources: [mine, rest] },
+        { following: false, sources: [mine, rest] },
+        { following: true, sources: [] },
+    ])('stays otherwise', async ({ following, sources }) => {
+        answering(sources);
+
+        await expect(loadSources(following)).resolves.toStrictEqual({ sources });
     });
 });

@@ -36,7 +36,7 @@ Moses likes how it behaves; change it only when asked to.
   added to the header goes in the menu, with its name. The tabs are icons alone because Moses chose to keep them so.
 - **The user is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.
-- **`/prefs` shows what the scorer is told of the user and changes nothing,** as `/sources` does. Leave out what the scorer is not
+- **`/prefs` shows what the scorer is told of the user and changes nothing.** Leave out what the scorer is not
   told, and how scoring works: the page is about the information, not the mechanics.
 - **What the site is, is said in full at `/about` alone,** which needs no login and is linked to from the login page and the
   welcome. Its words are Moses's, the same as in `CLAUDE.md` and `README.md`: change none without asking him, and then all three.
@@ -44,7 +44,7 @@ Moses likes how it behaves; change it only when asked to.
 - **A user who follows nothing and has never had anything** is shown the welcome: follow someone, choose sources or connect an AI, the
   easiest first, since nobody needs an AI to start. Its sentence is Moses's. One who has closed everything sees "That's everything.", and
   never the welcome again, even if they follow nothing now.
-- **"Start reading"** shows at the foot of `/people` and `/sources/all` to one who came from the welcome and has followed something
+- **"Start reading"** shows at the foot of `/people` and `/sources` to one who came from the welcome and has followed something
   (`newcomer.svelte.ts`), and to nobody else.
 - **One who follows something and has said nothing of themselves** is asked to say what they like (`setup.ts`), once there is news to see.
 - **`/people` lists everyone else who reads here,** with a button to follow each and "Follows you" where they do.
@@ -63,11 +63,15 @@ Moses likes how it behaves; change it only when asked to.
   followed or not. It is for finding what people have in common, so it is a record and not a suggestion: never filter it by the user's
   dislikes, order it by their interests or score anything for it. The usual swipe and ✓ say that
   the user has read it too, and the item slides back with their name on it. There is no ✕, and a swipe left does nothing.
-- **`/sources`, "My Sources", shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and
-  "Favorites" for the priorities `always shown` and `favorite`.
-- **`/sources/all`, "All Sources", lists every source that anyone follows,** with who does and a button to follow it. By kind, the
-  most followed first, and never with a number but the "+7" of names that do not fit. What it may say of other users is in
-  `.claude/rules/settings.md`.
+- **`/sources` is where a user manages their sources,** and the AI is for what it cannot do, such as adding one that nobody here follows.
+  Each row has one button, "Follow", or what the source is to them ("Following", "Favorite", "Always shown"), which opens a menu to
+  change that or unfollow.
+- **It is two lists, "Following" and "Not following"** (`/sources/not-following`), and not one with the followed first: someone who
+  follows 86 sources would have to scroll past them all to find a new one. The search looks in both. A list with nothing in it goes
+  to the other, so a new user starts on what there is to follow.
+- "Following" is by kind, then always shown, favorites and others. "Not following" is by kind, the most followed first, and never with
+  a number but the "+7" of names that do not fit. A source that is changed stays where it is until the list is next opened. What
+  may be said of other users is in `.claude/rules/settings.md`.
 
 ## Server
 

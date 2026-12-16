@@ -507,7 +507,7 @@ export async function setPriority(
 export async function setPriorityByName(
     database: Orm,
     actor: UserActor,
-    wanted: { name: string; priority: Source['priority']; why: string },
+    wanted: { name: string; priority: Source['priority']; why?: string },
 ): Promise<Source[]> {
     const { name, priority, why } = wanted;
     return changeSettings(database, actor, (snapshot, write) => {

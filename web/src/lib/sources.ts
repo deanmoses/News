@@ -1,17 +1,19 @@
-import type { Source, SourceKind, SourcePriority } from '@news/shared';
+import { ALL_SOURCES, API, type SharedSource, type SourceKind, type SourcePriority } from '@news/shared';
+import { redirect } from '@sveltejs/kit';
+import { getJson } from '#lib/http.ts';
 import { KINDS } from '#lib/kinds.ts';
+import { displayName } from '#lib/people.ts';
 
-/** A source as the user knows it: one name, however many feeds go by it. */
-interface Named {
-    name: string;
-    /** What each of its feeds is of, when it has several; empty when it has one. */
-    sections: string[];
-}
+/** The two lists that the sources are in, each with its address. */
+export const LISTS = [
+    { following: true, href: '/sources', label: 'Following' },
+    { following: false, href: '/sources/not-following', label: 'Not following' },
+] as const;
 
-/** The sources of one kind that the user regards alike. */
+/** Some sources of one kind, under a heading when they have one of their own. */
 interface Group {
-    label: string;
-    sources: Named[];
+    label: string | null;
+    sources: SharedSource[];
 }
 
 /** The sources of one kind, in their groups. */
@@ -27,27 +29,98 @@ const PRIORITIES: readonly { priority: SourcePriority; label: string }[] = [
     { priority: 'normal', label: 'Others' },
 ];
 
+/** How many of those who follow a source are named before the rest are a number. */
+const NAMED = 3;
+
 /** Words a title leaves in small letters, but for its first. */
 const SMALL_WORDS = new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'the', 'to']);
 
-/** The sources the user follows, by kind and then by how they regard them. No kind and no group is empty. */
-export function followed(sources: readonly Source[]): KindGroups[] {
-    const active = sources.filter((source) => source.active);
-    return KINDS.map(({ kind, label }) => ({
-        kind,
-        label,
-        groups: PRIORITIES.map(({ priority, label: regarded }) => ({
-            label: regarded,
-            sources: named(active.filter((source) => source.kind === kind && source.priority === priority)),
-        })).filter((group) => group.sources.length > 0),
-    })).filter(({ groups }) => groups.length > 0);
+/**
+ * Every source, for the page of those the user follows or of the rest. One with nothing in it goes to the other, as when
+ * a new user follows nothing yet. They are for users alone to see, so anyone else is sent to log in.
+ */
+export async function loadSources(following: boolean): Promise<{ sources: SharedSource[] }> {
+    const answer = await getJson(API.sources, ALL_SOURCES);
+    if (answer === null) {
+        redirect(307, '/login');
+    }
+    const { sources } = answer;
+    const other = LISTS.find((list) => list.following !== following);
+    // With no sources at all, the first of the two says so.
+    const isOther = sources.length === 0 ? !following : sources.every((source) => source.following !== following);
+    if (isOther && other !== undefined) {
+        redirect(307, other.href);
+    }
+    return { sources };
 }
 
-/** The feeds as one source for each name, in the order of the alphabet. */
-function named(feeds: readonly Source[]): Named[] {
-    return [...Map.groupBy(feeds, ({ name }) => name)]
-        .map(([name, its]) => ({ name, sections: sectionsOf(its.map(({ feedUrl }) => feedUrl)) }))
-        .toSorted((one, other) => byName(one.name, other.name));
+/** The sources the user follows, by kind and then by how they regard them. No kind and no group is empty. */
+export function followed(sources: readonly SharedSource[]): KindGroups[] {
+    return byKind(
+        sources.filter(({ following }) => following),
+        (its) => {
+            const groups = PRIORITIES.map(({ priority, label }) => ({
+                label,
+                sources: its
+                    .filter((source) => source.priority === priority)
+                    .toSorted((one, other) => byName(one.name, other.name)),
+            })).filter((group) => group.sources.length > 0);
+            // Those the user regards all alike, as nothing in particular, are a plain list.
+            return groups.map((group) =>
+                groups.length === 1 && group.label === 'Others' ? { ...group, label: null } : group,
+            );
+        },
+    );
+}
+
+/** The sources the user does not follow, by kind, in the order they came. */
+export function notFollowed(sources: readonly SharedSource[]): KindGroups[] {
+    return byKind(sources.filter(({ following }) => !following));
+}
+
+/**
+ * The sources that hold every word of `query`, followed or not, by kind, in the order they came. A word is looked for in
+ * the source's name and description, what its kind is called and the names of those who follow it. No kind is empty.
+ */
+export function matching(sources: readonly SharedSource[], query: string): KindGroups[] {
+    const words = query
+        .toLowerCase()
+        .split(/\s+/v)
+        .filter((word) => word !== '');
+    return byKind(
+        sources.filter((source) => {
+            const kind = KINDS.find((each) => each.kind === source.kind)?.label;
+            const told = [source.name, source.description, kind, ...source.followedBy].join('\n').toLowerCase();
+            return words.every((word) => told.includes(word));
+        }),
+    );
+}
+
+function byKind(
+    sources: readonly SharedSource[],
+    groupsOf: (its: SharedSource[]) => Group[] = (its) => [{ label: null, sources: its }],
+): KindGroups[] {
+    return KINDS.map(({ kind, label }) => ({ kind, label, its: sources.filter((source) => source.kind === kind) }))
+        .filter(({ its }) => its.length > 0)
+        .map(({ kind, label, its }) => ({ kind, label, groups: groupsOf(its) }));
+}
+
+/**
+ * Who follows a source, the user among them first: "You, Ada, Grace +7". Empty when nobody else does, since the source's
+ * button says whether the user does.
+ */
+export function followersOf({ following, followedBy }: SharedSource): string {
+    if (followedBy.length === 0) {
+        return '';
+    }
+    const everyone = [...(following ? ['You'] : []), ...followedBy.map((username) => displayName(username))];
+    const rest = everyone.length - NAMED;
+    return `${everyone.slice(0, NAMED).join(', ')}${rest > 0 ? ` +${String(rest)}` : ''}`;
+}
+
+/** What tells one source from another: a magazine and its podcast may share a name. */
+export function keyOf({ kind, name }: SharedSource): string {
+    return `${kind} ${name}`;
 }
 
 /**
@@ -55,7 +128,7 @@ function named(feeds: readonly Source[]): Named[] {
  * is not the same in all: `/tea-and-cake/rss.xml` beside `/boats/rss.xml` is "Tea and Cake". Feeds whose paths do not
  * tell them apart are given by their addresses.
  */
-function sectionsOf(addresses: readonly string[]): string[] {
+export function sectionsOf(addresses: readonly string[]): string[] {
     if (addresses.length < 2) {
         return [];
     }

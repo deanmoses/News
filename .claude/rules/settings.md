@@ -23,7 +23,7 @@ through the operations here; add one rather than write to these tables anywhere 
   functions that answer a decision (`say`, `listChange`, `aboutChange`), not the operations.
 - **Test an operation against another at the same moment** with `interrupted()` in `api/test/collide.ts`, as
   `api/test/integration/collisions.test.ts` does.
-- **No operation rescores or starts a run.** The route behind the button on `/sources/all` does start one, for what is new. A change bears on what is scored after it; see "Scoring again" in `.claude/rules/pipeline.md`.
+- **No operation rescores or starts a run.** The route behind the button on `/sources` does start one, for what is new. A change bears on what is scored after it; see "Scoring again" in `.claude/rules/pipeline.md`.
 - **Restore is the way back from a loss,** never the way to make a change (`docs/operations.md`). It is one user's: it adds the
   feeds that are missing, and never changes one that is there, since that is everyone's.
 - **`preferences_version`** is written only by `versionStatement()`, as a run scores and as a trial is accepted, when
@@ -40,8 +40,9 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
   stopped it or turned it down, and why. A feed nobody follows gives the last away by being there, so a user is answered from
   `feedsKnownTo()` or a snapshot's `settings`, which leave it out, and never from its `hidden`. The backup alone holds them
   all. One added again is added as if new. `api/test/integration/all-sources.test.ts` holds this.
-- The button on `/sources/all` follows or stops all the feeds of a name and kind (`all-sources.ts`). It asks for no reason, so one is
-  kept that says so, `UNFOLLOWED`.
+- The button on `/sources` follows or stops all the feeds of a name and kind (`all-sources.ts`). It asks for no reason, so one is
+  kept that says so, `UNFOLLOWED`. A source stopped so stays on the page for that user alone, though nobody follows it, so that they can
+  follow it again.
 - **A source's `description` is one short line** saying what it is, for a user who does not know it. Moses chose it over categories.
   It is of the name and kind, not the feed: `describeSource()` sets it on them all. `add_source` asks the AI for one.
 - A private feed is refused (`private-feed.ts`), since every user is shown every address. Restoring a backup does not check.

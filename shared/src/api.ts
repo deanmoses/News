@@ -33,7 +33,7 @@ export const API = {
     people: '/api/people',
     /** GET: what everyone here has read and who read it, the latest first, in parts; `from` asks for a later one. */
     whatWeRead: '/api/what-we-read',
-    /** GET: every source that anyone here follows, with who does. */
+    /** GET: every source that anyone here follows, with who does and the user's own priority for it. */
     sources: '/api/sources',
     /** GET, with a host after it: that site's icon. */
     icon: '/api/icon',
@@ -65,7 +65,8 @@ export const API = {
     /**
      * POST adds a source. Under a source's id: PUT `name`, `kind` or `cadence` changes that one thing for everyone, as
      * PUT and DELETE `apple-podcasts-id` set and clear it; PUT and DELETE `inactive` and `priority` are the user's own.
-     * PUT and DELETE `following`, under no id, follow a source by its name and kind and stop, all its feeds together.
+     * PUT and DELETE `following`, under no id, follow a source by its name and kind and stop, all its feeds together,
+     * and PUT `priority` gives it a priority by its name.
      */
     settingsSources: '/api/settings/sources',
     /** PUT sets the text about the user that the scorer is told; DELETE takes it away. */

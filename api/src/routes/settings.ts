@@ -16,6 +16,7 @@ import {
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
     SOURCE_PRIORITY_BODY,
+    SOURCE_PRIORITY_BY_NAME_BODY,
     type Settings,
     type SettingsChanges,
     WHY_BODY,
@@ -39,6 +40,7 @@ import {
     setCadence,
     setKind,
     setPriority,
+    setPriorityByName,
     turnOffSource,
     turnOnSource,
 } from '../settings/sources';
@@ -144,7 +146,7 @@ function sourceRoutes(): Route[] {
             async ({ database, actor, body, agent }) => addSource(database, actor, body, agent),
             201,
         ),
-        // The button on All Sources. What the source has already brought comes in at once, as what a person has read does.
+        // The button on the sources page. What the source has already brought comes in at once, as what a person has read does.
         route('PUT', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body, env }) => {
             const answer = await setFollowingAll(database, actor, body, true);
             await bringIn(env, actor.username);
@@ -152,6 +154,9 @@ function sourceRoutes(): Route[] {
         }),
         route('DELETE', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body }) =>
             setFollowingAll(database, actor, body, false),
+        ),
+        route('PUT', `${sources}/priority`, SOURCE_PRIORITY_BY_NAME_BODY, async ({ database, actor, body }) =>
+            setPriorityByName(database, actor, body),
         ),
         route('PUT', `${sources}/description`, SOURCE_DESCRIPTION_BODY, async ({ database, actor, body }) =>
             describeSource(database, actor, body),

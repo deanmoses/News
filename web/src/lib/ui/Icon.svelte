@@ -67,6 +67,8 @@
         <path d="M6.5 4.5h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H12l-4.5 4v-4h-1a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z" />
     {:else if name === 'menu'}
         <path d="M4 6.5h16M4 12h16M4 17.5h16" />
+    {:else if name === 'down'}
+        <path d="m6 9.5 6 6 6-6" />
     {:else if name === 'logout'}
         <path d="M10 4H6.5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2H10M15 7.5l4.5 4.5-4.5 4.5M19.5 12H10" />
     {:else if name === 'good'}

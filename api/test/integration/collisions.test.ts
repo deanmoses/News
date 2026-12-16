@@ -87,7 +87,7 @@ describe('a feed two users add at once', () => {
     });
 });
 
-describe('a source followed with the button on All Sources', () => {
+describe('a source followed with its button', () => {
     it('is refused when the last to follow it stops at that moment', async () => {
         await orm(env.DB).insert(schema.source).values(FEED);
         await addFollows('grace', { sourceId: 1 });
