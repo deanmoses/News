@@ -52,7 +52,7 @@
                     Log in with passkey
                 </Button>
             </p>
-            <p><Meta>By invitation</Meta></p>
+            <p><Meta>By invitation only</Meta></p>
         {:else}
             <p>You're logged in.</p>
             <p><Button disabled={working} onclick={() => void changeSession(logOut)} look="pill">Log out</Button></p>

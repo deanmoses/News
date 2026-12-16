@@ -42,7 +42,7 @@
             {/if}
         {:else}
             <p role="alert">{check.message}</p>
-            <p>If you've already created a passkey, <InlineLink href="/login">log in with it</InlineLink>.</p>
+            <p>If you've already created a passkey, <InlineLink href="/login">log in</InlineLink>.</p>
         {/if}
     {:catch error}
         <p role="alert">Couldn't check this invite: {errorText(error)}</p>
