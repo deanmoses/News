@@ -67,6 +67,8 @@ figure the code goes by. This is the one place the docs give it.
 - **A score is one user's of one item, and having one is what makes the item theirs** (`scores.ts`). A run scores for a user what
   the feeds they follow carry that has no score of theirs and is young enough to make the cut, so one who comes to follow a feed is
   not charged for its archive. The score stays when they stop following it. Every list joins by `scoreOf(username)`.
+- **An item is stored under the first feed that brought it, which its user may not follow.** So it is scored as being from the source
+  of theirs that carries it and that they regard most highly (`scoredAs` in `scoring.ts`). Every list still names the one it is stored under.
 - What is done once for everyone, the grouping and the pictures, goes by the best score any user gives (`bestScores`).
 - An item the model stops at is stored as left out, under "Could not be scored". If it stops at all of them, nothing is
   stored and the next run tries again. A request that throws is tried twice more, unless the API refused it outright, then leaves its item for the next run.
@@ -77,7 +79,8 @@ figure the code goes by. This is the one place the docs give it.
 No change to a setting recomputes a stored score, accepting a trial aside. `POST /api/runs` asks for it, and
 `GET /api/runs/rescore` counts the items first, so that the cost can be said:
 
-- `{"rescore": {"sources": [3, 12]}}`, after a change to a source's stance. It covers every feed that shares those sources' names.
+- `{"rescore": {"sources": [3, 12]}}`, after a change to a source's stance. It covers every feed that shares those sources' names,
+  and the items they carry that are stored under another.
 - `{"rescore": "readingView"}`, after a change to the text about the user, a like or a dislike: every item young enough
   to make the cut that the user has not closed, the ones left out included. It goes by each item's own closing, not its
   story's.

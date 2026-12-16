@@ -3,12 +3,13 @@ import { NonRetryableError } from 'cloudflare:workflows';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SourceKind } from '@news/shared';
 import { type SQL, and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
+import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { users } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
 import { faultOf, isRefusal } from './fault';
 import { pooled } from './pool';
-import { type ScoringPreferences, preferencesFor } from './prompt';
+import { type ScoringPreferences, preferencesFor, sourcesWith } from './prompt';
 import { isTheirs, isWaiting, isYoung, scoreOf } from './scores';
 import { type ItemScore, type Judge, SCORING_MODEL, type Usage, judgeFor, scoreItem, total } from './score';
 
@@ -30,7 +31,10 @@ export interface ScoringOutcome extends Usage {
 /** Which items that have a score are scored again, and whose scores those are. */
 export interface Rescore {
     username: string;
-    /** The names of sources whose items are all scored again, as after a change to their stance. */
+    /**
+     * The names of sources whose items are all scored again, as after a change to their stance: every item they carry,
+     * the ones stored under another source included.
+     */
     sources?: readonly string[] | undefined;
     /**
      * Whether the whole reading view is scored again, as after a change to the text about the user, a like or a
@@ -52,8 +56,13 @@ export function rescored(
     const isOpen = sql`NOT EXISTS (
         SELECT 1 FROM item_state closed WHERE closed.item_id = ${item.id} AND closed.username = ${username}
     )`;
+    const isCarried = sql`EXISTS (
+        SELECT 1 FROM item_also_in other JOIN source carrier ON carrier.id = other.source_id
+        WHERE other.item_id = ${item.id} AND carrier.name IN (SELECT value FROM json_each(${JSON.stringify(sources)}))
+    )`;
     const named = or(
         inArray(source.name, [...sources]),
+        sources.length === 0 ? undefined : isCarried,
         // One value however many there are, since D1 takes a hundred in a statement.
         items.length === 0 ? undefined : sql`${item.id} IN (SELECT value FROM json_each(${JSON.stringify(items)}))`,
         readingView ? and(isYoung(now), isOpen) : undefined,
@@ -151,10 +160,38 @@ export function inSteps(step: WorkflowStep): Attempt {
         });
 }
 
+/**
+ * The names of the sources that `username` follows and that carry the item a query is at, as a JSON list, the one it is
+ * stored under first.
+ */
+function carriersOf(username: string): SQL<string> {
+    const { item } = schema;
+    return sql<string>`(SELECT json_group_array(name) FROM (
+        SELECT carrier.name FROM source carrier
+        JOIN follow ON follow.source_id = carrier.id AND follow.username = ${username} AND follow.active = 1
+        WHERE carrier.id = ${item.sourceId}
+            OR carrier.id IN (SELECT source_id FROM item_also_in WHERE item_id = ${item.id})
+        ORDER BY carrier.id <> ${item.sourceId}, carrier.id
+    ))`;
+}
+
+/**
+ * The source an item is scored as being from. Of those that carry it and the user follows, it is the one they regard
+ * most highly, so that a stance holds whichever feed brought the item in first; `stored`, the one it is stored under,
+ * when they follow none.
+ */
+function scoredAs(stored: string, carriers: readonly string[], preferences: ScoringPreferences): string {
+    const regarded = [...sourcesWith(preferences, 'always shown'), ...sourcesWith(preferences, 'favorite')];
+    return regarded.find((name) => carriers.includes(name)) ?? carriers[0] ?? stored;
+}
+
+const NAMES = valibot.pipe(valibot.string(), valibot.parseJson(), valibot.array(valibot.string()));
+
 /** Asks the model about one item and stores its judgment. */
 async function scoreOne(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
+    { username, preferences }: Pick<Plan, 'username' | 'preferences'>,
     judges: Readonly<Record<SourceKind, Judge>>,
     id: string,
     store: Store,
@@ -164,6 +201,7 @@ async function scoreOne(
         .select({
             id: item.id,
             source: source.name,
+            carriers: carriersOf(username),
             kind: source.kind,
             publishedOn: item.publishedOn,
             title: item.title,
@@ -176,7 +214,11 @@ async function scoreOne(
     if (shown === undefined) {
         throw new Error(`There is no item ${id}`);
     }
-    const { judged, stopped, usage } = await scoreItem(client, judges[shown.kind], shown);
+    const { carriers, ...stored } = shown;
+    const { judged, stopped, usage } = await scoreItem(client, judges[shown.kind], {
+        ...stored,
+        source: scoredAs(shown.source, valibot.parse(NAMES, carriers), preferences),
+    });
     if (judged !== null) {
         await store({ ...judged, id });
     }
@@ -208,7 +250,7 @@ export async function scoreAll(
             return {
                 id,
                 ...(await attempt(`score ${username} ${id}`, async () =>
-                    scoreOne(database, client, judges, id, store),
+                    scoreOne(database, client, { username, preferences }, judges, id, store),
                 )),
             };
         } catch (error) {

@@ -505,6 +505,43 @@ describe(runPipeline, () => {
         await expect(runPipeline(env, { now: NOW, client })).resolves.toMatchObject({ scored: 0, unscored: 0 });
     });
 
+    it('holds to the stance on a source that carries an item another source brought in first', async () => {
+        site({
+            'https://first.example/feed': {
+                type: 'application/rss+xml',
+                body: rss([{ path: 'a', title: 'A bridge' }]),
+            },
+            'https://second.example/feed': {
+                type: 'application/rss+xml',
+                body: rss([{ path: 'a', title: 'A bridge' }]),
+            },
+        });
+        const database = orm(env.DB);
+        await database.insert(schema.source).values([
+            { id: 11, name: 'First', feedUrl: 'https://first.example/feed', kind: 'read' },
+            { id: 12, name: 'Second', feedUrl: 'https://second.example/feed', kind: 'read' },
+        ]);
+        await addFollows('grace', { sourceId: 12, stance: 'always shown' });
+        // One who stopped following the second feed is not held to what they once thought of it.
+        await addFollows('joan', { sourceId: 11 }, { sourceId: 12, active: false, stance: 'always shown' });
+        const { create, client } = model({ 'A bridge': 10 });
+        const scores = async (): Promise<Record<string, number>> => {
+            const found = await database.select().from(schema.score).all();
+            return Object.fromEntries(found.map(({ username, score }) => [username, score]));
+        };
+
+        await runPipeline(env, { now: NOW, client });
+
+        await expect(scores()).resolves.toStrictEqual({ grace: 50, joan: 10 });
+        const asked = create.mock.calls.map(([body]) => JSON.stringify(body.messages));
+        expect(asked.filter((said) => said.includes('source: Second'))).toHaveLength(1);
+
+        const again = model({ 'A bridge': 70 });
+        await runPipeline(env, { now: NOW, client: again.client, rescore: { username: 'grace', sources: ['Second'] } });
+
+        await expect(scores()).resolves.toStrictEqual({ grace: 70, joan: 10 });
+    });
+
     it('scores for one who comes to follow a feed only what could still be shown', async () => {
         site({});
         const database = orm(env.DB);
