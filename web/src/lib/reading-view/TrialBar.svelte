@@ -54,7 +54,7 @@
     <div class="inner">
         {#if preview === 'gone'}
             <p class="said">That trial is no longer there. This is the reading view as it is.</p>
-            <div class="ways-out"><Button look="strong" onclick={onclose}>Close</Button></div>
+            <div class="ways-out"><Button onclick={onclose}>Close</Button></div>
         {:else}
             <div class="said">
                 <p class="note"><strong>Trial</strong> {preview.note ?? 'The reading view as it would be.'}</p>
@@ -66,11 +66,11 @@
             <div class="ways-out">
                 <p class="doing" role="status">{doing === null ? '' : DOING[doing]}</p>
                 {#if doing === null}
-                    <Button look="strong" onclick={() => void leave('reject')}>
+                    <Button onclick={() => void leave('reject')}>
                         <span class="no"><Icon name="reject" size={16} /></span>
                         Reject
                     </Button>
-                    <Button disabled={preview.state !== 'ready'} look="filled" onclick={() => void leave('accept')}>
+                    <Button disabled={preview.state !== 'ready'} look="primary" onclick={() => void leave('accept')}>
                         <Icon name="accept" size={16} />
                         Accept
                     </Button>
@@ -135,7 +135,7 @@
         align-items: center;
 
         /* A button's height, so that the bar keeps its own when the buttons give way to what is being done. */
-        min-height: calc(1lh + 16px);
+        min-height: calc(1lh + 14px);
         margin-left: auto;
     }
 

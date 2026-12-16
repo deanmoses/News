@@ -56,7 +56,11 @@
                         {displayName(person.username)}
                         {#if person.followsYou}<Meta block>Follows you</Meta>{/if}
                     </span>
-                    <Button disabled={saving === person.username} onclick={() => void follow(person)}>
+                    <Button
+                        disabled={saving === person.username}
+                        look={person.following ? 'secondary' : 'primary'}
+                        onclick={() => void follow(person)}
+                    >
                         <Icon name={person.following ? 'unfollow' : 'follow'} size={17} />
                         {person.following ? 'Unfollow' : 'Follow'}
                     </Button>

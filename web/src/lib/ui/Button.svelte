@@ -9,10 +9,10 @@
 
     interface Props {
         /**
-         * `plain` is for a page behind the reading view. `strong` stands out from the text of a bar, and `filled` is the
-         * one of those that changes something. `pill` is the one thing to do on its page.
+         * `primary` is what the user is invited to do, such as to follow someone, and `secondary` is anything else. `pill` is
+         * the one thing to do on its page.
          */
-        look?: 'plain' | 'strong' | 'filled' | 'pill';
+        look?: 'primary' | 'secondary' | 'pill';
         /** Where it goes, for one that is a link. */
         href?: string | undefined;
         disabled?: boolean;
@@ -20,7 +20,7 @@
         children: Snippet;
     }
 
-    let { look = 'plain', href, disabled = false, onclick, children }: Props = $props();
+    let { look = 'secondary', href, disabled = false, onclick, children }: Props = $props();
 </script>
 
 {#if href === undefined}
@@ -44,7 +44,8 @@
         cursor: default;
     }
 
-    .plain {
+    .primary,
+    .secondary {
         display: inline-flex;
         gap: 7px;
         align-items: center;
@@ -53,32 +54,17 @@
         font-size: var(--fs-text);
     }
 
-    .plain:disabled {
+    .secondary:disabled {
         color: var(--mut);
     }
 
-    .strong,
-    .filled {
-        display: flex;
-        gap: 7px;
-        align-items: center;
-        padding: 7px 16px;
-        background: var(--bg);
-        font-weight: 600;
-    }
-
-    /* An icon before the words has room of its own about it. */
-    :is(.strong, .filled):has(:global(svg)) {
-        padding-left: 12px;
-    }
-
-    .filled {
+    .primary {
         border-color: var(--ok);
         background: var(--ok);
         color: var(--bg);
     }
 
-    :is(.strong, .filled):disabled {
+    .primary:disabled {
         opacity: 0.45;
     }
 
@@ -95,16 +81,12 @@
     }
 
     @media (hover: hover) {
-        .plain:hover:not(:disabled) {
+        .secondary:hover:not(:disabled) {
             border-color: var(--mut);
             background: var(--tile);
         }
 
-        .strong:hover:not(:disabled) {
-            border-color: var(--mut);
-        }
-
-        .filled:hover:not(:disabled) {
+        .primary:hover:not(:disabled) {
             filter: brightness(1.1);
         }
 
