@@ -33,6 +33,12 @@ export const SERVER = { loadReadingView, loadClosed, findItems, markItems, unmar
 /** The requests this makes. */
 export type Server = typeof SERVER;
 
+/**
+ * What fetching the reading view again did: its list of items `changed` or is the `same`, or it `failed` and what was
+ * showing still is.
+ */
+export type Refreshed = 'changed' | 'same' | 'failed';
+
 /** What the toast says, with what its Undo does; null for a note with nothing to undo. */
 export interface Note {
     message: string;
@@ -120,7 +126,7 @@ export class Reading {
     /** How many times the reading view has been asked for again. */
     #asks = 0;
     /** The fetch of the reading view going on now, which every caller waits on. */
-    #reloading: Promise<boolean> | null = null;
+    #reloading: Promise<Refreshed> | null = null;
     /** Whether that fetch is to bring the closed lists with it and start afresh. */
     #reloadsAll = false;
     /** How many fetches each closed list has begun, so that an answer overtaken by a later one is dropped. */
@@ -194,10 +200,10 @@ export class Reading {
 
     /**
      * Fetches the reading view again, and with it the closed lists that have been opened, so that all of it is as the
-     * server now has it. Answers whether the reading view's list of items changed. A failure keeps what is showing,
-     * since the network is often not back yet just after the iPad wakes.
+     * server now has it. A failure keeps what is showing, since the network is often not back yet just after the iPad
+     * wakes.
      */
-    readonly refresh = async (): Promise<boolean> => this.#reload(true);
+    readonly refresh = async (): Promise<Refreshed> => this.#reload(true);
 
     /**
      * Takes the item, and every version of its story in every tab, out of the reading view, here at once and then
@@ -353,22 +359,21 @@ export class Reading {
     }
 
     /**
-     * Fetches the reading view again, `all` of it or the reading view alone, answering whether its list of items
-     * changed. Callers that overlap share one fetch, which is made again if the reader closed or restored anything
-     * while it was going on.
+     * Fetches the reading view again, `all` of it or the reading view alone. Callers that overlap share one fetch,
+     * which is made again if the reader closed or restored anything while it was going on.
      */
-    async #reload(all: boolean): Promise<boolean> {
+    async #reload(all: boolean): Promise<Refreshed> {
         this.#reloadsAll ||= all;
         this.#asks += 1;
         this.#reloading ??= this.#fetch();
         return this.#reloading;
     }
 
-    async #fetch(): Promise<boolean> {
+    async #fetch(): Promise<Refreshed> {
         try {
             return await this.#attempt();
         } catch {
-            return false;
+            return 'failed';
         } finally {
             this.#reloading = null;
             this.#reloadsAll = false;
@@ -376,7 +381,7 @@ export class Reading {
     }
 
     /** One fetch of the reading view, and another if this one may not hold all that the reader has done. */
-    async #attempt(): Promise<boolean> {
+    async #attempt(): Promise<Refreshed> {
         await this.#settled();
         const stamp = `${String(this.#acts.latest)} ${String(this.#asks)}`;
         const all = this.#reloadsAll;
@@ -390,7 +395,7 @@ export class Reading {
         ]);
         if (view === null || lists.includes(null)) {
             this.#onloggedout();
-            return false;
+            return 'failed';
         }
         if (stamp !== `${String(this.#acts.latest)} ${String(this.#asks)}`) {
             return this.#attempt();
@@ -403,7 +408,7 @@ export class Reading {
         if (all) {
             this.#startAfresh(states, lists);
         }
-        return isChanged;
+        return isChanged ? 'changed' : 'same';
     }
 
     /** Replaces the closed lists with what the server now answers, which already holds all the reader has done. */

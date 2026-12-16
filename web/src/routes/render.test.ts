@@ -706,6 +706,31 @@ describe('the reading view', () => {
         });
     });
 
+    it('loads the page afresh when the trial is rejected and the reading view as it is cannot be fetched', async () => {
+        const assign = vi.spyOn(location, 'assign').mockReturnValue();
+        visit('/?trial=3');
+        answering({
+            [API.trial]: {
+                id: 3,
+                state: 'ready',
+                startedAt: '2026-12-07T12:00:00.000Z',
+                note: null,
+                proposal: {},
+                error: null,
+                scored: 1,
+                unscored: 0,
+                stopped: [],
+                comparison: null,
+            } satisfies InferInput<typeof TRIAL>,
+            [API.trialReadingView]: VIEW,
+        });
+        await drawReading();
+
+        [...document.querySelectorAll('button')].find(({ textContent }) => textContent.trim() === 'Reject')?.click();
+
+        await expect.poll(() => assign.mock.calls).toStrictEqual([['/']]);
+    });
+
     it('says when the trial its address names is gone', async () => {
         visit('/?trial=3');
         answering({ [API.readingView]: VIEW });

@@ -313,14 +313,14 @@ describe(Reading, () => {
         expect(markItems).toHaveBeenLastCalledWith(['a'], 'skipped');
     });
 
-    it('answers whether the list changed when the reading view is fetched again, which closing an item here is not', async () => {
+    it('says whether the list changed when the reading view is fetched again, which closing an item here is not', async () => {
         const answers = [viewOf('b'), viewOf('b', 'c')];
         const { reading } = start(viewOf('a', 'b'), { loadReadingView: async () => answers.shift() ?? null });
         await reading.clear(item('a'), 'read');
 
         const changes = [await reading.refresh(), await reading.refresh()];
 
-        expect(changes).toStrictEqual([false, true]);
+        expect(changes).toStrictEqual(['same', 'changed']);
         expect(idsOf(reading.live)).toStrictEqual(['b', 'c']);
     });
 
@@ -403,9 +403,9 @@ describe(Reading, () => {
     it('keeps what is showing when the reading view cannot be fetched again', async () => {
         const { reading, onloggedout } = start(viewOf('a'), { loadReadingView: OFFLINE });
 
-        const isChanged = await reading.refresh();
+        const refreshed = await reading.refresh();
 
-        expect(isChanged).toBe(false);
+        expect(refreshed).toBe('failed');
         expect(idsOf(reading.live)).toStrictEqual(['a']);
         expect(onloggedout).not.toHaveBeenCalled();
     });

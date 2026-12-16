@@ -73,15 +73,14 @@
     async function reject(): Promise<void> {
         await rejectTrial();
         isDecided = true;
-        const trials = reading.view;
-        const isChanged = await reading.refresh();
-        if (reading.view === trials) {
-            // It could not be fetched, and the trial's must not pass for it.
+        const refreshed = await reading.refresh();
+        if (refreshed === 'failed') {
+            // The trial's reading view is still showing, and must not pass for the reader's own.
             location.assign('/');
             return;
         }
         leaveTrial();
-        if (isChanged) {
+        if (refreshed === 'changed') {
             window.scrollTo(0, 0);
         }
     }
@@ -90,7 +89,7 @@
 
     /** Shows the reading view as it is now, from the top if its list changed while the reader was away. */
     async function comeBack(): Promise<void> {
-        if (await reading.refresh()) {
+        if ((await reading.refresh()) === 'changed') {
             window.scrollTo(0, 0);
         }
     }
