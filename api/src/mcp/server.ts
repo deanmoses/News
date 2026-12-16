@@ -1,8 +1,10 @@
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import type { Caller, Tool } from './tool';
 import { CUT } from '../reading-view/layout';
+import { removeLikeOrDislike, saveAbout, saveDislike, saveLike } from './tools/changes';
 import { findItems } from './tools/items';
 import { getPreferences, getTrial, tryPreferences } from './tools/preferences';
+import { findAffectedItems, rescoreItems } from './tools/rescoring';
 import { addSource, listSources, setSourceFollowing, setSourceStance, turnDownSource } from './tools/sources';
 import { getStatus } from './tools/status';
 
@@ -17,6 +19,12 @@ const TOOLS: readonly Tool[] = [
     setSourceFollowing,
     setSourceStance,
     getPreferences,
+    saveLike,
+    saveDislike,
+    removeLikeOrDislike,
+    saveAbout,
+    findAffectedItems,
+    rescoreItems,
     tryPreferences,
     getTrial,
 ];

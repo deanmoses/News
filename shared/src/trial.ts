@@ -12,15 +12,20 @@ const ROW = {
     ),
 };
 
-// What a trial takes for each list. The descriptions are read by a model too: an MCP tool takes these same shapes. A
+// What a trial takes for each list, and what saving one row outright takes over MCP. The descriptions are read by a model too: an MCP tool takes these same shapes. A
 // field that may be left out has no default here, so that leaving it out of a row that stays can mean leaving it be
 // (proposalOf() in api/src/trial/proposal.ts). What a new row gets is in TRIAL_PROPOSAL.
 
 const { name: LIKE_NAME, description: LIKE_DESCRIPTION } = LIKE_ROW;
-const LIKE_GIVEN = valibot.strictObject({ ...ROW, ...LIKE_EDIT, name: LIKE_NAME, description: LIKE_DESCRIPTION });
+export const LIKE_GIVEN = valibot.strictObject({
+    ...ROW,
+    ...LIKE_EDIT,
+    name: LIKE_NAME,
+    description: LIKE_DESCRIPTION,
+});
 
 const { name: DISLIKE_NAME, description: DISLIKE_DESCRIPTION } = DISLIKE_ROW;
-const DISLIKE_GIVEN = valibot.strictObject({
+export const DISLIKE_GIVEN = valibot.strictObject({
     ...ROW,
     ...DISLIKE_EDIT,
     name: DISLIKE_NAME,

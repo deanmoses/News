@@ -23,6 +23,7 @@
         'Add the site you just suggested to my sources',
         'Always show me everything from that site',
         'I’m seeing too much about space. Show me less.',
+        'Add pottery to my likes, until the end of June',
     ];
 
     let { data }: PageProps = $props();

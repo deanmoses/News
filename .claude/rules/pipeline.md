@@ -57,7 +57,7 @@ Each item is asked about once. A reader who has said nothing of themselves is sc
 then goes by how good a piece is.
 
 **Cost: about 3 cents per hundred items.** A day's items are a cent or less; everything the reading
-view can show, some 900 items, about 25 cents. `CENTS_PER_ITEM` in `api/src/trial/trial.ts` is the
+view can show, some 900 items, about 25 cents. `CENTS_PER_ITEM` in `api/src/pipeline/scoring.ts` is the
 figure the code goes by. This is the one place the docs give it.
 
 - Each item is a Workflow step of its own, from the question to the stored score (`scoreAll`), named by its id so that a
@@ -77,6 +77,12 @@ No change to a setting recomputes a stored score, accepting a trial aside. `POST
 - `{"rescore": "readingView"}`, after a change to the text about the reader, a like or a dislike: every item young enough
   to make the cut that the reader has not closed, the ones left out included. It goes by each item's own closing, not its
   story's.
+
+- The items a change to one like or dislike bears on, over MCP alone: `find_affected_items` lists them and their cost, and
+  `rescore_items` takes their ids. `affected.ts` chooses them: those that matched the like or dislike when they were scored, which
+  is exact, and those that hold words of the new wording, which can miss some. Choosing is kept apart from scoring so that another
+  way of looking, such as by meaning, can take the place of the words. Each item is scored by itself, so scoring a few again leaves
+  the rest as they should be. A change to the text about the reader bears on everything: use `readingView` or a trial.
 
 ## Grouping
 

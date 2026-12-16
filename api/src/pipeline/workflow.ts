@@ -19,10 +19,12 @@ const PARAMS = valibot.nullish(
          * preferences.
          */
         rescoreReadingView: valibot.optional(valibot.string()),
+        /** The ids of items scored again, as those that a change to one like or dislike bears on. */
+        rescoreItems: valibot.optional(valibot.array(valibot.string()), []),
         /** Whether to look for repeats even when the run scores nothing. */
         group: valibot.optional(valibot.boolean(), false),
     }),
-    { rescoreSources: [], group: false },
+    { rescoreSources: [], rescoreItems: [], group: false },
 );
 /**
  * The daily run, each stage a step that is tried again on its own when it fails, so a bad minute at one end does not
@@ -31,15 +33,13 @@ const PARAMS = valibot.nullish(
  */
 export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
     override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<RunSummary> {
-        const { rescoreSources, rescoreReadingView, group: isGroupAsked } = valibot.parse(PARAMS, event.payload);
+        const { group: isGroupAsked, ...rescore } = valibot.parse(PARAMS, event.payload);
         await step.do('record the start', async () => recordStart(this.env, event.instanceId, new Date()));
         const done: Partial<RunSummary> = {};
         try {
             const collected = await step.do('fetch and store', async () => collect(this.env, new Date()));
             Object.assign(done, collected);
-            const planned = await step.do('choose what to score', async () =>
-                plan(this.env, { rescoreSources, rescoreReadingView }),
-            );
+            const planned = await step.do('choose what to score', async () => plan(this.env, rescore));
             // Its steps are its own, one for each item.
             const scoring = await score(this.env, planned, inSteps(step));
             Object.assign(done, scoring);

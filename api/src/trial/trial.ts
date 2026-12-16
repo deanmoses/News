@@ -2,7 +2,7 @@ import { momentOf, TRIAL_PROPOSAL, type Trial, type TrialBody } from '@news/shar
 import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
-import { type ScoringOutcome, countRescored } from '../pipeline/scoring';
+import { type ScoringOutcome, centsFor, countRescored } from '../pipeline/scoring';
 import { setAbout } from '../settings/about';
 import { type ReaderActor, Refused } from '../settings/changes';
 import { DISLIKES, LIKES, matchRows } from '../settings/lists';
@@ -16,9 +16,6 @@ import { basis, proposalOf } from './proposal';
 
 /** How long a trial's scoring gets before its silence is a failure. */
 const GRACE_MS = 60 * 60 * 1000;
-
-/** What scoring an item costs, rounded up from what runs in December 2026 used. */
-const CENTS_PER_ITEM = 0.027;
 
 type Row = typeof schema.trial.$inferSelect;
 type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
@@ -98,7 +95,7 @@ export async function trialId(database: Orm, reader: string): Promise<number | n
  */
 export async function trialCost(database: Orm, reader: string, now: Date): Promise<{ items: number; cents: number }> {
     const items = await countRescored(database, { readingView: reader }, now);
-    return { items, cents: Math.ceil(items * CENTS_PER_ITEM) };
+    return { items, cents: centsFor(items) };
 }
 
 /**

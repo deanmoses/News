@@ -184,6 +184,34 @@ export async function reorderRows<Entry extends { id: number }>(
 }
 
 /**
+ * Saves one row: the one with `id`, or a new one without it, then puts it just above the row `above` names when one is
+ * given. Answers the row as it was, null for a new one, and as it now is.
+ */
+export async function saveRow<Entry extends { id: number }>(
+    list: List<Entry>,
+    database: Orm,
+    actor: ReaderActor,
+    row: { id: number; fields: Partial<Fields<Entry>> } | { id?: undefined; fields: Fields<Entry> },
+    { above, why }: { above?: number | undefined; why?: string | undefined },
+): Promise<{ was: Entry | null; now: Entry }> {
+    const before = (await list.rows(database, actor.reader)).map(({ entry }) => entry);
+    // Looked for first, so that a place that is not there leaves nothing half done.
+    if (above !== undefined && (above === row.id || before.every(({ id }) => id !== above))) {
+        throw new Refused(404, `No other ${list.subject} has the id ${String(above)}`);
+    }
+    const now =
+        row.id === undefined
+            ? await addRow(list, database, actor, row.fields, why)
+            : await editRow(list, database, actor, row.id, row.fields, why);
+    if (above !== undefined) {
+        const others = before.map(({ id }) => id).filter((id) => id !== now.id);
+        const ids = others.flatMap((id) => (id === above ? [now.id, id] : [id]));
+        await reorderRows(list, database, actor, ids, why);
+    }
+    return { was: before.find(({ id }) => id === row.id) ?? null, now };
+}
+
+/**
  * Makes the list `rows`, in their order, by the list's own operations, each recorded as the change it is: a row of the
  * list whose id is not among theirs is removed, one that is and differs is edited, one with no id is added, and the
  * order is set last. This is how a whole list that was tried first is made (api/src/trial/). The operations are not one

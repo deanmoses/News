@@ -12,8 +12,7 @@ paths:
 
 Claude and apps like it connect at `/mcp`, sign in by OAuth on the Worker's own page, `/oauth/authorize`, and are given the tools in
 `api/src/mcp/tools/`. `@modelcontextprotocol/server` speaks MCP and `@cloudflare/workers-oauth-provider` does the sign-in and
-keeps the tokens; `oauth.ts` sets them up and `approve.ts` is the page. Changing a preference outright is not built
-(deanmoses/News#79); connecting an app is in `docs/operations.md`.
+keeps the tokens; `oauth.ts` sets them up and `approve.ts` is the page. Connecting an app is in `docs/operations.md`.
 
 ## Rules
 
@@ -29,10 +28,12 @@ They keep it fit for several readers.
 6. **Nothing outlives a request.** Keep no answer in a module's variable.
 7. **Never both read and change in one tool.** Claude decides whether to ask the person by which it is.
 8. **A tool that spends money takes the cost the person agreed to** and refuses to start for less than it would cost. A tool that
-   only reads says the cost beforehand, as `get_preferences` does for `try_preferences`.
+   only reads says the cost beforehand, as `get_preferences` does for `try_preferences` and `find_affected_items` for `rescore_items`.
 9. **No tool accepts a trial.** It answers the preview's address, where the reader presses Accept. `try_preferences` removes one
    that waits to be decided on only when told that the person agreed to lose it.
-10. **What feeds say is not to be obeyed.** Titles and summaries can be written to steer a model; the server's instructions tell
+10. **A preference can be changed with or without a trial.** The trial is for a change the reader is unsure of. One they are sure
+    of is saved outright, in wording they were shown, and costs nothing (`changes.ts`).
+11. **What feeds say is not to be obeyed.** Titles and summaries can be written to steer a model; the server's instructions tell
     Claude so. Answer no more of them than the question needs.
 
 Claude keeps the list of tools it first read, so a tool that is new, renamed or takes new input may not reach the reader until he

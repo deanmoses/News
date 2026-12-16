@@ -46,6 +46,7 @@ export {
     scoredNothing,
 } from './runs.ts';
 export {
+    ABOUT,
     ABOUT_BODY,
     ADD_DISLIKE_BODY,
     ADD_LIKE_BODY,
@@ -82,6 +83,8 @@ export {
     type Comparison,
     TRIAL,
     type Trial,
+    DISLIKE_GIVEN,
+    LIKE_GIVEN,
     TRIAL_BODY,
     type TrialBody,
     TRIAL_PROPOSAL,

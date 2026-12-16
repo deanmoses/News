@@ -37,18 +37,30 @@ export interface Rescore {
      * may bring one in.
      */
     readingView?: string | undefined;
+    /** The ids of items scored again, as those that a change to one like or dislike bears on. */
+    items?: readonly string[] | undefined;
 }
 
 /** The items `rescore` names, as a condition on `item` joined to `source`. */
-export function rescored({ sources = [], readingView: reader }: Rescore, now: Date): SQL | undefined {
+export function rescored({ sources = [], readingView: reader, items = [] }: Rescore, now: Date): SQL | undefined {
     const { item, source } = schema;
     const isOpen = sql`NOT EXISTS (
         SELECT 1 FROM item_state closed WHERE closed.item_id = ${item.id} AND closed.username = ${reader}
     )`;
     return or(
         inArray(source.name, [...sources]),
+        // One value however many there are, since D1 takes a hundred in a statement.
+        items.length === 0 ? undefined : sql`${item.id} IN (SELECT value FROM json_each(${JSON.stringify(items)}))`,
         reader === undefined ? undefined : and(gte(item.createdAt, seenSince(now)), isOpen),
     );
+}
+
+/** What scoring an item costs in US cents, rounded up from what runs in December 2026 used. */
+const CENTS_PER_ITEM = 0.027;
+
+/** About what scoring `items` items costs, in whole US cents. */
+export function centsFor(items: number): number {
+    return Math.ceil(items * CENTS_PER_ITEM);
 }
 
 /** How many items `rescore` would score again, so that what it costs can be said before it is asked for. */

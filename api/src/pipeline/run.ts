@@ -44,6 +44,8 @@ export interface RunOptions {
      * preferences.
      */
     rescoreReadingView?: string | undefined;
+    /** The ids of items scored again, as those that a change to one like or dislike bears on. */
+    rescoreItems?: readonly string[];
     /** Whether to look for repeats even when the run scores nothing, as after a change to the grouping. */
     group?: boolean;
 }
@@ -116,12 +118,16 @@ export function model(env: Pick<Env, 'ANTHROPIC_API_KEY'>): Anthropic {
     return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
 }
 
-/** Decides what to score: what has no score, and whatever `rescoreSources` and `rescoreReadingView` name. */
+/** Decides what to score: what has no score, and whatever the options that begin `rescore` name. */
 export async function plan(
     env: Env,
-    { now = new Date(), rescoreSources, rescoreReadingView }: RunOptions,
+    { now = new Date(), rescoreSources, rescoreReadingView, rescoreItems }: RunOptions,
 ): ReturnType<typeof planScoring> {
-    return planScoring(orm(env.DB), now, { sources: rescoreSources, readingView: rescoreReadingView });
+    return planScoring(orm(env.DB), now, {
+        sources: rescoreSources,
+        readingView: rescoreReadingView,
+        items: rescoreItems,
+    });
 }
 
 /** Scores what was planned, each item in an attempt of its own. */

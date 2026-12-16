@@ -1,5 +1,5 @@
 import type { ClosedItem, Day, Found, ItemState, Moment } from '@news/shared';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { type SQL, and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { closedBy, shownItems } from './link';
 import { isShort } from '../pipeline/feed';
@@ -36,18 +36,21 @@ function anywhere(word: string): string {
     return `%${word.replaceAll(/[\\%_]/gv, String.raw`\$&`)}%`;
 }
 
+/** The condition, on `item` joined to `source`, that the title, summary or source's name holds each of `words`. */
+export function holding(words: readonly string[]): SQL | undefined {
+    const { item, source } = schema;
+    // The three as one text, so that each word is one value: D1 takes a hundred in a statement.
+    const text = sql`(${item.title} || char(10) || ${item.summary} || char(10) || ${source.name})`;
+    return and(...words.map((word) => sql`${text} LIKE ${anywhere(word)} ESCAPE '\\'`));
+}
+
 /**
  * Every scored item the reader can be shown whose title, summary or source's name holds each of `words`, whatever
  * became of it, best scored first, with where each stands at `now`. Letters match whatever their case.
  */
 async function matching(database: Orm, reader: string, words: readonly string[], now: Date) {
     const { item, itemState, score, source, storyItem } = schema;
-    const holds = and(
-        ...words.map((word) => {
-            const pattern = anywhere(word);
-            return sql`(${item.title} LIKE ${pattern} ESCAPE '\\' OR ${item.summary} LIKE ${pattern} ESCAPE '\\' OR ${source.name} LIKE ${pattern} ESCAPE '\\')`;
-        }),
-    );
+    const holds = holding(words);
     const rows = await shownItems(database, reader, holds).orderBy(desc(score.score), item.id).limit(READ_MAX).all();
     // Shorts collected before the pipeline began leaving them out.
     const matches = rows.filter((row) => !isShort(row.link));
