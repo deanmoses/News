@@ -2,7 +2,7 @@ import { type SQL, and, count, desc, eq, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { holding } from '../reading-view/search';
 import { scoreOf } from './scores';
-import { rescored } from './scoring';
+import { namedBy } from './scoring';
 
 // Which items a change to a like or a dislike bears on, so that only those are scored again. Choosing them is apart from
 // scoring them, which takes ids however they were found: another way of looking has only this file to change.
@@ -44,7 +44,8 @@ export async function affectedBy(
     if (bearing === undefined) {
         return { items: [], count: 0 };
     }
-    const where = and(rescored(database, { username, readingView: true }, now), bearing);
+    // Each is joined to the user's score of it, which says that it is theirs.
+    const where = and(namedBy({ username, readingView: true }, now), bearing);
     const [items, counted] = await Promise.all([
         database
             .select({ id: item.id, title: item.title, source: source.name, score: score.score })

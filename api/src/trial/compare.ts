@@ -15,7 +15,7 @@ export async function compare(database: Orm, username: string, trialId: number, 
     const rows = await scoredRows(database, username, now, trialId);
     const under = standings(rows, now);
     const live = standings(
-        rows.map((row) => ({ ...row, score: row.live.score })),
+        rows.map((row) => ({ ...row, score: row.live.score, category: row.live.category })),
         now,
     );
     const comparison: Comparison = { madeCut: { now: 0, trial: 0 }, joins: [], leaves: [], moved: [] };

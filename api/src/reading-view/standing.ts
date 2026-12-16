@@ -1,10 +1,15 @@
 import type { ItemState, Moment, SourceCadence } from '@news/shared';
 import { CUT, faded } from '../pipeline/cut';
+import { LOWER_RANKED } from '../pipeline/score';
 
 /** What deciding where a scored item stands needs to know of it. */
 export interface Stood {
     id: string;
     score: number;
+    /** Why it was left out, when it was. */
+    category: string;
+    /** Those the user follows who have read it lately, by name. */
+    sharedBy: readonly string[];
     cadence: SourceCadence;
     /** When the pipeline first saw it, as an ISO timestamp. */
     seenAt: string;
@@ -20,7 +25,7 @@ export interface Stood {
  * Where an item is, which the tabs, the sections under them and the search all show it by:
  * - `read` or `skipped`: the user closed it, or closed another version of its story;
  * - `leftOut`: it never made the cut;
- * - `madeCut`: it made the cut and its score has not faded below it;
+ * - `madeCut`: it made the cut and its score has not faded below it, or it is shared;
  * - `agedOut`: it made the cut, and its score has.
  */
 export type Standing = ItemState | 'leftOut' | 'madeCut' | 'agedOut';
@@ -29,6 +34,14 @@ export type Standing = ItemState | 'leftOut' | 'madeCut' | 'agedOut';
 export interface Stand {
     is: Standing;
     closedAt: Moment | null;
+}
+
+/**
+ * Whether an item is in the reading view because someone the user follows has read it lately, whatever it scored and
+ * however old it is. One left out for anything but ranking low is not: the user's dislikes win, whoever read it.
+ */
+export function isShared({ score, category, sharedBy }: Pick<Stood, 'score' | 'category' | 'sharedBy'>): boolean {
+    return sharedBy.length > 0 && (score >= CUT || category === LOWER_RANKED);
 }
 
 /**
@@ -55,6 +68,9 @@ export function standings(rows: readonly Stood[], now: Date): Map<string, Stand>
             const story = row.storyId === null ? undefined : closed.get(row.storyId);
             if (story !== undefined) {
                 return [row.id, story];
+            }
+            if (isShared(row)) {
+                return [row.id, { is: 'madeCut', closedAt: null }];
             }
             if (row.score < CUT) {
                 return [row.id, { is: 'leftOut', closedAt: null }];

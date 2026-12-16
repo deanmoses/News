@@ -13,7 +13,7 @@ export const SCORING_MODEL = 'claude-haiku-5-5';
 
 /** The category of an item that is shown, and of one that is only not good enough. */
 const KEEP = 'keep';
-const LOWER_RANKED = 'Lower ranked';
+export const LOWER_RANKED = 'Lower ranked';
 
 /** The subject areas, which the reading view's layout uses to keep a mix. */
 const TOPICS = [

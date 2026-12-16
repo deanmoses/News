@@ -6,7 +6,7 @@ import { CUT, faded } from '../pipeline/cut';
 import { isShort } from '../pipeline/feed';
 import { scoreOf } from '../pipeline/scores';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
-import { readers } from './people';
+import { readers, recentlyRead } from './people';
 import { type Stand, type Standing, standings } from './standing';
 import { versionIds } from './versions';
 
@@ -52,10 +52,10 @@ export function holding(words: readonly string[]): SQL | undefined {
  */
 async function matching(database: Orm, username: string, words: readonly string[], now: Date) {
     const { item, itemState, score, source, storyItem } = schema;
-    const rows = await shownItems(database, username, holding(words))
-        .orderBy(desc(score.score), item.id)
-        .limit(READ_MAX)
-        .all();
+    const [rows, shared] = await Promise.all([
+        shownItems(database, username, holding(words)).orderBy(desc(score.score), item.id).limit(READ_MAX).all(),
+        recentlyRead(database, username, now),
+    ]);
     // Shorts collected before the pipeline began leaving them out.
     const matches = rows.filter((row) => !isShort(row.link));
     // Every version of the stories found, matched or not: a story closes as one, and each is named in `ids`.
@@ -67,6 +67,7 @@ async function matching(database: Orm, username: string, words: readonly string[
                   .select({
                       id: item.id,
                       score: score.score,
+                      category: score.category,
                       cadence: source.cadence,
                       seenAt: item.createdAt,
                       storyId: storyItem.storyId,
@@ -81,7 +82,11 @@ async function matching(database: Orm, username: string, words: readonly string[
                   // One value however many there are, since D1 takes a hundred in a statement.
                   .where(sql`${storyItem.storyId} IN (SELECT value FROM json_each(${JSON.stringify(stories)}))`)
                   .all();
-    const stands = standings([...matches.filter((row) => row.storyId === null), ...versions], now);
+    const placed = [...matches.filter((row) => row.storyId === null), ...versions];
+    const stands = standings(
+        placed.map((row) => ({ ...row, sharedBy: shared.get(row.id) ?? [] })),
+        now,
+    );
     return { matches, versions, stands, isCapped: rows.length === READ_MAX };
 }
 

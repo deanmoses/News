@@ -1,10 +1,9 @@
-import { and, eq, gte, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { decodeHTML } from 'entities';
 import { type Orm, schema } from '../db';
-import { CUT } from './cut';
 import { readBody } from './http';
 import { pooled } from './pool';
-import { scoreOf } from './scores';
+import { isShownTo, scoreOf } from './scores';
 
 // Pictures for the items that made the cut for a user, as the Python prototype found them: an article's own image
 // from its page when its feed gave none, and each site's icon. Every page and site is asked once, whatever it answers,
@@ -115,13 +114,14 @@ async function lookUpImages(
     database: Orm,
     agent: string,
     username: string,
+    now: Date,
 ): Promise<{ pagesAsked: number; imagesFound: number }> {
     const { item, score } = schema;
     const wanting = await database
         .select({ id: item.id, link: item.link })
         .from(item)
         .innerJoin(score, scoreOf(username))
-        .where(and(gte(score.score, CUT), isNull(item.imageUrl), eq(item.imageLookedUp, false)))
+        .where(and(isShownTo(username, now), isNull(item.imageUrl), eq(item.imageLookedUp, false)))
         .all();
     const found = await pooled(wanting, CONCURRENCY, async ({ id, link }) => {
         const claimed = await database
@@ -163,6 +163,7 @@ async function lookUpIcons(
     database: Orm,
     agent: string,
     username: string,
+    now: Date,
 ): Promise<{ sitesAsked: number; iconsFound: number }> {
     const { item, score, siteIcon: icons } = schema;
     const [shown, known] = await Promise.all([
@@ -170,7 +171,7 @@ async function lookUpIcons(
             .select({ link: item.link })
             .from(item)
             .innerJoin(score, scoreOf(username))
-            .where(gte(score.score, CUT))
+            .where(isShownTo(username, now))
             .all(),
         database.select({ host: icons.host }).from(icons).all(),
     ]);
@@ -189,9 +190,9 @@ async function lookUpIcons(
  *
  * @param agent - What the pipeline calls itself, from userAgent().
  */
-export async function lookUpPictures(database: Orm, agent: string, username: string): Promise<ImageOutcome> {
+export async function lookUpPictures(database: Orm, agent: string, username: string, now: Date): Promise<ImageOutcome> {
     return {
-        ...(await lookUpImages(database, agent, username)),
-        ...(await lookUpIcons(database, agent, username)),
+        ...(await lookUpImages(database, agent, username, now)),
+        ...(await lookUpIcons(database, agent, username, now)),
     };
 }

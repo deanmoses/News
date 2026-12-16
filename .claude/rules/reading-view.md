@@ -2,7 +2,7 @@
 paths:
     - 'api/src/reading-view/**'
     - 'api/src/routes/{people,reading-view}.ts'
-    - 'api/test/integration/{people,reading-view,search,two-users}.test.ts'
+    - 'api/test/integration/{people,reading-view,search,shared-reading,two-users}.test.ts'
     - 'api/test/unit/layout.test.ts'
     - 'shared/src/{people,reading-view,vocabulary}.ts'
     - 'web/src/**'
@@ -44,24 +44,29 @@ Moses likes how it behaves; change it only when asked to.
 - **An item that someone the user follows has read says so in a badge** ("Ada and Grace read this", `ReadBy.svelte`), in every shape
   and list, however long ago they read it. It is a badge, over the picture on a card, to set what is said of people apart from what is
   said of the item. Moses turned down a coloured line under the headline and words after the date.
+- **What someone the user follows has read lately comes into the tabs,** whatever it scores, unless it matches a dislike. Lately is
+  their last week of reading, or the last ten times they marked something read if that is longer; after that it stands on its own score and
+  age. It has every third place of a tab (`layout.ts`), not points: with points, one person's reading took 14 of the first 20 places of a
+  real reading view. People take turns, and following more of them gives them no more places.
 - **`/sources` shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and "Favorites"
   for the priorities `always shown` and `favorite`.
 
 ## Server
 
 - **Order** is `api/src/reading-view/layout.ts`, worked out before closed items are dropped, so that closing one never reshuffles
-  the rest. Nothing expires outright: a score fades with age.
+  the rest. Nothing expires outright: a score fades with age. What was closed before the user's latest check holds no place
+  (`isGone`), or what is shared would bunch up at the top as they read.
 - **Where an item stands** is `api/src/reading-view/standing.ts`, which the reading view and the search both ask. A story closes as
   one. Add no second answer. Two places still work part of it out themselves and must change with it: `search.ts`, for lower ranked
   against aged out, and `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed.
 - **What a user closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(username)` in `link.ts` or names the
-  user. Test a change to it with two users, as `api/test/integration/two-users.test.ts` does. **The one exception is `readers()` in
-  `people.ts`:** those who follow a user are told which items that user has marked "I've read", as `readBy`. Never read another user's
-  `item_state` anywhere else.
+  user. Test a change to it with two users, as `api/test/integration/two-users.test.ts` does. **The one exception is
+  `people.ts`:** those who follow a user are told which items that user has marked "I've read", as `readBy`, and are given them. Never read
+  another user's `item_state` anywhere else.
 - **"I won't read it" is private.** To everyone else it is the same as having done nothing, in every answer of the API and of MCP. So
-  `readers()` asks for `read` alone, and nothing may hint at the rest, such as by a count or a date.
+  `people.ts` asks for `read` alone, and nothing may hint at the rest, such as by a count or a date.
 - **Who follows whom is known only to the two of them:** a user is told whom they follow and who follows them, never who follows
-  anyone else. `api/test/integration/people.test.ts` holds both rules, by comparing all that a user is answered.
+  anyone else. `api/test/integration/people.test.ts` and `shared-reading.test.ts` hold both rules, by comparing all that a user is answered.
 - **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. The
   reading view alone reads every version, for where a story stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
   that rule: `read.ts` and `search.ts` each drop them with `isShort`.

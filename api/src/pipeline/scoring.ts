@@ -2,14 +2,15 @@ import type { WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SourceKind } from '@news/shared';
-import { type SQL, and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
+import { type SQL, and, asc, count, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
+import { isRecentlyRead } from '../reading-view/people';
 import { scoringVersion } from '../settings/version';
 import { faultOf, isRefusal } from './fault';
 import { pooled } from './pool';
 import { type ScoringPreferences, preferencesFor, sourcesWith } from './prompt';
-import { isTheirs, isWaiting, isYoung, scoreOf } from './scores';
+import { isTheirs, isThroughPeople, isWaiting, isYoung, keepFollowed, scoreOf } from './scores';
 import { type ItemScore, type Judge, SCORING_MODEL, type Usage, judgeFor, scoreItem, total } from './score';
 
 /** Items asked about at once. */
@@ -54,9 +55,8 @@ export interface Rescore {
 /** What a user's run scores again: a Rescore, whose user is the run's. */
 export type Again = Omit<Rescore, 'username'>;
 
-/** The items of the user's that `rescore` names, as a condition on `item` joined to its source and their score. */
-export function rescored(
-    database: Orm,
+/** The items that `rescore` names, the user's or not, as a condition on `item` joined to its source. */
+export function namedBy(
     { username, sources = [], readingView = false, items = [] }: Rescore,
     now: Date,
 ): SQL | undefined {
@@ -68,14 +68,18 @@ export function rescored(
         SELECT 1 FROM item_also_in other JOIN source carrier ON carrier.id = other.source_id
         WHERE other.item_id = ${item.id} AND carrier.name IN (SELECT value FROM json_each(${JSON.stringify(sources)}))
     )`;
-    const named = or(
+    return or(
         inArray(source.name, [...sources]),
         sources.length === 0 ? undefined : isCarried,
         // One value however many there are, since D1 takes a hundred in a statement.
         items.length === 0 ? undefined : sql`${item.id} IN (SELECT value FROM json_each(${JSON.stringify(items)}))`,
         readingView ? and(isYoung(now), isOpen) : undefined,
     );
-    return and(isTheirs(database, username, now), named);
+}
+
+/** The items of the user's that `rescore` names, as a condition on `item` joined to its source and their score. */
+export function rescored(database: Orm, rescore: Rescore, now: Date): SQL | undefined {
+    return and(isTheirs(database, rescore.username, now), namedBy(rescore, now));
 }
 
 /** What scoring an item costs in US cents, rounded up from what runs in December 2026 used. */
@@ -111,6 +115,12 @@ export async function idsOf(database: Orm, username: string, condition: SQL | un
         .orderBy(asc(item.id))
         .all();
     return rows.map(({ id }) => id);
+}
+
+/** Whether anything that those `username` follows have read lately has yet to be scored for them. */
+export async function hasUnscoredReads(database: Orm, username: string, now: Date): Promise<boolean> {
+    const unscored = and(isNull(schema.score.itemId), isRecentlyRead(username, now));
+    return (await idsOf(database, username, unscored)).length > 0;
 }
 
 /**
@@ -297,7 +307,7 @@ function liveStore(database: Orm, username: string, versionId: number): Store {
         const judged = { ...judgment, model: SCORING_MODEL, preferencesVersionId: versionId };
         await database
             .insert(score)
-            .values({ ...judged, username, itemId: id })
+            .values({ ...judged, username, itemId: id, throughPeople: isThroughPeople(database, username, id) })
             .onConflictDoUpdate({
                 target: [score.username, score.itemId],
                 // Scoring finds no duplicates now; what an earlier way of it found goes with its score.
@@ -318,6 +328,7 @@ interface RunPlan extends Plan {
  * when there is nothing to score.
  */
 export async function planScoring(database: Orm, username: string, now: Date, again?: Again): Promise<RunPlan | null> {
+    await keepFollowed(database, username);
     const waiting = isWaiting(database, username, now);
     const fresh = await idsOf(database, username, waiting);
     const ids =

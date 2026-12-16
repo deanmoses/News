@@ -17,7 +17,7 @@ and what is recorded of it, `health.ts` what a user is told of it, and `going.ts
 
 1. **Fetch** the sources they follow: items from the last 60 days, at most 12 a source.
 2. **Store** new items only. One already seen keeps its scores and state.
-3. **Score** for them what has no score of theirs. See Scoring.
+3. **Score** for them what has no score of theirs, what the people they follow have read lately included. See Scoring.
 4. **Group** items that repeat one another into stories. See Grouping.
 5. **Apple Podcasts**: find each new episode's page there, the only place the reading view links one.
 6. **Images**, only for items their score puts at 50 or more.
@@ -82,6 +82,9 @@ figure the code goes by. This is the one place the docs give it.
 - **A score is one user's of one item, and having one is what makes the item theirs** (`scores.ts`). A run scores for a user what
   the feeds they follow carry that has no score of theirs and is young enough to make the cut, so one who comes to follow a feed is
   not charged for its archive. The score stays when they stop following it. Every list joins by `scoreOf(username)`.
+- **What the user has through people alone is marked so** (`score.through_people`): they follow no feed that carries it. `scoreOf()` leaves it
+  out once nobody they follow has read it, unless they closed it. It is scored so that their dislikes can leave it out. Following someone
+  on `/people` starts a run when they have read something still to be scored; over MCP it does not, since a tool that spends money asks first.
 - **An item is stored under the first feed that brought it, which its user may not follow.** So it is scored as being from the source
   of theirs that carries it and that they regard most highly (`scoredAs` in `scoring.ts`). Every list still names the one it is stored under.
 - Grouping, which is done once for everyone, goes by the best score any user gives (`bestScores`).

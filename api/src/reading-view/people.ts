@@ -1,13 +1,18 @@
-import type { Person } from '@news/shared';
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { type Person, momentOf } from '@news/shared';
+import { type AnyColumn, type SQL, and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { type Orm, schema } from '../db';
 import { Refused } from '../settings/changes';
 
-// The other users, as one of them may know them. What a user closes is theirs alone but for one thing, and readers()
-// is the only place that reads it: those who follow a user are told what that user has read. What they would not read is
-// nobody else's to know, so nothing here may answer differently for it. Nor may anything here tell a user who follows
-// anyone but themselves.
+// The other users, as one of them may know them. What a user closes is theirs alone but for one thing, and this file is
+// the only place that reads it: what a user has read is told to those who follow them and comes into their reading view.
+// What they would not read is nobody else's to know, so nothing here may answer differently for it. Nor may anything
+// here tell a user who follows anyone but themselves.
+
+/** What someone read comes into their followers' reading views for this long, */
+const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
+/** or while it is among the last this many times they said they had read something, if that is longer. */
+const RECENT_TIMES = 10;
 
 /** Everyone else who may log in, by name, with whom `username` follows and who follows them. */
 export async function readPeople(database: Orm, username: string): Promise<Person[]> {
@@ -91,4 +96,51 @@ export async function readers(
         .all();
     const byId = Map.groupBy(rows, (row) => row.id);
     return (id) => (byId.get(id) ?? []).map((row) => row.reader);
+}
+
+/** The reads, as rows of `item_id` and `reader`, of those whom `username` follows and who may still log in. */
+function readsOfFollowed(username: string | AnyColumn): SQL {
+    return sql`(
+        SELECT theirs.item_id, theirs.username AS reader, theirs.updated_at FROM user_follow following
+        JOIN user reader ON reader.username = following.followed AND reader.removed_at IS NULL
+        JOIN item_state theirs ON theirs.username = following.followed AND theirs.state = 'read'
+        WHERE following.username = ${username}
+    )`;
+}
+
+/** Those of readsOfFollowed() that are recent at `now`. The versions of a story are read at one time, and count once. */
+function recentReads(username: string, now: Date): SQL {
+    return sql`(
+        SELECT item_id, reader FROM (
+            SELECT *, dense_rank() OVER (PARTITION BY reader ORDER BY updated_at DESC) AS place
+            FROM ${readsOfFollowed(username)}
+        ) WHERE place <= ${sql.raw(String(RECENT_TIMES))} OR updated_at >= ${momentOf(new Date(now.getTime() - RECENT_MS))}
+    )`;
+}
+
+/** Whether someone `username` follows has read the item a query is at, however long ago. */
+export function isReadByFollowed(username: string | AnyColumn): SQL {
+    return sql`EXISTS (SELECT 1 FROM ${readsOfFollowed(username)} read WHERE read.item_id = ${schema.item.id})`;
+}
+
+/** Whether someone `username` follows has read the item a query is at lately. */
+export function isRecentlyRead(username: string, now: Date): SQL {
+    return sql`${schema.item.id} IN (SELECT item_id FROM ${recentReads(username, now)})`;
+}
+
+/**
+ * Everything that those `username` follows have read lately, by the item's id: the names of those who read it. Every
+ * version of a story they read is there.
+ */
+export async function recentlyRead(database: Orm, username: string, now: Date): Promise<Map<string, string[]>> {
+    const rows = await database.all<{ id: string; reader: string }>(sql`
+        SELECT DISTINCT coalesce(version.item_id, recent.item_id) AS id, recent.reader AS reader
+        FROM ${recentReads(username, now)} recent
+        LEFT JOIN story_item own ON own.item_id = recent.item_id
+        LEFT JOIN story_item version ON version.story_id = own.story_id
+        ORDER BY reader
+    `);
+    return new Map(
+        [...Map.groupBy(rows, ({ id }) => id)].map(([id, reads]) => [id, reads.map(({ reader }) => reader)]),
+    );
 }

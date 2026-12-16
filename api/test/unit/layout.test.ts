@@ -28,6 +28,9 @@ function scored(fields: Partial<Scored> & { id: string }): Scored {
         cadence: 'weekly',
         seenAt: '2026-12-01T13:00:00.000Z',
         storyId: null,
+        category: 'keep',
+        sharedBy: [],
+        isGone: false,
         ...fields,
     };
 }
@@ -163,5 +166,62 @@ describe(layOut, () => {
 
         expect(ids(layOut([top('last-day', justAfter)], NOW))).toStrictEqual(['last-day']);
         expect(ids(layOut([top('gone', since)], NOW))).toStrictEqual([]);
+    });
+});
+
+describe('what someone followed has read', () => {
+    /** `count` articles of the user's own, from 90 down. */
+    function own(count: number): Scored[] {
+        return Array.from({ length: count }, (_unused, index) =>
+            scored({ id: `own-${String(index + 1)}`, score: 90 - index }),
+        );
+    }
+
+    function shared(id: string, score: number, ...sharedBy: string[]): Scored {
+        return scored({ id, score, category: score < 50 ? 'Lower ranked' : 'keep', sharedBy });
+    }
+
+    it('has every third place from the second, best scored first, and what is left of it comes last', () => {
+        const placed = layOut(
+            [...own(5), shared('s1', 10, 'grace'), shared('s2', 45, 'grace'), shared('s3', 60, 'grace')],
+            NOW,
+        );
+
+        expect(ids(placed)).toStrictEqual(['own-1', 's3', 'own-2', 'own-3', 's2', 'own-4', 'own-5', 's1']);
+    });
+
+    it('takes no more places when several are followed, who take turns, after what more than one has read', () => {
+        const placed = layOut(
+            [
+                ...own(8),
+                shared('g1', 40, 'grace'),
+                shared('g2', 39, 'grace'),
+                shared('h1', 20, 'hedy'),
+                shared('both', 10, 'grace', 'hedy'),
+            ],
+            NOW,
+        );
+
+        expect(ids(placed).filter((_id, index) => index % 3 === 1)).toStrictEqual(['both', 'g1', 'h1', 'g2']);
+    });
+
+    it('keeps the place its own score gives it when that is higher', () => {
+        const placed = layOut([shared('best', 95, 'grace'), ...own(3), shared('other', 20, 'grace')], NOW);
+
+        expect(ids(placed)).toStrictEqual(['best', 'other', 'own-1', 'own-2', 'own-3']);
+    });
+
+    it('is placed in each tab apart', () => {
+        const video = { ...shared('video', 20, 'grace'), tab: 'watch' } as const;
+        const placed = layOut([...own(2), video, shared('article', 20, 'grace')], NOW);
+
+        expect(ids(placed)).toStrictEqual(['own-1', 'article', 'own-2', 'video']);
+    });
+
+    it('does not fill the places of what was closed before the latest check', () => {
+        const before = own(6).map((item, index) => (index < 3 ? { ...item, isGone: true } : item));
+        const placed = layOut([...before, shared('s1', 20, 'grace'), shared('s2', 10, 'grace')], NOW);
+
+        expect(ids(placed)).toStrictEqual(['own-4', 's1', 'own-5', 'own-6', 's2']);
     });
 });

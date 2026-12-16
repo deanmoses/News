@@ -1,0 +1,1 @@
+ALTER TABLE `score` ADD `through_people` integer DEFAULT false NOT NULL;

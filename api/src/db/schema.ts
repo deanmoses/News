@@ -399,9 +399,9 @@ function judgmentChecks(table: string): ReturnType<typeof check>[] {
 /**
  * The scorer's judgment of an item for one user, by that user's preferences; replaced when it is scored again.
  *
- * A row is also what makes an item the user's, to be shown and found by. Their daily run gives them one for each item
- * of a feed they follow (api/src/pipeline/scoring.ts), and nothing takes it away, so what was collected before they
- * stopped following a feed stays theirs.
+ * A row is also what makes an item the user's, to be shown and found by. Their run gives them one for each item of a
+ * feed they follow (api/src/pipeline/scoring.ts), and nothing takes it away, so what was collected before they
+ * stopped following a feed stays theirs. The exception is a row with `through_people`.
  */
 export const score = sqliteTable(
     'score',
@@ -416,6 +416,12 @@ export const score = sqliteTable(
         preferencesVersionId: integer('preferences_version_id')
             .notNull()
             .references(() => preferencesVersion.id),
+        /**
+         * Whether the user has the item only because someone they follow read it, no feed of theirs carrying it. Such an
+         * item is theirs for as long as someone they follow has read it, or once they have closed it: scoreOf() in
+         * api/src/pipeline/scores.ts.
+         */
+        throughPeople: integer('through_people', { mode: 'boolean' }).notNull().default(false),
         ...timestamps,
     },
     (table) => [
@@ -424,6 +430,7 @@ export const score = sqliteTable(
         index('score_item_id').on(table.itemId),
         usernameCheck('score'),
         ...judgmentChecks('score'),
+        check('score_through_people_check', sql.raw('through_people IN (0, 1)')),
         ...timestampChecks('score'),
     ],
 );

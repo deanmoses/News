@@ -2,6 +2,7 @@ import { momentOf, TRIAL_PROPOSAL, type Trial, type TrialBody } from '@news/shar
 import { and, eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
+import { isThroughPeople } from '../pipeline/scores';
 import { type ScoringOutcome, centsFor, countRescored } from '../pipeline/scoring';
 import { aboutChange } from '../settings/about';
 import { type UserActor, Refused } from '../settings/changes';
@@ -206,6 +207,7 @@ function takeScores(write: Write, username: string, id: number): Statement[] {
                         itemId: trialScore.itemId,
                         ...schema.judgmentOf(trialScore),
                         preferencesVersionId: latestVersionId(username).as('preferences_version_id'),
+                        throughPeople: isThroughPeople(write, username, sql`${trialScore.itemId}`).as('through_people'),
                         createdAt: sql<string>`${schema.NOW}`.as('created_at'),
                         updatedAt: sql<string>`${schema.NOW}`.as('updated_at'),
                     })

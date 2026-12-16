@@ -191,8 +191,8 @@ export async function linkToApple(env: Env, username: string | null, now = new D
 }
 
 /** Finds an image and a site icon for what made the cut for `username` and has none. */
-export async function picture(env: Env, username: string): Promise<ImageOutcome> {
-    return lookUpPictures(orm(env.DB), userAgent(env.SITE_ORIGIN), username);
+export async function picture(env: Env, username: string, now = new Date()): Promise<ImageOutcome> {
+    return lookUpPictures(orm(env.DB), userAgent(env.SITE_ORIGIN), username, now);
 }
 
 /** One user's run, start to finish in one call, with nothing to keep it from another's. */
@@ -202,5 +202,5 @@ export async function runPipeline(env: Env, username: string, options: RunOption
     const scoring = await score(env, planned, async (_name, work) => work(), options);
     const grouping = await group(env, options);
     const apple = await linkToApple(env, username, options.now);
-    return { ...collected, ...scoring, ...grouping, ...apple, ...(await picture(env, username)) };
+    return { ...collected, ...scoring, ...grouping, ...apple, ...(await picture(env, username, options.now)) };
 }

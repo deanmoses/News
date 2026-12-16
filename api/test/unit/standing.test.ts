@@ -11,7 +11,17 @@ function daysAgo(days: number): string {
 
 /** A fresh item good enough to make the cut that the user has not touched, with whatever a test says differs. */
 function stood(fields: Partial<Stood> & { id: string }): Stood {
-    return { score: 80, cadence: 'daily', seenAt: daysAgo(1), storyId: null, state: null, closedAt: null, ...fields };
+    return {
+        score: 80,
+        category: 'keep',
+        sharedBy: [],
+        cadence: 'daily',
+        seenAt: daysAgo(1),
+        storyId: null,
+        state: null,
+        closedAt: null,
+        ...fields,
+    };
 }
 
 /** Where each of `rows` stands, as `id: where`. */
@@ -20,6 +30,30 @@ function placed(rows: readonly Stood[]): Record<string, string> {
 }
 
 describe(standings, () => {
+    it('has what someone followed has read make the cut however low it ranks or old it is, but not against a dislike', () => {
+        const sharedBy = ['grace'];
+        const where = placed([
+            stood({ id: 'low', score: 10, category: 'Lower ranked', sharedBy }),
+            stood({ id: 'old', seenAt: daysAgo(200), sharedBy }),
+            stood({ id: 'disliked', score: 49, category: 'Sports', sharedBy }),
+            stood({ id: 'unscorable', score: 0, category: 'Could not be scored', sharedBy }),
+            stood({
+                id: 'closed',
+                sharedBy,
+                state: 'skipped',
+                closedAt: '2026-12-14T08:00:00.000Z' as Moment,
+            }),
+        ]);
+
+        expect(where).toStrictEqual({
+            low: 'madeCut',
+            old: 'madeCut',
+            disliked: 'leftOut',
+            unscorable: 'leftOut',
+            closed: 'skipped',
+        });
+    });
+
     it('says whether an open item made the cut, was left out or aged out, by its score and its age', () => {
         const where = placed([
             stood({ id: 'fresh' }),
