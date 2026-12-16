@@ -57,21 +57,31 @@ Use these everywhere: code, API, docs and what the reader sees.
   **always shown** or normal. The scoring prompt alone keeps some older words (`api/src/pipeline/prompt.ts`).
 - **Closing** an item is saying "I've read it" or "I won't read it".
 
-## What the product is
+## What the project is
 
-Settled with the reader.
+This is a **slow newsreader** service. Traditional feed readers show everything, newest first. News apps attempt to keep
+you clicking regardless of whether it's healthy. This one's different: it tries to give you only what you will most want
+to read, regardless of how new it is, and then stops.
 
-1. **Ranked by interest, never by date.**
-2. **No US national politics,** judged by meaning, not keywords. Showing something unwanted costs far more
-   than missing something good.
-3. **Slow beats fast.** No breaking news, daily briefings or same-week reactions.
-4. **Headline, summary, image and link only.** Never fetch article text, and never work around a site that
-   blocks automated requests.
-5. **Nothing counts, streaks or rewards.** No unread counts or progress indicators. No "save for later". (The number
-   beside each reason in "Left out" is the one count there is.)
-6. **Preferences are plain English** that the reader can read and change.
-7. **Finding sources is part of the value.** Before suggesting any, read the ones already turned down, with their
-   reasons, in `GET /api/settings`. Record each one rejected or dropped, saying who decided.
+### Principles
+
+- **Rank by interest not date.** Oldies but goodies beat newer but less good.
+- **No gamification.** No counts, streaks, rewards, progress indicators. No `Save for Later` that gives you yet another
+  inbox of tasks.
+- **Take you at your word.** You say what you want, in plain English. Doesn't infer preferences from your clicks, which
+  often gets you snack food you didn't want.
+- **Prioritize getting rid of the unwanted.** If you say you don't like a type of content, it's left out. Promos, op-eds,
+  political news, whatever you don't want. It might get rid of too much, but that's better than not taking enough away.
+  Your attention is too valuable to be spent on triggering crap.
+- **Ethical content consumption.** You do your reading on the actual publisher's site, where they can monetize your
+  eyeball.
+
+### Rules that follow from them
+
+- Headline, summary, image and link only. Never fetch article text, and never work around a site that blocks automated
+  requests.
+- Finding sources is part of the value. Before suggesting any, read the ones already turned down, with their reasons, in
+  `GET /api/settings`. Record each one rejected or dropped, saying who decided.
 
 ## Stack
 

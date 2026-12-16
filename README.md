@@ -1,10 +1,27 @@
 # News
 
-A news reader for a few invited people. Once a day it collects items from slow, analytical feeds, has a model score each against
-each reader's preferences, written in plain English, and serves every reader a reading view of their own, ranked by interest rather
-than date. One Cloudflare Worker that also serves a SvelteKit single-page app.
+This is a **slow newsreader** service. Traditional feed readers show everything, newest first. News apps attempt to keep
+you clicking regardless of whether it's healthy. This one's different: it tries to give you only what you will most want
+to read, regardless of how new it is, and then stops.
 
-`CLAUDE.md` describes the product, the stack and the rules for changing it, and says where the rest is.
+## Principles
+
+- **Rank by interest not date.** Oldies but goodies beat newer but less good.
+- **No gamification.** No counts, streaks, rewards, progress indicators. No `Save for Later` that gives you yet another
+  inbox of tasks.
+- **Take you at your word.** You say what you want, in plain English. Doesn't infer preferences from your clicks, which
+  often gets you snack food you didn't want.
+- **Prioritize getting rid of the unwanted.** If you say you don't like a type of content, it's left out. Promos, op-eds,
+  political news, whatever you don't want. It might get rid of too much, but that's better than not taking enough away.
+  Your attention is too valuable to be spent on triggering crap.
+- **Ethical content consumption.** You do your reading on the actual publisher's site, where they can monetize your
+  eyeball.
+
+## How it is built
+
+It is one Cloudflare Worker that also serves a SvelteKit single-page app.
+
+This project is currently optimized to be developed only with Claude Code, no other AI, no humans. `CLAUDE.md` describes the product, the stack and the rules for changing it, and says where the rest is.
 
 ## Setting up a checkout
 
