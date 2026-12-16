@@ -192,6 +192,22 @@ const WEB_CODE: Forbidden = {
     message: 'Move what both sides need into shared/.',
 };
 
+/** The tables that hold the settings and the record of changes to them, as api/src/db/schema.ts exports them. */
+const SETTINGS_TABLES = '/^(?:aboutUser|follow|settingsChange|source|userDislike|userLike)$/';
+const SETTINGS_WRITE =
+    'The settings change only through changeSettings() in api/src/settings/save.ts, which keeps two changes at once from undoing each other. Give it the statement, made with the `write` it hands you.';
+
+/**
+ * A write to a settings table that is not made with changeSettings()'s `write`, whether the table is named bare or as
+ * `schema.follow`. `source` also holds what the pipeline keeps of each feed, which is no setting, so an update of it
+ * is refused only when it sets a column that is one.
+ */
+const SETTINGS_WRITES = ['arguments.0.name', 'arguments.0.property.name'].flatMap((table) => [
+    `CallExpression[callee.property.name=/^(?:insert|delete)$/][callee.object.name!="write"][${table}=${SETTINGS_TABLES}]`,
+    `CallExpression[callee.property.name="update"][callee.object.name!="write"][${table}=${SETTINGS_TABLES}][${table}!="source"]`,
+    `CallExpression[callee.property.name="set"][callee.object.callee.property.name="update"][callee.object.callee.object.name!="write"][callee.object.${table}="source"] Property[key.name=/^(?:applePodcastsId|cadence|feedUrl|kind|name)$/]`,
+]);
+
 export default defineConfig(
     includeIgnoreFile(path.resolve(import.meta.dirname, '.gitignore')),
     // Generated: Wrangler's types, drizzle-kit's migration snapshots and the lockfile.
@@ -284,6 +300,17 @@ export default defineConfig(
         name: 'worker imports no web code',
         files: ['api/**/*.ts'],
         rules: { 'no-restricted-imports': ['error', { patterns: [WEB_CODE] }] },
+    },
+    {
+        name: 'settings change only through changeSettings()',
+        files: ['api/src/**/*.ts'],
+        ignores: ['api/src/settings/save.ts'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                ...SETTINGS_WRITES.map((selector) => ({ selector, message: SETTINGS_WRITE })),
+            ],
+        },
     },
     {
         // How the import-x rules below find what an import names, in one place: ESLint merges settings across blocks

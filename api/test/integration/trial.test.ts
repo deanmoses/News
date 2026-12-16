@@ -5,19 +5,21 @@ import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
+import { interrupted } from '../collide';
 import { ORIGIN, call, callAsUser } from '../helpers';
 import { close, item, readingView, sources } from '../reading-view';
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
-    return callAsUser(path, {
+async function send(method: string, path: string, body?: unknown, database = env.DB): Promise<Response> {
+    const init = {
         method,
         headers: { 'content-type': 'application/json', origin: ORIGIN },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    };
+    return callAsUser(path, init, 'ada', { DB: database });
 }
 
-async function refused(method: string, path: string, body?: unknown): Promise<number> {
-    const response = await send(method, path, body);
+async function refused(method: string, path: string, body?: unknown, database = env.DB): Promise<number> {
+    const response = await send(method, path, body, database);
     await response.body?.cancel();
     return response.status;
 }
@@ -246,6 +248,32 @@ describe('starting a trial', () => {
         await expect(
             database.select({ score: schema.trialScore.score }).from(schema.trialScore).all(),
         ).resolves.toStrictEqual([{ score: 80 }]);
+    });
+
+    it('starts one, of two started at once, so that only one is paid for', async () => {
+        const asked = model();
+        await item(STAYS, 1, 80);
+        const database = orm(env.DB);
+        await database.insert(schema.trial).values({
+            username: 'ada',
+            proposal: '{}',
+            base: '{}',
+            finishedAt: '2026-12-07T08:00:00.000Z' as Moment,
+            outcome: '{}',
+        });
+        await using scorings = await introspectWorkflow(env.TRIAL);
+        const other = vi.fn<() => Promise<number>>(async () =>
+            refused('POST', '/api/trial', { note: 'The other.', dislikes: [DULL] }),
+        );
+
+        await expect(refused('POST', '/api/trial', { note: NOTE }, interrupted(other))).resolves.toBe(409);
+
+        expect(other).toHaveResolvedWith(202);
+        const started = await scorings.get();
+        expect(started).toHaveLength(1);
+        await started[0]?.waitForStatus('complete');
+        expect(asked.messages).toHaveLength(1);
+        await expect(trial()).resolves.toMatchObject({ state: 'ready', note: 'The other.' });
     });
 });
 
@@ -595,5 +623,77 @@ describe('accepting a trial', () => {
             { score: 75 },
             { score: 90 },
         ]);
+    });
+
+    it('has two rows trade names', async () => {
+        model();
+        const database = orm(env.DB);
+        await database.insert(schema.userDislike).values({ username: 'ada', ...DULL, position: 1 });
+        await tried({
+            dislikes: [
+                { id: 1, name: 'Columns', description: 'Any of it.' },
+                { id: 2, name: 'Sport', description: 'All of it.' },
+            ],
+        });
+
+        await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
+
+        const { userDislike } = schema;
+        await expect(
+            database.select({ id: userDislike.id, name: userDislike.name }).from(userDislike).all(),
+        ).resolves.toStrictEqual([
+            { id: 1, name: 'Columns' },
+            { id: 2, name: 'Sport' },
+        ]);
+    });
+
+    /** What accepting changes, all of which is to be as it was when it is refused. */
+    async function held(): Promise<unknown> {
+        const database = orm(env.DB);
+        const { aboutUser, preferencesVersion, score, settingsChange, userDislike } = schema;
+        return Promise.all([
+            database.select().from(aboutUser).all(),
+            database.select().from(userDislike).all(),
+            database.select().from(settingsChange).all(),
+            database.select().from(preferencesVersion).all(),
+            database.select().from(score).all(),
+        ]);
+    }
+
+    it('is done once when it is pressed twice at once', async () => {
+        model({ [LEAVES]: 20 });
+        await tried({ about: 'Reads slowly.', dislikes: [DULL] });
+        const first = vi.fn<() => Promise<number>>(async () => refused('POST', '/api/trial/accept'));
+
+        await expect(refused('POST', '/api/trial/accept', undefined, interrupted(first))).resolves.toBe(404);
+
+        expect(first).toHaveResolvedWith(204);
+        const changes = await orm(env.DB).select().from(schema.settingsChange).all();
+        expect(changes.map(({ operation }) => operation)).toStrictEqual(['about.set', 'dislike.remove', 'dislike.add']);
+    });
+
+    it('changes nothing when the trial is rejected at that moment', async () => {
+        model({ [LEAVES]: 20 });
+        await tried({ about: 'Reads slowly.', dislikes: [DULL] });
+        const before = await held();
+        const DB = interrupted(async () => refused('DELETE', '/api/trial'));
+
+        await expect(refused('POST', '/api/trial/accept', undefined, DB)).resolves.toBe(404);
+
+        await expect(held()).resolves.toStrictEqual(before);
+    });
+
+    it('is refused, with the trial kept, when the preferences change at that moment', async () => {
+        model({ [LEAVES]: 20 });
+        await tried({ about: 'Reads slowly.', dislikes: [DULL] });
+        const DB = interrupted(async () => refused('PUT', '/api/settings/about', { about: 'Reads fast.' }));
+
+        await expect(refused('POST', '/api/trial/accept', undefined, DB)).resolves.toBe(409);
+
+        const database = orm(env.DB);
+        await expect(database.select().from(schema.settingsChange).all()).resolves.toHaveLength(1);
+        await expect(database.select().from(schema.aboutUser).all()).resolves.toMatchObject([{ body: 'Reads fast.' }]);
+        await expect(database.select().from(schema.userDislike).all()).resolves.toMatchObject([{ name: 'Sport' }]);
+        await expect(trial()).resolves.toMatchObject({ state: 'ready' });
     });
 });

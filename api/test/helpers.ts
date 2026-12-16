@@ -38,9 +38,14 @@ export async function addFollows(username: string, ...said: Said[]): Promise<voi
 }
 
 /** Sends a request with the session of the user `username`, making them a user first if the test has not. */
-export async function callAsUser(path: string, init: Init = {}, username = 'ada'): Promise<Response> {
+export async function callAsUser(
+    path: string,
+    init: Init = {},
+    username = 'ada',
+    bindings: Partial<Env> = {},
+): Promise<Response> {
     await addUser(username);
     const headers = new Headers(init.headers);
     headers.set('cookie', await userCookie(username));
-    return call(path, { ...init, headers });
+    return call(path, { ...init, headers }, bindings);
 }

@@ -131,7 +131,7 @@ export function changesOf(live: Settings, proposal: TrialProposal): ProposalChan
 }
 
 /** What the scorer would be told of were `proposal` made: what it proposes, and what is live where it says nothing. */
-function proposed(live: Settings, proposal: TrialProposal): Scorable {
+export function proposed(live: Settings, proposal: TrialProposal): Scorable {
     return {
         sources: live.sources,
         about: proposal.about === undefined ? live.about : proposal.about,

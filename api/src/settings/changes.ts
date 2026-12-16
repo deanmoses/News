@@ -80,10 +80,7 @@ export interface Change {
     why?: string | undefined;
 }
 
-/**
- * The row that records `change`, for the caller to store in the same batch as the change itself, so that neither is
- * there without the other.
- */
+/** The row that records `change`, which changeSettings() (api/src/settings/save.ts) stores with the change itself. */
 export function changeRow(actor: Actor, change: Change): typeof schema.settingsChange.$inferInsert {
     return {
         username: actor.username,

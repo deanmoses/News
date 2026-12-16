@@ -1,21 +1,26 @@
 import { momentOf, TRIAL_PROPOSAL, type Trial, type TrialBody } from '@news/shared';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
 import { type ScoringOutcome, centsFor, countRescored } from '../pipeline/scoring';
-import { setAbout } from '../settings/about';
+import { aboutChange } from '../settings/about';
 import { type UserActor, Refused } from '../settings/changes';
-import { DISLIKES, LIKES, matchRows } from '../settings/lists';
+import { DISLIKES, LIKES, listChange } from '../settings/lists';
 import { readSettings } from '../settings/read';
-import { scoringVersion } from '../settings/version';
+import { type Statement, type Write, changeSettings } from '../settings/save';
+import { scoringPreferences } from '../settings/scoring';
+import { latestVersionId, versionStatement } from '../settings/version';
 import { compare } from './compare';
-import { basis, proposalOf } from './proposal';
+import { basis, proposalOf, proposed } from './proposal';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). A user has at most one. Starting
 // one stores what it proposes and has a Workflow score it; nothing here changes a setting or a live score.
 
 /** How long a trial's scoring gets before its silence is a failure. */
 const GRACE_MS = 60 * 60 * 1000;
+
+const NO_TRIAL = 'There is no trial';
+const STILL_SCORING = 'A trial is still scoring';
 
 type Row = typeof schema.trial.$inferSelect;
 type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
@@ -119,7 +124,7 @@ export async function startTrial(
     const proposal = proposalOf(live, lists);
     const earlier = await rowOf(database, username);
     if (earlier !== undefined && stateOf(earlier, now) === 'scoring') {
-        throw new Refused(409, 'A trial is still scoring');
+        throw new Refused(409, STILL_SCORING);
     }
     if (earlier !== undefined && stateOf(earlier, now) === 'ready' && !replacesWaiting) {
         const named = earlier.note === null ? '' : `, "${earlier.note}",`;
@@ -132,15 +137,18 @@ export async function startTrial(
     if ((await database.$count(schema.score, eq(schema.score.username, username))) === 0) {
         throw new Refused(409, 'Nothing has been scored yet to try it on. Save the preferences, then check for news.');
     }
+    // Only the trial that was looked at makes way, and a user's one place is claimed before the Workflow is created. So
+    // of two started at once, one finds the place taken, and only the other is paid for.
     const [, [row]] = await database.batch([
-        database.delete(trial).where(eq(trial.username, username)),
+        database.delete(trial).where(and(eq(trial.username, username), eq(trial.id, earlier?.id ?? 0))),
         database
             .insert(trial)
             .values({ username, note, proposal: JSON.stringify(proposal), base: basis(live) })
+            .onConflictDoNothing({ target: trial.username })
             .returning(),
     ]);
     if (row === undefined) {
-        throw new Error('The trial was not stored');
+        throw new Refused(409, STILL_SCORING);
     }
     try {
         await env.TRIAL.create({ id: instanceOf(row.id), params: { trialId: row.id } });
@@ -173,73 +181,36 @@ export async function rejectTrial(env: TrialEnv, username: string): Promise<bool
     return true;
 }
 
-/**
- * Accepts the user's trial: makes the text and each list it proposes the user's, by the settings' own operations with the trial's
- * note as their why, makes its scores the live ones, and removes it. So the reading view is the one the trial showed,
- * and nothing is scored a second time.
- *
- * @throws Refused when there is no trial, when it has not been scored, and when the preferences are no
- * longer what they were as it started: the proposal would undo whatever changed them, and its scores would not be
- * those of the result.
- */
-export async function acceptTrial(database: Orm, actor: UserActor, now = new Date()): Promise<void> {
+/** What makes the trial's scores the user's live ones, of their latest version, and removes it. */
+function takeScores(write: Write, username: string, id: number): Statement[] {
     const { score, trial, trialScore } = schema;
-    const row = await rowOf(database, actor.username);
-    if (row === undefined) {
-        throw new Refused(404, 'There is no trial');
-    }
-    if (stateOf(row, now) !== 'ready') {
-        throw new Refused(409, 'The trial has not been scored');
-    }
-    if (basis(await readSettings(database, actor.username)) !== row.base) {
-        throw new Refused(409, 'The preferences have changed since the trial started. Start it again.');
-    }
-    const { about, likes, dislikes } = parsed(TRIAL_PROPOSAL, row.proposal);
-    const why = row.note ?? undefined;
-    if (about !== undefined) {
-        await setAbout(database, actor, about, why);
-    }
-    if (likes !== undefined) {
-        await matchRows(
-            LIKES,
-            database,
-            actor,
-            likes.map(({ id, ...fields }) => ({ id, fields })),
-            why,
-        );
-    }
-    if (dislikes !== undefined) {
-        await matchRows(
-            DISLIKES,
-            database,
-            actor,
-            dislikes.map(({ id, ...fields }) => ({ id, fields })),
-            why,
-        );
-    }
-    // The version the trial's scores are of: the preferences as they now are, which scoring alone records.
-    const { versionId } = await scoringVersion(database, actor.username);
     const judged = Object.fromEntries(
         Object.entries(schema.judgmentOf(score)).map(([field, { name }]) => [
             field,
             sql`excluded.${sql.identifier(name)}`,
         ]),
     );
-    await database.batch([
-        database
+    return [
+        // Fails the batch when the trial was rejected, accepted or replaced meanwhile: its scores went with it.
+        write
+            .select({
+                isThere: sql`CASE WHEN EXISTS (SELECT 1 FROM ${trial} WHERE ${trial.id} = ${id}) THEN 1 ELSE json('') END`,
+            })
+            .from(sql`(SELECT 1)`),
+        write
             .insert(score)
-            .select(
-                database
+            .select((from) =>
+                from
                     .select({
-                        username: sql<string>`${actor.username}`.as('username'),
+                        username: sql<string>`${username}`.as('username'),
                         itemId: trialScore.itemId,
                         ...schema.judgmentOf(trialScore),
-                        preferencesVersionId: sql<number>`${versionId}`.as('preferences_version_id'),
+                        preferencesVersionId: latestVersionId(username).as('preferences_version_id'),
                         createdAt: sql<string>`${schema.NOW}`.as('created_at'),
                         updatedAt: sql<string>`${schema.NOW}`.as('updated_at'),
                     })
                     .from(trialScore)
-                    .where(eq(trialScore.trialId, row.id)),
+                    .where(eq(trialScore.trialId, id)),
             )
             .onConflictDoUpdate({
                 target: [score.username, score.itemId],
@@ -249,8 +220,62 @@ export async function acceptTrial(database: Orm, actor: UserActor, now = new Dat
                     updatedAt: schema.NOW,
                 },
             }),
-        database.delete(trial).where(eq(trial.id, row.id)),
-    ]);
+        write.delete(trial).where(eq(trial.id, id)),
+    ];
+}
+
+/**
+ * Accepts the user's trial: makes the text and each list it proposes the user's, recorded as the settings' own
+ * operations with the trial's note as their why, makes its scores the live ones, and removes it, all or nothing. So the
+ * reading view is the one the trial showed, and nothing is scored a second time.
+ *
+ * @throws Refused when there is no trial, when it has not been scored, and when the preferences are no
+ * longer what they were as it started: the proposal would undo whatever changed them, and its scores would not be
+ * those of the result.
+ */
+export async function acceptTrial(database: Orm, actor: UserActor, now = new Date()): Promise<void> {
+    const { username } = actor;
+    const row = await rowOf(database, username);
+    if (row === undefined) {
+        throw new Refused(404, NO_TRIAL);
+    }
+    if (stateOf(row, now) !== 'ready') {
+        throw new Refused(409, 'The trial has not been scored');
+    }
+    const proposal = parsed(TRIAL_PROPOSAL, row.proposal);
+    const { about, likes, dislikes } = proposal;
+    const why = row.note ?? undefined;
+    try {
+        await changeSettings(database, actor, (snapshot, write) => {
+            const { settings } = snapshot;
+            if (basis(settings) !== row.base) {
+                throw new Refused(409, 'The preferences have changed since the trial started. Start it again.');
+            }
+            const likeRows = likes?.map(({ id, ...fields }) => ({ id, fields }));
+            const dislikeRows = dislikes?.map(({ id, ...fields }) => ({ id, fields }));
+            const made = [
+                ...(about === undefined ? [] : [aboutChange(write, username, settings.about, about, why)]),
+                ...(likeRows === undefined ? [] : [listChange(LIKES, snapshot, write, username, likeRows, why)]),
+                ...(dislikeRows === undefined
+                    ? []
+                    : [listChange(DISLIKES, snapshot, write, username, dislikeRows, why)]),
+            ];
+            return {
+                changes: made.flatMap(({ changes }) => changes),
+                statements: made.flatMap(({ statements }) => statements),
+                alongside: [
+                    versionStatement(write, username, scoringPreferences(proposed(settings, proposal))),
+                    ...takeScores(write, username, row.id),
+                ],
+                answer: undefined,
+            };
+        });
+    } catch (error) {
+        if ((await rowOf(database, username))?.id !== row.id) {
+            throw new Refused(404, NO_TRIAL);
+        }
+        throw error;
+    }
 }
 
 /**

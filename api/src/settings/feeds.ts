@@ -5,13 +5,10 @@ import { type Orm, schema } from '../db';
 // The feeds are everyone's; whether one is followed, and its priority, are each user's own. A `Source` is the two
 // together: a feed as one user has it.
 
-/**
- * The feeds `where` picks, every one without it, as `username` has them, in the order they were added. One the user has
- * no row for is one they do not follow and have said nothing of, as every feed is to nobody in particular (null).
- */
-export async function feedsOf(database: Orm, username: string | null, where?: SQL): Promise<Source[]> {
+/** The query for feedsOf(), for a batch that reads them with something else; each row is made a source by sourceOf(). */
+export function feedsQuery(database: Orm, username: string | null, where?: SQL) {
     const { follow, source } = schema;
-    const rows = await database
+    return database
         .select({
             id: source.id,
             name: source.name,
@@ -29,9 +26,21 @@ export async function feedsOf(database: Orm, username: string | null, where?: SQ
             and(eq(follow.sourceId, source.id), username === null ? sql`FALSE` : eq(follow.username, username)),
         )
         .where(where)
-        .orderBy(asc(source.id))
-        .all();
-    return rows.map((row) => ({ ...row, active: row.active ?? false, priority: row.priority ?? 'normal' }));
+        .orderBy(asc(source.id));
+}
+
+/** A row of feedsQuery() as a source. One the user has said nothing of has no `active` or `priority` there. */
+export function sourceOf(row: Awaited<ReturnType<typeof feedsQuery>>[number]): Source {
+    return { ...row, active: row.active ?? false, priority: row.priority ?? 'normal' };
+}
+
+/**
+ * The feeds `where` picks, every one without it, as `username` has them, in the order they were added. One the user has
+ * no row for is one they do not follow and have said nothing of, as every feed is to nobody in particular (null).
+ */
+export async function feedsOf(database: Orm, username: string | null, where?: SQL): Promise<Source[]> {
+    const rows = await feedsQuery(database, username, where);
+    return rows.map((row) => sourceOf(row));
 }
 
 /** Where the user stands on a feed: they follow it, have stopped it or turned it down, or have said nothing of it. */

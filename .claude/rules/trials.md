@@ -19,19 +19,19 @@ score changes until it is accepted. deanmoses/News#96 is the design and holds wh
   cannot tell a person's yes from Claude's.
 - **A user has at most one.** A new one replaces one that has finished, and is refused while one is scoring. Over MCP it is also
   refused while one waits to be accepted or rejected, until the user agrees to lose it. One silent for an hour counts as failed.
+  Its row, one to a user, is stored before its Workflow is created, so of two started at once only one is paid for.
 - **It scores as the daily run does, by the same code** (`scoreAll` in `api/src/pipeline/scoring.ts`), in a
   Workflow of its own, `news-trial`. It is not a run, and not on the status page.
 - **Every read of the reading view goes through `scoredRows()`** in `api/src/reading-view/read.ts`, which takes the trial's
   judgment of an item where there is one and the live score otherwise.
-- **Accepting** makes the proposal the user's through the settings' own operations, copies the trial's scores over the live
-  ones and removes the trial. It is refused once the preferences differ from what they were as the trial started.
+- **Accepting** makes the proposal the user's, recorded as the settings' own operations, copies the trial's scores over the live
+  ones and removes the trial, in one `changeSettings()`: all of it or nothing. It is refused once the preferences differ from what
+  they were as the trial started.
 - **Deciding in the preview loads no page again.** Accepting keeps what is on screen, since it is already the result; rejecting
   swaps it for the live reading view. It is not done ahead of the server, which can refuse.
 
 Traps:
 
-- The settings are changed in several steps and the scores copied after, not in one batch. A failure partway leaves some lists
-  changed, and the trial can then only be started again.
 - An item collected after the trial started keeps the score the old preferences gave it.
 - In the preview, `/?trial=<id>`, only the reading view's scores are the trial's. Closing an item there is real, and the search
   and the closed lists show live data.

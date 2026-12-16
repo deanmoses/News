@@ -191,9 +191,9 @@ function preferenceRoutes(): Route[] {
         route('PATCH', `${likes}/:id`, EDIT_LIKE_BODY, async ({ database, actor, id, body: { why, ...fields } }) =>
             editRow(LIKES, database, actor, id, fields, why),
         ),
-        route('DELETE', `${likes}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
-            removeRow(LIKES, database, actor, id, body.why),
-        ),
+        route('DELETE', `${likes}/:id`, WHY_BODY, async ({ database, actor, id, body }) => {
+            await removeRow(LIKES, database, actor, id, body.why);
+        }),
         route('PUT', `${likes}/order`, ORDER_BODY, async ({ database, actor, body }) =>
             reorderRows(LIKES, database, actor, body.ids, body.why),
         ),
@@ -212,9 +212,9 @@ function preferenceRoutes(): Route[] {
             async ({ database, actor, id, body: { why, ...fields } }) =>
                 editRow(DISLIKES, database, actor, id, fields, why),
         ),
-        route('DELETE', `${dislikes}/:id`, WHY_BODY, async ({ database, actor, id, body }) =>
-            removeRow(DISLIKES, database, actor, id, body.why),
-        ),
+        route('DELETE', `${dislikes}/:id`, WHY_BODY, async ({ database, actor, id, body }) => {
+            await removeRow(DISLIKES, database, actor, id, body.why);
+        }),
         route('PUT', `${dislikes}/order`, ORDER_BODY, async ({ database, actor, body }) =>
             reorderRows(DISLIKES, database, actor, body.ids, body.why),
         ),

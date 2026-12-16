@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { lookUpAppleLinks } from '../../src/pipeline/apple';
+import { interrupted } from '../collide';
 import { addFollows } from '../helpers';
 
 const NOW = new Date('2001-07-01T12:00:00Z');
@@ -307,5 +308,35 @@ describe('finding a podcast in Apple Podcasts', () => {
 
         expect(asked).toStrictEqual([lookup(2_000_000_009)]);
         await expect(appleIds()).resolves.toMatchObject({ 'New show': 2_000_000_009 });
+    });
+
+    it.for([
+        {
+            name: 'lets an id set by hand while Apple was asked stand',
+            meanwhile: { applePodcastsId: 2_000_000_009 },
+            appleId: 2_000_000_009,
+        },
+        {
+            name: 'gives no id to what stopped being a podcast while Apple was asked',
+            meanwhile: { kind: 'read' } as const,
+            appleId: null,
+        },
+    ])('$name', async ({ meanwhile, appleId }) => {
+        directory({ 2_000_000_002: ['Aqueducts', 'Weirs'] });
+        const DB = interrupted(async () =>
+            orm(env.DB).batch([
+                orm(env.DB).update(schema.source).set(meanwhile).where(eq(schema.source.id, 3)),
+                orm(env.DB)
+                    .insert(schema.settingsChange)
+                    .values({ username: 'ada', via: 'session', operation: 'a change', subject: 'source' }),
+            ]),
+        );
+
+        await expect(lookUpAppleLinks(orm(DB), AGENT, NOW)).resolves.toMatchObject({ appleIdsFound: 0 });
+
+        await expect(appleIds()).resolves.toMatchObject({ 'New show': appleId });
+        await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
+            { via: 'session' },
+        ]);
     });
 });

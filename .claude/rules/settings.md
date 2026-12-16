@@ -3,7 +3,7 @@ paths:
     - 'api/src/settings/**'
     - 'api/src/routes/settings.ts'
     - 'api/settings.example.json'
-    - 'api/test/integration/{settings,sources,preferences}.test.ts'
+    - 'api/test/integration/{settings,sources,preferences,collisions}.test.ts'
     - 'shared/src/settings.ts'
 ---
 
@@ -13,11 +13,19 @@ The user's sources and preferences. The database is their only home (deanmoses/N
 through the operations here; add one rather than write to these tables anywhere else.
 
 - **An operation does one thing,** refuses a key it does not know, takes an optional `why` (turning a source off takes a
-  required `reason` instead), and stores the change with its `settings_change` row in one batch. It is a function in
+  required `reason` instead), and records itself in `settings_change`. It is a function in
   `api/src/settings/` that takes who is acting, so that routes, trials and MCP tools call the same ones.
+- **An operation is stored by `changeSettings()`** in `save.ts`, and lint refuses any other write to these tables. It reads all the
+  settings at one moment and gives them to the operation, which answers the changes to record and the statements that make them.
+  All of it is stored or, when anyone's settings changed since the read, none, and the operation is asked again. So decide only by
+  what it is given. Do anything slow, such as asking a site, before calling it, and expect it to be out of date by then.
+- **Several steps are one `changeSettings()`,** never one after another, so that a failure leaves nothing half done. Share the
+  functions that answer a decision (`say`, `listChange`, `aboutChange`), not the operations.
+- **Test an operation against another at the same moment** with `interrupted()` in `api/test/collide.ts`, as
+  `api/test/integration/collisions.test.ts` does.
 - **No operation rescores.** A change bears on what is scored after it; see "Scoring again" in `.claude/rules/pipeline.md`.
 - **Restore is the way back from a loss,** never the way to make a change (`docs/operations.md`).
-- **`preferences_version`** is written only by `scoringVersion()`, as the daily run scores and as a trial is accepted, when
+- **`preferences_version`** is written only by `versionStatement()`, as a run scores and as a trial is accepted, when
   what the scorer is told differs from the latest version. So a sitting's edits are one version.
 
 ## Sources

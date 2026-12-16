@@ -2,9 +2,7 @@ import { ABOUT, ADD_DISLIKE_BODY, ADD_LIKE_BODY, DISLIKE_GIVEN, FILLED, ID, LIKE
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { setAbout } from '../../settings/about';
-import { Refused } from '../../settings/changes';
 import { DISLIKES, LIKES, removeRow, saveRow } from '../../settings/lists';
-import { readSettings } from '../../settings/read';
 import { tool } from '../tool';
 
 // Changing a preference outright. Trying a change first is in preferences.ts.
@@ -78,12 +76,7 @@ export const removeLikeOrDislike = tool({
     }),
     run: async ({ list, id, why }, { env, actor }) => {
         const database = orm(env.DB);
-        const live = await readSettings(database, actor.username);
-        const removed = live[list].find((row) => row.id === id);
-        if (removed === undefined) {
-            throw new Refused(404, `None of their ${list} has the id ${String(id)}`);
-        }
-        await (list === 'likes'
+        const removed = await (list === 'likes'
             ? removeRow(LIKES, database, actor, id, why)
             : removeRow(DISLIKES, database, actor, id, why));
         return { removed };
