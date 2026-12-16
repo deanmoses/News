@@ -527,6 +527,23 @@ describe('accepting a trial', () => {
         expect(before).toHaveLength(2);
     });
 
+    it('is for the one whose trial it is: no other reader can see, accept or reject it', async () => {
+        model();
+        await tried({ dislikes: [DULL] });
+        const asGrace = async (method: string, path: string): Promise<number> => {
+            const response = await callAsReader(path, { method, headers: { origin: ORIGIN } }, 'grace');
+            await response.body?.cancel();
+            return response.status;
+        };
+
+        await expect(asGrace('GET', '/api/trial')).resolves.toBe(404);
+        await expect(asGrace('GET', '/api/trial/reading-view')).resolves.toBe(404);
+        await expect(asGrace('POST', '/api/trial/accept')).resolves.toBe(404);
+        await expect(asGrace('DELETE', '/api/trial')).resolves.toBe(404);
+
+        await expect(trial()).resolves.toMatchObject({ state: 'ready', proposal: { dislikes: [DULL] } });
+    });
+
     it('makes the text about the reader the one it proposed, and leaves the lists alone', async () => {
         model();
         await tried({ about: 'Reads slowly.', note: 'Their own words.' });
