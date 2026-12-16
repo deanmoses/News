@@ -46,7 +46,7 @@
 
 <MaintenanceSection label="Add by URL">
     <form onsubmit={(event) => void find(event)}>
-        <SearchBox isUrl label="Paste a site's URL" bind:value={url} />
+        <SearchBox isUrl label="URL of website or feed" bind:value={url} />
         <Button disabled={finding} submit>{finding ? 'Finding…' : 'Find'}</Button>
     </form>
     {#if refusal !== null}<Note bad>{refusal}</Note>{/if}

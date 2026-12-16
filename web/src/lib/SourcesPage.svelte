@@ -161,7 +161,7 @@
     {#if listed.length > 0}
         {#if !following}<h2>Others here follow</h2>{/if}
         <div class="search">
-            <SearchBox label={following ? 'Search my sources' : "Search others' sources"} bind:value={query} />
+            <SearchBox label={following ? 'Search my sources' : "Search others' news sources"} bind:value={query} />
         </div>
         {#if kinds.length === 0}
             <Note>Nothing found.</Note>

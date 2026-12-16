@@ -309,9 +309,6 @@ export interface FeedAbout {
     daysBetween: number | null;
 }
 
-/** How many of the latest titles are told. */
-const LATEST = 3;
-
 /** Reads what a feed says of itself. Throws when `xml` is not an RSS or Atom feed. */
 export function aboutFeed(xml: string): FeedAbout {
     const [rootName, root] = rootOf(xml);
@@ -334,7 +331,7 @@ export function aboutFeed(xml: string): FeedAbout {
         title: clean(childText(channel, 'title') ?? '', TITLE_LENGTH),
         description: clean(description, SUMMARY_LENGTH),
         isAudio: audio.length * 2 > items.length,
-        latest: dated.slice(0, LATEST).map(({ title }) => title),
+        latest: dated.map(({ title }) => title),
         daysBetween:
             newest === undefined || oldest === undefined || dated.length < 3
                 ? null

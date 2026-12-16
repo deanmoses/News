@@ -242,6 +242,22 @@ describe('a feed that is already here', () => {
         await expect(response.json<Source>()).resolves.toMatchObject({ active: true });
     });
 
+    it('is told, and not the same feed in another format with another name and an item behind', async () => {
+        await addFollows('ada', { sourceId: 1 });
+        const feed = rss('Paper');
+        world({
+            'https://paper.example/': page(link('/atom'), link('https://www.paper.example/feed')),
+            'https://paper.example/atom': feed
+                .replace('<title>Paper</title>', '<title>Paper | All of it</title>')
+                .replace(/<item>.*?<\/item>/v, ''),
+            [PAPER.feedUrl]: feed,
+        });
+
+        await expect(find('https://paper.example')).resolves.toMatchObject([
+            { source: { name: 'The Paper', following: true }, add: { feedUrl: PAPER.feedUrl } },
+        ]);
+    });
+
     it("leaves a new source of the same name apart by its site's name", async () => {
         await addFollows('grace', { sourceId: 1 });
         world({ 'https://other.example/feed': rss('The Paper') });

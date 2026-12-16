@@ -17,6 +17,8 @@ import { refusePrivate } from './sources';
 
 /** How many of the feeds a page names are looked at. Most name one, and the main one first. */
 const FEEDS_MAX = 5;
+/** How many of a feed's latest titles the user is shown. */
+const LATEST = 3;
 const NAME_LENGTH = 80;
 /** The longest a source's description may be (`SOURCE_DESCRIPTION`). */
 const DESCRIPTION_LENGTH = 80;
@@ -117,6 +119,20 @@ function read(asked: string, { xml, url }: Answer): Answered | null {
     }
 }
 
+/**
+ * Whether two feeds of a site are one, given in two formats: most of their latest titles are the same. Their names may
+ * differ, their links by what counts the visits, and one may be an item behind. As many of each are compared as the shorter
+ * has, so a feed of one section is not taken for the one of the whole site.
+ */
+function isSameFeed({ about: one }: Answered, { about: other }: Answered): boolean {
+    const length = Math.min(one.latest.length, other.latest.length);
+    if (length < 3) {
+        return one.title === other.title;
+    }
+    const titles = new Set(one.latest.slice(0, length));
+    return other.latest.slice(0, length).filter((title) => titles.has(title)).length * 2 > length;
+}
+
 /** The feeds at an address: itself, or those that the page there names. */
 async function feedsAt(address: string, agent: string): Promise<Answered[]> {
     const answer = await ask(address, agent);
@@ -146,10 +162,7 @@ async function feedsAt(address: string, agent: string): Promise<Answered[]> {
     if (feeds.length === 0) {
         throw new Refused(400, "That site's feed can't be read.");
     }
-    // A site may give one feed in two formats.
-    return [...Map.groupBy(feeds, ({ about }) => JSON.stringify([about.title, about.latest])).values()].flatMap(
-        ([feed]) => (feed === undefined ? [] : [feed]),
-    );
+    return feeds;
 }
 
 function kindOf(feedUrl: string, { isAudio }: FeedAbout): SourceKind {
@@ -207,16 +220,24 @@ export async function findSources(
     const start = show === null ? address.href : await feedOfShow(show, agent);
     refusePrivate(start);
 
-    const feeds = await feedsAt(start, agent);
+    const answered = await feedsAt(start, agent);
     const [known, byFeed, latest, iconFor] = await Promise.all([
         feedsKnownTo(database, username),
         followers(database),
         latestLinks(database),
         siteIcons(database),
     ]);
-    const found = feeds.map((feed): FoundSource => {
+    const each = answered.map((feed) => {
         const same = known.filter(({ feedUrl }) => sameAs(feedUrl) === sameAs(feed.feedUrl));
-        const there = same.find(({ active }) => active) ?? same[0];
+        return { feed, there: same.find(({ active }) => active) ?? same[0] };
+    });
+    // Of one feed in two formats, the one the user follows is told, or else one that is here, or else the site's first.
+    const feeds = [
+        ...each.filter(({ there }) => there?.active === true),
+        ...each.filter(({ there }) => there?.active === false),
+        ...each.filter(({ there }) => there === undefined),
+    ].filter(({ feed }, index, all) => all.slice(0, index).every((before) => !isSameFeed(before.feed, feed)));
+    const found = feeds.map(({ feed, there }): FoundSource => {
         const kind = there?.kind ?? kindOf(feed.feedUrl, feed.about);
         const source: Source = there ?? {
             id: 0,
@@ -243,10 +264,10 @@ export async function findSources(
                 priority: source.priority,
                 feedUrls: [feedUrl],
                 followedBy: (there === undefined ? [] : (byFeed.get(there.id) ?? [])).filter(
-                    (each) => each !== username,
+                    (follower) => follower !== username,
                 ),
             },
-            latest: feed.about.latest,
+            latest: feed.about.latest.slice(0, LATEST),
             add: {
                 name,
                 feedUrl,
