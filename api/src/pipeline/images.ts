@@ -1,9 +1,10 @@
 import { and, eq, gte, isNull } from 'drizzle-orm';
 import { decodeHTML } from 'entities';
 import { type Orm, schema } from '../db';
-import { CUT } from '../reading-view/layout';
+import { CUT } from './cut';
 import { readBody } from './http';
 import { pooled } from './pool';
+import { scoreOf } from './scores';
 
 // Pictures for the items that made the cut, as the Python prototype found them: an article's own image from its page
 // when its feed gave none, and each site's icon. Every page and site is asked once, whatever it answers, and always
@@ -111,7 +112,7 @@ async function lookUpImages(database: Orm, agent: string): Promise<{ pagesAsked:
     const wanting = await database
         .select({ id: item.id, link: item.link })
         .from(item)
-        .innerJoin(score, eq(score.itemId, item.id))
+        .innerJoin(score, scoreOf())
         .where(and(gte(score.score, CUT), isNull(item.imageUrl), eq(item.imageLookedUp, false)))
         .all();
     const found = await pooled(wanting, CONCURRENCY, async ({ id, link }) => {
@@ -143,12 +144,7 @@ async function siteIcon(host: string, agent: string): Promise<string | null> {
 async function lookUpIcons(database: Orm, agent: string): Promise<{ sitesAsked: number; iconsFound: number }> {
     const { item, score, siteIcon: icons } = schema;
     const [shown, known] = await Promise.all([
-        database
-            .select({ link: item.link })
-            .from(item)
-            .innerJoin(score, eq(score.itemId, item.id))
-            .where(gte(score.score, CUT))
-            .all(),
+        database.select({ link: item.link }).from(item).innerJoin(score, scoreOf()).where(gte(score.score, CUT)).all(),
         database.select({ host: icons.host }).from(icons).all(),
     ]);
     const have = new Set(known.map(({ host }) => host));

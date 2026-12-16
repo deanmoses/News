@@ -378,7 +378,7 @@ describe(runPipeline, () => {
         await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55, 'An old piece': 70 }).client });
         const { create, client } = model({ 'A bridge': 90, 'An old piece': 5 });
 
-        const summary = await runPipeline(env, { now: NOW, client, rescoreSources: ['Paper'] });
+        const summary = await runPipeline(env, { now: NOW, client, rescore: { reader: 'ada', sources: ['Paper'] } });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 3, unscored: 0 });
         // A request to score each of the source's three items, and one to ask which of the two kept repeat one another.
@@ -423,7 +423,7 @@ describe(runPipeline, () => {
         ]);
         const { client } = model({ 'A bridge': 90, 'A canal': 99, 'A match': 60, 'An old piece': 5 });
 
-        const summary = await runPipeline(env, { now: NOW, client, rescoreReadingView: 'ada' });
+        const summary = await runPipeline(env, { now: NOW, client, rescore: { reader: 'ada', readingView: true } });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 2, unscored: 0 });
         const scores = await database

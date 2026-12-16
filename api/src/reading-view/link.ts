@@ -1,5 +1,6 @@
 import { type SQL, and, eq, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
+import { scoreOf } from '../pipeline/scores';
 
 // What the reader can be shown, and where an item sends them. A podcast episode opens in Apple Podcasts and nowhere
 // else: the pipeline finds its page there, and until it has, the episode is not shown, in the tabs or in any list or
@@ -44,7 +45,7 @@ export function shownItems(database: Orm, reader: string, where?: SQL) {
             closedAt: itemState.updatedAt,
         })
         .from(item)
-        .innerJoin(score, eq(score.itemId, item.id))
+        .innerJoin(score, scoreOf())
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(itemState, closedBy(reader))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))

@@ -344,6 +344,48 @@ export const settingsChange = sqliteTable(
     ],
 );
 
+/** The scorer's judgment of an item, as a live score and a trial's each hold it. */
+const judgment = {
+    /** 0 to 100; 50 or more makes the cut. */
+    score: integer('score').notNull(),
+    /** `keep`, or the reason the item is left out. The list belongs to the scoring prompt, so it is not checked. */
+    category: text('category').notNull(),
+    /** The subject area, which the layout uses to keep a mix. Also the prompt's list. */
+    topic: text('topic').notNull(),
+    /**
+     * One line on what the piece is about, shown under the title. Before December 2026, one left out has why it was
+     * instead. Empty when the scorer gave none.
+     */
+    reason: text('reason').notNull(),
+    /**
+     * For a duplicate, the id of the item that covers its story better; otherwise null. Only scores from before
+     * December 2026 have one, from when items were scored in batches: grouping finds repeats now. It is not a
+     * foreign key, because SQLite adds a column's key without its `ON DELETE`, which would stop an item from being
+     * deleted while a duplicate names it.
+     */
+    duplicateOf: text('duplicate_of'),
+    /**
+     * The kind of piece it is, from the prompt's list. Null from a prompt that does not ask, as for the two below.
+     * The three have no check, since adding one would rebuild the table; api/src/pipeline/score.ts sees to them.
+     */
+    form: text('form'),
+    /** The names of the reader's likes and dislikes it matched, as JSON lists, best fit first. A name may be gone since. */
+    likes: text('likes', { mode: 'json' }).$type<string[]>(),
+    dislikes: text('dislikes', { mode: 'json' }).$type<string[]>(),
+    /** The model that scored it, as the API names it. */
+    model: text('model').notNull(),
+};
+
+/** The constraints a judgment meets in each table that holds one. */
+function judgmentChecks(table: string): ReturnType<typeof check>[] {
+    return [
+        check(`${table}_score_range`, sql.raw(`typeof(score) = 'integer' AND score BETWEEN 0 AND 100`)),
+        check(`${table}_category_check`, sql.raw(filledSql('category'))),
+        check(`${table}_topic_check`, sql.raw(filledSql('topic'))),
+        check(`${table}_model_check`, sql.raw(filledSql('model'))),
+    ];
+}
+
 /** The scorer's judgment of an item: one row per item, replaced when the item is rescored. */
 export const score = sqliteTable(
     'score',
@@ -351,46 +393,13 @@ export const score = sqliteTable(
         itemId: text('item_id')
             .primaryKey()
             .references(() => item.id, { onDelete: 'cascade' }),
-        /** 0 to 100; 50 or more makes the cut. */
-        score: integer('score').notNull(),
-        /** `keep`, or the reason the item is left out. The list belongs to the scoring prompt, so it is not checked. */
-        category: text('category').notNull(),
-        /** The subject area, which the layout uses to keep a mix. Also the prompt's list. */
-        topic: text('topic').notNull(),
-        /**
-         * One line on what the piece is about, shown under the title. Before December 2026, one left out has why it was
-         * instead. Empty when the scorer gave none.
-         */
-        reason: text('reason').notNull(),
-        /**
-         * For a duplicate, the id of the item that covers its story better; otherwise null. Only scores from before
-         * December 2026 have one, from when items were scored in batches: grouping finds repeats now. It is not a
-         * foreign key, because SQLite adds a column's key without its `ON DELETE`, which would stop an item from being
-         * deleted while a duplicate names it.
-         */
-        duplicateOf: text('duplicate_of'),
-        /**
-         * The kind of piece it is, from the prompt's list. Null from a prompt that does not ask, as for the two below.
-         * The three have no check, since adding one would rebuild the table; api/src/pipeline/score.ts sees to them.
-         */
-        form: text('form'),
-        /** The names of the reader's likes and dislikes it matched, as JSON lists, best fit first. A name may be gone since. */
-        likes: text('likes', { mode: 'json' }).$type<string[]>(),
-        dislikes: text('dislikes', { mode: 'json' }).$type<string[]>(),
-        /** The model that scored it, as the API names it. */
-        model: text('model').notNull(),
+        ...judgment,
         preferencesVersionId: integer('preferences_version_id')
             .notNull()
             .references(() => preferencesVersion.id),
         ...timestamps,
     },
-    () => [
-        check('score_score_range', sql.raw(`typeof(score) = 'integer' AND score BETWEEN 0 AND 100`)),
-        check('score_category_check', sql.raw(filledSql('category'))),
-        check('score_topic_check', sql.raw(filledSql('topic'))),
-        check('score_model_check', sql.raw(filledSql('model'))),
-        ...timestampChecks('score'),
-    ],
+    () => [...judgmentChecks('score'), ...timestampChecks('score')],
 );
 
 /**
@@ -443,7 +452,7 @@ export const trial = sqliteTable(
 );
 
 /**
- * A trial's judgment of an item, with the columns of `score` that a judgment is. An item the trial has no row for keeps
+ * A trial's judgment of an item. An item the trial has no row for keeps
  * its live score wherever the trial is read. Accepting the trial copies these over the live scores.
  */
 export const trialScore = sqliteTable(
@@ -455,26 +464,21 @@ export const trialScore = sqliteTable(
         itemId: text('item_id')
             .notNull()
             .references(() => item.id, { onDelete: 'cascade' }),
-        score: integer('score').notNull(),
-        category: text('category').notNull(),
-        topic: text('topic').notNull(),
-        reason: text('reason').notNull(),
-        duplicateOf: text('duplicate_of'),
-        form: text('form'),
-        likes: text('likes', { mode: 'json' }).$type<string[]>(),
-        dislikes: text('dislikes', { mode: 'json' }).$type<string[]>(),
-        model: text('model').notNull(),
+        ...judgment,
         ...timestamps,
     },
     (table) => [
         primaryKey({ columns: [table.trialId, table.itemId] }),
-        check('trial_score_score_range', sql.raw(`typeof(score) = 'integer' AND score BETWEEN 0 AND 100`)),
-        check('trial_score_category_check', sql.raw(filledSql('category'))),
-        check('trial_score_topic_check', sql.raw(filledSql('topic'))),
-        check('trial_score_model_check', sql.raw(filledSql('model'))),
+        ...judgmentChecks('trial_score'),
         ...timestampChecks('trial_score'),
     ],
 );
+
+/** The columns of `table` that are a judgment, by name, so that one can be copied whole from one table to the other. */
+export function judgmentOf(table: typeof score | typeof trialScore) {
+    const { category, topic, reason, duplicateOf, form, likes, dislikes, model } = table;
+    return { score: table.score, category, topic, reason, duplicateOf, form, likes, dislikes, model };
+}
 
 /** What several items repeat: one event, announcement or discovery, or one piece a publisher carries twice. */
 export const story = sqliteTable(

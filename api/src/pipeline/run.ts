@@ -10,7 +10,7 @@ import { type GroupingOutcome, NOT_GROUPED, groupItems } from './grouping';
 import { userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
-import { type Attempt, type ScoringOutcome, planScoring, scorePlanned } from './scoring';
+import { type Attempt, type Rescore, type ScoringOutcome, planScoring, scorePlanned } from './scoring';
 import { type Collected, storeFeed } from './store';
 
 /** Feeds asked at once: as many connections as a Worker may have open. */
@@ -37,15 +37,8 @@ export interface RunOptions {
     now?: Date;
     /** In place of the real model, for a test. */
     client?: Pick<Anthropic, 'messages'>;
-    /** The names of sources whose items are all scored again, as after a change to their stance. */
-    rescoreSources?: readonly string[];
-    /**
-     * The reader for whom everything the reading view could still show is scored again, as after a change to the
-     * preferences.
-     */
-    rescoreReadingView?: string | undefined;
-    /** The ids of items scored again, as those that a change to one like or dislike bears on. */
-    rescoreItems?: readonly string[];
+    /** What is scored again though it has a score. */
+    rescore?: Rescore | undefined;
     /** Whether to look for repeats even when the run scores nothing, as after a change to the grouping. */
     group?: boolean;
 }
@@ -118,16 +111,9 @@ export function model(env: Pick<Env, 'ANTHROPIC_API_KEY'>): Anthropic {
     return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
 }
 
-/** Decides what to score: what has no score, and whatever the options that begin `rescore` name. */
-export async function plan(
-    env: Env,
-    { now = new Date(), rescoreSources, rescoreReadingView, rescoreItems }: RunOptions,
-): ReturnType<typeof planScoring> {
-    return planScoring(orm(env.DB), now, {
-        sources: rescoreSources,
-        readingView: rescoreReadingView,
-        items: rescoreItems,
-    });
+/** Decides what to score: what has no score, and what `rescore` names. */
+export async function plan(env: Env, { now = new Date(), rescore }: RunOptions): ReturnType<typeof planScoring> {
+    return planScoring(orm(env.DB), now, rescore);
 }
 
 /** Scores what was planned, each item in an attempt of its own. */

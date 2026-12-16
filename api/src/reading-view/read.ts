@@ -1,8 +1,10 @@
 import { API, type Day, type ItemState, type LeftOut, type ReadingView } from '@news/shared';
 import { type AnyColumn, type SQL, and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
+import { seenSince } from '../pipeline/cut';
 import { isShort } from '../pipeline/feed';
-import { type Scored, layOut, seenSince } from './layout';
+import { scoreOf } from '../pipeline/scores';
+import { type Scored, layOut } from './layout';
 import { blankOf } from './blank';
 import { hasClosed } from './closed';
 import { canOpen, closedBy, opensAt } from './link';
@@ -59,7 +61,7 @@ export async function scoredRows(database: Orm, reader: string, now: Date, trial
             live: { score: score.score, category: score.category, reason: score.reason },
         })
         .from(item)
-        .innerJoin(score, eq(score.itemId, item.id))
+        .innerJoin(score, scoreOf())
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
         .leftJoin(itemState, closedBy(reader))

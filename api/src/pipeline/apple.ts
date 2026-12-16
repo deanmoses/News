@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, gte, isNotNull, isNull } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
-import { seenSince } from '../reading-view/layout';
 import { isFollowed } from '../settings/feeds';
 import { setApplePodcastsId } from '../settings/sources';
+import { seenSince } from './cut';
 import { readBody } from './http';
 
 // Each podcast episode's page in Apple Podcasts, which the reader's iPad and iPhone open in the Podcasts app. Apple's

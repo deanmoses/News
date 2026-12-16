@@ -3,6 +3,7 @@ import { and, desc, eq, isNotNull, isNull, lt, ne } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
 import type { RunSummary } from './run';
+import type { Rescore } from './scoring';
 
 // The record of each run: who writes it, and what it says about the pipeline's health. Health is worked out when it
 // is read, from the rows and the clock, so that a run which never started or died without a word shows as plainly as
@@ -245,11 +246,11 @@ export async function startRun(
     {
         cron = null,
         now = new Date(),
-        rescore = {},
+        rescore,
     }: {
         cron?: string | null;
         now?: Date;
-        rescore?: { rescoreSources?: string[]; rescoreReadingView?: string; rescoreItems?: string[] };
+        rescore?: Rescore;
     } = {},
 ): Promise<string> {
     const database = orm(env.DB);
@@ -260,7 +261,7 @@ export async function startRun(
     const instanceId = crypto.randomUUID();
     await database.insert(schema.run).values({ instanceId, startedBy, cron });
     try {
-        await env.PIPELINE.create({ id: instanceId, params: rescore });
+        await env.PIPELINE.create({ id: instanceId, params: rescore === undefined ? {} : { rescore } });
     } catch (error) {
         await recordEnd(database, instanceId, {}, `The run could not be started: ${String(error)}`);
         throw error;

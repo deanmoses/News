@@ -2,8 +2,9 @@ import type { ClosedItem, Day, Found, ItemState, Moment } from '@news/shared';
 import { type SQL, and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { closedBy, shownItems } from './link';
+import { CUT, faded } from '../pipeline/cut';
 import { isShort } from '../pipeline/feed';
-import { CUT, faded } from './layout';
+import { scoreOf } from '../pipeline/scores';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { type Stand, type Standing, standings } from './standing';
 import { versionIds } from './versions';
@@ -50,38 +51,35 @@ export function holding(words: readonly string[]): SQL | undefined {
  */
 async function matching(database: Orm, reader: string, words: readonly string[], now: Date) {
     const { item, itemState, score, source, storyItem } = schema;
-    const holds = holding(words);
-    const rows = await shownItems(database, reader, holds).orderBy(desc(score.score), item.id).limit(READ_MAX).all();
+    const rows = await shownItems(database, reader, holding(words))
+        .orderBy(desc(score.score), item.id)
+        .limit(READ_MAX)
+        .all();
     // Shorts collected before the pipeline began leaving them out.
     const matches = rows.filter((row) => !isShort(row.link));
     // Every version of the stories found, matched or not: a story closes as one, and each is named in `ids`.
-    const versions = matches.some((row) => row.storyId !== null)
-        ? await database
-              .select({
-                  id: item.id,
-                  score: score.score,
-                  cadence: source.cadence,
-                  seenAt: item.createdAt,
-                  storyId: storyItem.storyId,
-                  state: itemState.state,
-                  closedAt: itemState.updatedAt,
-              })
-              .from(storyItem)
-              .innerJoin(item, eq(item.id, storyItem.itemId))
-              .innerJoin(score, eq(score.itemId, item.id))
-              .innerJoin(source, eq(source.id, item.sourceId))
-              .leftJoin(itemState, closedBy(reader))
-              .where(
-                  sql`${storyItem.storyId} IN (
-                      SELECT found_story.story_id FROM story_item found_story
-                      JOIN item ON item.id = found_story.item_id
-                      JOIN source ON source.id = item.source_id
-                      JOIN score ON score.item_id = item.id
-                      WHERE ${holds}
-                  )`,
-              )
-              .all()
-        : [];
+    const stories = [...new Set(matches.map((row) => row.storyId).filter((storyId) => storyId !== null))];
+    const versions =
+        stories.length === 0
+            ? []
+            : await database
+                  .select({
+                      id: item.id,
+                      score: score.score,
+                      cadence: source.cadence,
+                      seenAt: item.createdAt,
+                      storyId: storyItem.storyId,
+                      state: itemState.state,
+                      closedAt: itemState.updatedAt,
+                  })
+                  .from(storyItem)
+                  .innerJoin(item, eq(item.id, storyItem.itemId))
+                  .innerJoin(score, scoreOf())
+                  .innerJoin(source, eq(source.id, item.sourceId))
+                  .leftJoin(itemState, closedBy(reader))
+                  // One value however many there are, since D1 takes a hundred in a statement.
+                  .where(sql`${storyItem.storyId} IN (SELECT value FROM json_each(${JSON.stringify(stories)}))`)
+                  .all();
     const stands = standings([...matches.filter((row) => row.storyId === null), ...versions], now);
     return { matches, versions, stands, isCapped: rows.length === READ_MAX };
 }

@@ -1,29 +1,10 @@
-import { type Day, type Moment, momentOf, type SourceCadence, type SourceKind, type TabItem } from '@news/shared';
+import type { Day, SourceKind, TabItem } from '@news/shared';
+import { type Aging, CUT, faded } from '../pipeline/cut';
 import { versionIds } from './versions';
 
 // Ordering is separate from scoring: this decides which scored items can make the cut and in what order. It never
 // changes a stored score; it ranks by that score as faded by age.
 
-/** The cut: an item makes it with this score or more, once faded by age, and is left out with less. */
-export const CUT = 50;
-/**
- * How many days an item keeps its full score, by how often its source publishes. After that it loses FADE_PER_DAY
- * points a day, and drops below the cut in the end: the best items stay longest.
- */
-const FULL_DAYS: Record<SourceCadence, number> = { daily: 10, weekly: 21, monthly: 90 };
-const FADE_PER_DAY = 2;
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** The highest score there is. */
-const TOP_SCORE = 100;
-/**
- * An item first seen this many days ago or more has faded below the cut, even a top-scored one from the slowest source.
- */
-const LONGEST_SHOWN_DAYS = Math.max(...Object.values(FULL_DAYS)) + Math.floor((TOP_SCORE - CUT) / FADE_PER_DAY) + 1;
-
-/** When an item must have been first seen, to have any chance of making the cut at `now`. */
-export function seenSince(now: Date): Moment {
-    return momentOf(new Date(now.getTime() - LONGEST_SHOWN_DAYS * DAY_MS));
-}
 // To keep a mix, an item loses points for each of the items just placed in its tab on its topic or from its source.
 const TOPIC_PENALTY = 5;
 const TOPIC_WINDOW = 6;
@@ -31,7 +12,7 @@ const SOURCE_PENALTY = 4;
 const SOURCE_WINDOW = 4;
 
 /** A scored item, as the database holds it. */
-export interface Scored {
+export interface Scored extends Aging {
     id: string;
     tab: SourceKind;
     link: string;
@@ -42,12 +23,7 @@ export interface Scored {
     publishedOn: Day;
     image: string | null;
     icon: string | null;
-    score: number;
     topic: string;
-    /** How often its source publishes. */
-    cadence: SourceCadence;
-    /** When the pipeline first saw it, as an ISO timestamp: an item's age counts from here, not from its date. */
-    seenAt: string;
     /** The story it is a version of, when it shares one with other items. */
     storyId: number | null;
 }
@@ -107,12 +83,6 @@ export function layOut(scored: readonly Scored[], now: Date): TabItem[] {
                 .map((member) => ({ source: member.source, link: member.link, tab: member.tab })),
         };
     });
-}
-
-/** `item`'s score at `now`: its own until its days at full score are over, then less by FADE_PER_DAY each day. */
-export function faded(item: Pick<Scored, 'score' | 'cadence' | 'seenAt'>, now: Date): number {
-    const days = Math.floor((now.getTime() - Date.parse(item.seenAt)) / DAY_MS);
-    return item.score - FADE_PER_DAY * Math.max(0, days - FULL_DAYS[item.cadence]);
 }
 
 /**

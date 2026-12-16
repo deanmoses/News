@@ -12,8 +12,8 @@ npx wrangler workflows instances describe news-pipeline # what the latest run di
 
 `trigger` takes parameters as JSON, and `--local`:
 
-- `'{"rescoreSources":["A Source"]}'` scores that source's items again, and `'{"rescoreReadingView":"<a reader>"}'` what their reading
-  view could show. `.claude/rules/pipeline.md` says what scoring costs; say it first.
+- `'{"rescore":{"reader":"<a reader>","sources":["A Source"]}}'` scores that source's items again, and
+  `'{"rescore":{"reader":"<a reader>","readingView":true}}'` what their reading view could show. `.claude/rules/pipeline.md` says what scoring costs; say it first.
 - `'{"group":true}'` asks for grouping though nothing was scored.
 
 To undo a wrong story, delete its row. Its items stand alone again, and the model may group them again:

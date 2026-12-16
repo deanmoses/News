@@ -1,6 +1,7 @@
 import type { Day } from '@news/shared';
 import { describe, expect, it } from 'vitest';
-import { type Scored, layOut, seenSince } from '../../src/reading-view/layout';
+import { seenSince } from '../../src/pipeline/cut';
+import { type Scored, layOut } from '../../src/reading-view/layout';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
 

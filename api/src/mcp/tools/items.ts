@@ -1,6 +1,6 @@
 import * as valibot from 'valibot';
 import { orm } from '../../db';
-import { CUT } from '../../reading-view/layout';
+import { CUT } from '../../pipeline/cut';
 import { explain, parsedQuery } from '../../reading-view/search';
 import type { Standing } from '../../reading-view/standing';
 import { Refused } from '../../settings/changes';

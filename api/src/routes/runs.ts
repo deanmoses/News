@@ -38,9 +38,8 @@ export async function runNow(request: Request, env: RunsEnv, reader: string): Pr
         return failure(400, 'No such source');
     }
     try {
-        await startRun(env, 'reader', {
-            rescore: { rescoreSources: names, ...(rescore === 'readingView' && { rescoreReadingView: reader }) },
-        });
+        const wanted = { reader, sources: names, readingView: rescore === 'readingView' };
+        await startRun(env, 'reader', rescore === undefined ? {} : { rescore: wanted });
     } catch (error) {
         if (error instanceof AlreadyRunning) {
             return failure(409, error.message);
@@ -63,7 +62,7 @@ export async function rescoreCount(
     const database = orm(env.DB);
     if (scope === 'readingView' && sources === undefined) {
         return json({
-            items: await countRescored(database, { readingView: reader }, new Date()),
+            items: await countRescored(database, { reader, readingView: true }, new Date()),
         } satisfies RescoreCount);
     }
     if (scope !== undefined || sources === undefined || !/^\d{1,15}(?:,\d{1,15})*$/v.test(sources)) {
@@ -73,5 +72,7 @@ export async function rescoreCount(
     if (names === null) {
         return failure(400, 'No such source');
     }
-    return json({ items: await countRescored(database, { sources: names }, new Date()) } satisfies RescoreCount);
+    return json({
+        items: await countRescored(database, { reader, sources: names }, new Date()),
+    } satisfies RescoreCount);
 }

@@ -1,7 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SourceKind } from '@news/shared';
 import * as valibot from 'valibot';
-import { CUT } from '../reading-view/layout';
+import { CUT } from './cut';
 import { FORMS, type ScoringPreferences, currentLikes, scoringPrompt, sourcesWith } from './prompt';
 
 // Scores one item against a reader's preferences: a request of its own, answered as JSON the API holds to a schema.

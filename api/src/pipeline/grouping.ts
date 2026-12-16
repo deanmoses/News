@@ -1,11 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { asc, eq, gte } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { CUT, faded, seenSince } from '../reading-view/layout';
+import { CUT, faded, seenSince } from './cut';
 import { faultOf } from './fault';
 import { isShort } from './feed';
 import { askGroups } from './group';
 import { chunks } from './pool';
+import { scoreOf } from './scores';
 
 /** Rows per insert. D1 takes at most 100 bound values in a statement. */
 const ROWS_PER_INSERT = 10;
@@ -68,7 +69,7 @@ export async function groupItems(
             storyId: storyItem.storyId,
         })
         .from(item)
-        .innerJoin(score, eq(score.itemId, item.id))
+        .innerJoin(score, scoreOf())
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
         .where(gte(item.createdAt, seenSince(now)))

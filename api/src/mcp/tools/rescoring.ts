@@ -70,17 +70,18 @@ export const rescoreItems = tool({
             valibot.description('The cost in US cents the person agreed to. It is refused if it would cost more.'),
         ),
     }),
-    run: async ({ ids, agreedCents }, { env }) => {
+    run: async ({ ids, agreedCents }, { env, actor }) => {
         const items = [...new Set(ids)];
+        const rescore = { reader: actor.reader, items };
         const cents = centsFor(items.length);
         if (agreedCents < cents) {
             throw new Refused(409, `It would cost ${String(cents)} cents. Ask the person whether to go ahead at that.`);
         }
-        if ((await countRescored(orm(env.DB), { items }, new Date())) !== items.length) {
+        if ((await countRescored(orm(env.DB), rescore, new Date())) !== items.length) {
             throw new Refused(400, 'Not every id is an item. Take them from find_affected_items.');
         }
         try {
-            await startRun(env, 'reader', { rescore: { rescoreItems: items } });
+            await startRun(env, 'reader', { rescore });
         } catch (error) {
             if (error instanceof AlreadyRunning) {
                 throw new Refused(409, `${error.message}. Try again in a few minutes.`);

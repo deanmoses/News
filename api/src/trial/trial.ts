@@ -94,7 +94,7 @@ export async function trialId(database: Orm, reader: string): Promise<number | n
  * proposes makes no difference: everything the reading view could show is scored.
  */
 export async function trialCost(database: Orm, reader: string, now: Date): Promise<{ items: number; cents: number }> {
-    const items = await countRescored(database, { readingView: reader }, now);
+    const items = await countRescored(database, { reader, readingView: true }, now);
     return { items, cents: centsFor(items) };
 }
 
@@ -218,6 +218,12 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
     if (version === null) {
         throw new Refused(409, 'No preferences are set');
     }
+    const judged = Object.fromEntries(
+        Object.entries(schema.judgmentOf(score)).map(([field, { name }]) => [
+            field,
+            sql`excluded.${sql.identifier(name)}`,
+        ]),
+    );
     await database.batch([
         database
             .insert(score)
@@ -225,15 +231,7 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
                 database
                     .select({
                         itemId: trialScore.itemId,
-                        score: trialScore.score,
-                        category: trialScore.category,
-                        topic: trialScore.topic,
-                        reason: trialScore.reason,
-                        duplicateOf: trialScore.duplicateOf,
-                        form: trialScore.form,
-                        likes: trialScore.likes,
-                        dislikes: trialScore.dislikes,
-                        model: trialScore.model,
+                        ...schema.judgmentOf(trialScore),
                         preferencesVersionId: sql<number>`${version.versionId}`.as('preferences_version_id'),
                         createdAt: sql<string>`${schema.NOW}`.as('created_at'),
                         updatedAt: sql<string>`${schema.NOW}`.as('updated_at'),
@@ -244,15 +242,7 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
             .onConflictDoUpdate({
                 target: score.itemId,
                 set: {
-                    score: sql`excluded.score`,
-                    category: sql`excluded.category`,
-                    topic: sql`excluded.topic`,
-                    reason: sql`excluded.reason`,
-                    duplicateOf: sql`excluded.duplicate_of`,
-                    form: sql`excluded.form`,
-                    likes: sql`excluded.likes`,
-                    dislikes: sql`excluded.dislikes`,
-                    model: sql`excluded.model`,
+                    ...judged,
                     preferencesVersionId: sql`excluded.preferences_version_id`,
                     updatedAt: schema.NOW,
                 },

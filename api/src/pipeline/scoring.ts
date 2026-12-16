@@ -4,12 +4,13 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { SourceKind } from '@news/shared';
 import { type SQL, and, asc, count, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { seenSince } from '../reading-view/layout';
 import { readers } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
+import { seenSince } from './cut';
 import { faultOf, isRefusal } from './fault';
 import { pooled } from './pool';
 import { type ScoringPreferences, preferencesFor } from './prompt';
+import { scoreOf } from './scores';
 import { type ItemScore, type Judge, SCORING_MODEL, type Usage, judgeFor, scoreItem, total } from './score';
 
 /** Items asked about at once. */
@@ -27,22 +28,26 @@ export interface ScoringOutcome extends Usage {
     stopped: string[];
 }
 
-/** Which items that have a score are scored again. */
+/** Which items that have a score are scored again, and whose scores those are. */
 export interface Rescore {
+    reader: string;
     /** The names of sources whose items are all scored again, as after a change to their stance. */
     sources?: readonly string[] | undefined;
     /**
-     * The reader whose reading view is scored again, as after a change to the text about them, a like or a dislike:
-     * every item young enough to make the cut that they have not closed, the ones left out included, since the change
-     * may bring one in.
+     * Whether the whole reading view is scored again, as after a change to the text about the reader, a like or a
+     * dislike: every item young enough to make the cut that they have not closed, the ones left out included, since the
+     * change may bring one in.
      */
-    readingView?: string | undefined;
+    readingView?: boolean | undefined;
     /** The ids of items scored again, as those that a change to one like or dislike bears on. */
     items?: readonly string[] | undefined;
 }
 
 /** The items `rescore` names, as a condition on `item` joined to `source`. */
-export function rescored({ sources = [], readingView: reader, items = [] }: Rescore, now: Date): SQL | undefined {
+export function rescored(
+    { reader, sources = [], readingView = false, items = [] }: Rescore,
+    now: Date,
+): SQL | undefined {
     const { item, source } = schema;
     const isOpen = sql`NOT EXISTS (
         SELECT 1 FROM item_state closed WHERE closed.item_id = ${item.id} AND closed.username = ${reader}
@@ -51,7 +56,7 @@ export function rescored({ sources = [], readingView: reader, items = [] }: Resc
         inArray(source.name, [...sources]),
         // One value however many there are, since D1 takes a hundred in a statement.
         items.length === 0 ? undefined : sql`${item.id} IN (SELECT value FROM json_each(${JSON.stringify(items)}))`,
-        reader === undefined ? undefined : and(gte(item.createdAt, seenSince(now)), isOpen),
+        readingView ? and(gte(item.createdAt, seenSince(now)), isOpen) : undefined,
     );
 }
 
@@ -82,7 +87,7 @@ export async function idsOf(database: Orm, condition: SQL | undefined): Promise<
         .select({ id: item.id })
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
-        .leftJoin(score, eq(score.itemId, item.id))
+        .leftJoin(score, scoreOf())
         .where(condition)
         .orderBy(asc(item.id))
         .all();
@@ -95,8 +100,8 @@ export async function idsOf(database: Orm, condition: SQL | undefined): Promise<
  *
  * @param now - The moment of the run.
  */
-async function toScore(database: Orm, now: Date, rescore: Rescore = {}): Promise<string[]> {
-    return idsOf(database, or(isNull(schema.score.itemId), rescored(rescore, now)));
+async function toScore(database: Orm, now: Date, rescore?: Rescore): Promise<string[]> {
+    return idsOf(database, or(isNull(schema.score.itemId), rescore && rescored(rescore, now)));
 }
 
 /**
@@ -255,7 +260,7 @@ function liveStore(database: Orm, versionId: number): Store {
 export async function planScoring(
     database: Orm,
     now: Date,
-    rescore: Rescore = {},
+    rescore?: Rescore,
 ): Promise<{ ids: string[]; version: { preferences: ScoringPreferences; versionId: number } | null }> {
     const ids = await toScore(database, now, rescore);
     // Scores are everyone's until they belong to each reader, and are made by the first reader's preferences.

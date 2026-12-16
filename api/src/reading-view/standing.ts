@@ -1,5 +1,5 @@
 import type { ItemState, Moment, SourceCadence } from '@news/shared';
-import { CUT, faded } from './layout';
+import { CUT, faded } from '../pipeline/cut';
 
 /** What deciding where a scored item stands needs to know of it. */
 export interface Stood {

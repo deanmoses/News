@@ -1,6 +1,6 @@
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import type { Caller, Tool } from './tool';
-import { CUT } from '../reading-view/layout';
+import { CUT } from '../pipeline/cut';
 import { removeLikeOrDislike, saveAbout, saveDislike, saveLike } from './tools/changes';
 import { findItems } from './tools/items';
 import { getPreferences, getTrial, tryPreferences } from './tools/preferences';
