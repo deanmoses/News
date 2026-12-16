@@ -3,7 +3,7 @@ import { orm } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { buildReadingView } from '../reading-view/read';
-import { readHealth } from '../pipeline/runs';
+import { readHealth } from '../pipeline/health';
 import { type UserActor, Refused } from '../settings/changes';
 import { acceptTrial, readTrial, rejectTrial, startTrial, trialId } from '../trial/trial';
 

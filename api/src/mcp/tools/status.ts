@@ -2,7 +2,7 @@ import { markOf } from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { checkCost } from '../../pipeline/check-cost';
-import { readRuns } from '../../pipeline/runs';
+import { readRuns } from '../../pipeline/health';
 import { tool } from '../tool';
 
 /** How many runs it answers: enough to tell a feed that failed once from one that keeps failing. */

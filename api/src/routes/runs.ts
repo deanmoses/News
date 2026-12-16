@@ -3,7 +3,8 @@ import { inArray } from 'drizzle-orm';
 import { type Orm, orm, schema } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
-import { AlreadyRunning, readRuns, startRun } from '../pipeline/runs';
+import { readRuns } from '../pipeline/health';
+import { AlreadyRunning, startRun } from '../pipeline/runs';
 import { countRescored } from '../pipeline/scoring';
 
 type RunsEnv = Pick<Env, 'DB' | 'PIPELINE'>;

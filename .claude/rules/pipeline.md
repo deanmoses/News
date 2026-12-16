@@ -4,14 +4,14 @@ paths:
     - 'api/src/routes/runs.ts'
     - 'api/test/db/{apple,backup,grouping,pipeline}.test.ts'
     - 'api/test/integration/runs.test.ts'
-    - 'api/test/unit/{feed,score}.test.ts'
+    - 'api/test/unit/{feed,health,score}.test.ts'
     - 'shared/src/{health,runs}.ts'
 ---
 
 # The pipeline
 
-`run.ts` holds the stages, `workflow.ts` the steps of the Workflow `news-pipeline` that run them, `runs.ts` the record of each
-run and who may start one.
+`run.ts` holds the stages, `workflow.ts` the steps of the Workflow `news-pipeline` that run them, `runs.ts` who may start a run
+and what is recorded of it, `health.ts` what a user is told of it, and `going.ts` whether one is still going.
 
 **A run is one user's.** It fetches only what they follow and scores only for them, whoever started it. Its stages, in order:
 
@@ -43,13 +43,13 @@ how many items go in a request.
 ## Health
 
 Worked out when read, never stored. The Workflow says Completed even when the model refused every request, so `isGood` in
-`runs.ts` decides: every stage finished, no feed failed, no request was stopped, nothing was left unscored, the grouping
+`health.ts` decides: every stage finished, no feed failed, no request was stopped, nothing was left unscored, the grouping
 answer could be used, and Apple answered for every podcast. The header's warning is amber when the latest run finished with a
 part missing, red when it did not finish, scored none of what it had to, as when Anthropic's spending limit is reached, or a
 scheduled run is 10 minutes overdue.
 
 - **A user is told of their own runs,** in the header, the status page and `get_status`, and of the daily run only while it is going
-  and when it failed (`toldTo` in `runs.ts`). New items are the ones new to them. Runs before 16 December 2026 were everyone's, and
+  and when it failed (`toldTo` in `health.ts`). New items are the ones new to them. Runs before 16 December 2026 were everyone's, and
   `didFor()` picks out a user's part. The last of those go in March 2027: take out what is there for them then.
 - **A run may go on for an hour,** since it may wait for its turn to group. Its row cannot tell one that died without a word
   from one still going, so the status page and the next run ask Cloudflare about one silent for 10 minutes; the header does not, and

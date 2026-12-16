@@ -1,6 +1,6 @@
 import type { ReadingView } from '@news/shared';
 import type { Orm } from '../db';
-import { checkOf } from '../pipeline/runs';
+import { checkOf } from '../pipeline/health';
 import { isWaiting } from '../pipeline/scores';
 import { idsOf } from '../pipeline/scoring';
 import { followedBy } from '../settings/feeds';
