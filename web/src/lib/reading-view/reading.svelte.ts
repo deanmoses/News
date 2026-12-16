@@ -19,6 +19,8 @@ import { type Section, sections } from './sections.ts';
 
 /** How long a note shows. */
 const NOTE_MS = 6000;
+/** How long the user is told that people they follow have read an item too. */
+const TOGETHER_MS = 2000;
 /** How long the user has to stop typing before the search runs. */
 const PAUSE_MS = 250;
 /** The fewest characters the server will search for. */
@@ -38,6 +40,11 @@ export type Server = typeof SERVER;
  * showing still is.
  */
 export type Refreshed = 'changed' | 'same' | 'failed';
+
+/** What the user has just read that people they follow have read too. */
+export interface Together {
+    usernames: readonly string[];
+}
 
 /** What the toast says, with what its Undo does; null for a note with nothing to undo. */
 export interface Note {
@@ -103,6 +110,8 @@ export class Reading {
     readonly unfolded = new SvelteSet<string>();
     /** The note showing now. */
     note = $state<Note | null>(null);
+    /** Whom the user has just read something in common with, for a moment; null the rest of the time. */
+    together = $state.raw<Together | null>(null);
 
     readonly #loaded: () => ReadingView;
     readonly #onloggedout: () => void;
@@ -135,6 +144,7 @@ export class Reading {
     #searches = 0;
     #searchTimer: ReturnType<typeof setTimeout> | undefined;
     #noteTimer: ReturnType<typeof setTimeout> | undefined;
+    #togetherTimer: ReturnType<typeof setTimeout> | undefined;
 
     /** The reading view's items still to be read, best first. */
     readonly live: TabItem[] = $derived(
@@ -222,6 +232,9 @@ export class Reading {
             return true;
         }
         this.#show('Removed', () => void this.#undo(ids));
+        if (state === 'read' && item.readBy.length > 0) {
+            this.#celebrate(item.readBy);
+        }
         return this.#save(
             ids,
             justClosed(item, state),
@@ -344,6 +357,7 @@ export class Reading {
                 this.#dismiss();
                 this.#onloggedout();
             } else {
+                this.together = null;
                 this.#show(`${failure}: ${errorText(failed.error)}`, null);
             }
         }
@@ -504,6 +518,16 @@ export class Reading {
     #dismiss(): void {
         clearTimeout(this.#noteTimer);
         this.note = null;
+        this.together = null;
+    }
+
+    /** Tells the user for a moment that `usernames` have read what they just did. Nobody else is told. */
+    #celebrate(usernames: readonly string[]): void {
+        this.together = { usernames };
+        clearTimeout(this.#togetherTimer);
+        this.#togetherTimer = setTimeout(() => {
+            this.together = null;
+        }, TOGETHER_MS);
     }
 
     #show(message: string, undo: (() => void) | null): void {

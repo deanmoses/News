@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { readThis } from './people.ts';
+import { bothRead, readThis } from './people.ts';
+
+describe(bothRead, () => {
+    it.each([
+        { usernames: ['ada'], says: 'You and Ada both read this' },
+        { usernames: ['ada', 'grace'], says: 'You, Ada, and Grace all read this' },
+    ])('says "$says"', ({ usernames, says }) => {
+        expect(bothRead(usernames)).toBe(says);
+    });
+});
 
 describe(readThis, () => {
     it.each([

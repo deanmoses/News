@@ -177,6 +177,45 @@ describe(Reading, () => {
         vi.useRealTimers();
     });
 
+    it('says for a moment who else has read what the user just read', async () => {
+        vi.useFakeTimers();
+        const { reading } = start(viewOf('a', 'b', 'c'));
+        await reading.clear({ ...item('a'), readBy: ['ada'] }, 'read');
+        expect(reading.together).toStrictEqual({ usernames: ['ada'] });
+
+        vi.advanceTimersByTime(1500);
+        await reading.clear({ ...item('b'), readBy: ['grace'] }, 'read');
+        // One that nobody else has read leaves it up for the rest of its moment.
+        await reading.clear(item('c'), 'read');
+        vi.advanceTimersByTime(1500);
+        expect(reading.together).toStrictEqual({ usernames: ['grace'] });
+
+        vi.advanceTimersByTime(500);
+        expect(reading.together).toBeNull();
+        vi.useRealTimers();
+    });
+
+    it("says nothing of who else read what the user won't read, or what nobody else has read", async () => {
+        const { reading } = start(viewOf('a', 'b'));
+
+        await reading.clear({ ...item('a'), readBy: ['ada'] }, 'skipped');
+        await reading.clear(item('b'), 'read');
+
+        expect(reading.together).toBeNull();
+    });
+
+    it('stops saying who else read an item that is undone or could not be saved', async () => {
+        const shared = { ...item('a'), readBy: ['ada'] };
+        const { reading } = start(viewOf('a'));
+        await reading.clear(shared, 'read');
+        reading.note?.undo?.();
+        expect(reading.together).toBeNull();
+
+        const { reading: offline } = start(viewOf('a'), { markItems: OFFLINE });
+        await offline.clear(shared, 'read');
+        expect(offline.together).toBeNull();
+    });
+
     it('puts back an item closed since the reading view loaded without fetching the reading view again', async () => {
         const loadReadingView = vi.fn<Server['loadReadingView']>();
         const { reading } = start(viewOf('a', 'b'), { loadReadingView });

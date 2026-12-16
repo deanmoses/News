@@ -13,6 +13,7 @@
     --ok: light-dark(#4d7c4a, #6b9460);
     --no: light-dark(#c0392b, #e05a4a);
     --warn: light-dark(#b7791f, #d9a441);
+    --heart: light-dark(#e9a23b, #e0a070); /* what the user and someone they follow have both read */
 
     /* The icon's two colours (`web/static/icon.svg`), the same in either mode. */
     --cream: #ddd5c3;

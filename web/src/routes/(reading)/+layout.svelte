@@ -15,6 +15,7 @@
     import { Reading, SERVER } from '#lib/reading-view/reading.svelte.ts';
     import { onReturn } from '#lib/reading-view/return.ts';
     import { leaveSearch, openSearch } from '#lib/reading-view/steps.ts';
+    import Together from '#lib/reading-view/Together.svelte';
     import Toast from '#lib/reading-view/Toast.svelte';
     import TrialBar from '#lib/reading-view/TrialBar.svelte';
     import type { LayoutProps } from './$types';
@@ -116,6 +117,7 @@
 {#if reading.note !== null}
     <Toast message={reading.note.message} onundo={reading.note.undo ?? undefined} />
 {/if}
+<Together together={reading.together} />
 
 <style>
     main {

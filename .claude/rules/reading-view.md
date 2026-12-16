@@ -44,6 +44,10 @@ Moses likes how it behaves; change it only when asked to.
 - **An item that someone the user follows has read says so in a badge** ("Ada and Grace read this", `ReadBy.svelte`), in every shape
   and list, however long ago they read it. It is a badge, over the picture on a card, to set what is said of people apart from what is
   said of the item. Moses turned down a coloured line under the headline and words after the date.
+- **Marking something "I've read" that someone the user follows has read too shows a heart** over the middle of the screen, with "You and
+  Ada both read this", for two seconds (`Together.svelte`). It is about the person, not a reward, so it never shows a total, and nobody
+  else is told. "I won't read it", a restore and the undo of one never set it off, and nothing waits for it. Moses tried it as the toast's words and as the
+  item's badge staying behind, and chose this.
 - **What someone the user follows has read lately comes into the tabs,** whatever it scores, unless it matches a dislike. Lately is
   their last week of reading, or the last ten times they marked something read if that is longer; after that it stands on its own score and
   age. It has every third place of a tab (`layout.ts`), not points: with points, one person's reading took 14 of the first 20 places of a

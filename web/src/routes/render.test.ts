@@ -69,6 +69,8 @@ vi.mock(
 
 beforeEach(() => {
     visit('/');
+    // Taking a page down cancels what is still fading on it, which happy-dom, unlike a browser, reports as an error.
+    vi.spyOn(Animation.prototype, 'cancel').mockReturnValue();
 });
 
 function visit(address: string, params: Record<string, string> = {}): void {
@@ -760,6 +762,16 @@ describe('the reading view', () => {
         expect(current()).toBe(label);
         expect(said()).not.toContain('Title of read-0.');
         expect(said()).not.toContain('Left out');
+    });
+
+    it('says who else has read what the user just marked read', async () => {
+        answering({ [API.itemState]: {}, [API.readingView]: VIEW });
+        await drawReading();
+        expect(said()).not.toContain('all read this');
+
+        document.querySelector<HTMLButtonElement>(`[aria-label="I've read it"]`)?.click();
+
+        await expect.poll(missing('You, Ada, and Grace all read this')).toStrictEqual([]);
     });
 
     it('takes a story closed in one tab out of the others too', async () => {

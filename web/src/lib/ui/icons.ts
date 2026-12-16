@@ -8,6 +8,7 @@ export type IconName =
     | 'sources'
     | 'people'
     | 'book'
+    | 'heart'
     | 'follow'
     | 'unfollow'
     | 'prefs'
