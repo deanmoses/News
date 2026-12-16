@@ -355,6 +355,22 @@ describe('the sources page', () => {
             .toStrictEqual([]);
     });
 
+    it('exports what the user follows now, and podcasts apart only beside something else', async () => {
+        answering({
+            [API.sources]: { sources: [{ ...PAPER, following: true }, SHOW] },
+            [FOLLOWING]: { following: false },
+        });
+
+        await draw(SourcesPage, loadSourcesPage);
+        await expect.poll(missing('Export all Export podcasts only')).toStrictEqual([]);
+
+        // The first is the paper, which leaves only the podcast.
+        press('Unfollow');
+
+        await expect.poll(() => said().includes('Export podcasts only')).toBe(false);
+        expect(said()).toContain('Export all');
+    });
+
     it('lists the rest with who follows each, linked to where it is, and follows one and stops', async () => {
         answering({ [API.sources]: SOURCES, [FOLLOWING]: { following: true } });
 

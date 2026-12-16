@@ -89,6 +89,9 @@ Moses likes how it behaves; change it only when asked to.
   nothing goes to "Add" at once, and sees no way back until they follow something.
 - **"Add" has two sections, both always open:** "Add by URL", which looks outside, and "Others here follow", whose search looks in that list
   alone. One box for both was confusing. Each page's search is its own.
+- **The "…" beside "Add" exports what they follow** as an OPML file (`web/src/lib/opml.ts`), made in the browser. It is a menu, since a
+  button crowded a phone for something rarely used. "Export podcasts only" is there because podcast apps take every feed in a file,
+  whatever its kind.
 - What the user follows is by kind, then always shown, favorites and others. "Others here follow" is by kind, the most followed first, and never with
   a number but the "+7" of names that do not fit. A source that is changed stays where it is until the list is next opened. What
   may be said of other users is in `.claude/rules/settings.md`.

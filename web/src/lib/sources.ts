@@ -114,26 +114,35 @@ export function keyOf({ kind, name }: SharedSource): string {
     return `${kind} ${name}`;
 }
 
+/** What each of a source's several feeds is of, in alphabetical order. Empty for a source with one feed. */
+export function sectionsOf(addresses: readonly string[]): string[] {
+    return addresses.length < 2 ? [] : sectionNames(addresses).toSorted(byName);
+}
+
+/** Each feed of a source with a name of its own: the source's, and its section where there are several. */
+export function feedNames({ name, feedUrls }: SharedSource): { name: string; feedUrl: string }[] {
+    const sections = feedUrls.length < 2 ? [] : sectionNames(feedUrls);
+    return feedUrls.map((feedUrl, index) => {
+        const section = sections[index];
+        return { name: section === undefined ? name : `${name}: ${section}`, feedUrl };
+    });
+}
+
 /**
- * What each of a source's several feeds is of. Nothing stores it, so it is read from the first part of their paths that
+ * What each of several feeds is of, in their order. Nothing stores it, so it is read from the first part of their paths that
  * is not the same in all: `/tea-and-cake/rss.xml` beside `/boats/rss.xml` is "Tea and Cake". Feeds whose paths do not
  * tell them apart are given by their addresses.
  */
-export function sectionsOf(addresses: readonly string[]): string[] {
-    if (addresses.length < 2) {
-        return [];
-    }
+function sectionNames(addresses: readonly string[]): string[] {
     const paths = addresses.map((address) => new URL(address).pathname.split('/').filter((part) => part !== ''));
     const longest = Math.max(...paths.map((path) => path.length));
     const differing = Array.from({ length: longest }, (_unused, index) => paths.map((path) => path[index])).find(
         (parts) => new Set(parts).size > 1,
     );
-    return addresses
-        .map((address, index) => {
-            const part = differing?.[index];
-            return part === undefined ? address.replace(/^https?:\/\//v, '') : titled(part);
-        })
-        .toSorted(byName);
+    return addresses.map((address, index) => {
+        const part = differing?.[index];
+        return part === undefined ? address.replace(/^https?:\/\//v, '') : titled(part);
+    });
 }
 
 /** A part of a path as a title: `tea-and-cake` is "Tea and Cake". */

@@ -13,12 +13,16 @@
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import { newcomer } from '#lib/newcomer.svelte.ts';
+    import { saveFile, sourcesFile } from '#lib/opml.ts';
     import SourceRow from '#lib/SourceRow.svelte';
     import { followed, keyOf, matching, notFollowed } from '#lib/sources.ts';
     import StartReading from '#lib/StartReading.svelte';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
     import InlineLink from '#lib/ui/InlineLink.svelte';
+    import Menu from '#lib/ui/menu/Menu.svelte';
+    import MenuItem from '#lib/ui/menu/MenuItem.svelte';
+    import MenuSection from '#lib/ui/menu/MenuSection.svelte';
     import Note from '#lib/ui/Note.svelte';
     import SearchBox from '#lib/ui/SearchBox.svelte';
 
@@ -54,6 +58,9 @@
     let kinds = $derived(isSearch ? matching(listed, query) : all);
     /** Whether the user follows anything, or did when the page was opened. Until then there is nothing to go back to. */
     let hasOwn = $derived(sources.some((source) => source.following) || Object.values(follows).includes(true));
+
+    /** What the user follows now, which is what an export holds. */
+    let own = $derived(sources.map((source) => asNow(source)).filter((source) => source.following));
 
     let wayBack = $derived(hasOwn ? back : undefined);
 
@@ -127,7 +134,21 @@
 {#snippet back()}<InlineLink href="/sources">‹ Sources</InlineLink>{/snippet}
 
 {#snippet add()}
-    <Button href="/sources/add" look="primary"><Icon name="follow" size={17} /> Add</Button>
+    <div class="actions">
+        {#if own.length > 0}
+            <Menu icon="more" label="More">
+                <MenuSection>
+                    <MenuItem icon="sources" onclick={() => void saveFile(sourcesFile(own, null))}>Export all</MenuItem>
+                    {#if new Set(own.map(({ kind }) => kind)).size > 1 && own.some(({ kind }) => kind === 'listen')}
+                        <MenuItem icon="listen" onclick={() => void saveFile(sourcesFile(own, 'listen'))}>
+                            Export podcasts only
+                        </MenuItem>
+                    {/if}
+                </MenuSection>
+            </Menu>
+        {/if}
+        <Button href="/sources/add" look="primary"><Icon name="follow" size={17} /> Add</Button>
+    </div>
 {/snippet}
 
 {#snippet row(source: SharedSource, onfollow: (wanted: boolean) => void, notes: string[] = [])}
@@ -183,6 +204,13 @@
 <StartReading />
 
 <style>
+    .actions {
+        display: flex;
+        flex: none;
+        gap: 8px;
+        align-items: center;
+    }
+
     .search {
         margin-bottom: 28px;
     }

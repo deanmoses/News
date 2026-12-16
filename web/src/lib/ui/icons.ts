@@ -16,6 +16,7 @@ export type IconName =
     | 'dislike'
     | 'assistant'
     | 'menu'
+    | 'more'
     | 'down'
     | 'logout'
     | 'good'
