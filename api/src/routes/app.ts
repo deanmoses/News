@@ -17,6 +17,7 @@ import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { connections, disconnect, mcpRoutes } from './mcp';
 import { closed, icon, markItems, readingView, searchItems, unmarkItems } from './reading-view';
+import { ROOT_DOMAIN, rootDomain } from './root-domain';
 import { rescoreCount, runNow, runs } from './runs';
 import type { ReaderActor } from '../settings/changes';
 import { settings, settingsChanges, settingsRoutes } from './settings';
@@ -54,7 +55,15 @@ export function createApp(): Hono<App> {
         for (const [name, value] of Object.entries(SITE_HEADERS)) {
             context.res.headers.set(name, value);
         }
+        // The root domain is there to be fetched by Google, so it does not ask crawlers to stay away.
+        if (new URL(context.req.url).hostname === ROOT_DOMAIN) {
+            context.res.headers.delete('x-robots-tag');
+        }
     });
+    // Before every route, so that none of the site's is reachable at the other hostname.
+    app.use(async (context, next) =>
+        new URL(context.req.url).hostname === ROOT_DOMAIN ? rootDomain(context.req.raw, context.env) : next(),
+    );
     // An answer under /api/ is one reader's, and a 401 changes once they log in. Renewing the session here, where
     // every API request passes, keeps the reader logged in on each device they keep using. The session is read once,
     // here, for everything after it: reading it asks the database whether its reader is still a user.

@@ -57,6 +57,10 @@ else. The approval page wants the site's passkey and asks whether Claude may mak
 too. In Claude Code: `claude mcp add --transport http news https://news.deanmoses.com/mcp`, then `/mcp` to sign in. `/assistant` lists
 the apps a reader has connected and disconnects them.
 
+The connector's icon in Claude is the one Google has for `deanmoses.com`, where the Worker serves a page for it
+(`api/src/routes/root-domain.ts`). `https://www.google.com/s2/favicons?domain=deanmoses.com&sz=64` shows what that is. Once it is
+right and Claude still shows the old one, remove the connector and add it again.
+
 To try a tool by hand, run the Worker locally and add `http://localhost:8787/mcp`, with the worktree's own port, to Claude Code the same
 way. The approval page needs a session, which `npm run session:local` prints. Claude's own apps cannot reach a local address.
 

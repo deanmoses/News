@@ -31,6 +31,41 @@ describe('plain HTTP', () => {
     });
 });
 
+describe('the root domain', () => {
+    const ROOT = 'https://deanmoses.com';
+
+    it('has a page that names its icon and sends a browser on to the site, open to crawlers', async () => {
+        const response = await call(`${ROOT}/`, {}, { ASSETS });
+
+        expect(response.status).toBe(200);
+        const page = await response.text();
+        expect(page).toContain('<link rel="icon" href="/apple-touch-icon.png"');
+        expect(page).toContain(`<meta http-equiv="refresh" content="0; url=${env.SITE_ORIGIN}/"`);
+        expect(response.headers.get('x-robots-tag')).toBeNull();
+    });
+
+    it.each(['/apple-touch-icon.png', '/favicon.ico'])('serves the icon at %s', async (path) => {
+        const asked: string[] = [];
+        const fetch: Fetcher['fetch'] = async (input) => {
+            asked.push(new URL(input instanceof Request ? input.url : input).pathname);
+            return new Response('icon', { headers: { 'content-type': 'image/png' } });
+        };
+        const response = await call(`${ROOT}${path}`, {}, { ASSETS: { ...ASSETS, fetch } });
+
+        expect(response.headers.get('content-type')).toBe('image/png');
+        expect(asked).toStrictEqual(['/apple-touch-icon.png']);
+    });
+
+    it.each(['/login', '/api/health', '/mcp', '/oauth/authorize', '/.well-known/oauth-authorization-server'])(
+        'answers nothing of the site: %s',
+        async (path) => {
+            const response = await call(`${ROOT}${path}`, {}, { ASSETS });
+
+            expect(response.status).toBe(404);
+        },
+    );
+});
+
 describe('the app and its files', () => {
     it('come from the assets binding, to anyone', async () => {
         const response = await call('/login', {}, { ASSETS });
