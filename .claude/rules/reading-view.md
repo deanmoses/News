@@ -39,8 +39,15 @@ Moses likes how it behaves; change it only when asked to.
   as the user scrolls; whatever else is fixed to the foot of the reading view goes above it, as the toast does.
 - **The user is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.
-- **`/prefs` shows what the scorer is told of the user and changes nothing.** Leave out what the scorer is not
-  told, and how scoring works: the page is about the information, not the mechanics.
+- **`/prefs` is where a user says what they want** (`web/src/lib/prefs/`). Every change is saved as it is made and is live for what is
+  scored next: no draft, and no trial, which Moses found could not be made obvious there. Trials are for the AI. Leave out a like's
+  note and how scoring works: the page is about the information, not the mechanics.
+- **A change there rescores nothing by itself.** A bar then offers to update the articles the user has, saying how long it takes and what it
+  costs, so that they ask once, when they are done.
+- **Dislikes cannot be put in order there,** since the scorer is told nothing by their order.
+- **Ready-made likes and dislikes** (`suggestions.ts`) are there because a new user did not know what to write until he was shown someone
+  else's. Adding one opens it to be edited first. Their words are Moses's: change none without asking him. Add none that is of one
+  person, place or trip, since the repo is public.
 - **What the site is, is said in full at `/about` alone,** which needs no login and is linked to from the login page and the
   welcome. Its words are Moses's, the same as in `CLAUDE.md` and `README.md`: change none without asking him, and then all three.
 - **The invite page has one job,** creating the passkey: put nothing about the site on it.

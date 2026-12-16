@@ -16,6 +16,8 @@
         /** Where it goes, for one that is a link. */
         href?: string | undefined;
         disabled?: boolean;
+        /** Whether it sends the form it is in. */
+        submit?: boolean;
         /** Whether what it opens is open, for one that opens something. */
         expanded?: boolean | undefined;
         /** The id of the popover it opens and closes. */
@@ -24,11 +26,27 @@
         children: Snippet;
     }
 
-    let { look = 'secondary', href, disabled = false, expanded, popovertarget, onclick, children }: Props = $props();
+    let {
+        look = 'secondary',
+        href,
+        disabled = false,
+        submit = false,
+        expanded,
+        popovertarget,
+        onclick,
+        children,
+    }: Props = $props();
 </script>
 
 {#if href === undefined}
-    <button class={look} aria-expanded={expanded} {disabled} {onclick} {popovertarget} type="button">
+    <button
+        class={look}
+        aria-expanded={expanded}
+        {disabled}
+        {onclick}
+        {popovertarget}
+        type={submit ? 'submit' : 'button'}
+    >
         {@render children()}
     </button>
 {:else}

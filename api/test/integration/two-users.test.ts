@@ -113,8 +113,8 @@ describe('what one user closes', () => {
         const count = async (username: string): Promise<unknown> =>
             (await callAsUser('/api/runs/rescore?scope=readingView', {}, username)).json();
 
-        await expect(count('ada')).resolves.toStrictEqual({ items: 2 });
-        await expect(count('grace')).resolves.toStrictEqual({ items: 3 });
+        await expect(count('ada')).resolves.toStrictEqual({ items: 2, cents: 1 });
+        await expect(count('grace')).resolves.toStrictEqual({ items: 3, cents: 1 });
     });
 });
 

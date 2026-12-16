@@ -594,7 +594,7 @@ describe('the preferences page', () => {
         kinds: null,
     } satisfies Settings['likes'][number];
 
-    it('shows what the news is chosen by, and nothing that it is not', async () => {
+    it('shows what the news is chosen by, what has ended too, but not a note that the scorer is not told', async () => {
         answering({
             [API.settings]: {
                 ...NONE,
@@ -624,9 +624,39 @@ describe('the preferences page', () => {
                 ),
             )
             .toStrictEqual([]);
-        for (const untold of ['A private note', 'Last summer']) {
-            expect(said()).not.toContain(untold);
-        }
+        expect(said()).toContain('Last summer • ended Jun 15, 2001');
+        expect(said()).not.toContain('A private note');
+    });
+
+    it('adds a ready-made one as the user edits it, and then offers to update what they have', async () => {
+        const added = { id: 7, name: 'Sports', description: 'Scores, but not chess', kinds: null };
+        answering({
+            [API.settings]: NONE,
+            [API.settingsDislikes]: added,
+            [API.rescore]: { items: 130, cents: 4 },
+        });
+        await draw(PrefsPage, loadPrefsPage);
+        const sports = [...document.querySelectorAll('li')].find((row) => said(row).startsWith('Sports'));
+
+        sports?.querySelector('button')?.click();
+
+        await expect.poll(() => sports?.querySelector('input')?.value).toBe('Sports');
+        // Nothing is saved until it is said to be done.
+        expect(said()).toContain('no dislikes yet');
+
+        sports?.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+
+        await expect
+            .poll(
+                missing(
+                    'Sports Scores, but not chess',
+                    'New articles will follow your changes',
+                    'about 3 minutes and costs 4¢',
+                ),
+            )
+            .toStrictEqual([]);
+        expect(said()).not.toContain('no dislikes yet');
+        expect(said()).not.toContain('Scores, teams');
     });
 
     it('says so when the user has said nothing', async () => {
@@ -970,9 +1000,7 @@ describe('the reading view', () => {
 
         await drawReading();
 
-        await expect
-            .poll(missing('Finish setting up: tell your AI what you like', 'Title of read-0.'))
-            .toStrictEqual([]);
+        await expect.poll(missing('Finish setting up: say what you like', 'Title of read-0.')).toStrictEqual([]);
     });
 
     it('shows what the user closed, under its day, once its section is opened', async () => {

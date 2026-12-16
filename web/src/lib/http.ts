@@ -19,7 +19,11 @@ export async function getJson<TSchema extends valibot.GenericSchema>(
 }
 
 /** Sends a request that changes something, with a JSON body when there is one. */
-export async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<Response> {
+export async function send(
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    path: string,
+    body?: unknown,
+): Promise<Response> {
     return fetch(path, {
         method,
         ...(body === undefined

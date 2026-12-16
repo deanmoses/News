@@ -55,8 +55,8 @@ Use these everywhere: code, API, docs and what the user sees.
 ### Safety and money
 
 - **The repo is public, so no personal details in git:** not in code, example data, fixtures, docs, tests,
-  commit messages, pull requests, issues or CI logs. The user's news preferences and news source list live only in
-  D1; `private/` (git-ignored) is where a copy goes.
+  commit messages, pull requests, issues or CI logs. A user's news preferences and news source list live only in
+  D1, but for the ready-made ones Moses chose to share; `private/` (git-ignored) is where a copy goes.
 - **Secrets** live in `.env` and `api/.dev.vars` locally, in Wrangler secrets when deployed. Never print or commit them.
 - **Keep model spend low.** Score only what is new. Say what a run or a trial will cost before starting a large one.
 - **Never write to the sources or preferences tables directly.** They change only through `/api/settings/`.

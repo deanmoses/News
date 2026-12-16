@@ -23,4 +23,11 @@ export type IconName =
     | 'failed'
     | 'warning'
     | 'accept'
-    | 'reject';
+    | 'reject'
+    | 'more'
+    | 'edit'
+    | 'remove'
+    | 'top'
+    | 'raise'
+    | 'lower'
+    | 'handle';

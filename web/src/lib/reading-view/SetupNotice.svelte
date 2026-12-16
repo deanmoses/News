@@ -11,7 +11,7 @@
 <aside aria-label="Setup">
     <span aria-hidden="true">👉</span>
     <p>
-        Finish setting up: <InlineLink href="/assistant">tell your AI</InlineLink> what you like.
+        Finish setting up: <InlineLink href="/prefs">say what you like</InlineLink>.
     </p>
 </aside>
 

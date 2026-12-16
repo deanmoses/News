@@ -100,6 +100,6 @@ export const RUN_BODY = valibot.strictObject({
 });
 export type RunBody = valibot.InferOutput<typeof RUN_BODY>;
 
-/** What `GET /api/runs/rescore` answers: how many items the rescore asked about would score again. */
-export const RESCORE_COUNT = valibot.object({ items: valibot.number() });
+/** What `GET /api/runs/rescore` answers: how many items the rescore asked about would score again, and about what that costs. */
+export const RESCORE_COUNT = valibot.object({ items: valibot.number(), cents: valibot.number() });
 export type RescoreCount = valibot.InferOutput<typeof RESCORE_COUNT>;

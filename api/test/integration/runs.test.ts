@@ -673,8 +673,8 @@ describe('a run the user starts', () => {
             return response.status === 200 ? response.json() : response.status;
         };
 
-        await expect(count('?scope=readingView')).resolves.toStrictEqual({ items: 1 });
-        await expect(count('?sources=1')).resolves.toStrictEqual({ items: 1 });
+        await expect(count('?scope=readingView')).resolves.toStrictEqual({ items: 1, cents: 1 });
+        await expect(count('?sources=1')).resolves.toStrictEqual({ items: 1, cents: 1 });
         await expect(count('?sources=9')).resolves.toBe(400);
         await expect(count('?scope=all')).resolves.toBe(400);
         await expect(count('')).resolves.toBe(400);
@@ -684,8 +684,8 @@ describe('a run the user starts', () => {
             .insert(schema.itemState)
             .values({ username: 'ada', itemId: item?.id ?? '', state: 'skipped' });
 
-        await expect(count('?scope=readingView')).resolves.toStrictEqual({ items: 0 });
-        await expect(count('?sources=1')).resolves.toStrictEqual({ items: 1 });
+        await expect(count('?scope=readingView')).resolves.toStrictEqual({ items: 0, cents: 0 });
+        await expect(count('?sources=1')).resolves.toStrictEqual({ items: 1, cents: 1 });
     });
 
     it('is refused from another site', async () => {

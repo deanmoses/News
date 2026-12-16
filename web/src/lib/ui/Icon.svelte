@@ -84,6 +84,22 @@
         <path d="m5 12.5 4.5 4.5L19 7.5" />
     {:else if name === 'reject'}
         <path d="m6.5 6.5 11 11m0-11-11 11" />
+    {:else if name === 'more'}
+        <circle class="fill" cx="5.5" cy="12" r="1.2" />
+        <circle class="fill" cx="12" cy="12" r="1.2" />
+        <circle class="fill" cx="18.5" cy="12" r="1.2" />
+    {:else if name === 'edit'}
+        <path d="m4 20 1-4.5L16.5 4 20 7.5 8.5 19z" />
+    {:else if name === 'remove'}
+        <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />
+    {:else if name === 'top'}
+        <path d="M5 4.5h14M12 20V9M7 14l5-5 5 5" />
+    {:else if name === 'raise'}
+        <path d="M12 19V5M6 11l6-6 6 6" />
+    {:else if name === 'lower'}
+        <path d="M12 5v14M6 13l6 6 6-6" />
+    {:else if name === 'handle'}
+        <path d="M5 9h14M5 15h14" />
     {:else}
         <path d="M12 3.5 2.5 20h19z" />
         <path d="M12 10v4.5M12 17.4v.1" />

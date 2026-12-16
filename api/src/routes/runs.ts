@@ -5,7 +5,7 @@ import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { readRuns } from '../pipeline/health';
 import { AlreadyRunning, startRun } from '../pipeline/runs';
-import { countRescored } from '../pipeline/scoring';
+import { centsFor, countRescored } from '../pipeline/scoring';
 
 type RunsEnv = Pick<Env, 'DB' | 'PIPELINE'>;
 
@@ -50,9 +50,13 @@ export async function runNow(request: Request, env: RunsEnv, username: string): 
     return new Response(null, { status: 202 });
 }
 
+function counted(items: number): Response {
+    return json({ items, cents: centsFor(items) } satisfies RescoreCount);
+}
+
 /**
  * How many items a rescore would score again: of the whole reading view with `scope=readingView`, or of the sources
- * whose ids `sources` lists between commas. `.claude/rules/pipeline.md` says what scoring costs.
+ * whose ids `sources` lists between commas; and about what it would cost.
  */
 export async function rescoreCount(
     env: RunsEnv,
@@ -62,9 +66,7 @@ export async function rescoreCount(
 ): Promise<Response> {
     const database = orm(env.DB);
     if (scope === 'readingView' && sources === undefined) {
-        return json({
-            items: await countRescored(database, { username, readingView: true }, new Date()),
-        } satisfies RescoreCount);
+        return counted(await countRescored(database, { username, readingView: true }, new Date()));
     }
     if (scope !== undefined || sources === undefined || !/^\d{1,15}(?:,\d{1,15})*$/v.test(sources)) {
         return failure(400, 'Give scope=readingView, or sources as ids between commas');
@@ -73,7 +75,5 @@ export async function rescoreCount(
     if (names === null) {
         return failure(400, 'No such source');
     }
-    return json({
-        items: await countRescored(database, { username, sources: names }, new Date()),
-    } satisfies RescoreCount);
+    return counted(await countRescored(database, { username, sources: names }, new Date()));
 }
