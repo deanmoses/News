@@ -7,6 +7,7 @@
     import { page } from '$app/state';
     import AuthPage from '#lib/auth/AuthPage.svelte';
     import Button from '#lib/ui/Button.svelte';
+    import InlineLink from '#lib/ui/InlineLink.svelte';
     import { errorText } from '#lib/http.ts';
     import { checkInvite, createPasskey } from '#lib/auth/passkeys.ts';
 
@@ -41,7 +42,7 @@
             {/if}
         {:else}
             <p role="alert">{check.message}</p>
-            <p>If you've already created a passkey, <a href="/login">log in with it</a>.</p>
+            <p>If you've already created a passkey, <InlineLink href="/login">log in with it</InlineLink>.</p>
         {/if}
     {:catch error}
         <p role="alert">Couldn't check this invite: {errorText(error)}</p>
