@@ -1,0 +1,227 @@
+import { ALL_SOURCES, type Day, type SharedSource } from '@news/shared';
+import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import * as valibot from 'valibot';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { orm, schema } from '../../src/db';
+import { ORIGIN, addFollows, addUser, call, callAsUser } from '../helpers';
+import { connect, publishApp, useTool } from '../mcp';
+
+// Every source that anyone follows, as ada is told of it while grace and hedy follow, stop and turn down. That a source
+// is followed, and by whom, is for everyone to know; nothing else of what another user says of it is.
+
+const PAPER = { name: 'The Paper', kind: 'read' } as const;
+const MAGAZINE = { name: 'Magazine', kind: 'read' } as const;
+
+beforeEach(async () => {
+    await orm(env.DB)
+        .insert(schema.source)
+        .values([
+            { id: 1, ...PAPER, feedUrl: 'https://paper.example/feed' },
+            {
+                id: 2,
+                name: 'Channel',
+                feedUrl: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC1',
+                kind: 'watch',
+            },
+            { id: 3, name: 'Show', feedUrl: 'https://audio.example/feed', kind: 'listen', applePodcastsId: 7 },
+            { id: 4, ...MAGAZINE, feedUrl: 'https://magazine.example/boats/rss.xml' },
+            { id: 5, ...MAGAZINE, feedUrl: 'https://magazine.example/tea/rss.xml' },
+            { id: 6, ...MAGAZINE, feedUrl: 'https://magazine.example/trains/rss.xml' },
+        ]);
+    for (const username of ['ada', 'grace', 'hedy']) {
+        await addUser(username);
+    }
+});
+
+async function all(username = 'ada'): Promise<SharedSource[]> {
+    return valibot.parse(ALL_SOURCES, await (await callAsUser('/api/sources', {}, username)).json()).sources;
+}
+
+async function press(method: 'PUT' | 'DELETE', source: object, username = 'ada'): Promise<Response> {
+    const init = { method, headers: { origin: ORIGIN }, body: JSON.stringify(source) };
+    return callAsUser('/api/settings/sources/following', init, username);
+}
+
+/** The ids of the feeds the user follows. */
+async function feeds(username = 'ada'): Promise<number[]> {
+    const { follow } = schema;
+    const rows = await orm(env.DB).select().from(follow).where(eq(follow.username, username)).all();
+    return rows
+        .filter(({ active }) => active)
+        .map(({ sourceId }) => sourceId)
+        .toSorted((one, other) => one - other);
+}
+
+describe('every source', () => {
+    it('is one that somebody follows, with who does, the most followed first and then by name', async () => {
+        await addFollows('grace', { sourceId: 1 }, { sourceId: 2 }, { sourceId: 4 });
+        await addFollows('hedy', { sourceId: 2 }, { sourceId: 5 });
+        await addFollows('ada', { sourceId: 2 }, { sourceId: 3 });
+
+        await expect(all()).resolves.toMatchObject([
+            { name: 'Channel', following: true, followedBy: ['grace', 'hedy'] },
+            { name: 'Magazine', following: false, followedBy: ['grace', 'hedy'] },
+            { name: 'The Paper', following: false, followedBy: ['grace'] },
+            { name: 'Show', following: true, followedBy: [] },
+        ]);
+    });
+
+    it('is linked to where it is, once that can be told', async () => {
+        await addFollows('grace', { sourceId: 1 }, { sourceId: 2 }, { sourceId: 3 }, { sourceId: 4 });
+        await orm(env.DB)
+            .insert(schema.item)
+            .values({
+                id: 'aaaaaaaaa1',
+                sourceId: 1,
+                title: 'A piece',
+                link: 'https://www.paper.example/a/piece',
+                summary: '',
+                publishedOn: '2026-12-07' as Day,
+            });
+
+        const sites = (await all()).map(({ name, site }) => [name, site]);
+
+        expect(sites).toStrictEqual([
+            ['Channel', 'https://www.youtube.com/channel/UC1'],
+            ['Magazine', null],
+            ['The Paper', 'https://www.paper.example'],
+            ['Show', 'https://podcasts.apple.com/podcast/id7'],
+        ]);
+    });
+
+    it('does not count one who was removed', async () => {
+        await addFollows('grace', { sourceId: 1 });
+        await orm(env.DB).update(schema.user).set({ removedAt: schema.NOW }).where(eq(schema.user.username, 'grace'));
+
+        await expect(all()).resolves.toStrictEqual([]);
+    });
+
+    it('is told to nobody who is not logged in', async () => {
+        expect((await call('/api/sources')).status).toBe(401);
+    });
+});
+
+describe('following a source from there', () => {
+    it('takes every feed of it that anyone follows, for the user alone, and stops them all', async () => {
+        await addFollows('grace', { sourceId: 4 }, { sourceId: 5 });
+
+        expect((await press('PUT', MAGAZINE)).status).toBe(200);
+
+        await expect(feeds()).resolves.toStrictEqual([4, 5]);
+        await expect(feeds('hedy')).resolves.toStrictEqual([]);
+
+        expect((await press('DELETE', MAGAZINE)).status).toBe(200);
+
+        await expect(feeds()).resolves.toStrictEqual([]);
+        await expect(feeds('grace')).resolves.toStrictEqual([4, 5]);
+    });
+
+    it('can be undone by the last to follow it', async () => {
+        await addFollows('ada', { sourceId: 4 }, { sourceId: 5 });
+
+        await press('DELETE', MAGAZINE);
+        await expect(all()).resolves.toStrictEqual([]);
+        await press('PUT', MAGAZINE);
+
+        await expect(feeds()).resolves.toStrictEqual([4, 5]);
+    });
+
+    it('leaves a feed the user gave a reason for stopping, unless there is no other', async () => {
+        await addFollows('grace', { sourceId: 1 }, { sourceId: 4 }, { sourceId: 5 });
+        await addFollows(
+            'ada',
+            { sourceId: 1, active: false, inactiveReason: 'Dull' },
+            { sourceId: 5, active: false, inactiveReason: 'No tea' },
+        );
+
+        await press('PUT', MAGAZINE);
+        await press('PUT', PAPER);
+
+        await expect(feeds()).resolves.toStrictEqual([1, 4]);
+    });
+
+    it('refuses a source that nobody follows, as one that is not there', async () => {
+        await addFollows('grace', { sourceId: 1, active: false, inactiveReason: 'Dull' });
+
+        const [turnedDown, unknown] = [await press('PUT', PAPER), await press('PUT', { ...PAPER, name: 'Nothing' })];
+
+        expect([turnedDown.status, unknown.status]).toStrictEqual([404, 404]);
+        await expect(turnedDown.text()).resolves.toBe(await unknown.text());
+    });
+});
+
+describe('what is nobody else’s to know of a source', () => {
+    let ada = '';
+
+    /** All that the site and a connected app answer ada of the sources. */
+    async function everything(): Promise<unknown> {
+        const asked = { source: 'paper', following: true, why: 'Said so' };
+        return {
+            sources: await all(),
+            settings: await (await callAsUser('/api/settings')).json(),
+            changes: await (await callAsUser('/api/settings/changes')).json(),
+            tools: [await useTool(ada, 'list_sources'), await useTool(ada, 'set_source_following', asked)],
+        };
+    }
+
+    /** A change grace makes to one of the sources, as the site has her make it. */
+    async function grace(method: 'PUT' | 'DELETE', path: string, body: object): Promise<void> {
+        const init = { method, headers: { origin: ORIGIN }, body: JSON.stringify(body) };
+        expect((await callAsUser(`/api/settings/sources/${path}`, init, 'grace')).status).toBe(200);
+    }
+
+    beforeEach(async () => {
+        publishApp();
+        ({ access_token: ada } = await connect('ada'));
+        await addFollows('hedy', { sourceId: 2 });
+    });
+
+    it.each(['favorite', 'always shown'])('is that it is %s to them', async (priority) => {
+        await addFollows('grace', { sourceId: 1 }, { sourceId: 2 });
+        const before = await everything();
+
+        await grace('PUT', '1/priority', { priority });
+        await grace('PUT', '2/priority', { priority });
+
+        await expect(everything()).resolves.toStrictEqual(before);
+    });
+
+    it('is that they stopped it or turned it down, and why', async () => {
+        const untouched = await everything();
+
+        await addFollows('grace', { sourceId: 1 }, { sourceId: 2, active: false, inactiveReason: 'Too loud' });
+        await grace('PUT', '1/inactive', { reason: 'Dull' });
+
+        await expect(everything()).resolves.toStrictEqual(untouched);
+        expect(
+            (
+                await callAsUser('/api/settings/sources/1/name', {
+                    method: 'PUT',
+                    headers: { origin: ORIGIN },
+                    body: JSON.stringify({ name: 'Mine' }),
+                })
+            ).status,
+        ).toBe(404);
+    });
+
+    it('is that one being added was turned down: it is added as if it were new', async () => {
+        await addFollows('grace', { sourceId: 1, active: false, inactiveReason: 'Dull' });
+        const feed = `<rss version="2.0"><channel><item><title>A piece</title><link>https://paper.example/a</link>
+            <pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
+        const asked = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(feed));
+        asked.mockClear();
+        const body = { name: 'A paper', feedUrl: 'https://paper.example/feed', kind: 'read', cadence: 'daily' };
+
+        const response = await callAsUser('/api/settings/sources', {
+            method: 'POST',
+            headers: { origin: ORIGIN },
+            body: JSON.stringify(body),
+        });
+
+        expect(response.status).toBe(201);
+        await expect(response.json()).resolves.toMatchObject({ ...body, active: true, inactiveReason: null });
+        expect(asked.mock.calls).toHaveLength(1);
+        await expect(all()).resolves.toMatchObject([{ name: 'A paper', followedBy: [] }, { name: 'Channel' }]);
+    });
+});

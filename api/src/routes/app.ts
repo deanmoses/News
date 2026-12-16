@@ -21,7 +21,7 @@ import { followPerson, people } from './people';
 import { ROOT_DOMAIN, rootDomain } from './root-domain';
 import { rescoreCount, runNow, runs } from './runs';
 import type { UserActor } from '../settings/changes';
-import { settings, settingsChanges, settingsRoutes } from './settings';
+import { allSources, settings, settingsChanges, settingsRoutes } from './settings';
 import { accept, reject, start, trial, trialReadingView } from './trial';
 
 /**
@@ -163,6 +163,7 @@ export function createApp(): Hono<App> {
     app.delete(`${API.people}/:name/following`, async (context) =>
         followPerson(context.env, context.get('actor').username, context.req.param('name'), false),
     );
+    app.get(API.sources, async (context) => allSources(context.env, context.get('actor').username));
     app.get(`${API.icon}/:host`, async (context) => icon(context.env, context.req.param('host')));
     app.get(API.runs, async (context) => runs(context.env, context.get('actor').username));
     app.post(API.runs, async (context) => runNow(context.req.raw, context.env, context.get('actor').username));

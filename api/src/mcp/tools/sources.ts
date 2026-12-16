@@ -2,7 +2,8 @@ import { FEED_URL, FILLED, SOURCE_CADENCE, SOURCE_KIND, SOURCE_PRIORITY, type So
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { userAgent } from '../../pipeline/http';
-import { feedsOf, standingOn } from '../../settings/feeds';
+import { followers } from '../../settings/all-sources';
+import { feedsKnownTo, standingOn } from '../../settings/feeds';
 import * as operations from '../../settings/sources';
 import { tool } from '../tool';
 
@@ -27,7 +28,7 @@ export const listSources = tool({
     name: 'list_sources',
     title: 'List the sources',
     description:
-        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other users have added, which they could follow. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A source with several feeds, such as the sections of a magazine, is listed once for each. One they follow that is a favorite or always shown says so as its priority; any other is normal.',
+        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other users follow, which they could follow too. Each says who else here follows it, as followedBy. What anyone else thinks of a source, or that they stopped it or turned it down, is private, and nothing here can tell. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A source with several feeds, such as the sections of a magazine, is listed once for each. One they follow that is a favorite or always shown says so as its priority; any other is normal.',
     access: 'read',
     input: valibot.strictObject({
         matching: valibot.optional(
@@ -41,15 +42,21 @@ export const listSources = tool({
     }),
     run: async ({ matching = '' }, { env, actor }) => {
         const asked = matching.toLowerCase();
-        const feeds = (await feedsOf(orm(env.DB), actor.username)).filter(({ name, feedUrl }) =>
+        const database = orm(env.DB);
+        const byFeed = await followers(database);
+        const feeds = (await feedsKnownTo(database, actor.username)).filter(({ name, feedUrl }) =>
             [name, feedUrl].some((text) => text.toLowerCase().includes(asked)),
         );
+        const listed = (feed: Source): ReturnType<typeof described> & { followedBy?: string[] } => {
+            const others = (byFeed.get(feed.id) ?? []).filter((username) => username !== actor.username);
+            return { ...described(feed), ...(others.length === 0 ? {} : { followedBy: others }) };
+        };
         const standing = (wanted: ReturnType<typeof standingOn>): Source[] =>
             feeds.filter((feed) => standingOn(feed) === wanted);
         return {
-            following: standing('followed').map((feed) => ({ ...described(feed), ...priorityOf(feed) })),
-            stopped: standing('stopped').map((feed) => ({ ...described(feed), because: feed.inactiveReason })),
-            notFollowed: standing('not followed').map((feed) => described(feed)),
+            following: standing('followed').map((feed) => ({ ...listed(feed), ...priorityOf(feed) })),
+            stopped: standing('stopped').map((feed) => ({ ...listed(feed), because: feed.inactiveReason })),
+            notFollowed: standing('not followed').map((feed) => listed(feed)),
         };
     },
 });

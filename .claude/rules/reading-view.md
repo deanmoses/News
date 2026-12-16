@@ -48,8 +48,11 @@ Moses likes how it behaves; change it only when asked to.
   their last week of reading, or the last ten times they marked something read if that is longer; after that it stands on its own score and
   age. It has every third place of a tab (`layout.ts`), not points: with points, one person's reading took 14 of the first 20 places of a
   real reading view. People take turns, and following more of them gives them no more places.
-- **`/sources` shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and "Favorites"
-  for the priorities `always shown` and `favorite`.
+- **`/sources`, "My Sources", shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and
+  "Favorites" for the priorities `always shown` and `favorite`.
+- **`/sources/all`, "All Sources", lists every source that anyone follows,** with who does and a button to follow it. By kind, the
+  most followed first, and never with a number but the "+7" of names that do not fit. What it may say of other users is in
+  `.claude/rules/settings.md`.
 
 ## Server
 

@@ -4,7 +4,7 @@ import { type Orm, schema } from '../db';
 import { parseFeed } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
 import { type Actor, type UserActor, Refused } from './changes';
-import { feedsOf, standingOn } from './feeds';
+import { feedsKnownTo, standingOn } from './feeds';
 import { privateBecause } from './private-feed';
 import type { Snapshot } from './read';
 import { type Decided, type Write, changeSettings, unchanged } from './save';
@@ -154,14 +154,14 @@ function say(
 }
 
 /** The decision to have the user stop following the feed, or turn it down. */
-function stop(write: Write, actor: UserActor, feed: Source, reason: string): Decided<Source> {
+export function stop(write: Write, actor: UserActor, feed: Source, reason: string): Decided<Source> {
     return !feed.active && feed.inactiveReason === reason
         ? unchanged(feed)
         : say(write, actor, feed, 'source.turn_off', reason, { active: false, inactiveReason: reason });
 }
 
 /** The decision to have the user follow the feed. */
-function start(
+export function start(
     write: Write,
     actor: UserActor,
     feed: Source,
@@ -182,8 +182,9 @@ function start(
  * to follow has its feed asked once first, and is refused if what answers is not a feed. A private feed is refused
  * either way.
  *
- * A feed that is already there, because another user added it, is followed or turned down as it is: its name, kind
- * and cadence stay what they are. One the user has already followed or turned down is refused.
+ * A feed that another user follows is followed or turned down as it is: its name, kind and cadence stay what they are.
+ * One the user has already followed or turned down is refused. One that is there only because others stopped it or
+ * turned it down is added as if it were new, details and all, so that nothing says they did.
  *
  * @param agent - What the pipeline calls itself to the sites it asks, from userAgent().
  */
@@ -195,7 +196,10 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
     }
     refusePrivate(feedUrl);
     // Asked before the settings are read to be changed, since a site can take seconds to answer.
-    if (inactiveReason === undefined && (await feedsOf(database, null, eq(source.feedUrl, feedUrl))).length === 0) {
+    if (
+        inactiveReason === undefined &&
+        (await feedsKnownTo(database, actor.username, eq(source.feedUrl, feedUrl))).length === 0
+    ) {
         await checkFeed(feedUrl, agent);
     }
     return changeSettings(database, actor, (snapshot, write) => {
@@ -208,8 +212,9 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
                 ? start(write, actor, known, snapshot, body.why)
                 : stop(write, actor, known, inactiveReason);
         }
+        const hidden = snapshot.hidden.find((feed) => feed.feedUrl === feedUrl);
         const added: Source = {
-            id: snapshot.lastIds.source + 1,
+            id: hidden?.id ?? snapshot.lastIds.source + 1,
             name: body.name,
             feedUrl,
             kind: body.kind,
@@ -233,7 +238,9 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
                 },
             ],
             statements: [
-                write.insert(source).values({ id: added.id, ...sharedOf(added) }),
+                hidden === undefined
+                    ? write.insert(source).values({ id: added.id, ...sharedOf(added) })
+                    : write.update(source).set(sharedOf(added)).where(eq(source.id, hidden.id)),
                 write.insert(follow).values({ username: actor.username, sourceId: added.id, ...own }),
             ],
             answer: added,

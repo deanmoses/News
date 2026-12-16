@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {
+    type ALL_SOURCES,
     API,
     type CLOSED,
     type CONNECTIONS,
@@ -28,6 +29,8 @@ import PeoplePage from './people/+page.svelte';
 import { load as loadPeoplePage } from './people/+page.ts';
 import PrefsPage from './prefs/+page.svelte';
 import { load as loadPrefsPage } from './prefs/+page.ts';
+import AllSourcesPage from './sources/all/+page.svelte';
+import { load as loadAllSourcesPage } from './sources/all/+page.ts';
 import SourcesPage from './sources/+page.svelte';
 import { load as loadSourcesPage } from './sources/+page.ts';
 import Within from './Within.svelte';
@@ -319,6 +322,56 @@ describe('the sources page', () => {
         await draw(SourcesPage, loadSourcesPage);
 
         await expect.poll(missing('You follow no sources yet.')).toStrictEqual([]);
+    });
+});
+
+describe('the page of all sources', () => {
+    const PAPER = {
+        name: 'Canal Weekly',
+        kind: 'read',
+        site: 'https://canal.example',
+        following: false,
+        followedBy: ['grace'],
+    };
+    const SHOW = { name: 'Lock Talk', kind: 'listen', site: null, following: true, followedBy: ['hedy'] };
+    const SOURCES = { sources: [PAPER, SHOW] } as InferInput<typeof ALL_SOURCES>;
+    const FOLLOWING = `${API.settingsSources}/following`;
+
+    it('lists each by kind with who follows it, linked to where it is, and follows one', async () => {
+        answering({ [API.sources]: SOURCES, [FOLLOWING]: { following: true } });
+
+        await draw(AllSourcesPage, loadAllSourcesPage);
+
+        await expect
+            .poll(
+                missing(
+                    'Articles Canal Weekly Followed by: Grace Follow',
+                    'Podcasts Lock Talk Followed by: You, Hedy Unfollow',
+                ),
+            )
+            .toStrictEqual([]);
+        expect(document.querySelector('a[href="https://canal.example"]')).not.toBeNull();
+
+        document.querySelector<HTMLButtonElement>('main section li button')?.click();
+
+        await expect.poll(missing('Canal Weekly Followed by: You, Grace Unfollow')).toStrictEqual([]);
+    });
+
+    it('says why one could not be followed', async () => {
+        answering({ [API.sources]: SOURCES });
+
+        await draw(AllSourcesPage, loadAllSourcesPage);
+        document.querySelector<HTMLButtonElement>('main section li button')?.click();
+
+        await expect.poll(missing(`Canal Weekly Followed by: Grace Follow Nothing at ${FOLLOWING}`)).toStrictEqual([]);
+    });
+
+    it('says so when there are none', async () => {
+        answering({ [API.sources]: { sources: [] } });
+
+        await draw(AllSourcesPage, loadAllSourcesPage);
+
+        await expect.poll(missing('Nobody follows anything yet.')).toStrictEqual([]);
     });
 });
 

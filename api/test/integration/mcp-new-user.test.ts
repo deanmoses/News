@@ -69,10 +69,9 @@ describe('a new user', () => {
         await expect(readingView('joan')).resolves.toMatchObject({ setup: 'sources', items: [], leftOut: [] });
         await expect(ask('find_items', { words: 'friend' })).resolves.toMatchObject({ items: [] });
 
-        // What others added can be followed, and nothing says who they are.
+        // What others follow can be followed too.
         const listed = await ask('list_sources');
         expect(listed).toMatchObject({ following: [], stopped: [], notFollowed: [{}, {}, {}] });
-        expect(JSON.stringify(listed)).not.toContain('ada');
         await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
         await ask('add_source', { source: 'Kilns', feedUrl: FEED, kind: 'read', cadence: 'monthly', why: 'Pots.' });
         await expect(readingView('joan')).resolves.toMatchObject({ setup: 'preferences', blank: 'waiting' });

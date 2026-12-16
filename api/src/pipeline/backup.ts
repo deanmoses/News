@@ -3,11 +3,11 @@ import * as valibot from 'valibot';
 import { orm } from '../db';
 import { changesAfter } from '../settings/changes';
 import { users } from '../settings/feeds';
-import { readSettings } from '../settings/read';
+import { readWholeSettings } from '../settings/read';
 import { BACKUP, isUnset } from '../settings/restore';
 
 // The sources and preferences are the one part of the database nothing can rebuild, and D1 keeps its history only 30
-// days. So the daily run copies them to the BACKUP bucket, one file a user, what `GET /api/settings` answers them, where
+// days. So the daily run copies them to the BACKUP bucket, one file a user, as `GET /api/settings` answers them, where
 // they are kept for good and load back with `npm run db:restore`. Every user's file holds every feed, so any one of
 // them brings the feeds back, and a user who has set nothing has none. Only a change is written, so history/ holds one
 // entry per day on which something changed, not one per day. The record of who changed what is kept with it: each entry
@@ -48,7 +48,7 @@ async function changedFiles(env: Pick<Env, 'DB' | 'BACKUP'>): Promise<{ username
     const files = await Promise.all(
         (await users(database)).map(async (username) => {
             // Parsed, so a backup that restore would refuse fails the run instead of being kept.
-            const settings: Settings = valibot.parse(SETTINGS, await readSettings(database, username));
+            const settings: Settings = valibot.parse(SETTINGS, await readWholeSettings(database, username));
             const text = fileText(settings);
             const object = await env.BACKUP.get(`latest/${username}/${FILE}`);
             const latest = object === null ? null : await object.text();

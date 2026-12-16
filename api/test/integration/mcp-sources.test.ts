@@ -211,7 +211,7 @@ describe('listing the sources', () => {
     const JOURNAL = { source: 'A journal', feedUrl: 'https://journal.example.com/1', kind: 'read', cadence: 'weekly' };
     const DIGEST = { source: 'A digest', feedUrl: 'https://digest.example.com/1', kind: 'read', cadence: 'weekly' };
 
-    it('says where whoever signed in stands on each, and nothing of where another does', async () => {
+    it('says where whoever signed in stands on each, and that another follows it, but not that they stopped it', async () => {
         await addSource(JOURNAL.source, JOURNAL.feedUrl);
         await addSource(DIGEST.source, DIGEST.feedUrl, 'Dull');
         const [ada, grace] = [await connect('ada', 'read'), await connect('grace', 'read')];
@@ -224,7 +224,11 @@ describe('listing the sources', () => {
             stopped: [{ ...DIGEST, because: 'Dull' }],
             notFollowed: [],
         });
-        expect(JSON.parse(graces.text)).toStrictEqual({ following: [], stopped: [], notFollowed: [JOURNAL, DIGEST] });
+        expect(JSON.parse(graces.text)).toStrictEqual({
+            following: [],
+            stopped: [],
+            notFollowed: [{ ...JOURNAL, followedBy: ['ada'] }],
+        });
     });
 
     it('says which are favorites or always shown', async () => {

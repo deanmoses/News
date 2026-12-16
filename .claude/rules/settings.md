@@ -3,8 +3,8 @@ paths:
     - 'api/src/settings/**'
     - 'api/src/routes/settings.ts'
     - 'api/settings.example.json'
-    - 'api/test/integration/{settings,sources,preferences,collisions}.test.ts'
-    - 'shared/src/settings.ts'
+    - 'api/test/integration/{all-sources,settings,sources,preferences,collisions}.test.ts'
+    - 'shared/src/{all-sources,settings}.ts'
 ---
 
 # Settings
@@ -36,6 +36,12 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
 
 - A feed's address never changes: one that has moved is added as a new source. Nothing deletes a source, since a source turned
   down is what keeps it from being suggested again.
+- **That a user follows a source is for every user to know; what they think of it is not:** its priority for them, that they
+  stopped it or turned it down, and why. A feed nobody follows gives the last away by being there, so a user is answered from
+  `feedsKnownTo()` or a snapshot's `settings`, which leave it out, and never from its `hidden`. The backup alone holds them
+  all. One added again is added as if new. `api/test/integration/all-sources.test.ts` holds this.
+- The button on `/sources/all` follows or stops all the feeds of a name and kind (`all-sources.ts`). It asks for no reason, so one is
+  kept that says so, `UNFOLLOWED`.
 - A private feed is refused (`private-feed.ts`), since every user is shown every address. Restoring a backup does not check.
   Supporting them is deanmoses/News#121.
 - Several feeds can share a name, as a magazine's sections do. A priority, and a rescore, apply to all of that name.

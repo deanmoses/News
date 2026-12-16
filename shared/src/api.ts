@@ -31,6 +31,8 @@ export const API = {
      * `following` follow that user and stop.
      */
     people: '/api/people',
+    /** GET: every source that anyone here follows, with who does. */
+    sources: '/api/sources',
     /** GET, with a host after it: that site's icon. */
     icon: '/api/icon',
     /** GET: the pipeline's latest runs. POST: start one now, which may be told what to score again. */
@@ -61,6 +63,7 @@ export const API = {
     /**
      * POST adds a source. Under a source's id: PUT `name`, `kind` or `cadence` changes that one thing for everyone, as
      * PUT and DELETE `apple-podcasts-id` set and clear it; PUT and DELETE `inactive` and `priority` are the user's own.
+     * PUT and DELETE `following`, under no id, follow a source by its name and kind and stop, all its feeds together.
      */
     settingsSources: '/api/settings/sources',
     /** PUT sets the text about the user that the scorer is told; DELETE takes it away. */

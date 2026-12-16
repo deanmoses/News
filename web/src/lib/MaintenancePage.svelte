@@ -10,16 +10,19 @@
     import Logo from '#lib/Logo.svelte';
     import { PAGES, type PageHref } from '#lib/pages.ts';
     import SiteMenu from '#lib/SiteMenu.svelte';
+    import Segments from '#lib/ui/Segments.svelte';
 
     interface Props {
         /** The page showing. */
         current: PageHref;
+        /** A choice between the pages this one is made of, where it is more than one. */
+        tabs?: Snippet | undefined;
         /** What the page is for, in a sentence or two. */
         intro: Snippet;
         children: Snippet;
     }
 
-    let { current, intro, children }: Props = $props();
+    let { current, tabs, intro, children }: Props = $props();
 </script>
 
 <main>
@@ -28,6 +31,9 @@
         <h1>{PAGES.find(({ href }) => href === current)?.label}</h1>
         <SiteMenu {current} />
     </header>
+    {#if tabs !== undefined}
+        <nav class="tabs"><Segments>{@render tabs()}</Segments></nav>
+    {/if}
     <p class="intro">{@render intro()}</p>
     {@render children()}
 </main>
@@ -45,6 +51,11 @@
         align-items: center;
         margin-bottom: 28px;
         padding: 3px 2px;
+    }
+
+    .tabs {
+        display: flex;
+        margin-bottom: 20px;
     }
 
     .intro {

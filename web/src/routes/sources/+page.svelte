@@ -5,7 +5,7 @@
   over MCP. Each links to the search for its name, which finds what it has published
 -->
 <script lang="ts">
-    import MaintenancePage from '#lib/MaintenancePage.svelte';
+    import SourcesPage from '#lib/SourcesPage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import InlineLink from '#lib/ui/InlineLink.svelte';
     import Meta from '#lib/ui/Meta.svelte';
@@ -19,7 +19,7 @@
 
 <svelte:head><title>Sources</title></svelte:head>
 
-<MaintenancePage current="/sources">
+<SourcesPage current="/sources">
     {#snippet intro()}
         {kinds.length > 0 ? 'Your news comes from these sources.' : 'You follow no sources yet.'}
         To manage them, <InlineLink href="/assistant">talk to an AI</InlineLink>.
@@ -47,7 +47,7 @@
             {/each}
         </MaintenanceSection>
     {/each}
-</MaintenancePage>
+</SourcesPage>
 
 <style>
     h3 {

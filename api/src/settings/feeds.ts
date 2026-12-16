@@ -1,5 +1,5 @@
 import type { Moment, Source } from '@news/shared';
-import { type SQL, and, asc, eq, exists, isNull, sql } from 'drizzle-orm';
+import { type SQL, and, asc, eq, exists, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
 // The feeds are everyone's; whether one is followed, and its priority, are each user's own. A `Source` is the two
@@ -19,6 +19,8 @@ export function feedsQuery(database: Orm, username: string | null, where?: SQL) 
             inactiveReason: follow.inactiveReason,
             priority: follow.priority,
             applePodcastsId: source.applePodcastsId,
+            /** Whether anyone follows it. */
+            isFollowed: sql<number>`${isFollowed(database)}`,
         })
         .from(source)
         .leftJoin(
@@ -30,17 +32,28 @@ export function feedsQuery(database: Orm, username: string | null, where?: SQL) 
 }
 
 /** A row of feedsQuery() as a source. One the user has said nothing of has no `active` or `priority` there. */
-export function sourceOf(row: Awaited<ReturnType<typeof feedsQuery>>[number]): Source {
+export function sourceOf({ isFollowed: _, ...row }: Awaited<ReturnType<typeof feedsQuery>>[number]): Source {
     return { ...row, active: row.active ?? false, priority: row.priority ?? 'normal' };
 }
 
 /**
  * The feeds `where` picks, every one without it, as `username` has them, in the order they were added. One the user has
  * no row for is one they do not follow and have said nothing of, as every feed is to nobody in particular (null).
+ *
+ * This is every feed, for what goes by the ones a user follows. What a user is told comes from feedsKnownTo().
  */
 export async function feedsOf(database: Orm, username: string | null, where?: SQL): Promise<Source[]> {
     const rows = await feedsQuery(database, username, where);
     return rows.map((row) => sourceOf(row));
+}
+
+/**
+ * The feeds of feedsOf() that `username` may know of. One that nobody follows is kept from a user who has said nothing of
+ * it: it is there only because someone stopped it or turned it down, which is theirs alone to know. Whatever answers a
+ * user goes by this, or by the `sources` of a snapshot, so that to them it is as if the feed were not there.
+ */
+export async function feedsKnownTo(database: Orm, username: string, where?: SQL): Promise<Source[]> {
+    return feedsOf(database, username, and(where, or(isNotNull(schema.follow.username), isFollowed(database))));
 }
 
 /** Where the user stands on a feed: they follow it, have stopped it or turned it down, or have said nothing of it. */

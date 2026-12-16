@@ -1,4 +1,5 @@
 import {
+    type AllSources,
     ABOUT_BODY,
     ADD_DISLIKE_BODY,
     ADD_LIKE_BODY,
@@ -9,6 +10,7 @@ import {
     ORDER_BODY,
     SOURCE_APPLE_BODY,
     SOURCE_CADENCE_BODY,
+    SOURCE_FOLLOWING_BODY,
     SOURCE_INACTIVE_BODY,
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
@@ -23,6 +25,7 @@ import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { userAgent } from '../pipeline/http';
 import { setAbout } from '../settings/about';
+import { readAllSources, setFollowingAll } from '../settings/all-sources';
 import { type UserActor, Refused, readChanges } from '../settings/changes';
 import { DISLIKES, LIKES, addRow, editRow, removeRow, reorderRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
@@ -42,6 +45,11 @@ type SettingsEnv = Pick<Env, 'DB' | 'SITE_ORIGIN'>;
 /** Everything the user has set. */
 export async function settings(env: SettingsEnv, username: string): Promise<Response> {
     return json((await readSettings(orm(env.DB), username)) satisfies Settings);
+}
+
+/** Every source that anyone follows, with who does. */
+export async function allSources(env: SettingsEnv, username: string): Promise<Response> {
+    return json({ sources: await readAllSources(orm(env.DB), username) } satisfies AllSources);
 }
 
 /**
@@ -130,6 +138,12 @@ function sourceRoutes(): Route[] {
             ADD_SOURCE_BODY,
             async ({ database, actor, body, agent }) => addSource(database, actor, body, agent),
             201,
+        ),
+        route('PUT', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body }) =>
+            setFollowingAll(database, actor, body, true),
+        ),
+        route('DELETE', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body }) =>
+            setFollowingAll(database, actor, body, false),
         ),
         route('PUT', `${sources}/:id/name`, SOURCE_NAME_BODY, async ({ database, actor, id, body }) =>
             renameSource(database, actor, id, body.name, body.why),
