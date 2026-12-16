@@ -1,10 +1,11 @@
 import { SETTINGS_CHANGES } from '@news/shared';
 import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { callAsUser } from '../helpers';
+import { addFollows, callAsUser } from '../helpers';
 import { addUsers, connect, publishApp, useTool } from '../mcp';
 import { item, readingView, sources } from '../reading-view';
 
@@ -104,6 +105,37 @@ describe('a new user', () => {
         expect(after.items.map(({ id }) => id)).toStrictEqual(adas.items.map(({ id }) => id));
         const changes = await callAsUser('/api/settings/changes', {}, 'ada');
         expect(valibot.parse(SETTINGS_CHANGES, await changes.json()).changes).toStrictEqual([]);
+    });
+});
+
+describe('a source followed while a check is going on', () => {
+    it('is brought in by another as that one ends, and by no third', async () => {
+        await using runs = await introspectWorkflow(env.PIPELINE);
+        const database = orm(env.DB);
+        const { run } = schema;
+        await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
+        // The check finds the second source followed only as it ends: it is followed while the first is being scored.
+        let isFollowed = false;
+        const judgeOnceFollowed = async (): Promise<Response> => {
+            if (!isFollowed) {
+                isFollowed = true;
+                await addFollows('joan', { sourceId: 2 });
+            }
+            return judgment();
+        };
+        publishApp('Test app', {
+            [PAPER]: () => feed('A bridge', 'https://paper.example/bridge'),
+            'https://api.anthropic.com/v1/messages': judgeOnceFollowed,
+        });
+
+        await ask('check_now', { agreedCents: 1 });
+        await (await runs.get())[0]?.waitForStatus('complete');
+        await expect.poll(async () => (await runs.get()).length).toBe(2);
+        await (await runs.get())[1]?.waitForStatus('complete');
+
+        const { items } = await readingView('joan');
+        expect(items.map(({ title }) => title).toSorted()).toStrictEqual(['A bridge', 'An old friend', 'Only for ada']);
+        await expect(database.$count(run, eq(run.username, 'joan'))).resolves.toBe(2);
     });
 });
 

@@ -1,8 +1,7 @@
 import type { People, Person, WhatWeRead } from '@news/shared';
 import { orm } from '../db';
 import { failure, json } from '../http/responses';
-import { AlreadyRunning, startRun } from '../pipeline/runs';
-import { hasUnscoredReads } from '../pipeline/scoring';
+import { bringIn } from '../pipeline/runs';
 import { readPeople, setFollowingPerson } from '../reading-view/people';
 import { readWhatWeRead } from '../reading-view/what-we-read';
 import { Refused } from '../settings/changes';
@@ -15,24 +14,9 @@ export async function people(env: PeopleEnv, username: string): Promise<Response
 }
 
 /**
- * Starts a run for the user when someone they follow has read what has to be scored before they can be shown it, so that
- * it comes in minutes and not the next day. Following stands whether or not one could be started: a run that is going,
- * or the daily one, brings the rest.
+ * Has the user follow the one called `name`, or stop, and answers that one as they now stand. Following starts a run when
+ * that one has read what is yet to be scored for the user.
  */
-async function bringIn(env: PeopleEnv, username: string): Promise<void> {
-    if (!(await hasUnscoredReads(orm(env.DB), username, new Date()))) {
-        return;
-    }
-    try {
-        await startRun(env, username, { startedBy: 'user' });
-    } catch (error) {
-        if (!(error instanceof AlreadyRunning)) {
-            console.error({ event: 'follow_start_failed', username, error: String(error) });
-        }
-    }
-}
-
-/** Has the user follow the one called `name`, or stop, and answers that one as they now stand. */
 export async function followPerson(
     env: PeopleEnv,
     username: string,

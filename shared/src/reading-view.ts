@@ -71,18 +71,19 @@ export const READING_VIEW = valibot.object({
     /** Whether the user has closed anything in each way, so that a list with nothing in it is not offered. */
     hasClosed: valibot.object({ read: valibot.boolean(), skipped: valibot.boolean() }),
     /**
-     * What the user has yet to do to be set up: choose `sources`, without which there is nothing to show, or say
+     * What the user has yet to do to be set up: follow `sources`, or people, without which there is nothing to show, or say
      * anything of their `preferences`, without which the items are ranked for nobody in particular. Null once both are
      * done.
      */
     setup: valibot.nullable(valibot.picklist(['sources', 'preferences'])),
     /**
      * Why there is nothing at all to show a user who follows something and has closed nothing: no check for new
-     * articles has begun since they followed their latest source (`waiting`), one is going on, the latest `failed`
-     * them, or it worked and their sources had `nothing` recent. Null when there is something, or when they follow
-     * nothing.
+     * articles has begun since they last followed something (`waiting`), one is going on, the latest `failed` them, it
+     * worked and their sources had `nothing` recent, or they follow only people, who have read nothing (`unread`). The
+     * first news a user has is held back as `checking` until all of it is scored. Null when there is something, or when
+     * they follow nothing.
      */
-    blank: valibot.nullable(valibot.picklist(['waiting', 'checking', 'failed', 'nothing'])),
+    blank: valibot.nullable(valibot.picklist(['waiting', 'checking', 'failed', 'nothing', 'unread'])),
     run: valibot.nullable(RUN_HEALTH),
 });
 export type ReadingView = valibot.InferOutput<typeof READING_VIEW>;

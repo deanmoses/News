@@ -1,11 +1,11 @@
 import { momentOf, type RunStarter } from '@news/shared';
 import { NonRetryableError } from 'cloudflare:workflows';
-import { type SQL, and, eq, isNull, lt, lte, ne, sql } from 'drizzle-orm';
+import { type SQL, and, eq, gte, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import { type Orm, orm, schema } from '../db';
 import { SILENT_MS, silentEnd } from './going';
 import { isGroupingDue } from './grouping';
 import type { Collection, DailySummary, RunSummary } from './run';
-import type { Again } from './scoring';
+import { type Again, hasWaiting } from './scoring';
 
 // The record of each run, as it is written: who may start one, whose turn it is to group, and how each ended. What a user
 // is told of it is in ./health.ts.
@@ -100,6 +100,54 @@ export async function startRun(
 ): Promise<string> {
     await settleSilent(env, eq(schema.run.username, username), new Date());
     return launch(env, username, start, { username, ...params });
+}
+
+/**
+ * Starts a run for `username` when something they follow has brought what is yet to be scored for them, so that it comes
+ * in a minute and not the next day. What they followed stands whether or not a run could be started: one that is going
+ * is followed by another (bringInSince()), and the daily one brings the rest.
+ */
+export async function bringIn(env: Pick<Env, 'DB' | 'PIPELINE'>, username: string): Promise<void> {
+    try {
+        if (await hasWaiting(orm(env.DB), username, new Date())) {
+            await startRun(env, username, { startedBy: 'user' });
+        }
+    } catch (error) {
+        if (!(error instanceof AlreadyRunning)) {
+            console.error({ event: 'follow_start_failed', username, error: String(error) });
+        }
+    }
+}
+
+/**
+ * Brings in what `username` followed while their run `instanceId` was going, which may have come too late for it. Only
+ * what was followed since that run began starts another, so one that leaves something unscored does not repeat for ever.
+ */
+export async function bringInSince(
+    env: Pick<Env, 'DB' | 'PIPELINE'>,
+    username: string,
+    instanceId: string,
+): Promise<void> {
+    const { follow, run, userFollow } = schema;
+    const database = orm(env.DB);
+    const began = database.select({ at: run.createdAt }).from(run).where(eq(run.instanceId, instanceId));
+    const [source, person] = await Promise.all([
+        database
+            .select({ id: follow.sourceId })
+            .from(follow)
+            .where(and(eq(follow.username, username), eq(follow.active, true), gte(follow.updatedAt, began)))
+            .limit(1)
+            .get(),
+        database
+            .select({ followed: userFollow.followed })
+            .from(userFollow)
+            .where(and(eq(userFollow.username, username), gte(userFollow.createdAt, began)))
+            .limit(1)
+            .get(),
+    ]);
+    if (source !== undefined || person !== undefined) {
+        await bringIn(env, username);
+    }
 }
 
 /** Starts the daily run, which fetches for everyone and then starts a run for each user. */

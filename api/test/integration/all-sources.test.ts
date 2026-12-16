@@ -117,6 +117,33 @@ describe('following a source from there', () => {
         await expect(feeds('grace')).resolves.toStrictEqual([4, 5]);
     });
 
+    it('starts a check for the user alone when it has brought what is yet to be scored, and not otherwise', async () => {
+        const runs = async (): Promise<(string | null)[]> => {
+            const rows = await orm(env.DB).select().from(schema.run).all();
+            return rows.map(({ username }) => username);
+        };
+        await addFollows('grace', { sourceId: 1 }, { sourceId: 2 }, { sourceId: 4 });
+        await press('PUT', MAGAZINE);
+        await expect(runs()).resolves.toStrictEqual([]);
+
+        await orm(env.DB)
+            .insert(schema.item)
+            .values({
+                id: 'aaaaaaaaa1',
+                sourceId: 1,
+                title: 'A',
+                link: 'https://paper.example/a',
+                publishedOn: '2026-12-07' as Day,
+            });
+        await press('PUT', PAPER);
+        await expect(runs()).resolves.toStrictEqual(['ada']);
+
+        // One is going already, which does not stop them from following.
+        expect((await press('PUT', { name: 'Channel', kind: 'watch' })).status).toBe(200);
+        expect((await press('DELETE', PAPER)).status).toBe(200);
+        await expect(runs()).resolves.toStrictEqual(['ada']);
+    });
+
     it('can be undone by the last to follow it', async () => {
         await addFollows('ada', { sourceId: 4 }, { sourceId: 5 });
 

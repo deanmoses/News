@@ -102,9 +102,9 @@ async function draw(component: unknown, load?: unknown): Promise<void> {
     onTestFinished(async () => unmount(drawn));
 }
 
-/** What the page says, its white space evened out. */
-function said(): string {
-    return document.body.textContent.replaceAll(/\s+/gv, ' ');
+/** What the page says, or a part of it, its white space evened out. */
+function said(within: Element = document.body): string {
+    return within.textContent.replaceAll(/\s+/gv, ' ').trim();
 }
 
 /**
@@ -832,15 +832,64 @@ describe('the reading view', () => {
 
     it.each<{ blank: View['blank']; says: string }>([
         { blank: 'waiting', says: 'after the next daily check, or you can check now.' },
-        { blank: 'checking', says: "We're checking your sources now." },
+        { blank: 'checking', says: 'Your news is on its way.' },
         { blank: 'failed', says: 'Something went wrong with the last check.' },
         { blank: 'nothing', says: 'Your sources have nothing recent. Ask your AI to suggest more.' },
+        {
+            blank: 'unread',
+            says: "The people you follow haven't read anything yet. Follow more people or choose your own news sources.",
+        },
     ])('says why no news has ever come: $blank', async ({ blank, says }) => {
-        answering({ [API.readingView]: { ...EMPTY, hasClosed: { read: false, skipped: false }, blank } });
+        const hasClosed = { read: false, skipped: false };
+        answering({ [API.readingView]: { ...EMPTY, hasClosed, setup: 'preferences', blank } });
 
         await drawReading();
 
         await expect.poll(missing(says)).toStrictEqual([]);
+        expect(said()).not.toContain('Finish setting up');
+    });
+
+    it('shows the first news by itself once it has come', async () => {
+        vi.useFakeTimers();
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
+        answering({ [API.readingView]: { ...EMPTY, hasClosed: { read: false, skipped: false }, blank: 'checking' } });
+        await drawReading();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(missing('Your news is on its way.')()).toStrictEqual([]);
+
+        answering({ [API.readingView]: VIEW });
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(missing('Title of read-0.')()).toStrictEqual([]);
+        expect(said()).not.toContain('on its way');
+    });
+
+    it('is the way on from following someone, for one who came from the welcome alone', async () => {
+        const PERSON = { username: 'grace', following: false, followsYou: false };
+        const start = (): string | null | undefined =>
+            [...document.querySelectorAll('a')].find((link) => said(link) === 'Start reading')?.getAttribute('href');
+        const follow = async (): Promise<void> => {
+            answering({
+                [API.people]: { people: [PERSON] },
+                [`${API.people}/grace/following`]: { ...PERSON, following: true },
+            });
+            await draw(PeoplePage, loadPeoplePage);
+            [...document.querySelectorAll('button')].find((button) => said(button) === 'Follow')?.click();
+            await expect.poll(missing('Unfollow')).toStrictEqual([]);
+        };
+        await follow();
+        expect(start()).toBeUndefined();
+
+        document.body.replaceChildren();
+        answering({ [API.readingView]: { ...EMPTY, setup: 'sources' }, [API.authStatus]: { username: 'ada' } });
+        await drawReading();
+        await expect.poll(missing('Follow someone')).toStrictEqual([]);
+        document.body.replaceChildren();
+        await follow();
+
+        expect(start()).toBe('/');
     });
 
     it('says so when news came and none of it made the cut', async () => {
@@ -877,16 +926,21 @@ describe('the reading view', () => {
         expect(said()).toContain('Title of read-0.');
     });
 
-    it('has a user with no sources connect an AI, and shows no tab to be empty', async () => {
+    it('welcomes a user who follows nothing with three ways to get news, and shows no tab to be empty', async () => {
         answering({ [API.readingView]: { ...EMPTY, setup: 'sources' }, [API.authStatus]: { username: 'ada' } });
 
         await drawReading();
 
         await expect
-            .poll(missing('You have no news yet.', 'Connect an AI to choose your news sources.'))
+            .poll(
+                missing(
+                    "Follow someone to read what they're reading, or choose your own news sources, or connect an AI to help you choose.",
+                ),
+            )
             .toStrictEqual([]);
-        expect(document.querySelector('h1')?.getAttribute('aria-label')).toBe('Welcome, ada!');
-        expect(document.querySelector('main > :not(header) a[href="/assistant"]')?.textContent).toBe('Connect an AI');
+        expect(document.querySelector('h1')?.getAttribute('aria-label')).toBe('Welcome, Ada!');
+        const ways = [...document.querySelectorAll('main > :not(header) a')].map((way) => way.getAttribute('href'));
+        expect(ways).toStrictEqual(['/people', '/sources/all', '/assistant', '/about']);
         expect(said()).not.toContain("That's everything.");
     });
 

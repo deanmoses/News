@@ -9,7 +9,9 @@
     import { followersOf, keyOf, matching } from '#lib/all-sources.ts';
     import { errorText, ok, send } from '#lib/http.ts';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
+    import { newcomer } from '#lib/newcomer.svelte.ts';
     import SourcesPage from '#lib/SourcesPage.svelte';
+    import StartReading from '#lib/StartReading.svelte';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
     import Meta from '#lib/ui/Meta.svelte';
@@ -37,6 +39,9 @@
         try {
             await ok(await send(following ? 'DELETE' : 'PUT', `${API.settingsSources}/following`, { name, kind }));
             changed[key] = !following;
+            if (!following) {
+                newcomer.follow();
+            }
         } catch (error) {
             refusal = { key, text: errorText(error) };
         }
@@ -94,6 +99,7 @@
         </MaintenanceSection>
     {/each}
 </SourcesPage>
+<StartReading />
 
 <style>
     .search {

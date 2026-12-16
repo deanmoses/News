@@ -10,9 +10,9 @@
     interface Props {
         /**
          * `primary` is what the user is invited to do, such as to follow someone, and `secondary` is anything else. `pill` is
-         * the one thing to do on its page.
+         * the one thing to do on its page. `start` is the same but filled, for one that floats over what is under it.
          */
-        look?: 'primary' | 'secondary' | 'pill';
+        look?: 'primary' | 'secondary' | 'pill' | 'start';
         /** Where it goes, for one that is a link. */
         href?: string | undefined;
         disabled?: boolean;
@@ -76,6 +76,16 @@
         color: inherit;
     }
 
+    .start {
+        display: block;
+        padding: 12px 28px;
+        border-color: var(--ok);
+        border-radius: 999px;
+        background: var(--ok);
+        box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+        color: var(--bg);
+    }
+
     .pill:disabled {
         opacity: 0.5;
     }
@@ -86,6 +96,7 @@
             background: var(--tile);
         }
 
+        .start:hover,
         .primary:hover:not(:disabled) {
             filter: brightness(1.1);
         }

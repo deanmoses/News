@@ -83,8 +83,10 @@ figure the code goes by. This is the one place the docs give it.
   the feeds they follow carry that has no score of theirs and is young enough to make the cut, so one who comes to follow a feed is
   not charged for its archive. The score stays when they stop following it. Every list joins by `scoreOf(username)`.
 - **What the user has through people alone is marked so** (`score.through_people`): they follow no feed that carries it. `scoreOf()` leaves it
-  out once nobody they follow has read it, unless they closed it. It is scored so that their dislikes can leave it out. Following someone
-  on `/people` starts a run when they have read something still to be scored; over MCP it does not, since a tool that spends money asks first.
+  out once nobody they follow has read it, unless they closed it. It is scored so that their dislikes can leave it out.
+- **Following someone on `/people`, or a source on `/sources/all`, starts a run** when that brings something still to be scored
+  (`bringIn`), so that it comes in a minute. It costs what the next daily run would have. Over MCP it does not, since a tool that spends
+  money asks first. What is followed while a run is going is brought in by another as that one ends (`bringInSince`), over MCP too.
 - **An item is stored under the first feed that brought it, which its user may not follow.** So it is scored as being from the source
   of theirs that carries it and that they regard most highly (`scoredAs` in `scoring.ts`). Every list still names the one it is stored under.
 - Grouping, which is done once for everyone, goes by the best score any user gives (`bestScores`).

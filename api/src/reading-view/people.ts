@@ -1,4 +1,4 @@
-import { type Person, momentOf } from '@news/shared';
+import { type Moment, type Person, momentOf } from '@news/shared';
 import { type AnyColumn, type SQL, and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import * as valibot from 'valibot';
@@ -33,6 +33,17 @@ export async function readPeople(database: Orm, username: string): Promise<Perso
         following: row.followed !== null,
         followsYou: row.follower !== null,
     }));
+}
+
+/** When `username` followed each of the people they follow. */
+export async function followedPeople(database: Orm, username: string): Promise<{ at: Moment }[]> {
+    const { user, userFollow } = schema;
+    return database
+        .select({ at: userFollow.createdAt })
+        .from(userFollow)
+        .innerJoin(user, and(eq(user.username, userFollow.followed), isNull(user.removedAt)))
+        .where(eq(userFollow.username, username))
+        .all();
 }
 
 /**

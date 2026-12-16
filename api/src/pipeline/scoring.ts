@@ -2,10 +2,9 @@ import type { WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SourceKind } from '@news/shared';
-import { type SQL, and, asc, count, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { type SQL, and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
-import { isRecentlyRead } from '../reading-view/people';
 import { scoringVersion } from '../settings/version';
 import { faultOf, isRefusal } from './fault';
 import { pooled } from './pool';
@@ -117,10 +116,9 @@ export async function idsOf(database: Orm, username: string, condition: SQL | un
     return rows.map(({ id }) => id);
 }
 
-/** Whether anything that those `username` follows have read lately has yet to be scored for them. */
-export async function hasUnscoredReads(database: Orm, username: string, now: Date): Promise<boolean> {
-    const unscored = and(isNull(schema.score.itemId), isRecentlyRead(username, now));
-    return (await idsOf(database, username, unscored)).length > 0;
+/** Whether anything waits to be scored for `username`, from a source or a person they follow. */
+export async function hasWaiting(database: Orm, username: string, now: Date): Promise<boolean> {
+    return (await idsOf(database, username, isWaiting(database, username, now))).length > 0;
 }
 
 /**

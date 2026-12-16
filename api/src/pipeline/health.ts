@@ -220,7 +220,7 @@ export async function readHealth(database: Orm, username: string, now: Date): Pr
  * What the latest run means to a user who has nothing to show for it: whether it is yet to come, is going on, failed
  * them, or worked and found nothing.
  *
- * @param followed - When they followed the latest of their sources, and how many items from them still wait for a
+ * @param followed - When they followed the latest of their sources and people, and how many items from them still wait for a
  * score.
  */
 export async function checkOf(
@@ -233,11 +233,12 @@ export async function checkOf(
     if ((await lastScheduled(database, latest, now)).missed !== null) {
         return 'failed';
     }
+    // Before whether it began too early, since what was followed while it was going is brought in as it ends.
+    if (latest !== undefined && isGoing(latest, now)) {
+        return 'checking';
+    }
     if (latest === undefined || Date.parse(latest.createdAt) < followed.since) {
         return 'waiting';
-    }
-    if (isGoing(latest, now)) {
-        return 'checking';
     }
     const did = didFor(viewer, latest);
     const { failedFeeds = [] } = did;
@@ -245,7 +246,7 @@ export async function checkOf(
     const isFailed =
         healthOf(latest, did, false, now) === 'failed' ||
         followed.unscored > 0 ||
-        viewer.follows.every((name) => failed.has(name));
+        (viewer.follows.length > 0 && viewer.follows.every((name) => failed.has(name)));
     return isFailed ? 'failed' : 'nothing';
 }
 

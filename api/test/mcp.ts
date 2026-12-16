@@ -48,7 +48,10 @@ export async function sources(
 /**
  * Serves the document that says who the app is, at the address that is its id, and whatever `sites` holds, by address.
  */
-export function publishApp(clientName = 'Test app', sites: Record<string, () => Response> = {}): void {
+export function publishApp(
+    clientName = 'Test app',
+    sites: Record<string, () => Response | Promise<Response>> = {},
+): void {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const { url } = new Request(input);
         const site = sites[url];

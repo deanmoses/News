@@ -20,6 +20,7 @@ import {
 import {
     AlreadyRunning,
     type Start,
+    bringInSince,
     endGroupingTurn,
     recordEnd,
     recordStart,
@@ -95,6 +96,11 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
                     ? await this.#forUser(going, params, done)
                     : await this.#daily(going, params, start, done);
             await step.do('record the end', async () => recordEnd(orm(this.env.DB), instanceId, summary, null));
+            if (username !== null) {
+                await step.do('bring in what was followed since', async () =>
+                    bringInSince(this.env, username, instanceId),
+                );
+            }
             console.log({ event: username === null ? 'pipeline_daily' : 'pipeline_run', username, ...summary });
             return summary;
         } catch (error) {

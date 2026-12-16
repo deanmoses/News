@@ -1,9 +1,10 @@
 import { type Day, type Moment, momentOf } from '@news/shared';
 import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { addFollows } from '../helpers';
-import { close, item, readingView, sources } from '../reading-view';
+import { addFollows, addUser } from '../helpers';
+import { close, item, readingView, sources, write } from '../reading-view';
 
 // Why a user who follows something has nothing at all to be shown. Ada followed the paper an hour ago.
 
@@ -105,5 +106,74 @@ describe('why the reading view is blank', () => {
 
         await expect(readingView()).resolves.toMatchObject({ items: [], blank: null });
         await expect(readingView('grace')).resolves.toMatchObject({ setup: 'sources', blank: null });
+
+        // Nor is one who closed everything welcomed as if new, once they follow nothing.
+        await orm(env.DB).update(schema.follow).set({ active: false, inactiveReason: 'Enough.' });
+        await expect(readingView()).resolves.toMatchObject({ items: [], setup: null, blank: null });
+    });
+
+    it('is that a check is going on, though it began before the user followed their latest source', async () => {
+        await run(1, null);
+        await addFollows('ada', { sourceId: 2 });
+
+        await expect(readingView()).resolves.toMatchObject({ blank: 'checking' });
+    });
+
+    it('is that the first news is being scored, until all of it is', async () => {
+        const database = orm(env.DB);
+        await database
+            .insert(schema.run)
+            .values({ instanceId: 'going', username: 'ada', startedBy: 'user', createdAt: minutesAgo(1) });
+        await item('aaaaaaaaa1', 1, 90);
+        const second = { id: 'aaaaaaaaa2', sourceId: 1, title: 'Second', link: 'https://paper.example/2' };
+        await database.insert(schema.item).values({ ...second, publishedOn: '2026-12-07' as Day });
+        await expect(readingView()).resolves.toMatchObject({ items: [], blank: 'checking' });
+
+        // One who had news before keeps it while more is scored.
+        const at = minutesAgo(30);
+        await database.update(schema.score).set({ createdAt: at });
+        await expect(readingView()).resolves.toMatchObject({ items: [{ id: 'aaaaaaaaa1' }], blank: null });
+
+        await database.update(schema.score).set({ createdAt: schema.NOW, updatedAt: schema.NOW });
+        await database.delete(schema.item).where(eq(schema.item.id, second.id));
+        await expect(readingView()).resolves.toMatchObject({ items: [{ id: 'aaaaaaaaa1' }], blank: null });
+    });
+
+    describe('to one who follows only people', () => {
+        const GRACES = 'aaaaaaaaa9';
+
+        beforeEach(async () => {
+            await addUser('joan');
+            await item(GRACES, 1, 90, { users: ['grace'] });
+            await orm(env.DB)
+                .insert(schema.userFollow)
+                .values({ username: 'joan', followed: 'grace', createdAt: minutesAgo(60), updatedAt: minutesAgo(60) });
+        });
+
+        it('is that those have read nothing, or that no check has brought what they read', async () => {
+            await expect(readingView('joan')).resolves.toMatchObject({ setup: 'preferences', blank: 'unread' });
+
+            await write('PUT', { ids: [GRACES], state: 'skipped' }, 'grace');
+            await expect(readingView('joan')).resolves.toMatchObject({ setup: 'preferences', blank: 'unread' });
+
+            await write('PUT', { ids: [GRACES], state: 'read' }, 'grace');
+            await expect(readingView('joan')).resolves.toMatchObject({ setup: 'preferences', blank: 'waiting' });
+        });
+
+        it('is not said, nor are they welcomed again, once they have closed what those read', async () => {
+            await write('PUT', { ids: [GRACES], state: 'read' }, 'grace');
+            const { score } = schema;
+            const theirs = await orm(env.DB).select().from(score).where(eq(score.username, 'grace'));
+            await orm(env.DB)
+                .insert(score)
+                .values(theirs.map((row) => ({ ...row, username: 'joan', throughPeople: true })));
+            await expect(readingView('joan')).resolves.toMatchObject({ items: [{ id: GRACES }], blank: null });
+
+            await write('PUT', { ids: [GRACES], state: 'read' }, 'joan');
+            await expect(readingView('joan')).resolves.toMatchObject({ items: [], setup: 'preferences', blank: null });
+
+            await orm(env.DB).delete(schema.userFollow);
+            await expect(readingView('joan')).resolves.toMatchObject({ items: [], setup: null, blank: null });
+        });
     });
 });

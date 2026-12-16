@@ -19,9 +19,12 @@
     {#if why === 'waiting'}
         Your news will arrive after the next daily check, or you can <InlineLink href="/status">check now</InlineLink>.
     {:else if why === 'checking'}
-        We're checking your sources now. Your news will be here soon.
+        Your news is on its way.
     {:else if why === 'failed'}
         Something went wrong with the <InlineLink href="/status">last check</InlineLink>.
+    {:else if why === 'unread'}
+        The people you follow haven't read anything yet. <InlineLink href="/people">Follow more people</InlineLink> or
+        <InlineLink href="/sources/all">choose your own news sources</InlineLink>.
     {:else}
         Your sources have nothing recent. <InlineLink href="/assistant">Ask your AI</InlineLink> to suggest more.
     {/if}

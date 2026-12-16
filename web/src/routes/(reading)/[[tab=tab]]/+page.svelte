@@ -7,6 +7,7 @@
 <script lang="ts">
     import type { ItemState, TabItem } from '@news/shared';
     import { MediaQuery } from 'svelte/reactivity';
+    import { newcomer } from '#lib/newcomer.svelte.ts';
     import Closed from '#lib/reading-view/Closed.svelte';
     import Blank from '#lib/reading-view/Blank.svelte';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
@@ -15,9 +16,13 @@
     import Entry from '#lib/reading-view/Entry.svelte';
     import LeftOut from '#lib/reading-view/LeftOut.svelte';
     import { tabShown } from '#lib/reading-view/place.ts';
+    import { onReturn } from '#lib/reading-view/return.ts';
     import SetupNotice from '#lib/reading-view/SetupNotice.svelte';
     import Welcome from '#lib/reading-view/Welcome.svelte';
     import type { PageProps } from './$types';
+
+    /** How often the reading view is asked for again while the user's first news is on its way. */
+    const RECHECK_MS = 3000;
 
     let { params }: PageProps = $props();
     const reading = getReading();
@@ -31,6 +36,27 @@
     let closed = $derived(CLOSED.filter(({ state }) => reading.hasClosed[state]));
     /** Whether anything is to be folded away under the items. Nothing is for a user whose first news is yet to come. */
     let hasFolds = $derived(reading.leftOut.length > 0 || closed.length > 0);
+    let isWelcome = $derived(reading.view.setup === 'sources');
+    let isComing = $derived(reading.view.blank === 'checking');
+    /** Whether the user has yet to see any news, so that there is nothing under them to hold still. */
+    let isWaiting = $derived(isWelcome || reading.view.blank !== null);
+
+    // The first news shows as soon as it is there, with nothing for the user to press.
+    $effect(() => {
+        const timer = isComing ? setInterval(() => void reading.refresh(), RECHECK_MS) : undefined;
+        return () => {
+            clearInterval(timer);
+        };
+    });
+
+    // One who went to set up with their AI finds what came of it when they come back, however soon.
+    $effect(() => (isWaiting ? onReturn(() => void reading.refresh(), { awayMs: 0 }) : undefined));
+
+    $effect(() => {
+        if (!isWelcome) {
+            newcomer.arrive();
+        }
+    });
 </script>
 
 {#snippet entries(items: TabItem[], shape: 'card' | 'row' | 'line')}
@@ -39,10 +65,10 @@
     {/each}
 {/snippet}
 
-{#if reading.view.setup === 'sources'}
+{#if isWelcome}
     <Welcome />
 {:else}
-    {#if reading.view.setup === 'preferences'}
+    {#if reading.view.setup === 'preferences' && !isWaiting}
         <div class="setup"><SetupNotice /></div>
     {/if}
     <!-- Drawn afresh for each tab, so that nothing slides from its place in one to its place in another. -->

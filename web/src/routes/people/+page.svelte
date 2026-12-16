@@ -9,7 +9,9 @@
     import * as valibot from 'valibot';
     import { errorText, okJson, send } from '#lib/http.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
+    import { newcomer } from '#lib/newcomer.svelte.ts';
     import { displayName } from '#lib/people.ts';
+    import StartReading from '#lib/StartReading.svelte';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
     import Meta from '#lib/ui/Meta.svelte';
@@ -30,6 +32,9 @@
         try {
             const path = `${API.people}/${encodeURIComponent(username)}/following`;
             changed[username] = valibot.parse(PERSON, await okJson(await send(following ? 'DELETE' : 'PUT', path)));
+            if (!following) {
+                newcomer.follow();
+            }
         } catch (error) {
             refusal = errorText(error);
         }
@@ -72,6 +77,7 @@
         <Note bad>{refusal}</Note>
     {/if}
 </MaintenancePage>
+<StartReading />
 
 <style>
     div {

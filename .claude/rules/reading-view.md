@@ -23,8 +23,11 @@ Moses likes how it behaves; change it only when asked to.
 - **On a phone a tab has no cards:** its first items are rows like the rest, as users found the large images took too much space.
 - **Under the first tab, which is the articles while there are any, are up to three folded sections,** each there only while it has something in it: "Left out", by reason
   ("Lower ranked", then "Aged out", then the user's dislikes in their order), "I've read" and "I won't read".
-- **A user whom no news has ever reached is told why** (`blank.ts`): no check since they added a source, one going on, one that
-  failed, or nothing recent. Whether a run has been is judged by when they followed their latest source.
+- **A user whom no news has ever reached is told why** (`blank.ts`): no check since they last followed something, one going on, one that
+  failed, nothing recent, or that the people they follow have read nothing. Whether a run has been is judged by when they last followed
+  a source or a person.
+- **The first news a user has is held back until all of it is scored** (`isFirstComing`), under "Your news is on its way", and then shows by
+  itself. Items are stored one at a time, so they would otherwise see one or two. Later news never changes what they are reading.
 - **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a user with no news yet. A warning beside the M links there when all
   is not well.
 - **The M at the top left always goes home,** to the first tab. The ☰ at the right of every page opens a menu of the pages
@@ -38,8 +41,12 @@ Moses likes how it behaves; change it only when asked to.
 - **What the site is, is said in full at `/about` alone,** which needs no login and is linked to from the login page and the
   welcome. Its words are Moses's, the same as in `CLAUDE.md` and `README.md`: change none without asking him, and then all three.
 - **The invite page has one job,** creating the passkey: put nothing about the site on it.
-- **A user with no sources and nothing left from any** is shown only how to connect an AI, which is how a user is set up. One with sources who
-  has said nothing of themselves is shown items and asked to say what they like (`setup.ts`).
+- **A user who follows nothing and has never had anything** is shown the welcome: follow someone, choose sources or connect an AI, the
+  easiest first, since nobody needs an AI to start. Its sentence is Moses's. One who has closed everything sees "That's everything.", and
+  never the welcome again, even if they follow nothing now.
+- **"Start reading"** shows at the foot of `/people` and `/sources/all` to one who came from the welcome and has followed something
+  (`newcomer.svelte.ts`), and to nobody else.
+- **One who follows something and has said nothing of themselves** is asked to say what they like (`setup.ts`), once there is news to see.
 - **`/people` lists everyone else who reads here,** with a button to follow each and "Follows you" where they do.
 - **An item that someone the user follows has read says so in a badge** ("Ada and Grace read this", `ReadBy.svelte`), in every shape
   and list, however long ago they read it. It is a badge, over the picture on a card, to set what is said of people apart from what is

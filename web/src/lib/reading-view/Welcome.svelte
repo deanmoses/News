@@ -1,10 +1,13 @@
 <!--
   @component
 
-  What a user with no sources sees in place of the news: a welcome by name, and how to get some
+  What a user who follows nothing sees in place of the news: a welcome by name, and the ways to get some, the easiest first
 -->
 <script lang="ts">
+    import { onMount } from 'svelte';
     import { currentUser } from '#lib/auth/passkeys.ts';
+    import { newcomer } from '#lib/newcomer.svelte.ts';
+    import { displayName } from '#lib/people.ts';
     import InlineLink from '#lib/ui/InlineLink.svelte';
 
     /**
@@ -16,10 +19,15 @@
 
     const username = whoIsHere();
 
+    onMount(() => {
+        newcomer.welcome();
+    });
+
     /** The user's name, or null when it could not be had: the welcome does without it. */
     async function whoIsHere(): Promise<string | null> {
         try {
-            return await currentUser();
+            const user = await currentUser();
+            return user === null ? null : displayName(user);
         } catch {
             return null;
         }
@@ -34,8 +42,13 @@
                 {name === null ? 'elcome!' : `elcome, ${name}!`}
             </span>
         </h1>
-        <p>You have no news yet.</p>
-        <p><InlineLink href="/assistant">Connect an AI</InlineLink> to choose your news sources.</p>
+        <p class="ways">
+            <InlineLink href="/people">Follow someone</InlineLink> to read what they're reading, or <InlineLink
+                href="/sources/all"
+            >
+                choose your own news sources
+            </InlineLink>, or <InlineLink href="/assistant">connect an AI</InlineLink> to help you choose.
+        </p>
         <p class="about"><InlineLink href="/about">What is Mo News?</InlineLink></p>
     </div>
 {/await}
@@ -58,6 +71,10 @@
         margin: 0;
         font-size: var(--fs-display);
         font-weight: 500;
+    }
+
+    .ways {
+        text-wrap: balance;
     }
 
     /* At the bottom of the window, or under the rest in one too short for that. */

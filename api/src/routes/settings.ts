@@ -25,6 +25,7 @@ import { type Orm, orm } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { userAgent } from '../pipeline/http';
+import { bringIn } from '../pipeline/runs';
 import { setAbout } from '../settings/about';
 import { readAllSources, setFollowingAll } from '../settings/all-sources';
 import { type UserActor, Refused, readChanges } from '../settings/changes';
@@ -42,7 +43,7 @@ import {
     turnOnSource,
 } from '../settings/sources';
 
-type SettingsEnv = Pick<Env, 'DB' | 'SITE_ORIGIN'>;
+type SettingsEnv = Pick<Env, 'DB' | 'PIPELINE' | 'SITE_ORIGIN'>;
 
 /** Everything the user has set. */
 export async function settings(env: SettingsEnv, username: string): Promise<Response> {
@@ -70,8 +71,8 @@ export async function settingsChanges(
 }
 
 /**
- * What an operation is given: the database, who is acting, the row's id when the path has one, and the site's name to
- * others.
+ * What an operation is given: the database, who is acting, the row's id when the path has one, the site's name to
+ * others, and what starting a run needs.
  */
 interface Call<Body> {
     database: Orm;
@@ -79,6 +80,7 @@ interface Call<Body> {
     id: number;
     body: Body;
     agent: string;
+    env: SettingsEnv;
 }
 
 /** One operation as a route: its method and path, and what answers a request to it. */
@@ -118,6 +120,7 @@ function route<Shape extends valibot.GenericSchema>(
                     id: Number(id),
                     body: body.output,
                     agent: userAgent(env.SITE_ORIGIN),
+                    env,
                 });
                 return answer === undefined ? new Response(null, { status: 204 }) : json(answer, status);
             } catch (error) {
@@ -141,9 +144,12 @@ function sourceRoutes(): Route[] {
             async ({ database, actor, body, agent }) => addSource(database, actor, body, agent),
             201,
         ),
-        route('PUT', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body }) =>
-            setFollowingAll(database, actor, body, true),
-        ),
+        // The button on All Sources. What the source has already brought comes in at once, as what a person has read does.
+        route('PUT', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body, env }) => {
+            const answer = await setFollowingAll(database, actor, body, true);
+            await bringIn(env, actor.username);
+            return answer;
+        }),
         route('DELETE', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body }) =>
             setFollowingAll(database, actor, body, false),
         ),
