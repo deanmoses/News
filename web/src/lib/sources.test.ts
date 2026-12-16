@@ -8,6 +8,7 @@ function source(changes: Partial<SharedSource>): SharedSource {
         kind: 'read',
         description: null,
         site: null,
+        icon: null,
         following: true,
         priority: 'normal',
         feedUrls: ['https://canal.example/feed'],

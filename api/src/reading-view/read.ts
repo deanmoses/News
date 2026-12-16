@@ -1,5 +1,5 @@
-import { API, type Day, type ItemState, type LeftOut, type ReadingView } from '@news/shared';
-import { type AnyColumn, type SQL, and, eq, gte, inArray, isNotNull, max, or, sql } from 'drizzle-orm';
+import type { Day, ItemState, LeftOut, ReadingView } from '@news/shared';
+import { type AnyColumn, type SQL, and, eq, gte, inArray, max, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { seenSince } from '../pipeline/cut';
 import { isShort } from '../pipeline/feed';
@@ -7,6 +7,7 @@ import { scoreOf } from '../pipeline/scores';
 import { type Scored, layOut } from './layout';
 import { blankOf, isFirstComing } from './blank';
 import { hasClosed } from './closed';
+import { siteIcons } from './icons';
 import { canOpen, closedBy, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { readers, recentlyRead } from './people';
@@ -84,7 +85,7 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
         .map(({ link, opens, ...row }) => ({
             ...row,
             link: opens,
-            host: new URL(link).host,
+            ownLink: link,
             sharedBy: shared.get(row.id) ?? [],
         }));
 }
@@ -113,17 +114,12 @@ export async function buildReadingView(
     if (trialId === null && isNew && (await isFirstComing(database, username, now))) {
         return { items: [], leftOut: [], hasClosed: closed, setup, blank: 'checking' };
     }
-    const [rows, icons, dislikes, checkedAt] = await Promise.all([
+    const [rows, iconFor, dislikes, checkedAt] = await Promise.all([
         scoredRows(database, username, now, trialId),
-        database
-            .select({ host: schema.siteIcon.host })
-            .from(schema.siteIcon)
-            .where(isNotNull(schema.siteIcon.dataUrl))
-            .all(),
+        siteIcons(database),
         dislikesOf(database, username, trialId),
         lastChecked(database, username),
     ]);
-    const withIcon = new Set(icons.map((icon) => icon.host));
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
     // Every version counts towards where its story stands, but only one the user can open is shown.
@@ -131,7 +127,7 @@ export async function buildReadingView(
     const scored = shown.map((row): Scored => ({
         ...row,
         summary: withoutPostFooter(row.summary),
-        icon: withIcon.has(row.host) ? `${API.icon}/${row.host}` : null,
+        icon: iconFor(row.ownLink),
         isGone: checkedAt !== null && (stands.get(row.id)?.closedAt ?? checkedAt) < checkedAt,
     }));
     const readBy = await readers(
@@ -286,16 +282,4 @@ export async function mark(database: Orm, username: string, ids: readonly string
 export async function unmark(database: Orm, username: string, ids: readonly string[]): Promise<void> {
     const { itemState } = schema;
     await database.delete(itemState).where(and(eq(itemState.username, username), inArray(itemState.itemId, [...ids])));
-}
-
-/** A site's icon as the image it is, or null when the site has none. */
-export async function readIcon(database: Orm, host: string): Promise<{ type: string; bytes: Uint8Array } | null> {
-    const row = await database
-        .select({ dataUrl: schema.siteIcon.dataUrl })
-        .from(schema.siteIcon)
-        .where(eq(schema.siteIcon.host, host))
-        .get();
-    const match = /^data:(?<type>image\/[^,;]+);base64,(?<data>.+)$/v.exec(row?.dataUrl ?? '');
-    const { type, data } = match?.groups ?? {};
-    return type === undefined || data === undefined ? null : { type, bytes: Uint8Array.fromBase64(data) };
 }

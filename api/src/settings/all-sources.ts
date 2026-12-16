@@ -1,6 +1,7 @@
 import type { SharedSource, Source, SourceKind, SourcePriority } from '@news/shared';
 import { and, asc, eq, isNull, max } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
+import { siteIcons } from '../reading-view/icons';
 import { type UserActor, Refused } from './changes';
 import { feedsKnownTo } from './feeds';
 import { changeSettings } from './save';
@@ -82,10 +83,11 @@ function priorityIn(feeds: readonly Source[], name: string): SourcePriority {
  * they are told of it.
  */
 export async function readAllSources(database: Orm, username: string): Promise<SharedSource[]> {
-    const [feeds, byFeed, latest] = await Promise.all([
+    const [feeds, byFeed, latest, iconFor] = await Promise.all([
         feedsKnownTo(database, username),
         followers(database),
         latestLinks(database),
+        siteIcons(database),
     ]);
     const offered = feeds.filter(({ id, inactiveReason }) => byFeed.has(id) || inactiveReason === UNFOLLOWED);
     return [...Map.groupBy(offered, keyOf).values()]
@@ -101,6 +103,7 @@ export async function readAllSources(database: Orm, username: string): Promise<S
                 kind: first.kind,
                 description: its.find(({ description }) => description !== null)?.description ?? null,
                 site: its.map((feed) => siteOf(feed, latest.get(feed.id))).find((site) => site !== null) ?? null,
+                icon: its.map(({ id }) => iconFor(latest.get(id) ?? '')).find((icon) => icon !== null) ?? null,
                 following: names.has(username),
                 priority: priorityIn(feeds, first.name),
                 feedUrls: (own.length > 0 ? own : its).map(({ feedUrl }) => feedUrl),

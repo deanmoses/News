@@ -90,6 +90,31 @@ describe('every source', () => {
         ]);
     });
 
+    it('has the icon of the site its latest item is on, where that site has one', async () => {
+        await addFollows('grace', { sourceId: 1 }, { sourceId: 2 }, { sourceId: 3 });
+        const published = { title: 'A piece', publishedOn: '2026-12-07' as Day };
+        await orm(env.DB)
+            .insert(schema.item)
+            .values([
+                { id: 'aaaaaaaaa1', sourceId: 1, link: 'https://www.paper.example/a/piece', ...published },
+                { id: 'aaaaaaaaa2', sourceId: 3, link: 'https://audio.example/1.mp3', ...published },
+            ]);
+        await orm(env.DB)
+            .insert(schema.siteIcon)
+            .values([
+                { host: 'www.paper.example', dataUrl: 'data:image/png;base64,iVBORw0KGgo=' },
+                { host: 'audio.example', dataUrl: null },
+            ]);
+
+        const icons = (await all()).map(({ name, icon }) => [name, icon]);
+
+        expect(icons).toStrictEqual([
+            ['Channel', null],
+            ['The Paper', '/api/icon/www.paper.example'],
+            ['Show', null],
+        ]);
+    });
+
     it('does not count one who was removed', async () => {
         await addFollows('grace', { sourceId: 1 });
         await orm(env.DB).update(schema.user).set({ removedAt: schema.NOW }).where(eq(schema.user.username, 'grace'));

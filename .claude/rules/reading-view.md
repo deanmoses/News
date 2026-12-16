@@ -69,6 +69,8 @@ Moses likes how it behaves; change it only when asked to.
 - **`/sources` is where a user manages their sources,** and the AI is for what it cannot do, such as adding one that nobody here follows.
   Each row has one button, "Follow", or what the source is to them ("Following", "Favorite", "Always shown"), which opens a menu to
   change that or unfollow.
+- **A source's icon there is the one its latest item has in the reading view** (`icons.ts`), so one whose site was never asked has
+  none, and a podcast may have that of the host of its audio.
 - **It is two lists, "Following" and "Not following"** (`/sources/not-following`), and not one with the followed first: someone who
   follows 86 sources would have to scroll past them all to find a new one. The search looks in both. A list with nothing in it goes
   to the other, so a new user starts on what there is to follow.

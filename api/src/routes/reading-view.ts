@@ -5,7 +5,8 @@ import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { parsedCursor, readClosed } from '../reading-view/closed';
 import { parsedQuery, search } from '../reading-view/search';
-import { mark, readIcon, buildReadingView, unmark } from '../reading-view/read';
+import { readIcon } from '../reading-view/icons';
+import { mark, buildReadingView, unmark } from '../reading-view/read';
 import { readHealth } from '../pipeline/health';
 
 type ReadingViewEnv = Pick<Env, 'DB'>;

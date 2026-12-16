@@ -14,6 +14,8 @@ export const SHARED_SOURCE = valibot.object({
     description: valibot.nullable(valibot.string()),
     /** The site, channel or show itself, where one can be told. */
     site: valibot.nullable(valibot.string()),
+    /** Where the icon of the site its latest item is on is served, when it has one, as in the reading view. */
+    icon: valibot.nullable(valibot.string()),
     /** Whether the one asking follows any feed of it. */
     following: valibot.boolean(),
     /** Its priority for the one asking, which it keeps while they do not follow it. */

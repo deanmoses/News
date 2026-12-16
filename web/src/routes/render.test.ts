@@ -288,6 +288,7 @@ describe('the sources page', () => {
         kind: 'read',
         description: 'Slow boats and those who live on them',
         site: 'https://canal.example',
+        icon: '/api/icon/canal.example',
         following: false,
         priority: 'normal',
         feedUrls: ['https://canal.example/feed'],
@@ -298,6 +299,7 @@ describe('the sources page', () => {
         kind: 'listen',
         description: null,
         site: null,
+        icon: null,
         following: true,
         priority: 'favorite',
         feedUrls: ['https://lock.example/tea/rss.xml', 'https://lock.example/boats/rss.xml'],
@@ -358,6 +360,7 @@ describe('the sources page', () => {
         await expect.poll(missing(`${row} Grace Follow`)).toStrictEqual([]);
         expect(said()).not.toContain('Lock Talk');
         expect(document.querySelector('a[href="https://canal.example"]')).not.toBeNull();
+        expect(document.querySelector('main img[src="/api/icon/canal.example"]')).not.toBeNull();
 
         press('Follow');
         await expect.poll(missing(`${row} You, Grace Following`)).toStrictEqual([]);

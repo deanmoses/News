@@ -7,6 +7,7 @@
 <script lang="ts">
     import type { SharedSource, SourceKind, SourcePriority } from '@news/shared';
     import { searchHref } from '#lib/reading-view/place.ts';
+    import SiteIcon from '#lib/reading-view/SiteIcon.svelte';
     import { followersOf, sectionsOf } from '#lib/sources.ts';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
@@ -42,6 +43,7 @@
 <Row>
     <div class="source">
         <span>
+            <SiteIcon icon={source.icon} />
             {#if source.site === null}
                 {source.name}
             {:else}

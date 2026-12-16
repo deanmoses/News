@@ -1,7 +1,8 @@
-import { API, type SharedRead, type WhatWeRead } from '@news/shared';
-import { eq, isNotNull, sql } from 'drizzle-orm';
+import type { SharedRead, WhatWeRead } from '@news/shared';
+import { eq, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isShort } from '../pipeline/feed';
+import { siteIcons } from './icons';
 import { canOpen, opensAt } from './link';
 import { readHere } from './people';
 
@@ -16,13 +17,13 @@ const PART = 50;
  * the one marked latest first. What was read since the part before moves the rest along, so an item can come twice.
  */
 export async function readWhatWeRead(database: Orm, username: string, from: number): Promise<WhatWeRead> {
-    const { item, siteIcon, source, storyItem } = schema;
+    const { item, source, storyItem } = schema;
     const found = await readHere(database, canOpen, from, PART + 1);
     const part = found.slice(0, PART);
     // One value however many there are, since D1 takes a hundred in a statement.
     const within = (values: readonly (string | number | null)[]) =>
         sql`(SELECT value FROM json_each(${JSON.stringify(values)}))`;
-    const [rows, versions, icons] = await Promise.all([
+    const [rows, versions, iconFor] = await Promise.all([
         database
             .select({
                 id: item.id,
@@ -43,11 +44,10 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
             .from(storyItem)
             .where(sql`${storyItem.storyId} IN ${within(part.map(({ storyId }) => storyId))}`)
             .all(),
-        database.select({ host: siteIcon.host }).from(siteIcon).where(isNotNull(siteIcon.dataUrl)).all(),
+        siteIcons(database),
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const byStory = Map.groupBy(versions, ({ storyId }) => storyId);
-    const withIcon = new Set(icons.map(({ host }) => host));
 
     const items = part.flatMap(({ ids, storyId, readers }): SharedRead[] => {
         // Which version shows is the same for everyone, and says nothing of what any of them was shown: one with a
@@ -65,13 +65,12 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
             return [];
         }
         const { link, opens, ...shown } = first;
-        const { host } = new URL(link);
         return [
             {
                 ...shown,
                 ids: storyId === null ? ids : (byStory.get(storyId) ?? []).map(({ id }) => id).toSorted(),
                 link: opens,
-                icon: withIcon.has(host) ? `${API.icon}/${host}` : null,
+                icon: iconFor(link),
                 also: others.map((other) => ({ source: other.source, link: other.opens, tab: other.tab })),
                 readBy: readers.filter((reader) => reader !== username),
                 youRead: readers.includes(username),
