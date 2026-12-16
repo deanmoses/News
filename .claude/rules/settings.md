@@ -28,7 +28,7 @@ stance are theirs (`follow`). `feedsOf()` reads the two as one. The rest of the 
 - A feed's address never changes: one that has moved is added as a new source. Nothing deletes a source, since a source turned
   down is what keeps it from being suggested again.
 - A private feed is refused (`private-feed.ts`), since every user is shown every address. Restoring a backup does not check.
-  Supporting them is deanmoses/News#112.
+  Supporting them is deanmoses/News#121.
 - Several feeds can share a name, as a magazine's sections do. A stance, and a rescore, apply to all of that name.
 - When in doubt about a cadence, and for evergreen writing, choose the slower: it decides how long an item stays.
 
