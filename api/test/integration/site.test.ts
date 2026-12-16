@@ -74,6 +74,18 @@ describe('the app and its files', () => {
         await expect(response.text()).resolves.toBe('<!doctype html>');
     });
 
+    it.each([
+        { path: '/_app/immutable/bundle.abc.js', type: 'text/javascript', kept: true },
+        // What index.html is answered for: a file of an earlier deploy, which is gone.
+        { path: '/_app/immutable/bundle.old.js', type: 'text/html; charset=utf-8', kept: false },
+        { path: '/', type: 'text/html', kept: false },
+    ])('are kept by the browser for good only when named by their content: $path as $type', async (file) => {
+        const fetch: Fetcher['fetch'] = async () => new Response('', { headers: { 'content-type': file.type } });
+        const response = await call(file.path, {}, { ASSETS: { ...ASSETS, fetch } });
+
+        expect(response.headers.get('cache-control')?.includes('immutable') ?? false).toBe(file.kept);
+    });
+
     it('carry the headers every response does', async () => {
         const page = await call('/', {}, { ASSETS });
         const api = await call('/api/health');

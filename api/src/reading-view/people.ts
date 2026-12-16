@@ -141,20 +141,64 @@ export function isRecentlyRead(username: string, now: Date): SQL {
     return sql`${schema.item.id} IN (SELECT item_id FROM ${recentReads(username, now)})`;
 }
 
+/** `reads`, rows of `item_id` and `reader`, as rows of `id` and `reader` with every version of each cluster read. */
+function ofEveryVersion(reads: SQL): SQL {
+    return sql`(
+        SELECT DISTINCT coalesce(version.item_id, read.item_id) AS id, read.reader AS reader
+        FROM ${reads} read
+        LEFT JOIN story_item own ON own.item_id = read.item_id
+        LEFT JOIN story_item version ON version.story_id = own.story_id
+    )`;
+}
+
+/** An item and one of those who read it. */
+interface ReadBy {
+    id: string;
+    reader: string;
+}
+
+/** The names of those who read each item, by its id. */
+function namesById(reads: readonly ReadBy[]): Map<string, string[]> {
+    return new Map(
+        [...Map.groupBy(reads, ({ id }) => id)].map(([id, those]) => [id, those.map(({ reader }) => reader)]),
+    );
+}
+
 /**
  * Everything that those `username` follows have read lately, by the item's id: the names of those who read it. Every
  * version of a cluster they read is there.
  */
 export async function recentlyRead(database: Orm, username: string, now: Date): Promise<Map<string, string[]>> {
-    const rows = await database.all<{ id: string; reader: string }>(sql`
-        SELECT DISTINCT coalesce(version.item_id, recent.item_id) AS id, recent.reader AS reader
-        FROM ${recentReads(username, now)} recent
-        LEFT JOIN story_item own ON own.item_id = recent.item_id
-        LEFT JOIN story_item version ON version.story_id = own.story_id
-        ORDER BY reader
-    `);
-    return new Map(
-        [...Map.groupBy(rows, ({ id }) => id)].map(([id, reads]) => [id, reads.map(({ reader }) => reader)]),
+    return namesById(
+        await database.all<ReadBy>(
+            sql`SELECT id, reader FROM ${ofEveryVersion(recentReads(username, now))} ORDER BY reader`,
+        ),
+    );
+}
+
+/** Whether recentlyRead() holds the item a query is at. */
+export function isInRecentlyRead(username: string, now: Date): SQL {
+    return sql`${schema.item.id} IN (SELECT id FROM ${ofEveryVersion(recentReads(username, now))})`;
+}
+
+/**
+ * Who, of those `username` follows, has read each item that `where` holds for, or another version of its cluster, however
+ * long ago: what readers() answers, for items not yet known by id.
+ */
+export async function readersWhere(
+    database: Orm,
+    username: string,
+    where: SQL | undefined,
+): Promise<Map<string, string[]>> {
+    const { item } = schema;
+    return namesById(
+        await database.all<ReadBy>(sql`
+            SELECT by_version.id AS id, by_version.reader AS reader
+            FROM ${ofEveryVersion(readsOfFollowed(username))} by_version
+            JOIN ${item} ON ${item.id} = by_version.id
+            WHERE ${where}
+            ORDER BY reader
+        `),
     );
 }
 

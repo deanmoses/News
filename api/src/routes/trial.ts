@@ -44,7 +44,7 @@ export async function trialReadingView(env: TrialEnv, username: string): Promise
         buildReadingView(database, username, id),
         readHealth(database, username, new Date()),
     ]);
-    return json({ ...read, isComing: false, run } satisfies ReadingView);
+    return json({ ...read, run } satisfies ReadingView);
 }
 
 /** Rejects the user's trial, which removes it. */

@@ -74,6 +74,8 @@ Each load of the page reports when its parts were over (`shared/src/load-time.ts
 hold under a second. To see them as they come, from `api/`:
 `npx wrangler tail --format json | jq -c '.logs[].message[] | select(.event? == "load_time")'`
 
+The tail goes quiet within minutes without saying so: start it afresh right before the loads it is to show.
+
 ## Connecting Claude to the MCP server
 
 In Claude's settings on the web, under Connectors, add a custom connector with the address `https://news.deanmoses.com/mcp` and nothing

@@ -108,11 +108,11 @@ function isFailed(row: Row, now: Date): boolean {
 
 /** The latest run, and whether news is coming to `username`, for the reading view's header. Null before there has been a run. */
 export async function readHealth(database: Orm, username: string, now: Date): Promise<RunHealth | null> {
-    const latest = await latestFor(database, username);
+    const asked = latestFor(database, username);
+    const [latest, { missed }] = await Promise.all([asked, lastScheduled(database, asked, now)]);
     if (latest === undefined) {
         return null;
     }
-    const { missed } = await lastScheduled(database, latest, now);
     return { at: latest.createdAt, health: missed !== null || isFailed(latest, now) ? 'failed' : 'good' };
 }
 

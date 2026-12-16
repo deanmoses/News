@@ -28,9 +28,17 @@ async function made(response: Response): Promise<void> {
     await ok(response);
 }
 
-/** The reading view's items and what was left out, or null when nobody is logged in. */
+/** Whether the answer to what `app.html` asked has been taken. It is as old as the page, so it is good for once. */
+let isEarlyTaken = false;
+
+/**
+ * The reading view's items and what was left out, or null when nobody is logged in. The first call takes the answer to
+ * what `app.html` asked as the page arrived.
+ */
 export async function loadReadingView(): Promise<ReadingView | null> {
-    return getJson(API.readingView, READING_VIEW);
+    const asked = isEarlyTaken ? undefined : window.askedEarly;
+    isEarlyTaken = true;
+    return getJson(API.readingView, READING_VIEW, asked);
 }
 
 /**

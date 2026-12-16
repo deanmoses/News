@@ -24,25 +24,26 @@ export async function blankOf(database: Orm, username: string, now: Date): Promi
     return checkOf(database, username, { since, unscored: waiting.length }, now);
 }
 
-/** The run that `username` has going, if one is. */
-async function goingFor(database: Orm, username: string, now: Date): Promise<Row | undefined> {
+/** The query for the latest run of `username`, for a batch: one row, or none before their first. */
+export function latestRunQuery(database: Orm, username: string) {
     const { run } = schema;
-    const latest = await database
-        .select()
-        .from(run)
-        .where(eq(run.username, username))
-        .orderBy(desc(run.id))
-        .limit(1)
-        .get();
-    return latest !== undefined && isGoing(latest, now) ? latest : undefined;
+    return database.select().from(run).where(eq(run.username, username)).orderBy(desc(run.id)).limit(1);
 }
 
 /** How long after a user follows something its news is looked out for. It takes a minute or so. */
 const COMING_MS = 10 * 60 * 1000;
 
-/** Whether the news of what `username` has just followed is on its way: a run of theirs is going that brings it. */
-export async function isNewsComing(database: Orm, username: string, now: Date): Promise<boolean> {
-    if ((await goingFor(database, username, now)) === undefined) {
+/**
+ * Whether the news of what `username` has just followed is on its way: `latest`, their latest run, is going and brings
+ * it. That run must have been read no later than the items, so that an answer that says the news has come holds it.
+ */
+export async function isNewsComing(
+    database: Orm,
+    username: string,
+    latest: Row | undefined,
+    now: Date,
+): Promise<boolean> {
+    if (latest === undefined || !isGoing(latest, now)) {
         return false;
     }
     const since = momentOf(new Date(now.getTime() - COMING_MS));
@@ -50,13 +51,17 @@ export async function isNewsComing(database: Orm, username: string, now: Date): 
 }
 
 /**
- * Whether the first news `username` ever had is still being scored. Each item is stored as it is scored, so until then
+ * Whether the first news `username` ever had is still being scored by `latest`, their latest run. Each item is stored as it is scored, so until then
  * the reading view would hold only whichever one or two came first, and change under them.
  */
-export async function isFirstComing(database: Orm, username: string, now: Date): Promise<boolean> {
+export async function isFirstComing(
+    database: Orm,
+    username: string,
+    latest: Row | undefined,
+    now: Date,
+): Promise<boolean> {
     const { score } = schema;
-    const latest = await goingFor(database, username, now);
-    if (latest === undefined) {
+    if (latest === undefined || !isGoing(latest, now)) {
         return false;
     }
     const earlier = await database

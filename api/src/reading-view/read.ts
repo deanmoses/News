@@ -5,12 +5,12 @@ import { seenSince } from '../pipeline/cut';
 import { isShort } from '../pipeline/feed';
 import { scoreOf } from '../pipeline/scores';
 import { type Scored, layOut } from './layout';
-import { blankOf, isFirstComing } from './blank';
+import { blankOf, isFirstComing, isNewsComing, latestRunQuery } from './blank';
 import { hasClosed } from './closed';
 import { siteIcons } from './icons';
 import { canOpen, closedBy, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
-import { readers, recentlyRead } from './people';
+import { isInRecentlyRead, readersWhere, recentlyRead } from './people';
 import { setupOf } from './setup';
 import { type Standing, standings } from './standing';
 import { versionIds } from './versions';
@@ -31,15 +31,19 @@ function either<Value>(ofTrial: AnyColumn, live: AnyColumn): SQL<Value> {
 }
 
 /**
- * Every scored item young enough to make the cut or read lately by someone the user follows, with what showing it and telling where it stands need. Under a trial
- * its judgment is the trial's where the trial has one, and `live` is what the live score holds either way.
+ * Every scored item young enough to make the cut or read lately by someone the user follows, with what showing it and
+ * telling where it stands need; who has read each; and the user's latest run. Under a trial an item's judgment is the
+ * trial's where the trial has one, and `live` is what the live score holds either way.
+ *
+ * It is all asked for at once, since the database is a long way off and a trip to it costs more than the reading does. The
+ * run and the items are one batch, which is one moment: no run can end between the reading of the two.
  *
  * @param trialId - The trial to read the scores of; null for the live scores alone.
  */
 export async function scoredRows(database: Orm, username: string, now: Date, trialId: number | null) {
     const { item, itemState, score, source, clusterItem, trialScore } = schema;
-    const shared = await recentlyRead(database, username, now);
-    const found = await database
+    const isWanted = or(gte(item.createdAt, seenSince(now)), isInRecentlyRead(username, now));
+    const items = database
         .select({
             id: item.id,
             tab: source.kind,
@@ -70,17 +74,16 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
         .leftJoin(itemState, closedBy(username))
         // No trial has the id 0, so without one every judgment is the live score's.
         .leftJoin(trialScore, and(eq(trialScore.itemId, item.id), eq(trialScore.trialId, trialId ?? 0)))
-        .where(
-            or(
-                gte(item.createdAt, seenSince(now)),
-                // One value however many there are, since D1 takes a hundred in a statement.
-                sql`${item.id} IN (SELECT value FROM json_each(${JSON.stringify([...shared.keys()])}))`,
-            ),
-        )
-        .all();
+        .where(isWanted);
+    const [[[run], found], shared, readBy] = await Promise.all([
+        // Drizzle reads a batch's columns by name, so no two here may have the same one.
+        database.batch([latestRunQuery(database, username), items]),
+        recentlyRead(database, username, now),
+        readersWhere(database, username, isWanted),
+    ]);
     // Shorts collected before the pipeline began leaving them out. The icon is the item's own site's, wherever it
     // opens.
-    return found
+    const rows = found
         .filter((row) => !isShort(row.link))
         .map(({ link, opens, ...row }) => ({
             ...row,
@@ -88,6 +91,7 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
             ownLink: link,
             sharedBy: shared.get(row.id) ?? [],
         }));
+    return { rows, readBy: (id: string): string[] => readBy.get(id) ?? [], run };
 }
 
 /**
@@ -102,24 +106,24 @@ export async function buildReadingView(
     database: Orm,
     username: string,
     trialId: number | null = null,
-): Promise<Omit<ReadingView, 'run' | 'isComing'>> {
+): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
-    const [setup, read, skipped] = await Promise.all([
+    // All at once, since each wait for the database is one the user sits through (api/test/integration/trips.test.ts).
+    const [setup, read, skipped, { rows, readBy, run }, iconFor, dislikes, checkedAt] = await Promise.all([
         setupOf(database, username),
         hasClosed(database, username, 'read'),
         hasClosed(database, username, 'skipped'),
-    ]);
-    const closed = { read, skipped };
-    const isNew = !read && !skipped;
-    if (trialId === null && isNew && (await isFirstComing(database, username, now))) {
-        return { items: [], leftOut: [], hasClosed: closed, setup, blank: 'checking' };
-    }
-    const [rows, iconFor, dislikes, checkedAt] = await Promise.all([
         scoredRows(database, username, now, trialId),
         siteIcons(database),
         dislikesOf(database, username, trialId),
         lastChecked(database, username),
     ]);
+    const closed = { read, skipped };
+    const isNew = !read && !skipped;
+    const isComing = trialId === null && (await isNewsComing(database, username, run, now));
+    if (trialId === null && isNew && (await isFirstComing(database, username, run, now))) {
+        return { items: [], leftOut: [], hasClosed: closed, setup, blank: 'checking', isComing };
+    }
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
     // Every version counts towards where its cluster stands, but only one the user can open is shown.
@@ -130,11 +134,6 @@ export async function buildReadingView(
         icon: iconFor(row.ownLink),
         isGone: checkedAt !== null && (stands.get(row.id)?.closedAt ?? checkedAt) < checkedAt,
     }));
-    const readBy = await readers(
-        database,
-        username,
-        shown.map(({ id }) => id),
-    );
     const items = layOut(scored, now)
         .filter((placed) => isAt(placed.id, 'madeCut'))
         .map((placed) => ({ ...placed, readBy: readBy(placed.id) }));
@@ -142,7 +141,7 @@ export async function buildReadingView(
     const isBare = items.length === 0 && low.length === 0;
     // One who has stopped following everything keeps what they had. Only one who never had anything is welcomed.
     if (setup === 'sources') {
-        return { items, leftOut: low, hasClosed: closed, setup: isBare && isNew ? setup : null, blank: null };
+        return { items, leftOut: low, hasClosed: closed, setup: isBare && isNew ? setup : null, blank: null, isComing };
     }
     return {
         items,
@@ -151,6 +150,7 @@ export async function buildReadingView(
         blank: isBare && isNew ? await blankOf(database, username, now) : null,
         // A trial is the user saying something of their preferences.
         setup: trialId === null ? setup : null,
+        isComing,
     };
 }
 

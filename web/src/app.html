@@ -9,6 +9,19 @@
         <link rel="icon" href="/favicon.ico" sizes="32x32" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <script>
+            // Asks for the stories before the app that shows them has loaded, so that neither waits for the other.
+            // loadReadingView() takes the answer. Only where the reading view is, and not under a trial, which has its
+            // own.
+            if (
+                ['/', '/videos', '/podcasts', '/search'].includes(location.pathname) &&
+                !new URLSearchParams(location.search).has('trial')
+            ) {
+                window.askedEarly = fetch('/api/reading-view', { headers: { accept: 'application/json' } });
+                // Whoever takes it is told of a failure. Until then it is nobody's.
+                window.askedEarly.catch(() => {});
+            }
+        </script>
         %sveltekit.head%
     </head>
 

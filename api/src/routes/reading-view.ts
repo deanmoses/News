@@ -16,19 +16,16 @@ import { parsedQuery, search } from '../reading-view/search';
 import { readIcon } from '../reading-view/icons';
 import { mark, buildReadingView, unmark } from '../reading-view/read';
 import { readHealth } from '../pipeline/health';
-import { isNewsComing } from '../reading-view/blank';
 
 type ReadingViewEnv = Pick<Env, 'DB'>;
 
 export async function readingView(env: ReadingViewEnv, username: string): Promise<Response> {
     const database = orm(env.DB);
-    // Before the items are read, so that an answer that says the news has come holds it.
-    const isComing = await isNewsComing(database, username, new Date());
     const [read, run] = await Promise.all([
         buildReadingView(database, username),
         readHealth(database, username, new Date()),
     ]);
-    return json({ ...read, isComing, run } satisfies ReadingView);
+    return json({ ...read, run } satisfies ReadingView);
 }
 
 /** Writes to the log how long a user's browser took to show the reading view, but not whose it was. */

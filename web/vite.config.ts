@@ -6,7 +6,15 @@ import { LOCAL_WORKER, VITE_PORT } from '@news/api/scripts/local.ts';
 import { compilerOptions } from './svelte-options.ts';
 
 export default defineConfig({
-    plugins: [sveltekit({ compilerOptions, adapter: adapter({ fallback: 'index.html' }) })],
+    plugins: [
+        sveltekit({
+            compilerOptions,
+            adapter: adapter({ fallback: 'index.html' }),
+            // One file of code and one of styles for the whole app, which is small. Split up, it was fifty files asked for
+            // in three rounds before anything showed.
+            output: { bundleStrategy: 'single' },
+        }),
+    ],
     // The user's browsers are current ones, so nothing is lowered for older ones.
     build: { target: 'esnext' },
     // The render tests mount components, which Svelte's build for the browser can do and the one Node picks cannot.

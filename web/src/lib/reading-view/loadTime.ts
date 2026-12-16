@@ -1,11 +1,5 @@
 import { API, type LoadTime } from '@news/shared';
-
-/** Calls `then` once the browser has put on screen what is drawn now: the frame after next begins when it has. */
-function afterPaint(then: () => void): void {
-    requestAnimationFrame(() => {
-        requestAnimationFrame(then);
-    });
-}
+import { afterPaint } from '#lib/afterPaint.ts';
 
 /** When each part of loading the page was over, the stories having just shown; null when the browser did not keep it. */
 function measured(): LoadTime | null {

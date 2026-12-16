@@ -213,7 +213,14 @@ export function createApp(): Hono<App> {
     // so it is copied for the site's headers to go on.
     app.all('*', async (context) => {
         const response = await context.env.ASSETS.fetch(context.req.raw);
-        return new Response(response.body, response);
+        const copy = new Response(response.body, response);
+        // What is under this path is named by its content, so a browser may keep it for good and never ask again, as
+        // Firefox otherwise does of every file on each refresh. A name that is gone is answered with index.html.
+        const isPage = response.headers.get('content-type')?.startsWith('text/html') === true;
+        if (context.req.path.startsWith('/_app/immutable/') && response.ok && !isPage) {
+            copy.headers.set('cache-control', 'public, max-age=31536000, immutable');
+        }
+        return copy;
     });
     return app;
 }

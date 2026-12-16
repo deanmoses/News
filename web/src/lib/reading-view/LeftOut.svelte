@@ -6,6 +6,8 @@
   the search, which shows what it found the same way, starts them open. An item swipes away as one in the tabs does.
 -->
 <script lang="ts">
+    import { onMount } from 'svelte';
+    import { afterPaint } from '#lib/afterPaint.ts';
     import { opening } from './opening.ts';
     import type { ItemState, LeftOut } from '@news/shared';
     import type { Closable } from '#lib/reading-view/closed.ts';
@@ -27,6 +29,21 @@
     }
 
     let { groups, unfolded, onclear }: Props = $props();
+
+    /**
+     * Whether to draw the rows of the groups that are folded. There are hundreds, and nobody sees them yet, so they wait
+     * until what is above them is on screen. They are then drawn unasked, for the browser's own search of the page.
+     */
+    let drawsFolded = $state(false);
+
+    onMount(() => {
+        afterPaint(() => {
+            // After whatever else was waiting for the same frame, the measuring of it among them.
+            setTimeout(() => {
+                drawsFolded = true;
+            }, 0);
+        });
+    });
 </script>
 
 <Fold label="Left out" {unfolded}>
@@ -43,7 +60,7 @@
         >
             <Summary>{group.reason} <Meta>({group.items.length})</Meta></Summary>
             <ul {@attach closeUp}>
-                {#each group.items as item (item.id)}
+                {#each drawsFolded || (unfolded?.has(group.reason) ?? true) ? group.items : [] as item (item.id)}
                     <Line
                         does="clear"
                         link={item.link}

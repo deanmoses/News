@@ -12,7 +12,7 @@ const MOVED = 10;
  * open is counted, as in the reading view itself.
  */
 export async function compare(database: Orm, username: string, trialId: number, now: Date): Promise<Comparison> {
-    const rows = await scoredRows(database, username, now, trialId);
+    const { rows } = await scoredRows(database, username, now, trialId);
     const under = standings(rows, now);
     const live = standings(
         rows.map((row) => ({ ...row, score: row.live.score, category: row.live.category })),

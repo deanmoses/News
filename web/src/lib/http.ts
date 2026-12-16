@@ -8,12 +8,15 @@ const ACCEPT = { accept: 'application/json' };
 /**
  * GETs what `schema` describes. Null when nobody is logged in, which is the caller's to act on; any other failure
  * throws the server's message.
+ *
+ * @param asked - The request, when it has been made already.
  */
 export async function getJson<TSchema extends valibot.GenericSchema>(
     url: string,
     schema: TSchema,
+    asked: Promise<Response> = fetch(url, { headers: ACCEPT }),
 ): Promise<valibot.InferOutput<TSchema> | null> {
-    const response = await fetch(url, { headers: ACCEPT });
+    const response = await asked;
     if (response.status === 401) return null;
     return valibot.parse(schema, await okJson(response));
 }

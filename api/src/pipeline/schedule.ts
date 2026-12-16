@@ -38,18 +38,19 @@ export const isWhole = or(isDaily, isNull(schema.run.cron));
  */
 export async function lastScheduled(
     database: Orm,
-    latest: Row | undefined,
+    latest: Row | undefined | Promise<Row | undefined>,
     now: Date,
 ): Promise<{ cron: string | null; due: Date | null; missed: Date | null }> {
     const { run } = schema;
-    const scheduled = await database.select().from(run).where(isDaily).orderBy(desc(run.id)).limit(1).get();
+    const [scheduled, own] = await Promise.all([
+        database.select().from(run).where(isDaily).orderBy(desc(run.id)).limit(1).get(),
+        latest,
+    ]);
     const cron = scheduled?.cron ?? null;
     const due = lastDue(cron ?? '', now);
     if (due === null || now.getTime() - due.getTime() <= LATE_MS) {
         return { cron, due, missed: null };
     }
-    const isStarted = [scheduled, latest].some(
-        (row) => row !== undefined && Date.parse(row.createdAt) >= due.getTime(),
-    );
+    const isStarted = [scheduled, own].some((row) => row !== undefined && Date.parse(row.createdAt) >= due.getTime());
     return { cron, due, missed: isStarted ? null : due };
 }
