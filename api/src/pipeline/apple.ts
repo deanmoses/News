@@ -25,6 +25,9 @@ const COMPARED = 10;
 const ENOUGH = 2;
 /** The most episodes Apple's lookup lists. */
 const EPISODES = 200;
+/** How many hours go by before a lookup is worded the same again, which is to be more than the day Apple keeps an answer. */
+const WORDINGS = 100;
+const HOUR_MS = 60 * 60 * 1000;
 const TIMEOUT_MS = 12_000;
 /** How much of an answer is read: two hundred episodes come to about 400 kB. */
 const ANSWER_BYTES = 3_000_000;
@@ -142,9 +145,19 @@ async function ask(url: string, agent: string): Promise<{ answer: unknown } | st
     }
 }
 
+/**
+ * The address of Apple's lookup for a show's latest episodes. Apple's servers answer an address from a copy for up to a
+ * day, so an episode that came out since is not in it, however often it is asked. So each hour's address is its own, by
+ * asking for a few episodes fewer, and is answered with what Apple lists now.
+ */
+function lookupFor(appleId: number, now: Date): string {
+    const limit = EPISODES - (Math.floor(now.getTime() / HOUR_MS) % WORDINGS);
+    return `${LOOKUP}?id=${String(appleId)}&entity=podcastEpisode&limit=${String(limit)}`;
+}
+
 /** A show's latest episodes from Apple, none for an id that is not a show's, or why Apple did not answer with them. */
-async function latestEpisodes(appleId: number, agent: string): Promise<AppleEpisode[] | string> {
-    const asked = await ask(`${LOOKUP}?id=${String(appleId)}&entity=podcastEpisode&limit=${String(EPISODES)}`, agent);
+async function latestEpisodes(appleId: number, agent: string, now: Date): Promise<AppleEpisode[] | string> {
+    const asked = await ask(lookupFor(appleId, now), agent);
     if (typeof asked === 'string') {
         return asked;
     }
@@ -180,6 +193,7 @@ async function showOf(
     name: string,
     latest: readonly { title: string; link: string }[],
     agent: string,
+    now: Date,
 ): Promise<AppleShow | string> {
     const shows = await showsNamed(name, agent);
     if (typeof shows === 'string') {
@@ -187,7 +201,7 @@ async function showOf(
     }
     let best: (AppleShow & { listed: number }) | undefined;
     for (const appleId of shows) {
-        const episodes = await latestEpisodes(appleId, agent);
+        const episodes = await latestEpisodes(appleId, agent, now);
         if (typeof episodes === 'string') {
             return episodes;
         }
@@ -224,6 +238,7 @@ export interface AppleOutcome {
 async function findAppleIds(
     database: Orm,
     agent: string,
+    now: Date,
     username: string | null,
     outcome: AppleOutcome,
 ): Promise<Map<number, AppleEpisode[]>> {
@@ -246,7 +261,7 @@ async function findAppleIds(
         if (latest.length === 0) {
             continue;
         }
-        const show = await showOf(name, latest, agent);
+        const show = await showOf(name, latest, agent, now);
         if (typeof show === 'string') {
             outcome.appleFailed.push({ source: name, error: show });
             continue;
@@ -276,7 +291,7 @@ export async function lookUpAppleLinks(
 ): Promise<AppleOutcome> {
     const { item, source } = schema;
     const outcome: AppleOutcome = { appleIdsFound: 0, podcastsAsked: 0, appleLinksFound: 0, appleFailed: [] };
-    const found = await findAppleIds(database, agent, username, outcome);
+    const found = await findAppleIds(database, agent, now, username, outcome);
     const wanting = await database
         .select({ id: item.id, title: item.title, link: item.link, appleId: source.applePodcastsId, name: source.name })
         .from(item)
@@ -296,7 +311,7 @@ export async function lookUpAppleLinks(
         if (appleId === null) {
             continue;
         }
-        const episodes = found.get(appleId) ?? (await latestEpisodes(appleId, agent));
+        const episodes = found.get(appleId) ?? (await latestEpisodes(appleId, agent, now));
         if (typeof episodes === 'string' || episodes.length === 0) {
             const error = typeof episodes === 'string' ? episodes : `Apple lists no episodes for id ${String(appleId)}`;
             outcome.appleFailed.push({ source: items[0]?.name ?? String(appleId), error });

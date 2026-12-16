@@ -10,7 +10,7 @@ import { addFollows } from '../helpers';
 const NOW = new Date('2001-07-01T12:00:00Z');
 const AGENT = 'NewsReader/1.0 (a personal feed reader; +https://news.deanmoses.com)';
 const SHOW = 'https://podcasts.apple.com/us/podcast/a-show/id1000000001';
-const LOOKUP = 'https://itunes.apple.com/lookup?id=1000000001&entity=podcastEpisode&limit=200';
+const LOOKUP = 'https://itunes.apple.com/lookup?id=1000000001&entity=podcastEpisode&limit=192';
 
 /** Apple's answer for the show, listing these episodes, and the requests made of it. */
 function apple(episodes: readonly { title: string; id: number; audio?: string }[], status = 200) {
@@ -129,6 +129,17 @@ describe(lookUpAppleLinks, () => {
         });
     });
 
+    it('words each lookup unlike those of the day before, whose answers Apple keeps', async () => {
+        const asked = apple([]);
+        const hours = Array.from({ length: 25 }, (_unused, hour) => new Date(NOW.getTime() + hour * 3_600_000));
+
+        for (const now of hours) {
+            await lookUpAppleLinks(orm(env.DB), AGENT, now);
+        }
+
+        expect(new Set(asked.map(({ url }) => url)).size).toBe(hours.length);
+    });
+
     it('leaves everything for the next run when Apple does not answer, and names the show', async () => {
         apple([{ title: 'Canals', id: 11 }], 503);
 
@@ -175,7 +186,7 @@ function directory(shows: Readonly<Record<number, readonly string[]>>, searchSta
 }
 
 function lookup(id: number): string {
-    return `https://itunes.apple.com/lookup?id=${String(id)}&entity=podcastEpisode&limit=200`;
+    return `https://itunes.apple.com/lookup?id=${String(id)}&entity=podcastEpisode&limit=192`;
 }
 
 async function appleIds(): Promise<Record<string, number | null>> {

@@ -149,6 +149,9 @@ user, for under a cent. Stories are everyone's. Two kinds of repeat count: one p
 replaced, so one set by hand stands. A podcast that is not found is named on the status page and looked for again each run. One
 that is not in Apple Podcasts at all can never be shown: its followers should turn it off, with that as the reason.
 
+**Apple answers the same address from a copy for up to a day.** On 16 December 2026, of 24 popular shows, 9 had an episode of that day
+missing from the copy, and the same lookup with another `limit` had nearly all of them. So each hour's lookup has a `limit` of its own.
+
 ## Feeds
 
 What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle it:
