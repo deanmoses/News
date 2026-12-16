@@ -45,6 +45,7 @@
         border: 1px solid var(--line);
         border-radius: var(--radius-l);
         background: var(--card);
+        overflow-wrap: anywhere;
     }
 
     .picture {

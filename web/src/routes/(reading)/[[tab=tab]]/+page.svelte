@@ -126,7 +126,7 @@
     }
 
     .setup {
-        margin: 16px 0 24px;
+        margin: 0 0 24px;
     }
 
     .empty {

@@ -38,7 +38,8 @@ Moses likes how it behaves; change it only when asked to.
   added to the header goes in the menu, with its name.
 - **Each tab has its icon and its name.** On a phone, or any window too narrow for the names to fit in the header, the tabs are a bar
   along the foot of the window (`Tabs.svelte`), in reach of a thumb at the end of a list. The bar holds the tabs alone and stays put
-  as the user scrolls; whatever else is fixed to the foot of the reading view goes above it, as the toast does.
+  as the user scrolls; whatever else stays at the foot of the reading view goes in the same `.foot` of its
+  layout, as the toast does, so that nothing has to know how tall the bar is.
 - **The user is told of a run as a "check for new stories"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.
 - **`/prefs` is where a user says what they want** (`web/src/lib/prefs/`). Every change is saved as it is made and is live for what is

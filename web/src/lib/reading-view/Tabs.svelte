@@ -57,13 +57,7 @@
         align-items: center;
     }
 
-    /* Over the list, which scrolls under it. */
     .bar {
-        position: fixed;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 1;
         display: flex;
         padding-bottom: env(safe-area-inset-bottom);
         border-top: 1px solid var(--line);

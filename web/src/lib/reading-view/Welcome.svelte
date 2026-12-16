@@ -58,10 +58,7 @@
         display: flex;
         flex-direction: column;
         gap: 16px;
-
-        /* Fills the window under the header (110px, with the space around it), and most of the space the reading view leaves at its foot. */
-        min-height: calc(100dvh - 142px);
-        margin-bottom: -48px;
+        flex: 1; /* all that the header leaves of the window */
         padding-top: 60px;
         font-family: var(--serif);
         text-align: center;

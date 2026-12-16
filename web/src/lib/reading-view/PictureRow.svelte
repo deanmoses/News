@@ -36,12 +36,13 @@
 
         display: grid;
         position: relative;
-        grid-template-columns: var(--thumb-width) 1fr;
+        grid-template-columns: var(--thumb-width) minmax(0, 1fr);
         gap: 14px;
         align-items: center;
         margin-bottom: 1px;
         padding: 12px;
         border-radius: var(--radius-m);
+        overflow-wrap: anywhere;
     }
 
     .square {

@@ -117,39 +117,69 @@
 <!-- Every page names itself: a title stays in the browser after its page is left, until another is set. -->
 <svelte:head><title>Mo News</title></svelte:head>
 
-{#if data.preview !== null && !isBarDone}
-    <TrialBar onaccept={accept} onclose={leaveTrial} onreject={reject} preview={data.preview} />
-{/if}
+<div class="window">
+    {#if data.preview !== null && !isBarDone}
+        <TrialBar onaccept={accept} onclose={leaveTrial} onreject={reject} preview={data.preview} />
+    {/if}
 
-<main class={{ above: hasBar }} {@attach closeUp}>
-    <Header
-        hasTabs={hasTabs && !hasBar}
-        onsearch={searching ? leaveSearch : openSearch}
-        run={reading.view.run}
-        {tab}
-        tabs={reading.tabs}
-        {trial}
-    />
-    {@render children()}
-</main>
+    <main {@attach closeUp}>
+        <Header
+            hasTabs={hasTabs && !hasBar}
+            onsearch={searching ? leaveSearch : openSearch}
+            run={reading.view.run}
+            {tab}
+            tabs={reading.tabs}
+            {trial}
+        />
+        {@render children()}
+    </main>
 
-{#if hasBar}
-    <Tabs look="bar" {tab} tabs={reading.tabs} {trial} />
-{/if}
-{#if reading.note !== null}
-    <Toast isAboveBar={hasBar} message={reading.note.message} onundo={reading.note.undo ?? undefined} />
-{/if}
+    <div class="foot">
+        {#if reading.note !== null}
+            <div class="toast">
+                <Toast message={reading.note.message} onundo={reading.note.undo ?? undefined} />
+            </div>
+        {/if}
+        {#if hasBar}
+            <Tabs look="bar" {tab} tabs={reading.tabs} {trial} />
+        {/if}
+    </div>
+</div>
 <Together together={reading.together} />
 
 <style>
+    /* At least as tall as the window, so that the foot is at the bottom of it under a short list too. */
+    .window {
+        display: flex;
+        flex-direction: column;
+        min-height: 100dvh;
+    }
+
+    /* A column, so that the welcome can fill what the header leaves. */
     main {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        width: 100%;
         max-width: 1040px;
         margin: 0 auto;
         padding: 32px 24px 80px;
     }
 
-    /* The end of the list clears the bar. */
-    .above {
-        padding-bottom: calc(104px + env(safe-area-inset-bottom));
+    /* Stays in sight as the list scrolls under it, and takes its own room at the list's end, so nothing needs to know how
+       tall it is. With no bar in it, it has no height. */
+    .foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+    }
+
+    /* Above whatever the foot holds, taking no room, so that the list does not move as it comes and goes. */
+    .toast {
+        position: absolute;
+        inset-inline: 16px;
+        bottom: calc(100% + 24px);
+        width: fit-content;
+        margin-inline: auto;
     }
 </style>

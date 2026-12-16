@@ -153,6 +153,11 @@
         font: italic var(--fs-body) var(--serif);
     }
 
+    /* The box has room under it already. */
+    .box + p {
+        margin-top: 4px;
+    }
+
     @media (hover: hover) {
         button:hover {
             text-decoration: underline;

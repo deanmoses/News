@@ -55,6 +55,7 @@
         border-radius: var(--radius-m);
         font-size: var(--fs-text);
         break-inside: avoid;
+        overflow-wrap: anywhere;
     }
 
     @media (hover: hover) {
@@ -64,8 +65,8 @@
         }
     }
 
-    /* A source and its date stay together, moving to the next line as one. */
+    /* A source and its date move to the next line as one, and break only when a line of their own is too short for them. */
     .source {
-        white-space: nowrap;
+        display: inline-block;
     }
 </style>
