@@ -260,6 +260,20 @@
       "when": 1797417912866,
       "tag": "20261216104512_reflective_rage",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1797418203855,
+      "tag": "20261216105003_new_meltdown",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1797418204172,
+      "tag": "20261216105004_rapid_katie_power",
+      "breakpoints": true
     }
   ]
 }

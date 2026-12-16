@@ -83,6 +83,7 @@ export async function readAllSources(database: Orm, username: string): Promise<S
             return {
                 name: first.name,
                 kind: first.kind,
+                description: its.find(({ description }) => description !== null)?.description ?? null,
                 site: its.map((feed) => siteOf(feed, latest.get(feed.id))).find((site) => site !== null) ?? null,
                 following: names.has(username),
                 followedBy: [...names].filter((name) => name !== username).toSorted(),

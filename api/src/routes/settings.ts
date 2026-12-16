@@ -10,6 +10,7 @@ import {
     ORDER_BODY,
     SOURCE_APPLE_BODY,
     SOURCE_CADENCE_BODY,
+    SOURCE_DESCRIPTION_BODY,
     SOURCE_FOLLOWING_BODY,
     SOURCE_INACTIVE_BODY,
     SOURCE_KIND_BODY,
@@ -31,6 +32,7 @@ import { DISLIKES, LIKES, addRow, editRow, removeRow, reorderRows } from '../set
 import { readSettings } from '../settings/read';
 import {
     addSource,
+    describeSource,
     renameSource,
     setApplePodcastsId,
     setCadence,
@@ -144,6 +146,9 @@ function sourceRoutes(): Route[] {
         ),
         route('DELETE', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body }) =>
             setFollowingAll(database, actor, body, false),
+        ),
+        route('PUT', `${sources}/description`, SOURCE_DESCRIPTION_BODY, async ({ database, actor, body }) =>
+            describeSource(database, actor, body),
         ),
         route('PUT', `${sources}/:id/name`, SOURCE_NAME_BODY, async ({ database, actor, id, body }) =>
             renameSource(database, actor, id, body.name, body.why),

@@ -70,6 +70,7 @@ describe('reading the settings', () => {
                 inactiveReason: null,
                 priority: 'always shown',
                 applePodcastsId: null,
+                description: null,
             },
             {
                 id: 2,
@@ -81,6 +82,7 @@ describe('reading the settings', () => {
                 inactiveReason: null,
                 priority: 'normal',
                 applePodcastsId: 1_000_000_001,
+                description: null,
             },
             {
                 id: 3,
@@ -92,6 +94,7 @@ describe('reading the settings', () => {
                 inactiveReason: 'Shorter versions of the magazine.',
                 priority: 'normal',
                 applePodcastsId: null,
+                description: null,
             },
         ]);
     });

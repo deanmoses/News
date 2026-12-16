@@ -65,6 +65,7 @@ export function restoreStatements(username: string, settings: Settings): string[
                     kind: row.kind,
                     cadence: row.cadence,
                     apple_podcasts_id: row.applePodcastsId,
+                    description: row.description,
                 },
                 'ON CONFLICT (feed_url) DO NOTHING',
             ),

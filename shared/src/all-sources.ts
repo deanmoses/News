@@ -9,6 +9,8 @@ import { SOURCE_KIND } from './vocabulary.ts';
 export const SHARED_SOURCE = valibot.object({
     name: valibot.string(),
     kind: SOURCE_KIND,
+    /** What it is, in a few words; null until someone says. */
+    description: valibot.nullable(valibot.string()),
     /** The site, channel or show itself, where one can be told. */
     site: valibot.nullable(valibot.string()),
     /** Whether the one asking follows any feed of it. */

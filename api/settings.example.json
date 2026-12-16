@@ -9,7 +9,8 @@
             "active": true,
             "inactiveReason": null,
             "priority": "favorite",
-            "applePodcastsId": null
+            "applePodcastsId": null,
+            "description": "Essays on mathematics, physics and biology"
         },
         {
             "id": 2,
@@ -20,7 +21,8 @@
             "active": true,
             "inactiveReason": null,
             "priority": "normal",
-            "applePodcastsId": null
+            "applePodcastsId": null,
+            "description": null
         },
         {
             "id": 3,
@@ -31,7 +33,8 @@
             "active": true,
             "inactiveReason": null,
             "priority": "normal",
-            "applePodcastsId": 1000000001
+            "applePodcastsId": 1000000001,
+            "description": null
         },
         {
             "id": 4,
@@ -42,7 +45,8 @@
             "active": true,
             "inactiveReason": null,
             "priority": "always shown",
-            "applePodcastsId": null
+            "applePodcastsId": null,
+            "description": null
         },
         {
             "id": 5,
@@ -53,7 +57,8 @@
             "active": false,
             "inactiveReason": "Tried it: shorter versions of what Example Magazine already carries.",
             "priority": "normal",
-            "applePodcastsId": null
+            "applePodcastsId": null,
+            "description": null
         }
     ],
     "about": "Reads slowly and by choice, and would rather miss a good piece than be shown an unwanted one.",

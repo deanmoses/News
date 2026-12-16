@@ -13,6 +13,7 @@ function source(changes: Partial<Source>): Source {
         inactiveReason: null,
         priority: 'normal',
         applePodcastsId: null,
+        description: null,
         ...changes,
     };
 }

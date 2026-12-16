@@ -268,6 +268,7 @@ describe('adding a source', () => {
         feedUrl: FEED,
         kind: 'read',
         cadence: 'monthly',
+        description: 'Essays on anything slow',
         why: 'Slow',
     };
     const XML = '<rss version="2.0"><channel><title>A journal</title></channel></rss>';
@@ -325,11 +326,19 @@ describe('adding a source', () => {
         await expect(sources()).resolves.toStrictEqual([]);
     });
 
-    it.each(['add_source', 'turn_down_source'])('refuses a private feed through %s, and says why', async (name) => {
+    it.each([
+        { name: 'add_source', described: { description: INPUT.description } },
+        { name: 'turn_down_source', described: {} },
+    ])('refuses a private feed through $name, and says why', async ({ name, described }) => {
         const tokens = await connect('ada');
+        const { source, kind, cadence, why } = INPUT;
 
         const { text, isError } = await useTool(tokens.access_token, name, {
-            ...INPUT,
+            source,
+            kind,
+            cadence,
+            why,
+            ...described,
             feedUrl: `${FEED}?token=hunter2`,
         });
 

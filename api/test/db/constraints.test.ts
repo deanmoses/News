@@ -83,6 +83,11 @@ describe('a source row', () => {
             constraint: 'source_apple_podcasts_id_check',
         },
         {
+            name: 'a blank description',
+            row: { description: ' ' },
+            constraint: 'source_description_check',
+        },
+        {
             name: 'a timestamp in another format',
             row: { createdAt: '2026-12-07' },
             constraint: 'source_created_at_format',

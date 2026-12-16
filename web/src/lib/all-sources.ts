@@ -14,7 +14,7 @@ export interface KindSources {
 
 /**
  * The sources that hold every word of `query`, by kind, in the order they came. A word is looked for in the source's
- * name, what its kind is called and the names of those who follow it. No kind is empty.
+ * name and description, what its kind is called and the names of those who follow it. No kind is empty.
  */
 export function matching(sources: readonly SharedSource[], query: string): KindSources[] {
     const words = query
@@ -25,7 +25,7 @@ export function matching(sources: readonly SharedSource[], query: string): KindS
         kind,
         label,
         sources: sources.filter((source) => {
-            const told = [source.name, label, ...source.followedBy].join('\n').toLowerCase();
+            const told = [source.name, source.description, label, ...source.followedBy].join('\n').toLowerCase();
             return source.kind === kind && words.every((word) => told.includes(word));
         }),
     })).filter((group) => group.sources.length > 0);

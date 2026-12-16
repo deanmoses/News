@@ -73,6 +73,7 @@
                                 {:else}
                                     <a href={source.site}>{source.name}</a>
                                 {/if}
+                                {#if source.description !== null}<span class="about">{source.description}</span>{/if}
                                 {#if followers !== ''}<Meta block>Followed by: {followers}</Meta>{/if}
                             </span>
                             <Button
@@ -104,6 +105,11 @@
         gap: 16px;
         align-items: center;
         justify-content: space-between;
+    }
+
+    .about {
+        display: block;
+        font-size: var(--fs-text);
     }
 
     @media (hover: hover) {

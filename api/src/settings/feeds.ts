@@ -19,6 +19,7 @@ export function feedsQuery(database: Orm, username: string | null, where?: SQL) 
             inactiveReason: follow.inactiveReason,
             priority: follow.priority,
             applePodcastsId: source.applePodcastsId,
+            description: source.description,
             /** Whether anyone follows it. */
             isFollowed: sql<number>`${isFollowed(database)}`,
         })

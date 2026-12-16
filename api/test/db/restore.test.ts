@@ -18,6 +18,7 @@ const SOURCE = {
     inactiveReason: null,
     priority: 'normal',
     applePodcastsId: null,
+    description: null,
 } as const;
 
 /** A source as an older backup has it, its priority called its stance. */
@@ -46,6 +47,7 @@ const SAVED: Settings = {
             feedUrl: 'https://example.com/podcast.xml',
             kind: 'listen',
             applePodcastsId: 1_000_000_001,
+            description: 'Two people on one book',
         },
         {
             ...SOURCE,
@@ -219,6 +221,17 @@ describe('restoring the settings', () => {
         const older = { ...SAVED, sources: SAVED.sources.map((source) => stanced(source)) };
 
         expect(valibot.parse(BACKUP, older)).toStrictEqual(SAVED);
+    });
+
+    it('takes a file from before a source was described', () => {
+        const older = { ...SAVED, sources: SAVED.sources.map(({ description: _, ...source }) => source) };
+
+        expect(valibot.parse(BACKUP, older).sources.map(({ description }) => description)).toStrictEqual([
+            null,
+            null,
+            null,
+            null,
+        ]);
     });
 
     it('takes a file from when likes were called interests, and the priorities had other words', () => {

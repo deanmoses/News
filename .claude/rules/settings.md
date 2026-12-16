@@ -31,7 +31,7 @@ through the operations here; add one rather than write to these tables anywhere 
 
 ## Sources
 
-A feed is everyone's (`source`: name, kind, cadence, Apple Podcasts id); whether a user follows it, why not, and its
+A feed is everyone's (`source`: name, kind, cadence, Apple Podcasts id, description); whether a user follows it, why not, and its
 priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The rest of the rules head `api/src/settings/sources.ts`.
 
 - A feed's address never changes: one that has moved is added as a new source. Nothing deletes a source, since a source turned
@@ -42,6 +42,8 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
   all. One added again is added as if new. `api/test/integration/all-sources.test.ts` holds this.
 - The button on `/sources/all` follows or stops all the feeds of a name and kind (`all-sources.ts`). It asks for no reason, so one is
   kept that says so, `UNFOLLOWED`.
+- **A source's `description` is one short line** saying what it is, for a user who does not know it. Moses chose it over categories.
+  It is of the name and kind, not the feed: `describeSource()` sets it on them all. `add_source` asks the AI for one.
 - A private feed is refused (`private-feed.ts`), since every user is shown every address. Restoring a backup does not check.
   Supporting them is deanmoses/News#121.
 - Several feeds can share a name, as a magazine's sections do. A priority, and a rescore, apply to all of that name.

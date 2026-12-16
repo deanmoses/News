@@ -1,5 +1,5 @@
 import type { AddSourceBody, Source, SourceCadence, SourceKind } from '@news/shared';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { parseFeed } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
@@ -13,7 +13,7 @@ import { type Decided, type Write, changeSettings, unchanged } from './save';
 // stored by changeSettings(). Nothing deletes a source: its items point at it, and a source that
 // was turned down is the record that keeps it from being suggested again.
 //
-// A feed's name, kind, cadence and Apple Podcasts id are everyone's, and any user may change them. Its address is
+// A feed's name, kind, cadence, Apple Podcasts id and description are everyone's, and any user may change them. Its address is
 // nobody's to change: a feed that has moved is added as a new one. Whether a user follows it, why not, and its
 // priority for them are theirs alone.
 //
@@ -25,7 +25,7 @@ import { type Decided, type Write, changeSettings, unchanged } from './save';
 const NEAR_NAMES = 10;
 
 /** What is true of a feed for everyone, apart from its address, which never changes. */
-type Shared = Partial<Pick<Source, 'name' | 'kind' | 'cadence' | 'applePodcastsId'>>;
+type Shared = Partial<Pick<Source, 'name' | 'kind' | 'cadence' | 'applePodcastsId' | 'description'>>;
 /** What a user says of a feed for themselves. */
 type Own = Pick<Source, 'active' | 'inactiveReason' | 'priority'>;
 
@@ -36,8 +36,15 @@ function fieldsOf(source: Source): Omit<Source, 'id'> {
 }
 
 /** The part of a source that is everyone's, as a change to it records each side of itself. */
-function sharedOf({ name, feedUrl, kind, cadence, applePodcastsId }: Source): Omit<Source, 'id' | keyof Own> {
-    return { name, feedUrl, kind, cadence, applePodcastsId };
+function sharedOf({
+    name,
+    feedUrl,
+    kind,
+    cadence,
+    applePodcastsId,
+    description,
+}: Source): Omit<Source, 'id' | keyof Own> {
+    return { name, feedUrl, kind, cadence, applePodcastsId, description };
 }
 
 /** The source as the settings have it, or a refusal when there is none. */
@@ -76,6 +83,14 @@ async function checkFeed(feedUrl: string, agent: string): Promise<void> {
 /** The priority the user's feeds of `name` carry, or `normal` when they have said none. */
 function priorityOfName({ settings }: Snapshot, name: string): Source['priority'] {
     return settings.sources.find((feed) => feed.name === name && feed.priority !== 'normal')?.priority ?? 'normal';
+}
+
+/** What the source a feed belongs to is described as, by any of its feeds that says. */
+function descriptionOf({ settings }: Snapshot, name: string, kind: SourceKind): string | null {
+    return (
+        settings.sources.find((feed) => feed.name === name && feed.kind === kind && feed.description !== null)
+            ?.description ?? null
+    );
 }
 
 /**
@@ -182,7 +197,8 @@ export function start(
  * to follow has its feed asked once first, and is refused if what answers is not a feed. A private feed is refused
  * either way.
  *
- * A feed that another user follows is followed or turned down as it is: its name, kind and cadence stay what they are.
+ * A feed that another user follows is followed or turned down as it is: its name, kind, cadence and description stay what they
+ * are.
  * One the user has already followed or turned down is refused. One that is there only because others stopped it or
  * turned it down is added as if it were new, details and all, so that nothing says they did.
  *
@@ -220,6 +236,7 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
             kind: body.kind,
             cadence: body.cadence,
             applePodcastsId: body.applePodcastsId ?? null,
+            description: descriptionOf(snapshot, body.name, body.kind) ?? body.description ?? null,
             active: inactiveReason === undefined,
             inactiveReason: inactiveReason ?? null,
             priority: priorityOfName(snapshot, body.name),
@@ -302,6 +319,49 @@ export async function setApplePodcastsId(
             throw new Refused(400, 'Only a podcast has an id in Apple Podcasts');
         }
         return row.applePodcastsId === applePodcastsId ? null : { applePodcastsId };
+    });
+}
+
+/**
+ * Says what a source is, for everyone, on every feed of its name and kind. It is recorded once, as a change to the first
+ * of them the user may know of: one for each would give away that there are others (`hidden` of a snapshot).
+ */
+export async function describeSource(
+    database: Orm,
+    actor: Actor,
+    wanted: { name: string; kind: SourceKind; description: string; why?: string | undefined },
+): Promise<Source> {
+    const { source } = schema;
+    const { name, kind, description, why } = wanted;
+    return changeSettings(database, actor, (snapshot, write) => {
+        const feeds = feedsNamed(snapshot, name).filter((feed) => feed.kind === kind);
+        const [feed] = feeds;
+        if (feed === undefined) {
+            throw new Refused(404, 'That source is of another kind');
+        }
+        if (feeds.every((each) => each.description === description)) {
+            return unchanged(feed);
+        }
+        const changed = { ...feed, description };
+        return {
+            changes: [
+                {
+                    operation: 'source.describe',
+                    subject: 'source',
+                    subjectId: feed.id,
+                    before: sharedOf(feed),
+                    after: sharedOf(changed),
+                    why,
+                },
+            ],
+            statements: [
+                write
+                    .update(source)
+                    .set({ description })
+                    .where(and(eq(source.name, feed.name), eq(source.kind, kind))),
+            ],
+            answer: changed,
+        };
     });
 }
 

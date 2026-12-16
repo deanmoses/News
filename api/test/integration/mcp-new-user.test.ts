@@ -73,7 +73,14 @@ describe('a new user', () => {
         const listed = await ask('list_sources');
         expect(listed).toMatchObject({ following: [], stopped: [], notFollowed: [{}, {}, {}] });
         await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
-        await ask('add_source', { source: 'Kilns', feedUrl: FEED, kind: 'read', cadence: 'monthly', why: 'Pots.' });
+        await ask('add_source', {
+            source: 'Kilns',
+            feedUrl: FEED,
+            kind: 'read',
+            cadence: 'monthly',
+            description: 'On pots',
+            why: 'Pots.',
+        });
         await expect(readingView('joan')).resolves.toMatchObject({ setup: 'preferences', blank: 'waiting' });
         await ask('save_about', { about: 'Makes pots.', why: 'Theirs.' });
         await ask('save_like', { name: 'Pottery', description: 'Any of it.', why: 'Theirs.' });

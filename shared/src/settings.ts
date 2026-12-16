@@ -18,10 +18,17 @@ export const FEED_URL = valibot.pipe(valibot.string(), valibot.url(), valibot.re
 /** A row's id. */
 export const ID = valibot.pipe(valibot.number(), valibot.integer());
 
+/** What a source is, for a user who does not know it. It has one line to itself, so it is short. */
+export const SOURCE_DESCRIPTION = valibot.pipe(
+    FILLED,
+    valibot.maxLength(80, 'A description is at most 80 characters'),
+    valibot.regex(/^.*$/v, 'A description is one line'),
+);
+
 /**
  * A feed as one user has it: one they follow, one they turned down, kept so that it is not suggested again, or one
- * only other users follow. Its name, address, kind, cadence and Apple Podcasts id are everyone's, the rest is the
- * user's own. The rules that span its fields are the database's own checks.
+ * only other users follow. Its name, address, kind, cadence, Apple Podcasts id and description are everyone's, the
+ * rest is the user's own. The rules that span its fields are the database's own checks.
  */
 export const SOURCE = valibot.pipe(
     valibot.object({
@@ -40,6 +47,8 @@ export const SOURCE = valibot.pipe(
         priority: SOURCE_PRIORITY,
         /** A podcast's id in Apple Podcasts, the number after `id` in its address there; null for anything else. */
         applePodcastsId: valibot.nullable(COUNT),
+        /** What it is, in a few words; null until someone says. A backup from before there was one has none. */
+        description: valibot.optional(valibot.nullable(FILLED), null),
     }),
     valibot.check(
         ({ active, inactiveReason }) => inactiveReason === null || !active,
@@ -152,7 +161,7 @@ const WHY = valibot.optional(FILLED);
 
 /**
  * Adds a source, which the user then follows; with `inactiveReason`, one they considered and turned down. A feed
- * another user added already keeps the name, kind and cadence it has.
+ * another user added already keeps the name, kind, cadence and description it has.
  */
 export const ADD_SOURCE_BODY = valibot.strictObject({
     name: FILLED,
@@ -160,6 +169,7 @@ export const ADD_SOURCE_BODY = valibot.strictObject({
     kind: SOURCE_KIND,
     cadence: SOURCE_CADENCE,
     applePodcastsId: valibot.optional(COUNT),
+    description: valibot.optional(SOURCE_DESCRIPTION),
     inactiveReason: valibot.optional(FILLED),
     why: WHY,
 });
@@ -169,6 +179,13 @@ export const SOURCE_NAME_BODY = valibot.strictObject({ name: FILLED, why: WHY })
 export const SOURCE_KIND_BODY = valibot.strictObject({ kind: SOURCE_KIND, why: WHY });
 export const SOURCE_CADENCE_BODY = valibot.strictObject({ cadence: SOURCE_CADENCE, why: WHY });
 export const SOURCE_APPLE_BODY = valibot.strictObject({ applePodcastsId: COUNT, why: WHY });
+/** Says what a source is, by its name and kind, since all the feeds of a source are described as one. */
+export const SOURCE_DESCRIPTION_BODY = valibot.strictObject({
+    name: FILLED,
+    kind: SOURCE_KIND,
+    description: SOURCE_DESCRIPTION,
+    why: WHY,
+});
 /** Stops following a source, or turns it down. The reason is kept on the source, so that it is not suggested again. */
 export const SOURCE_INACTIVE_BODY = valibot.strictObject({ reason: FILLED });
 /** Sets a priority that is not `normal`; deleting the priority is how a source goes back to normal. */

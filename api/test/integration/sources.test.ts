@@ -89,6 +89,7 @@ describe('adding a source', () => {
             inactiveReason: null,
             priority: 'normal',
             applePodcastsId: null,
+            description: null,
         });
         await expect(sources()).resolves.toStrictEqual([added]);
         await expect(changes()).resolves.toMatchObject([

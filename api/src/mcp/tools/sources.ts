@@ -1,4 +1,12 @@
-import { FEED_URL, FILLED, SOURCE_CADENCE, SOURCE_KIND, SOURCE_PRIORITY, type Source } from '@news/shared';
+import {
+    FEED_URL,
+    FILLED,
+    SOURCE_CADENCE,
+    SOURCE_DESCRIPTION,
+    SOURCE_KIND,
+    SOURCE_PRIORITY,
+    type Source,
+} from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { userAgent } from '../../pipeline/http';
@@ -8,11 +16,23 @@ import * as operations from '../../settings/sources';
 import { tool } from '../tool';
 
 /** What a tool says of a feed, before where the person stands on it. */
-function described({ name, feedUrl, kind, cadence }: Source): Pick<Source, 'feedUrl' | 'kind' | 'cadence'> & {
+function described({ name, feedUrl, kind, cadence, description }: Source): Pick<
+    Source,
+    'feedUrl' | 'kind' | 'cadence'
+> & {
     source: string;
+    description?: string;
 } {
-    return { source: name, feedUrl, kind, cadence };
+    return { source: name, ...(description === null ? {} : { description }), feedUrl, kind, cadence };
 }
+
+/** How a source is to be described, for the tools that take it. */
+const DESCRIBED = valibot.pipe(
+    SOURCE_DESCRIPTION,
+    valibot.description(
+        'What the source is, for someone who has never heard of it: plain words, under 60 characters, no full stop, such as "Essays on philosophy, science and culture". Say what it covers, not how good it is, and leave out its name.',
+    ),
+);
 
 /** The priority a feed has for the person; nothing for a normal one. */
 function priorityOf({ priority }: Source): { priority?: string } {
@@ -65,7 +85,7 @@ export const addSource = tool({
     name: 'add_source',
     title: 'Add a source',
     description:
-        "Adds a feed the news does not know yet and has the person follow it, from the next daily run on, or sooner with check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Never add a private feed, such as one made for a paying subscriber or one whose address holds a login or a secret, since every user can see the address: the plain cases are refused, but not all can be told, so when one looks paid or personal, ask the person first. Call list_sources first. Tell the person the name, kind and cadence you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one they do not want, turn_down_source.",
+        "Adds a feed the news does not know yet and has the person follow it, from the next daily run on, or sooner with check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Never add a private feed, such as one made for a paying subscriber or one whose address holds a login or a secret, since every user can see the address: the plain cases are refused, but not all can be told, so when one looks paid or personal, ask the person first. Call list_sources first. Tell the person the name, kind, cadence and description you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one they do not want, turn_down_source.",
     access: 'full',
     asksOutside: true,
     onlyAdds: true,
@@ -92,6 +112,7 @@ export const addSource = tool({
                 'How often it publishes, which sets how long its items stay near the top. When in doubt, and for writing that does not date, choose the slower.',
             ),
         ),
+        description: DESCRIBED,
         why: valibot.pipe(
             FILLED,
             valibot.description("The person's reason, in their own words. It is kept with the source. Ask if unsaid."),
@@ -99,6 +120,21 @@ export const addSource = tool({
     }),
     run: async ({ source, ...feed }, { env, actor }) =>
         changed(await operations.addSource(orm(env.DB), actor, { ...feed, name: source }, userAgent(env.SITE_ORIGIN))),
+});
+
+export const describeSource = tool({
+    name: 'describe_source',
+    title: 'Describe a source',
+    description:
+        'Sets the line that says what a source is, which every user sees under its name in the list of all sources. It covers all the feeds of the source, and changes nothing else. Use it when asked to, for a source without one or with one that is wrong, and tell the person the line first, since every user shares it.',
+    access: 'full',
+    input: valibot.strictObject({
+        source: valibot.pipe(FILLED, valibot.description('The name of the source, as list_sources gives it.')),
+        kind: valibot.pipe(SOURCE_KIND, valibot.description('Its kind, as list_sources gives it.')),
+        description: DESCRIBED,
+    }),
+    run: async ({ source, kind, description }, { env, actor }) =>
+        described(await operations.describeSource(orm(env.DB), actor, { name: source, kind, description })),
 });
 
 export const turnDownSource = tool({

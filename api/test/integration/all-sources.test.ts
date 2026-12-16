@@ -151,6 +151,57 @@ describe('following a source from there', () => {
     });
 });
 
+describe('describing a source', () => {
+    async function describeIt(body: object, username = 'ada'): Promise<Response> {
+        const init = { method: 'PUT', headers: { origin: ORIGIN }, body: JSON.stringify(body) };
+        return callAsUser('/api/settings/sources/description', init, username);
+    }
+
+    it('says it of every feed of that name and kind, for everyone, and records it once', async () => {
+        await addFollows('grace', { sourceId: 4 }, { sourceId: 5 });
+        await addFollows('hedy', { sourceId: 6, active: false, inactiveReason: 'Dull' });
+        const description = 'Boats, tea and trains';
+
+        expect((await describeIt({ ...MAGAZINE, description, why: 'It had none' })).status).toBe(200);
+
+        await expect(all('hedy')).resolves.toMatchObject([{ name: 'Magazine', description }]);
+        const rows = await orm(env.DB).select().from(schema.source).where(eq(schema.source.name, 'Magazine')).all();
+        expect(rows.map((row) => row.description)).toStrictEqual([description, description, description]);
+        await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
+            { username: 'ada', operation: 'source.describe', subjectId: 4, why: 'It had none' },
+        ]);
+    });
+
+    it('refuses one that only others turned down as one that is not there, and what is no short line', async () => {
+        await addFollows('grace', { sourceId: 1, active: false, inactiveReason: 'Dull' }, { sourceId: 4 });
+
+        const statuses = [];
+        for (const body of [
+            { ...PAPER, description: 'News' },
+            { ...MAGAZINE, kind: 'watch', description: 'News' },
+            { ...MAGAZINE, description: ' ' },
+            { ...MAGAZINE, description: 'Two\nlines' },
+            { ...MAGAZINE, description: 'x'.repeat(81) },
+        ]) {
+            statuses.push((await describeIt(body)).status);
+        }
+
+        expect(statuses).toStrictEqual([404, 404, 400, 400, 400]);
+    });
+
+    it('can be asked of a connected app', async () => {
+        publishApp();
+        await addFollows('grace', { sourceId: 4 });
+        const { access_token: token } = await connect('ada');
+
+        await useTool(token, 'describe_source', { source: 'magazine', kind: 'read', description: 'Boats and tea' });
+
+        await expect(all()).resolves.toMatchObject([{ name: 'Magazine', description: 'Boats and tea' }]);
+        const { text } = await useTool(token, 'list_sources');
+        expect(JSON.parse(text)).toMatchObject({ notFollowed: [{ description: 'Boats and tea' }] });
+    });
+});
+
 describe('what is nobody else’s to know of a source', () => {
     let ada = '';
 

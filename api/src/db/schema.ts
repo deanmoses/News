@@ -165,6 +165,11 @@ export const source = sqliteTable(
          * has none (api/src/pipeline/apple.ts) and never replaces one that is set. Null for anything else.
          */
         applePodcastsId: integer('apple_podcasts_id'),
+        /**
+         * What the source is, in a few words, for a user who does not know it. The same on each feed of one name and kind.
+         * Null until someone says.
+         */
+        description: text('description'),
         ...timestamps,
     },
     (table) => [
@@ -183,6 +188,7 @@ export const source = sqliteTable(
             'source_apple_podcasts_id_check',
             sql.raw(`apple_podcasts_id IS NULL OR (${wholeSql('apple_podcasts_id', 1)} AND kind = 'listen')`),
         ),
+        check('source_description_check', sql.raw(filledOrNullSql('description'))),
         ...timestampChecks('source'),
     ],
 );

@@ -329,11 +329,19 @@ describe('the page of all sources', () => {
     const PAPER = {
         name: 'Canal Weekly',
         kind: 'read',
+        description: 'Slow boats and those who live on them',
         site: 'https://canal.example',
         following: false,
         followedBy: ['grace'],
     };
-    const SHOW = { name: 'Lock Talk', kind: 'listen', site: null, following: true, followedBy: ['hedy'] };
+    const SHOW = {
+        name: 'Lock Talk',
+        kind: 'listen',
+        description: null,
+        site: null,
+        following: true,
+        followedBy: ['hedy'],
+    };
     const SOURCES = { sources: [PAPER, SHOW] } as InferInput<typeof ALL_SOURCES>;
     const FOLLOWING = `${API.settingsSources}/following`;
 
@@ -345,7 +353,7 @@ describe('the page of all sources', () => {
         await expect
             .poll(
                 missing(
-                    'Articles Canal Weekly Followed by: Grace Follow',
+                    'Articles Canal Weekly Slow boats and those who live on them Followed by: Grace Follow',
                     'Podcasts Lock Talk Followed by: You, Hedy Unfollow',
                 ),
             )
@@ -354,7 +362,9 @@ describe('the page of all sources', () => {
 
         document.querySelector<HTMLButtonElement>('main section li button')?.click();
 
-        await expect.poll(missing('Canal Weekly Followed by: You, Grace Unfollow')).toStrictEqual([]);
+        await expect
+            .poll(missing('Slow boats and those who live on them Followed by: You, Grace Unfollow'))
+            .toStrictEqual([]);
     });
 
     it('says why one could not be followed', async () => {
@@ -363,7 +373,9 @@ describe('the page of all sources', () => {
         await draw(AllSourcesPage, loadAllSourcesPage);
         document.querySelector<HTMLButtonElement>('main section li button')?.click();
 
-        await expect.poll(missing(`Canal Weekly Followed by: Grace Follow Nothing at ${FOLLOWING}`)).toStrictEqual([]);
+        await expect
+            .poll(missing(`Slow boats and those who live on them Followed by: Grace Follow Nothing at ${FOLLOWING}`))
+            .toStrictEqual([]);
     });
 
     it('says so when there are none', async () => {
