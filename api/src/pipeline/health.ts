@@ -1,5 +1,5 @@
 import { DAY, markOf, momentOf, type Run, type RunHealth, type Runs } from '@news/shared';
-import { type SQL, and, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { type SQL, and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
 import { followedBy } from '../settings/feeds';
@@ -11,8 +11,7 @@ import { type Row, isGoing, silentEnd } from './going';
 //
 // A run is one user's, who is told of it and of nobody else's. The daily run is nobody's: it fetches for everyone and
 // starts a run for each user, which says what became of their feeds. So a user is told of the daily run itself only while
-// it is going and when it failed (toldTo()). Runs before 16 December 2026 did everything for everyone, and each user is
-// told of their part (didFor()).
+// it is going and when it failed (toldTo()), and then of no feed but their own (didFor()).
 
 /** How late a scheduled run may start before it counts as missed. */
 const LATE_MS = 10 * 60 * 1000;
@@ -29,27 +28,15 @@ const SUMMARY = valibot.object({
             valibot.object({
                 source: valibot.string(),
                 error: valibot.string(),
-                lastCollected: valibot.optional(valibot.nullable(DAY), null),
+                lastCollected: valibot.nullable(DAY),
             }),
         ),
     ),
     scored: valibot.optional(valibot.number()),
     unscored: valibot.optional(valibot.number()),
     stopped: valibot.optional(valibot.array(valibot.string())),
-    /** What scoring did for each user, in a few runs of 16 December 2026 that were everyone's. */
-    users: valibot.optional(
-        valibot.array(
-            valibot.object({
-                username: valibot.string(),
-                scored: valibot.number(),
-                unscored: valibot.number(),
-                stopped: valibot.array(valibot.string()),
-            }),
-        ),
-    ),
-    /** Missing from a run before there was grouping, and null when grouping had no trouble. */
+    /** Null when grouping had no trouble. */
     groupingStopped: valibot.optional(valibot.nullable(valibot.string())),
-    /** Missing from a run before Apple Podcasts links were looked up. */
     appleFailed: valibot.optional(valibot.array(valibot.object({ source: valibot.string(), error: valibot.string() }))),
     /** The last stage's, which says the run got through them all. */
     pagesAsked: valibot.optional(valibot.number()),
@@ -63,7 +50,7 @@ export interface Viewer {
 }
 
 /** What a run did, as far as it is a user's to know. */
-type Did = Omit<valibot.InferOutput<typeof SUMMARY>, 'users'>;
+type Did = valibot.InferOutput<typeof SUMMARY>;
 
 async function viewerOf(database: Orm, username: string): Promise<Viewer> {
     const followed = await followedBy(database, username);
@@ -71,39 +58,30 @@ async function viewerOf(database: Orm, username: string): Promise<Viewer> {
 }
 
 /**
- * What a run's row says it did for `viewer`: all of it when the run is theirs, and their part of one that was everyone's.
+ * What a run's row says it did for `viewer`: all of it when the run is theirs, and of the daily run no feed but their own.
  * A source goes by its name, as it does wherever a user sees one.
  */
-function didFor({ username, follows }: Viewer, row: Row): Did {
+function didFor({ follows }: Viewer, row: Row): Did {
     const parsed = valibot.safeParse(valibot.pipe(valibot.string(), valibot.parseJson(), SUMMARY), row.summary);
     if (!parsed.success) {
         return {};
     }
-    const { users, ...own } = parsed.output;
+    const did = parsed.output;
     if (row.username !== null) {
-        return own;
+        return did;
     }
-    const { feeds, failedFeeds, appleFailed, ...did } = own;
     const isFollowed = ({ source }: { source: string }): boolean => follows.includes(source);
-    const scoring =
-        users === undefined
-            ? // Whose item an older run left out is not known, so its title is kept from everyone.
-              { stopped: did.stopped?.map((reason) => reason.replace(/: left out ".*"$/sv, ': left out an item')) }
-            : (users.find((user) => user.username === username) ?? { scored: 0, unscored: 0, stopped: [] });
     return {
         ...did,
-        scored: scoring.scored ?? did.scored,
-        unscored: scoring.unscored ?? did.unscored,
-        stopped: scoring.stopped,
-        feeds: feeds === undefined ? undefined : follows.length,
-        failedFeeds: failedFeeds?.filter(isFollowed),
-        appleFailed: appleFailed?.filter(isFollowed),
+        feeds: did.feeds === undefined ? undefined : follows.length,
+        failedFeeds: did.failedFeeds?.filter(isFollowed),
+        appleFailed: did.appleFailed?.filter(isFollowed),
     };
 }
 
 /** Whether every part of a run worked: it ended without an error, got through every stage, and left nothing undone. */
 function isGood(row: Row, did: Did): boolean {
-    const { failedFeeds, unscored, stopped, groupingStopped = null, appleFailed = [], pagesAsked } = did;
+    const { failedFeeds, unscored, stopped, groupingStopped, appleFailed, pagesAsked } = did;
     return (
         row.finishedAt !== null &&
         row.error === null &&
@@ -111,7 +89,7 @@ function isGood(row: Row, did: Did): boolean {
         failedFeeds?.length === 0 &&
         stopped?.length === 0 &&
         groupingStopped === null &&
-        appleFailed.length === 0 &&
+        appleFailed?.length === 0 &&
         unscored === 0
     );
 }
@@ -145,12 +123,10 @@ async function latestRuns(database: Orm, where: SQL | undefined, limit: number):
     return database.select().from(schema.run).where(where).orderBy(desc(schema.run.id)).limit(limit).all();
 }
 
-/** Whether a run is one that every user is told of beside their own: a daily run that is going or failed, or an older run. */
+/** Whether a run is one that every user is told of beside their own: a daily run that is going or failed. */
 function isShared(): SQL | undefined {
     const { run } = schema;
-    // Only a daily run says which runs it started, and only once it has ended.
-    const isOlder = sql`json_type(${run.summary}, '$.runsStarted') IS NULL`;
-    return and(isNull(run.username), or(isNull(run.finishedAt), isNotNull(run.error), isOlder));
+    return and(isNull(run.username), or(isNull(run.finishedAt), isNotNull(run.error)));
 }
 
 /** The runs that `username` is told of. */

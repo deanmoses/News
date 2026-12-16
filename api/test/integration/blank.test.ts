@@ -12,15 +12,26 @@ function minutesAgo(minutes: number): Moment {
     return momentOf(new Date(Date.now() - minutes * 60_000));
 }
 
-const DID = { feeds: 1, failedFeeds: [], newItems: 0, scored: 0, unscored: 0, stopped: [], pagesAsked: 0 };
+const DID = {
+    feeds: 1,
+    failedFeeds: [],
+    newItems: 0,
+    scored: 0,
+    unscored: 0,
+    stopped: [],
+    groupingStopped: null,
+    appleFailed: [],
+    pagesAsked: 0,
+};
 
-/** A run begun by hand `began` minutes ago, which did `summary`, or is still to finish when that is null. */
+/** A run ada began `began` minutes ago, which did `summary`, or is still to finish when that is null. */
 async function run(began: number, summary: object | null, error: string | null = null): Promise<void> {
     const at = minutesAgo(began);
     await orm(env.DB)
         .insert(schema.run)
         .values({
             instanceId: crypto.randomUUID(),
+            username: 'ada',
             startedBy: 'user',
             createdAt: at,
             updatedAt: at,
@@ -83,12 +94,6 @@ describe('why the reading view is blank', () => {
             .values({ ...piece, id: 'aaaaaaaaa1', sourceId: 1, link: 'https://paper.example/1' });
 
         await expect(readingView()).resolves.toMatchObject({ blank: 'failed' });
-    });
-
-    it("is not that another user's source failed", async () => {
-        await run(30, { ...DID, failedFeeds: [{ source: 'Channel', error: '503', lastCollected: null }] });
-
-        await expect(readingView()).resolves.toMatchObject({ blank: 'nothing' });
     });
 
     it.for([

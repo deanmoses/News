@@ -14,8 +14,8 @@ export const RUN_HEALTH = valibot.object({
 export type RunHealth = valibot.InferOutput<typeof RUN_HEALTH>;
 
 /**
- * One run of the pipeline, as the status page lists it for a user. What went wrong in it for another user alone, with a
- * source this one does not follow or with scoring for the other, is not in it.
+ * One run of the pipeline, as the status page lists it for a user: one of their own, or a daily run that is going or
+ * failed, in which only the feeds they follow are told of.
  */
 export const RUN = valibot.object({
     id: valibot.number(),

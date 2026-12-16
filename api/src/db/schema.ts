@@ -862,8 +862,7 @@ export const run = sqliteTable(
         /** The id of its Workflow instance, by which Cloudflare can be asked what became of it. */
         instanceId: text('instance_id').notNull().unique(),
         /**
-         * Whose run it is. Null for the daily one, which fetches for everyone and starts a run for each user, and for
-         * a run before 16 December 2026, which did everything for everyone.
+         * Whose run it is. Null for the daily one, which fetches for everyone and starts a run for each user.
          */
         username: text('username').references(() => user.username),
         startedBy: text('started_by', { enum: RUN_STARTER.options }).notNull(),

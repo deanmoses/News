@@ -49,8 +49,8 @@ part missing, red when it did not finish, scored none of what it had to, as when
 scheduled run is 10 minutes overdue.
 
 - **A user is told of their own runs,** in the header, the status page and `get_status`, and of the daily run only while it is going
-  and when it failed (`toldTo` in `health.ts`). New items are the ones new to them. Runs before 16 December 2026 were everyone's, and
-  `didFor()` picks out a user's part. The last of those go in March 2027: take out what is there for them then.
+  and when it failed (`toldTo` in `health.ts`). It names only the feeds they follow (`didFor`). New items are the ones
+  new to them.
 - **A run may go on for an hour,** since it may wait for its turn to group. Its row cannot tell one that died without a word
   from one still going, so the status page and the next run ask Cloudflare about one silent for 10 minutes; the header does not, and
   shows it as going until the hour is up.

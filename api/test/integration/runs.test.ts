@@ -92,13 +92,14 @@ async function health(username = 'ada'): Promise<valibot.InferOutput<typeof READ
     return valibot.parse(READING_VIEW, await response.json()).run;
 }
 
-/** A run's row as it would be after starting `minutesAgo`, finished or not. */
+/** The row of a run, ada's unless `fields` says otherwise, as it would be after starting `minutesAgo`, finished or not. */
 async function row(minutesAgo: number, fields: Partial<typeof schema.run.$inferInsert> = {}): Promise<void> {
     const at = momentOf(new Date(Date.now() - minutesAgo * 60_000));
     await orm(env.DB)
         .insert(schema.run)
         .values({
             instanceId: crypto.randomUUID(),
+            username: 'ada',
             startedBy: 'schedule',
             cron: CRON,
             createdAt: at,
@@ -114,6 +115,8 @@ const GOOD = JSON.stringify({
     scored: 0,
     unscored: 0,
     stopped: [],
+    groupingStopped: null,
+    appleFailed: [],
     pagesAsked: 0,
 });
 
@@ -239,6 +242,7 @@ describe('the health of the pipeline', () => {
             .insert(schema.run)
             .values({
                 instanceId: 'yesterday',
+                username: 'ada',
                 startedBy: 'schedule',
                 cron: CRON,
                 createdAt: yesterday,
@@ -276,75 +280,6 @@ describe('the health of the pipeline', () => {
         await row(5, { finishedAt: momentOf(new Date()), summary: GOOD });
 
         await expect(health()).resolves.toMatchObject({ health: 'good' });
-    });
-});
-
-describe('what one user is told of a run', () => {
-    const DID = {
-        ...(JSON.parse(GOOD) as object),
-        feeds: 3,
-        failedFeeds: [{ source: 'Paper', error: 'HTTP 503', lastCollected: null }],
-        appleFailed: [{ source: 'Show', error: 'HTTP 503' }],
-        scored: 3,
-        unscored: 1,
-        stopped: ['refusal: left out "Only of ada"'],
-    };
-
-    async function told(username: string): Promise<{ run: Runs['runs'][number] | undefined; health: unknown }> {
-        const [runs, view] = await Promise.all(
-            ['/api/runs', '/api/reading-view'].map(async (path) => (await callAsUser(path, {}, username)).json()),
-        );
-        return { run: valibot.parse(RUNS, runs).runs[0], health: valibot.parse(READING_VIEW, view).run?.health };
-    }
-
-    beforeEach(async () => {
-        await orm(env.DB)
-            .insert(schema.source)
-            .values({ id: 2, name: 'Channel', feedUrl: 'https://channel.example/feed', kind: 'watch' });
-        await addFollows('grace', { sourceId: 2 });
-    });
-
-    it('is what went wrong for them, and not what went wrong for another alone', async () => {
-        const users = [
-            { username: 'ada', scored: 1, unscored: 1, stopped: DID.stopped },
-            { username: 'grace', scored: 2, unscored: 0, stopped: [] },
-        ];
-        await row(5, { finishedAt: momentOf(new Date()), summary: JSON.stringify({ ...DID, users }) });
-
-        await expect(told('ada')).resolves.toMatchObject({
-            run: {
-                state: 'failed',
-                feeds: 1,
-                failedFeeds: DID.failedFeeds,
-                appleFailed: [],
-                scored: 1,
-                unscored: 1,
-                stopped: DID.stopped,
-            },
-            health: 'warning',
-        });
-        await expect(told('grace')).resolves.toMatchObject({
-            run: { state: 'good', feeds: 1, failedFeeds: [], appleFailed: [], scored: 2, unscored: 0, stopped: [] },
-            health: 'good',
-        });
-        // One whom the run had nothing to score for.
-        await expect(told('joan')).resolves.toMatchObject({ run: { scored: 0, stopped: [] }, health: 'good' });
-    });
-
-    it('is that it failed when nothing of theirs could be scored, though others had theirs', async () => {
-        const users = [
-            { username: 'ada', scored: 3, unscored: 0, stopped: [] },
-            { username: 'grace', scored: 0, unscored: 1, stopped: ['overloaded'] },
-        ];
-        await row(5, { finishedAt: momentOf(new Date()), summary: JSON.stringify({ ...DID, failedFeeds: [], users }) });
-
-        expect([(await told('ada')).health, (await told('grace')).health]).toStrictEqual(['good', 'failed']);
-    });
-
-    it('is no title from a run that did not record whose trouble was whose', async () => {
-        await row(5, { finishedAt: momentOf(new Date()), summary: JSON.stringify(DID) });
-
-        await expect(told('grace')).resolves.toMatchObject({ run: { stopped: ['refusal: left out an item'] } });
     });
 });
 
@@ -403,6 +338,37 @@ describe('the daily run', () => {
         await row(-1 / 60, { username: 'ada', finishedAt: momentOf(new Date()), summary: GOOD });
         await expect(health('ada')).resolves.toMatchObject({ health: 'good' });
         await expect(health('grace')).resolves.toMatchObject({ health: 'failed' });
+    });
+
+    it('is told to every user while it is going, and not once it has gone well', async () => {
+        await row(2, { username: null, instanceId: 'daily' });
+
+        for (const username of ['ada', 'grace']) {
+            expect((await listed(username)).runs).toMatchObject([{ startedBy: 'schedule', state: 'running' }]);
+        }
+
+        await orm(env.DB)
+            .update(schema.run)
+            .set({ finishedAt: momentOf(new Date()), summary: GOOD })
+            .where(eq(schema.run.instanceId, 'daily'));
+
+        for (const username of ['ada', 'grace']) {
+            expect((await listed(username)).runs).toStrictEqual([]);
+        }
+    });
+
+    it('names to a user, when it failed, only the feeds they follow', async () => {
+        const channel = { source: 'Channel', error: 'HTTP 503', lastCollected: null };
+        const apple = { source: 'Channel', error: 'HTTP 500' };
+        const summary = JSON.stringify({ feeds: 2, failedFeeds: [channel], appleFailed: [apple] });
+        await row(5, { username: null, finishedAt: momentOf(new Date()), summary, error: 'It broke' });
+
+        await expect(listed('ada')).resolves.toMatchObject({
+            runs: [{ state: 'failed', error: 'It broke', feeds: 1, failedFeeds: [], appleFailed: [] }],
+        });
+        await expect(listed('grace')).resolves.toMatchObject({
+            runs: [{ state: 'failed', error: 'It broke', feeds: 2, failedFeeds: [channel], appleFailed: [apple] }],
+        });
     });
 });
 

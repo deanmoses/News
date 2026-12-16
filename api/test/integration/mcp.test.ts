@@ -256,8 +256,14 @@ describe('the endpoint', () => {
         await orm(env.DB)
             .insert(schema.run)
             .values([
-                { instanceId: 'stopped', startedBy: 'hand', finishedAt, error: 'the database is away' },
-                { instanceId: 'partial', startedBy: 'hand', finishedAt, summary: '{"unscored":1}' },
+                {
+                    instanceId: 'stopped',
+                    username: 'ada',
+                    startedBy: 'hand',
+                    finishedAt,
+                    error: 'the database is away',
+                },
+                { instanceId: 'partial', username: 'ada', startedBy: 'hand', finishedAt, summary: '{"unscored":1}' },
             ]);
 
         const { text } = await useTool(tokens.access_token, 'get_status');
