@@ -23,7 +23,7 @@ through the operations here; add one rather than write to these tables anywhere 
   functions that answer a decision (`say`, `listChange`, `aboutChange`), not the operations.
 - **Test an operation against another at the same moment** with `interrupted()` in `api/test/collide.ts`, as
   `api/test/integration/collisions.test.ts` does.
-- **No operation rescores or starts a run.** The route behind the button on `/sources` does start one, for what is new, and the bar on `/prefs` asks for one apart. A change bears on what is scored after it; see "Scoring again" in `.claude/rules/pipeline.md`.
+- **No operation rescores or starts a run.** The route or the tool that has a user follow something calls `bringIn()` after it ("Following" in `.claude/rules/pipeline.md`), and the bar on `/prefs` asks for a run apart. A change bears on what is scored after it; see "Scoring again" in `.claude/rules/pipeline.md`.
 - **Restore is the way back from a loss,** never the way to make a change (`docs/operations.md`). It is one user's: it adds the
   feeds that are missing, and never changes one that is there, since that is everyone's.
 - **`preferences_version`** is written only by `versionStatement()`, as a run scores and as a trial is accepted, when

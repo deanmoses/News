@@ -21,7 +21,7 @@
     import Welcome from '#lib/reading-view/Welcome.svelte';
     import type { PageProps } from './$types';
 
-    /** How often the reading view is asked for again while the user's first news is on its way. */
+    /** How often the reading view is asked for again while news is on its way: the user's first, or of what they just followed. */
     const RECHECK_MS = 3000;
 
     let { params }: PageProps = $props();
@@ -41,9 +41,12 @@
     /** Whether the user has yet to see any news, so that there is nothing under them to hold still. */
     let isWaiting = $derived(isWelcome || reading.view.blank !== null);
 
-    // The first news shows as soon as it is there, with nothing for the user to press.
+    let isMoreComing = $derived(reading.view.isComing);
+
+    // The news shows as soon as it is there, with nothing for the user to press.
     $effect(() => {
-        const timer = isComing ? setInterval(() => void reading.refresh(), RECHECK_MS) : undefined;
+        const recheck = isComing ? reading.refresh : reading.refreshOnceCome;
+        const timer = isComing || isMoreComing ? setInterval(() => void recheck(), RECHECK_MS) : undefined;
         return () => {
             clearInterval(timer);
         };

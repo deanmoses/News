@@ -221,6 +221,23 @@ export class Reading {
     readonly refresh = async (): Promise<Refreshed> => this.#reload(true);
 
     /**
+     * Fetches the reading view again if the news of what the user has just followed has come, so that it comes in all at
+     * once and until then nothing moves.
+     */
+    readonly refreshOnceCome = async (): Promise<void> => {
+        let view: ReadingView | null;
+        try {
+            view = await this.#server.loadReadingView();
+        } catch {
+            // The next time it is asked will do.
+            return;
+        }
+        if (view?.isComing !== true) {
+            await this.refresh();
+        }
+    };
+
+    /**
      * Takes the item, and every version of its story in every tab, out of the reading view, here at once and then
      * everywhere. A left-out item is closed the same way, as is one the search found. Answers whether it was saved; if
      * not, the item is back.

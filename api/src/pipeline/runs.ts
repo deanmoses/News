@@ -1,10 +1,10 @@
-import { momentOf, type RunStarter } from '@news/shared';
+import { type Moment, momentOf, type RunStarter } from '@news/shared';
 import { NonRetryableError } from 'cloudflare:workflows';
-import { type SQL, and, eq, gte, isNull, lt, lte, ne, sql } from 'drizzle-orm';
+import { type SQL, and, desc, eq, gt, gte, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { type Orm, orm, schema } from '../db';
 import { SILENT_MS, silentEnd } from './going';
 import { isGroupingDue } from './grouping';
-import type { Collection, DailySummary, RunSummary } from './run';
+import { type Collection, type DailySummary, type RunSummary, isDue } from './run';
 import { type Again, hasWaiting } from './scoring';
 
 // The record of each run, as it is written: who may start one, whose turn it is to group, and how each ended. What a user
@@ -54,6 +54,8 @@ export interface Start {
 export interface RunParams {
     /** What it is to score again, when the user asks for that. */
     rescore?: Again | undefined;
+    /** The ids of the feeds it asks, when those are only the ones they have just followed; all they follow without it. */
+    feeds?: readonly number[] | undefined;
     /** What became of the user's feeds, when the daily run has fetched them. */
     collected?: Collection | undefined;
 }
@@ -102,15 +104,80 @@ export async function startRun(
     return launch(env, username, start, { username, ...params });
 }
 
+/** What a user followed after a moment. */
+export interface Followed {
+    /** The ids of the feeds. */
+    feeds: number[];
+    /** When they followed the last of it, a feed or a person; null when they followed nothing. */
+    latest: Moment | null;
+}
+
+/** What `username` followed after `since`, and follows still. A feed whose priority they set since counts too. */
+export async function followedSince(database: Orm, username: string, since: Moment): Promise<Followed> {
+    const { follow, userFollow } = schema;
+    const [feeds, people] = await Promise.all([
+        database
+            .select({ id: follow.sourceId, at: follow.updatedAt })
+            .from(follow)
+            .where(and(eq(follow.username, username), eq(follow.active, true), gt(follow.updatedAt, since)))
+            .orderBy(follow.sourceId)
+            .all(),
+        database
+            .select({ at: userFollow.createdAt })
+            .from(userFollow)
+            .where(and(eq(userFollow.username, username), gt(userFollow.createdAt, since)))
+            .all(),
+    ]);
+    return {
+        feeds: feeds.map(({ id }) => id),
+        latest:
+            [...feeds, ...people]
+                .map(({ at }) => at)
+                .toSorted()
+                .at(-1) ?? null,
+    };
+}
+
+/** Whether a check of the feeds `ids` would bring `username` anything: one of them is to be asked, or an item waits. */
+async function hasNews(database: Orm, username: string, ids: readonly number[], now: Date): Promise<boolean> {
+    const { id, feedCollectedAt, feedParser } = schema.source;
+    const feeds = await database
+        .select({ feedCollectedAt, feedParser })
+        .from(schema.source)
+        .where(sql`${id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`)
+        .all();
+    return feeds.some((feed) => isDue(feed, now)) || (await hasWaiting(database, username, now));
+}
+
+/** When the latest run of `username` began, or the beginning of time before their first. */
+async function latestBegan(database: Orm, username: string): Promise<Moment> {
+    const { run } = schema;
+    const latest = await database
+        .select({ at: run.createdAt })
+        .from(run)
+        .where(eq(run.username, username))
+        .orderBy(desc(run.id))
+        .limit(1)
+        .get();
+    return latest?.at ?? momentOf(new Date(0));
+}
+
 /**
- * Starts a run for `username` when something they follow has brought what is yet to be scored for them, so that it comes
- * in a minute and not the next day. What they followed stands whether or not a run could be started: one that is going
- * is followed by another (bringInSince()), and the daily one brings the rest.
+ * Brings `username` the news of what they have just followed, a source or a person, so that it comes in a minute and not
+ * the next day. Whatever has a user follow something calls this after it, and nothing else need be done: it starts a run
+ * of what they followed, unless that would bring nothing.
+ *
+ * What they followed stands whether or not a run could be started: one that is going takes it in, and the daily one
+ * brings the rest. So this never throws.
+ *
+ * @param since - What they followed after this is what counts; after their latest run began, without it.
  */
-export async function bringIn(env: Pick<Env, 'DB' | 'PIPELINE'>, username: string): Promise<void> {
+export async function bringIn(env: Pick<Env, 'DB' | 'PIPELINE'>, username: string, since?: Moment): Promise<void> {
     try {
-        if (await hasWaiting(orm(env.DB), username, new Date())) {
-            await startRun(env, username, { startedBy: 'user' });
+        const database = orm(env.DB);
+        const { feeds } = await followedSince(database, username, since ?? (await latestBegan(database, username)));
+        if (await hasNews(database, username, feeds, new Date())) {
+            await startRun(env, username, { startedBy: 'user' }, { feeds });
         }
     } catch (error) {
         if (!(error instanceof AlreadyRunning)) {
@@ -120,33 +187,43 @@ export async function bringIn(env: Pick<Env, 'DB' | 'PIPELINE'>, username: strin
 }
 
 /**
- * Brings in what `username` followed while their run `instanceId` was going, which may have come too late for it. Only
- * what was followed since that run began starts another, so one that leaves something unscored does not repeat for ever.
+ * Brings in what came too late for a run of `username` that has just ended: what they followed after `seen`, the last it
+ * took in. Nothing else starts another, so one that leaves something unscored does not repeat for ever.
+ *
+ * A check of what they just followed may also have stood in the way of the run the daily one had for them, which leaves
+ * a user who has one going. Then they are given a whole one.
  */
 export async function bringInSince(
     env: Pick<Env, 'DB' | 'PIPELINE'>,
     username: string,
-    instanceId: string,
+    { seen, began, justFollowed }: { seen: Moment; began: Moment; justFollowed: boolean },
 ): Promise<void> {
-    const { follow, run, userFollow } = schema;
     const database = orm(env.DB);
-    const began = database.select({ at: run.createdAt }).from(run).where(eq(run.instanceId, instanceId));
-    const [source, person] = await Promise.all([
-        database
-            .select({ id: follow.sourceId })
-            .from(follow)
-            .where(and(eq(follow.username, username), eq(follow.active, true), gte(follow.updatedAt, began)))
-            .limit(1)
-            .get(),
-        database
-            .select({ followed: userFollow.followed })
-            .from(userFollow)
-            .where(and(eq(userFollow.username, username), gte(userFollow.createdAt, began)))
-            .limit(1)
-            .get(),
-    ]);
-    if (source !== undefined || person !== undefined) {
-        await bringIn(env, username);
+    const { run } = schema;
+    const daily = justFollowed
+        ? await database
+              .select({ id: run.id })
+              .from(run)
+              .where(
+                  and(
+                      isNull(run.username),
+                      gt(run.createdAt, momentOf(new Date(Date.parse(began) - DAY_MS))),
+                      or(isNull(run.finishedAt), gte(run.finishedAt, began)),
+                  ),
+              )
+              .limit(1)
+              .get()
+        : undefined;
+    if (daily !== undefined && (await hasWaiting(database, username, new Date()))) {
+        try {
+            await startRun(env, username, { startedBy: 'user' });
+        } catch (error) {
+            if (!(error instanceof AlreadyRunning)) {
+                throw error;
+            }
+        }
+    } else if ((await followedSince(database, username, seen)).latest !== null) {
+        await bringIn(env, username, seen);
     }
 }
 
@@ -157,7 +234,7 @@ export async function startDailyRun(env: Pick<Env, 'DB' | 'PIPELINE'>, cron: str
 
 /**
  * What a run does first: settles the rows of earlier runs that never recorded their end; writes its own row if nobody
- * did, as for one started by a command; and drops rows past their keep. Answers how it was started.
+ * did, as for one started by a command; and drops rows past their keep. Answers how it was started, and when.
  *
  * @param username - Whose run it is, null for the daily one.
  * @throws NonRetryableError when the run does not have its user's place, so that it goes no further.
@@ -167,7 +244,7 @@ export async function recordStart(
     instanceId: string,
     username: string | null,
     now: Date,
-): Promise<Required<Start>> {
+): Promise<Required<Start> & { began: Moment }> {
     const database = orm(env.DB);
     const { run } = schema;
     await settleSilent(env, ne(run.instanceId, instanceId), now);
@@ -177,7 +254,7 @@ export async function recordStart(
         throw new NonRetryableError(`${username ?? 'The daily run'} has another run going`);
     }
     await database.delete(run).where(lt(run.createdAt, momentOf(new Date(now.getTime() - KEPT_MS))));
-    return { startedBy: own.startedBy, cron: own.cron };
+    return { startedBy: own.startedBy, cron: own.cron, began: own.createdAt };
 }
 
 /**

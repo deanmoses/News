@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
+import { PARSER_VERSION } from '../../src/pipeline/feed';
 import { runPipeline } from '../../src/pipeline/run';
 import { ORIGIN, addFollows, addUser, callAsUser } from '../helpers';
 import { connect, publishApp, useTool } from '../mcp';
@@ -236,6 +237,8 @@ describe('following someone', () => {
     }
 
     it('starts a check when they have read what has yet to be scored, and not otherwise', async () => {
+        // Every feed has just answered, so that none is to be asked.
+        await orm(env.DB).update(schema.source).set({ feedCollectedAt: schema.NOW, feedParser: PARSER_VERSION });
         await follow('ada', 'grace');
         await expect(runs('ada')).resolves.toBe(0);
 

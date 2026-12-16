@@ -143,10 +143,16 @@ function sourceRoutes(): Route[] {
             'POST',
             sources,
             ADD_SOURCE_BODY,
-            async ({ database, actor, body, agent }) => addSource(database, actor, body, agent),
+            async ({ database, actor, body, agent, env }) => {
+                const added = await addSource(database, actor, body, agent);
+                if (added.active) {
+                    await bringIn(env, actor.username);
+                }
+                return added;
+            },
             201,
         ),
-        // The button on the sources page. What the source has already brought comes in at once, as what a person has read does.
+        // The button on the sources page.
         route('PUT', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body, env }) => {
             const answer = await setFollowingAll(database, actor, body, true);
             await bringIn(env, actor.username);
@@ -179,9 +185,11 @@ function sourceRoutes(): Route[] {
         route('PUT', `${sources}/:id/inactive`, SOURCE_INACTIVE_BODY, async ({ database, actor, id, body }) =>
             turnOffSource(database, actor, id, body.reason),
         ),
-        route('DELETE', `${sources}/:id/inactive`, WHY_BODY, async ({ database, actor, id, body }) =>
-            turnOnSource(database, actor, id, body.why),
-        ),
+        route('DELETE', `${sources}/:id/inactive`, WHY_BODY, async ({ database, actor, id, body, env }) => {
+            const turnedOn = await turnOnSource(database, actor, id, body.why);
+            await bringIn(env, actor.username);
+            return turnedOn;
+        }),
         route('PUT', `${sources}/:id/priority`, SOURCE_PRIORITY_BODY, async ({ database, actor, id, body }) =>
             setPriority(database, actor, id, body.priority, body.why),
         ),

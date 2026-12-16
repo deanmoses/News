@@ -27,7 +27,9 @@ Moses likes how it behaves; change it only when asked to.
   failed, nothing recent, or that the people they follow have read nothing. Whether a run has been is judged by when they last followed
   a source or a person.
 - **The first news a user has is held back until all of it is scored** (`isFirstComing`), under "Your news is on its way", and then shows by
-  itself. Items are stored one at a time, so they would otherwise see one or two. Later news never changes what they are reading.
+  itself. Items are stored one at a time, so they would otherwise see one or two.
+- **News never changes what a user is reading, but for that of what they have just followed,** which comes in by itself, all at once, when
+  its run ends (`isComing`). There is no push: a tab asks again every few seconds while such a run is going, for ten minutes at most.
 - **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a user with no news yet. A warning beside the M links there when all
   is not well.
 - **The M at the top left always goes home,** to the first tab. The ☰ at the right of every page opens a menu of the pages

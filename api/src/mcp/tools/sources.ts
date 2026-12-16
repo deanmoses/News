@@ -10,6 +10,7 @@ import {
 import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { userAgent } from '../../pipeline/http';
+import { bringIn } from '../../pipeline/runs';
 import { followers } from '../../settings/all-sources';
 import { feedsKnownTo, standingOn } from '../../settings/feeds';
 import * as operations from '../../settings/sources';
@@ -85,7 +86,7 @@ export const addSource = tool({
     name: 'add_source',
     title: 'Add a source',
     description:
-        "Adds a feed the news does not know yet and has the person follow it, from the next daily run on, or sooner with check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Never add a private feed, such as one made for a paying subscriber or one whose address holds a login or a secret, since every user can see the address: the plain cases are refused, but not all can be told, so when one looks paid or personal, ask the person first. Call list_sources first. Tell the person the name, kind, cadence and description you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one they do not want, turn_down_source.",
+        "Adds a feed the news does not know yet and has the person follow it. Its latest items are scored for them at once, at most 12 of them for a fraction of a cent, which takes a minute or so: there is no need for check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Never add a private feed, such as one made for a paying subscriber or one whose address holds a login or a secret, since every user can see the address: the plain cases are refused, but not all can be told, so when one looks paid or personal, ask the person first. Call list_sources first. Tell the person the name, kind, cadence and description you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one they do not want, turn_down_source.",
     access: 'full',
     asksOutside: true,
     onlyAdds: true,
@@ -118,8 +119,12 @@ export const addSource = tool({
             valibot.description("The person's reason, in their own words. It is kept with the source. Ask if unsaid."),
         ),
     }),
-    run: async ({ source, ...feed }, { env, actor }) =>
-        changed(await operations.addSource(orm(env.DB), actor, { ...feed, name: source }, userAgent(env.SITE_ORIGIN))),
+    run: async ({ source, ...feed }, { env, actor }) => {
+        const body = { ...feed, name: source };
+        const added = await operations.addSource(orm(env.DB), actor, body, userAgent(env.SITE_ORIGIN));
+        await bringIn(env, actor.username);
+        return changed(added);
+    },
 });
 
 export const describeSource = tool({
@@ -181,7 +186,7 @@ export const setSourceFollowing = tool({
     name: 'set_source_following',
     title: 'Follow a source or stop following it',
     description:
-        'Stops the person following one feed of a source, so that nothing new comes to them from it, or has them follow one: one they stopped, or one another user added. Stopping one they never followed records that they turned it down. Only their own following changes. Items already collected stay, and either can be undone by doing the other. Most sources have one feed, and the name is enough. Some have several, such as the sections of a magazine: without feedUrl those are listed and nothing changes, so ask the person which they mean, unless they have said, and call this once for each. Takes the name of a source that is already known; add_source adds a new one.',
+        'Stops the person following one feed of a source, so that nothing new comes to them from it, or has them follow one: one they stopped, or one another user added. Stopping one they never followed records that they turned it down. Only their own following changes. What one they come to follow has is scored for them at once, usually for a cent or less, which takes a minute or so: there is no need for check_now. Items already collected stay, and either can be undone by doing the other. Most sources have one feed, and the name is enough. Some have several, such as the sections of a magazine: without feedUrl those are listed and nothing changes, so ask the person which they mean, unless they have said, and call this once for each. Takes the name of a source that is already known; add_source adds a new one.',
     access: 'full',
     input: valibot.strictObject({
         source: valibot.pipe(FILLED, valibot.description('The name of the source, as the reading view shows it.')),
@@ -199,8 +204,13 @@ export const setSourceFollowing = tool({
             ),
         ),
     }),
-    run: async ({ source, following, why, feedUrl }, { env, actor }) =>
-        changed(await operations.setFollowing(orm(env.DB), actor, { name: source, following, why, feedUrl })),
+    run: async ({ source, following, why, feedUrl }, { env, actor }) => {
+        const feed = await operations.setFollowing(orm(env.DB), actor, { name: source, following, why, feedUrl });
+        if (following) {
+            await bringIn(env, actor.username);
+        }
+        return changed(feed);
+    },
 });
 
 export const setSourcePriority = tool({

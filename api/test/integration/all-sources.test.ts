@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
+import { PARSER_VERSION } from '../../src/pipeline/feed';
 import { ORIGIN, addFollows, addUser, call, callAsUser } from '../helpers';
 import { connect, publishApp, useTool } from '../mcp';
 
@@ -143,6 +144,8 @@ describe('following a source from there', () => {
     });
 
     it('starts a check for the user alone when it has brought what is yet to be scored, and not otherwise', async () => {
+        // Every feed has just answered, so that none is to be asked.
+        await orm(env.DB).update(schema.source).set({ feedCollectedAt: schema.NOW, feedParser: PARSER_VERSION });
         const runs = async (): Promise<(string | null)[]> => {
             const rows = await orm(env.DB).select().from(schema.run).all();
             return rows.map(({ username }) => username);

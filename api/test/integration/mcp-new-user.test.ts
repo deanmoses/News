@@ -1,7 +1,6 @@
 import { SETTINGS_CHANGES } from '@news/shared';
 import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
@@ -70,9 +69,13 @@ describe('a new user', () => {
         await expect(readingView('joan')).resolves.toMatchObject({ setup: 'sources', items: [], leftOut: [] });
         await expect(ask('find_items', { words: 'friend' })).resolves.toMatchObject({ items: [] });
 
-        // What others follow can be followed too.
+        await ask('save_about', { about: 'Makes pots.', why: 'Theirs.' });
+        await ask('save_like', { name: 'Pottery', description: 'Any of it.', why: 'Theirs.' });
+
+        // What others follow can be followed too. The news of what they follow comes by itself.
         const listed = await ask('list_sources');
         expect(listed).toMatchObject({ following: [], stopped: [], notFollowed: [{}, {}, {}] });
+        await using runs = await introspectWorkflow(env.PIPELINE);
         await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
         await ask('add_source', {
             source: 'Kilns',
@@ -82,19 +85,20 @@ describe('a new user', () => {
             description: 'On pots',
             why: 'Pots.',
         });
-        await expect(readingView('joan')).resolves.toMatchObject({ setup: 'preferences', blank: 'waiting' });
-        await ask('save_about', { about: 'Makes pots.', why: 'Theirs.' });
-        await ask('save_like', { name: 'Pottery', description: 'Any of it.', why: 'Theirs.' });
-
+        // The second is taken in by the run of the first, or by another as that one ends.
+        await expect
+            .poll(async () => (await readingView('joan')).items.map(({ title }) => title).toSorted(), {
+                timeout: 10_000,
+            })
+            .toStrictEqual(['A bridge', 'A wood kiln', 'An old friend']);
+        for (const run of await runs.get()) {
+            await run.waitForStatus('complete');
+        }
         await expect(ask('get_status')).resolves.toMatchObject({ signedInAs: 'joan', checkNow: { costInCents: 1 } });
-        await using runs = await introspectWorkflow(env.PIPELINE);
-        await ask('check_now', { agreedCents: 1 });
-        const [run] = await runs.get();
-        await run?.waitForStatus('complete');
 
         const { items, setup, blank } = await readingView('joan');
         expect({ setup, blank }).toStrictEqual({ setup: null, blank: null });
-        expect(items.map(({ title }) => title).toSorted()).toStrictEqual(['A bridge', 'A wood kiln', 'An old friend']);
+        expect(items).toHaveLength(3);
         await expect(ask('find_items', { words: 'kiln' })).resolves.toMatchObject({
             items: [{ place: 'made the cut' }],
         });
@@ -108,48 +112,17 @@ describe('a new user', () => {
     });
 });
 
-describe('a source followed while a check is going on', () => {
-    it('is brought in by another as that one ends, and by no third', async () => {
-        await using runs = await introspectWorkflow(env.PIPELINE);
-        const database = orm(env.DB);
-        const { run } = schema;
-        await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
-        // The check finds the second source followed only as it ends: it is followed while the first is being scored.
-        let isFollowed = false;
-        const judgeOnceFollowed = async (): Promise<Response> => {
-            if (!isFollowed) {
-                isFollowed = true;
-                await addFollows('joan', { sourceId: 2 });
-            }
-            return judgment();
-        };
-        publishApp('Test app', {
-            [PAPER]: () => feed('A bridge', 'https://paper.example/bridge'),
-            'https://api.anthropic.com/v1/messages': judgeOnceFollowed,
-        });
-
-        await ask('check_now', { agreedCents: 1 });
-        await (await runs.get())[0]?.waitForStatus('complete');
-        await expect.poll(async () => (await runs.get()).length).toBe(2);
-        await (await runs.get())[1]?.waitForStatus('complete');
-
-        const { items } = await readingView('joan');
-        expect(items.map(({ title }) => title).toSorted()).toStrictEqual(['A bridge', 'An old friend', 'Only for ada']);
-        await expect(database.$count(run, eq(run.username, 'joan'))).resolves.toBe(2);
-    });
-});
-
 describe('checking now', () => {
     it('is refused to one who follows nothing, and to one who has not agreed to the cost', async () => {
         await expect(refusal('check_now', { agreedCents: 100 })).resolves.toContain('follow no source');
-        await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
+        await addFollows('joan', { sourceId: 1 });
         await expect(refusal('check_now', { agreedCents: 0 })).resolves.toContain('It would cost 1 cents');
 
         await expect(orm(env.DB).select().from(schema.run).all()).resolves.toStrictEqual([]);
     });
 
     it('scores everything again only when asked, and only for the one who asked', async () => {
-        await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
+        await addFollows('joan', { sourceId: 1 });
         await item('aaaaaaaaa3', 1, 20, { title: 'Low for both', users: ['ada', 'joan'] });
         const scores = async (): Promise<unknown> => {
             const { itemId, username, score } = schema.score;
@@ -172,7 +145,7 @@ describe('checking now', () => {
 
 describe('a trial', () => {
     it('is refused until there is something to try it on', async () => {
-        await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
+        await addFollows('joan', { sourceId: 1 });
 
         await expect(refusal('try_preferences', { note: 'A try.', about: 'New.', agreedCents: 5 })).resolves.toContain(
             'Nothing has been scored yet',

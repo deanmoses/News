@@ -84,6 +84,8 @@ export const READING_VIEW = valibot.object({
      * they follow nothing.
      */
     blank: valibot.nullable(valibot.picklist(['waiting', 'checking', 'failed', 'nothing', 'unread'])),
+    /** Whether the news of what the user has just followed is on its way, so that it is worth asking again for it. */
+    isComing: valibot.boolean(),
     run: valibot.nullable(RUN_HEALTH),
 });
 export type ReadingView = valibot.InferOutput<typeof READING_VIEW>;

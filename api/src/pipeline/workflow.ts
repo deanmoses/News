@@ -1,5 +1,5 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { DAY } from '@news/shared';
+import { DAY, type Moment } from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../db';
 import { users } from '../settings/feeds';
@@ -9,6 +9,9 @@ import {
     type Collection,
     type DailySummary,
     type RunSummary,
+    type Collected,
+    bothCollected,
+    bothScored,
     collect,
     group,
     linkToApple,
@@ -22,6 +25,7 @@ import {
     type Start,
     bringInSince,
     endGroupingTurn,
+    followedSince,
     recordEnd,
     recordStart,
     startRun,
@@ -59,6 +63,8 @@ const PARAMS = valibot.nullish(
                     items: valibot.optional(valibot.array(valibot.string())),
                 }),
             ),
+            /** The ids of the feeds it asks, when only those that were just followed. */
+            feeds: valibot.optional(valibot.array(valibot.number())),
             collected: valibot.optional(COLLECTED),
         }),
     ]),
@@ -91,14 +97,16 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
         );
         const done = {};
         try {
-            const summary =
+            const { summary, seen } =
                 'username' in params
-                    ? await this.#forUser(going, params, done)
-                    : await this.#daily(going, params, start, done);
+                    ? await this.#forUser(going, params, start.began, done)
+                    : { summary: await this.#daily(going, params, start, done), seen: start.began };
             await step.do('record the end', async () => recordEnd(orm(this.env.DB), instanceId, summary, null));
             if (username !== null) {
+                const { began } = start;
+                const justFollowed = 'justFollowed' in summary;
                 await step.do('bring in what was followed since', async () =>
-                    bringInSince(this.env, username, instanceId),
+                    bringInSince(this.env, username, { seen, began, justFollowed }),
                 );
             }
             console.log({ event: username === null ? 'pipeline_daily' : 'pipeline_run', username, ...summary });
@@ -111,30 +119,66 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
     }
 
     /**
-     * Does one user's run.
+     * Does one user's run, and answers what it did and when they followed the last of what it took in. What they follow
+     * while it fetches and scores is fetched and scored by it too, so that several followed in a row come together.
      *
+     * @param began - When the run began.
      * @param done - Is given what each stage did as it finishes, for the record of a run that does not get through them.
      */
     async #forUser(
         { instanceId, step }: Going,
-        { username, rescore, collected: handed, group: isForced }: Extract<Params, { username: string }>,
+        { username, rescore, feeds, collected: handed, group: isForced }: Extract<Params, { username: string }>,
+        began: Moment,
         done: Partial<RunSummary>,
-    ): Promise<RunSummary> {
-        const collected: Omit<Collection, 'appleFailed'> =
-            handed ?? (await step.do('fetch and store', async () => collect(this.env, username, new Date())));
-        Object.assign(done, collected);
+    ): Promise<{ summary: RunSummary; seen: Moment }> {
+        const which = feeds === undefined ? {} : { justFollowed: true as const };
+        let collected: Collected =
+            handed ?? (await step.do('fetch and store', async () => collect(this.env, username, new Date(), feeds)));
+        Object.assign(done, which, collected);
         const planned = await step.do('choose what to score', async () => plan(this.env, username, { rescore }));
         // Its steps are its own, one for each item.
-        const scoring = await score(this.env, planned, inSteps(step));
+        let scoring = await score(this.env, planned, inSteps(step));
         Object.assign(done, scoring);
+        // An item is tried once in a run, however many times it looks again.
+        const tried = new Set(planned?.ids);
+        let seen = began;
+        for (let round = 2; ; round += 1) {
+            const since = seen;
+            const inRound = (name: string): string => `${name}, round ${String(round)}`;
+            const followed = await step.do(inRound('look for what was followed'), async () =>
+                followedSince(orm(this.env.DB), username, since),
+            );
+            if (followed.latest === null) {
+                break;
+            }
+            seen = followed.latest;
+            const more = await step.do(inRound('fetch and store'), async () =>
+                collect(this.env, username, new Date(), followed.feeds),
+            );
+            collected = bothCollected(collected, more);
+            const next = await step.do(inRound('choose what to score'), async () => plan(this.env, username));
+            const ids = next?.ids.filter((id) => !tried.has(id)) ?? [];
+            if (next !== null && ids.length > 0) {
+                for (const id of ids) {
+                    tried.add(id);
+                }
+                scoring = bothScored(
+                    scoring,
+                    await score(this.env, { ...next, ids, newItems: ids.length }, inSteps(step)),
+                );
+            }
+            Object.assign(done, collected, scoring);
+        }
         const grouping = await this.#group({ instanceId, step }, isForced);
         Object.assign(done, grouping);
+        // The daily run asked Apple for all but what was followed since.
+        const told = seen === began ? handed : undefined;
         // Apple not answering leaves its episodes for the next run rather than failing this one.
         const apple: Pick<Collection, 'appleFailed'> =
-            handed ?? (await step.do('apple podcasts', async () => linkToApple(this.env, username)));
+            told ?? (await step.do('apple podcasts', async () => linkToApple(this.env, username)));
         Object.assign(done, apple);
         const pictures = await step.do('pictures', async () => picture(this.env, username));
-        return { ...collected, ...scoring, ...grouping, ...apple, ...pictures };
+        return { summary: { ...which, ...collected, ...scoring, ...grouping, ...apple, ...pictures }, seen };
     }
 
     /**

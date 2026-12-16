@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { type Day, dayOf, momentOf } from '@news/shared';
-import { asc } from 'drizzle-orm';
+import { and, asc, sql } from 'drizzle-orm';
 import { orm, schema } from '../db';
 import { followedBy, isFollowed } from '../settings/feeds';
 import { type AppleOutcome, lookUpAppleLinks } from './apple';
@@ -11,7 +11,8 @@ import { userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
 import { type Again, type Attempt, type RunScoringOutcome, planScoring, scorePlanned } from './scoring';
-import { type Collected, storeFeed } from './store';
+import { total } from './score';
+import { type Collected as Copy, storeFeed } from './store';
 
 /** Feeds asked at once: as many connections as a Worker may have open. */
 const CONCURRENCY = 6;
@@ -45,7 +46,10 @@ export type RunSummary = Collection &
     Partial<CollectOutcome & AppleOutcome> &
     RunScoringOutcome &
     GroupingOutcome &
-    ImageOutcome;
+    ImageOutcome & {
+        /** Whether it asked only the feeds they had just followed, and so says nothing of their others. */
+        justFollowed?: true;
+    };
 
 /** What the daily run did, which is for everyone. */
 export interface DailySummary extends CollectOutcome, AppleOutcome, Partial<GroupingOutcome> {
@@ -64,6 +68,31 @@ export interface RunOptions {
     group?: boolean;
 }
 
+/** What a user's run did with their feeds: without the rest when the daily run handed it over. */
+export type Collected = Pick<CollectOutcome, 'feeds' | 'failedFeeds'> & Partial<CollectOutcome>;
+
+/** What a run's two rounds of fetching did between them. */
+export function bothCollected(one: Collected, other: CollectOutcome): Collected {
+    return {
+        feeds: one.feeds + other.feeds,
+        freshFeeds: (one.freshFeeds ?? 0) + other.freshFeeds,
+        unchangedFeeds: (one.unchangedFeeds ?? 0) + other.unchangedFeeds,
+        failedFeeds: [...one.failedFeeds, ...other.failedFeeds],
+        itemsStored: (one.itemsStored ?? 0) + other.itemsStored,
+    };
+}
+
+/** What a run's two rounds of scoring did between them. */
+export function bothScored(one: RunScoringOutcome, other: RunScoringOutcome): RunScoringOutcome {
+    return {
+        ...total([one, other]),
+        newItems: one.newItems + other.newItems,
+        scored: one.scored + other.scored,
+        unscored: one.unscored + other.unscored,
+        stopped: [...new Set([...one.stopped, ...other.stopped])],
+    };
+}
+
 function asError(error: unknown): Error {
     return error instanceof Error ? error : new Error(String(error));
 }
@@ -73,30 +102,49 @@ function asError(error: unknown): Error {
 // be tried again on its own, which is how api/src/pipeline/workflow.ts runs them.
 
 /** Asks for one feed and reads it, unless the site says the copy `known` names is still the feed. */
-async function pull(feedUrl: string, agent: string, known: Validators | undefined, now: Date): Promise<Collected> {
+async function pull(feedUrl: string, agent: string, known: Validators | undefined, now: Date): Promise<Copy> {
     const fetched = await fetchFeed(feedUrl, agent, known);
     return fetched.changed ? { ...fetched, items: parseFeed(fetched.xml, now) } : fetched;
+}
+
+/** Whether a feed is to be asked at `now`: not one that answered within the hour, unless another parser read it. */
+export function isDue(
+    { feedCollectedAt, feedParser }: Pick<typeof schema.source.$inferSelect, 'feedCollectedAt' | 'feedParser'>,
+    now: Date,
+): boolean {
+    const freshSince = momentOf(new Date(now.getTime() - FRESH_MS));
+    return feedCollectedAt === null || feedCollectedAt <= freshSince || feedParser !== PARSER_VERSION;
 }
 
 /**
  * Fetches every source that `username` follows, or that anyone does when it is null, and stores the items not seen
  * before. One that answered within the hour is not asked. Of the others, a feed is asked for only if it has changed
  * since the copy whose items were last stored. Neither holds for what another version of the parser read.
+ *
+ * @param only - The ids of the sources to fetch of those, as the ones just followed; all of them without it.
  */
-export async function collect(env: Env, username: string | null, now: Date): Promise<CollectOutcome> {
+export async function collect(
+    env: Env,
+    username: string | null,
+    now: Date,
+    only?: readonly number[],
+): Promise<CollectOutcome> {
     const database = orm(env.DB);
     const agent = userAgent(env.SITE_ORIGIN);
     const { id, name, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt } = schema.source;
     const sources = await database
         .select({ id, name, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt })
         .from(schema.source)
-        .where(isFollowed(database, username))
+        .where(
+            and(
+                isFollowed(database, username),
+                // One value however many there are, since D1 takes a hundred in a statement.
+                only === undefined ? undefined : sql`${id} IN (SELECT value FROM json_each(${JSON.stringify(only)}))`,
+            ),
+        )
         .orderBy(asc(id))
         .all();
-    const freshSince = momentOf(new Date(now.getTime() - FRESH_MS));
-    const due = sources.filter(
-        ({ feedCollectedAt: at, feedParser: parser }) => at === null || at <= freshSince || parser !== PARSER_VERSION,
-    );
+    const due = sources.filter((source) => isDue(source, now));
 
     // A feed that fails is kept as its error, so that one does not stop the rest.
     const pulled = await pooled(due, CONCURRENCY, async (source) => {

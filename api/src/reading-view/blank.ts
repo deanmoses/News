@@ -1,9 +1,10 @@
-import type { ReadingView } from '@news/shared';
+import { type ReadingView, momentOf } from '@news/shared';
 import { and, desc, eq, lt } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { isGoing } from '../pipeline/going';
+import { type Row, isGoing } from '../pipeline/going';
 import { checkOf } from '../pipeline/health';
 import { isWaiting } from '../pipeline/scores';
+import { followedSince } from '../pipeline/runs';
 import { hasWaiting, idsOf } from '../pipeline/scoring';
 import { followedBy } from '../settings/feeds';
 import { followedPeople, recentlyRead } from './people';
@@ -24,12 +25,9 @@ export async function blankOf(database: Orm, username: string, now: Date): Promi
     return checkOf(database, viewer, { since, unscored: waiting.length }, now);
 }
 
-/**
- * Whether the first news `username` ever had is still being scored. Each item is stored as it is scored, so until then
- * the reading view would hold only whichever one or two came first, and change under them.
- */
-export async function isFirstComing(database: Orm, username: string, now: Date): Promise<boolean> {
-    const { run, score } = schema;
+/** The run that `username` has going, if one is. */
+async function goingFor(database: Orm, username: string, now: Date): Promise<Row | undefined> {
+    const { run } = schema;
     const latest = await database
         .select()
         .from(run)
@@ -37,7 +35,29 @@ export async function isFirstComing(database: Orm, username: string, now: Date):
         .orderBy(desc(run.id))
         .limit(1)
         .get();
-    if (latest === undefined || !isGoing(latest, now)) {
+    return latest !== undefined && isGoing(latest, now) ? latest : undefined;
+}
+
+/** How long after a user follows something its news is looked out for. It takes a minute or so. */
+const COMING_MS = 10 * 60 * 1000;
+
+/** Whether the news of what `username` has just followed is on its way: a run of theirs is going that brings it. */
+export async function isNewsComing(database: Orm, username: string, now: Date): Promise<boolean> {
+    if ((await goingFor(database, username, now)) === undefined) {
+        return false;
+    }
+    const since = momentOf(new Date(now.getTime() - COMING_MS));
+    return (await followedSince(database, username, since)).latest !== null;
+}
+
+/**
+ * Whether the first news `username` ever had is still being scored. Each item is stored as it is scored, so until then
+ * the reading view would hold only whichever one or two came first, and change under them.
+ */
+export async function isFirstComing(database: Orm, username: string, now: Date): Promise<boolean> {
+    const { score } = schema;
+    const latest = await goingFor(database, username, now);
+    if (latest === undefined) {
         return false;
     }
     const earlier = await database

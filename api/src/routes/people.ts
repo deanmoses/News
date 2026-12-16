@@ -14,8 +14,8 @@ export async function people(env: PeopleEnv, username: string): Promise<Response
 }
 
 /**
- * Has the user follow the one called `name`, or stop, and answers that one as they now stand. Following starts a run when
- * that one has read what is yet to be scored for the user.
+ * Has the user follow the one called `name`, or stop, and answers that one as they now stand. What that one has read
+ * lately is brought in at once.
  */
 export async function followPerson(
     env: PeopleEnv,

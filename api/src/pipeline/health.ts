@@ -1,5 +1,5 @@
 import { DAY, markOf, momentOf, type Run, type RunHealth, type Runs } from '@news/shared';
-import { type SQL, and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
+import { type SQL, and, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
 import { followedBy } from '../settings/feeds';
@@ -22,6 +22,8 @@ const LISTED = 30;
 /** What a run's row holds of what it did: the stages that finished, so any part may be missing. */
 const SUMMARY = valibot.object({
     feeds: valibot.optional(valibot.number()),
+    /** Whether the run asked only the feeds its user had just followed. */
+    justFollowed: valibot.optional(valibot.boolean()),
     newItems: valibot.optional(valibot.number()),
     failedFeeds: valibot.optional(
         valibot.array(
@@ -137,10 +139,12 @@ function toldTo(username: string): SQL | undefined {
 /**
  * The run that says how things stand for `username`: their own latest, unless a daily run they are told of started or
  * failed after that one began. It fails after when its trouble came once the users' runs had started, as with the backup.
+ *
+ * @param which - Which of their own runs count; all of them without it.
  */
-async function latestFor(database: Orm, username: string): Promise<Row | undefined> {
+async function latestFor(database: Orm, username: string, which?: SQL): Promise<Row | undefined> {
     const [[own], [shared]] = await Promise.all([
-        latestRuns(database, eq(schema.run.username, username), 1),
+        latestRuns(database, and(eq(schema.run.username, username), which), 1),
         latestRuns(database, isShared(), 1),
     ]);
     if (own === undefined || shared === undefined) {
@@ -182,12 +186,21 @@ function healthOf(latest: Row, did: Did, isMissed: boolean, now: Date): RunHealt
     return isWarning ? 'warning' : 'failed';
 }
 
-/** The latest run and how well all is for `username`, for the reading view's header. Null before there has been a run. */
+/**
+ * The latest run and how well all is for `username`, for the reading view's header. Null before there has been a run. One
+ * that went well and asked only the feeds they had just followed says nothing of the others, so the one before it tells.
+ */
 export async function readHealth(database: Orm, username: string, now: Date): Promise<RunHealth | null> {
-    const [latest, viewer] = await Promise.all([latestFor(database, username), viewerOf(database, username)]);
-    if (latest === undefined) {
+    const [last, viewer] = await Promise.all([latestFor(database, username), viewerOf(database, username)]);
+    if (last === undefined) {
         return null;
     }
+    const did = didFor(viewer, last);
+    const isWhole = sql`coalesce(json_extract(${schema.run.summary}, '$.justFollowed'), 0) = 0`;
+    const latest =
+        did.justFollowed === true && stateOf(last, did, now) === 'good'
+            ? ((await latestFor(database, username, isWhole)) ?? last)
+            : last;
     const { missed } = await lastScheduled(database, latest, now);
     return { at: latest.createdAt, health: healthOf(latest, didFor(viewer, latest), missed !== null, now) };
 }

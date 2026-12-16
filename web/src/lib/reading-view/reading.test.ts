@@ -28,6 +28,7 @@ function viewOf(...ids: string[]): ReadingView {
         hasClosed: { read: true, skipped: true },
         setup: null,
         blank: null,
+        isComing: false,
         run: null,
     };
 }
@@ -478,6 +479,23 @@ describe(Reading, () => {
         expect(refreshed).toBe('failed');
         expect(idsOf(reading.live)).toStrictEqual(['a']);
         expect(onloggedout).not.toHaveBeenCalled();
+    });
+
+    it('shows the news of what the user just followed only once all of it has come', async () => {
+        const loadReadingView = vi
+            .fn<Server['loadReadingView']>()
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValueOnce({ ...viewOf('a', 'b'), isComing: true })
+            .mockResolvedValue(viewOf('a', 'b', 'c'));
+        const { reading } = start({ ...viewOf('a'), isComing: true }, { loadReadingView });
+
+        await reading.refreshOnceCome();
+        await reading.refreshOnceCome();
+        expect(idsOf(reading.live)).toStrictEqual(['a']);
+        await reading.refreshOnceCome();
+
+        expect(idsOf(reading.live)).toStrictEqual(['a', 'b', 'c']);
+        expect(reading.view.isComing).toBe(false);
     });
 
     it('says so when fetching the reading view again finds nobody logged in', async () => {

@@ -102,7 +102,7 @@ export async function buildReadingView(
     database: Orm,
     username: string,
     trialId: number | null = null,
-): Promise<Omit<ReadingView, 'run'>> {
+): Promise<Omit<ReadingView, 'run' | 'isComing'>> {
     const now = new Date();
     const [setup, read, skipped] = await Promise.all([
         setupOf(database, username),

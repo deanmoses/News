@@ -763,6 +763,7 @@ describe('the reading view', () => {
         hasClosed: { read: true, skipped: true },
         setup: null,
         blank: null,
+        isComing: false,
         run: { at: '2026-12-07T12:00:00.000Z', health: 'warning' },
     };
     const EMPTY: View = {
@@ -771,6 +772,7 @@ describe('the reading view', () => {
         hasClosed: { read: true, skipped: true },
         setup: null,
         blank: null,
+        isComing: false,
         run: null,
     };
 
@@ -1100,6 +1102,7 @@ describe('the reading view', () => {
             hasClosed: { read: true, skipped: true },
             setup: null,
             blank: null,
+            isComing: false,
             run: null,
         };
 
