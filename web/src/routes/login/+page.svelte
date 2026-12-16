@@ -7,6 +7,7 @@
 <script lang="ts">
     import AuthPage from '#lib/auth/AuthPage.svelte';
     import Button from '#lib/ui/Button.svelte';
+    import Meta from '#lib/ui/Meta.svelte';
     import { page } from '$app/state';
     import { errorText } from '#lib/http.ts';
     import { approvalAfterLogin } from '#lib/auth/next.ts';
@@ -45,11 +46,13 @@
 <AuthPage>
     {#await reader then name}
         {#if name === null}
+            <p class="motto">Only the news <em>you</em> care about</p>
             <p>
                 <Button disabled={working} onclick={() => void changeSession(logIn)} look="pill">
                     Log in with passkey
                 </Button>
             </p>
+            <p><Meta>By invitation</Meta></p>
         {:else}
             <p>You're logged in.</p>
             <p><Button disabled={working} onclick={() => void changeSession(logOut)} look="pill">Log out</Button></p>
@@ -61,3 +64,10 @@
         <p role="alert">{message}</p>
     {/if}
 </AuthPage>
+
+<style>
+    .motto {
+        margin-bottom: 12px;
+        font-size: var(--fs-title);
+    }
+</style>

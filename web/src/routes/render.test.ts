@@ -725,7 +725,7 @@ describe('the login page', () => {
 
         await draw(LoginPage);
 
-        await expect.poll(missing('Log in with passkey')).toStrictEqual([]);
+        await expect.poll(missing('care about', 'Log in with passkey', 'By invitation')).toStrictEqual([]);
     });
 
     it('offers to log out to one who is logged in', async () => {

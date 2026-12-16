@@ -14,6 +14,10 @@
     --no: light-dark(#c0392b, #e05a4a);
     --warn: light-dark(#b7791f, #d9a441);
 
+    /* The icon's two colours (`web/static/icon.svg`), the same in either mode. */
+    --cream: #ddd5c3;
+    --navy: #1a2740;
+
     /* Safari draws ui-serif as New York. A browser that does not know it gets the nearest of the Mac's own serifs. */
     --serif: ui-serif, 'Iowan Old Style', 'Charter', 'Georgia', serif;
 

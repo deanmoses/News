@@ -1,10 +1,12 @@
 <!--
   @component
 
-  A page that shows one short message in the middle of the screen: logging in, or creating a passkey
+  A page seen by someone who is not logged in: the site's name, and under it one short message, to log in or to create a
+  passkey
 -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import Nameplate from '#lib/auth/Nameplate.svelte';
 
     interface Props {
         children: Snippet;
@@ -17,17 +19,19 @@
 <svelte:head><title>Mo News</title></svelte:head>
 
 <main>
+    <Nameplate />
     {@render children()}
 </main>
 
 <style>
+    /* Placed from the top, not centred, so that the name stays put when the message arrives under it. */
     main {
         display: grid;
-        gap: 16px;
-        align-content: center;
+        gap: 20px;
+        align-content: start;
         justify-items: center;
         min-height: 100dvh;
-        padding: 24px;
+        padding: 26dvh 24px 24px;
         font-family: var(--serif);
         text-align: center;
     }
