@@ -61,6 +61,20 @@
 <!-- Once the item is being swiped the buttons are in the way of what the swipe shows. -->
 {#if slide === null}
     <div class={['actions', shape]}>
+        <!-- Each on the side its swipe goes. -->
+        {#if does === 'clear'}
+            <button
+                class="skipped"
+                aria-label="I won't read it"
+                onclick={() => {
+                    gesture.commit('skipped');
+                }}
+                title="I won't read it"
+                type="button"
+            >
+                ✕
+            </button>
+        {/if}
         {#if does === 'restore'}
             <button
                 class="read"
@@ -84,19 +98,6 @@
                 type="button"
             >
                 ✓
-            </button>
-        {/if}
-        {#if does === 'clear'}
-            <button
-                class="skipped"
-                aria-label="I won't read it"
-                onclick={() => {
-                    gesture.commit('skipped');
-                }}
-                title="I won't read it"
-                type="button"
-            >
-                ✕
             </button>
         {/if}
     </div>
