@@ -12,6 +12,8 @@ import { readerCookie } from './session';
 export const ENDPOINT = `${ORIGIN}/mcp`;
 const CLIENT_ID = 'https://app.example.com/identity';
 const CALLBACK = 'https://app.example.com/callback';
+/** Where else the app may have access sent: to another site, and to a program on the reader's computer. */
+export const OTHER_CALLBACKS = { site: 'https://other.example.net/callback', program: 'http://localhost/callback' };
 /** Where the protocol keeps what every request says about itself. */
 const META = '_meta';
 const FORM = { 'content-type': 'application/x-www-form-urlencoded' };
@@ -59,7 +61,7 @@ export function publishApp(clientName = 'Test app', sites: Record<string, () => 
         return Response.json({
             client_id: CLIENT_ID,
             client_name: clientName,
-            redirect_uris: [CALLBACK],
+            redirect_uris: [CALLBACK, ...Object.values(OTHER_CALLBACKS)],
             token_endpoint_auth_method: 'none',
         });
     });

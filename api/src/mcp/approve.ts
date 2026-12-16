@@ -122,35 +122,47 @@ function redirect(location: string): Response {
 
 /** Everything in `app` may have been chosen by the app, and the template escapes it. */
 function approvalForm(app: ConsentDescription, reader: string, handle: string): ReturnType<typeof html> {
-    return html`<h1>Connect ${app.clientName}?</h1>
-        <p>It will act as <strong>${reader}</strong> in Mo News.</p>
-        <p>
-            ${
-                app.clientDomain === undefined
-                    ? 'Nothing vouches for its name.'
-                    : html`It is published by <strong>${app.clientDomain}</strong>.`
-            }
-            Access goes to <strong>${app.redirectHost}</strong>.
-        </p>
-        ${
-            app.redirectIsLoopback
-                ? html`<p class="warning">
-                      That is a program on this computer. Continue only if you just started connecting it yourself.
-                  </p>`
-                : ''
-        }
+    const from = app.clientDomain === undefined ? '' : html`, from <strong>${app.clientDomain}</strong>,`;
+    return html`<h2>Connect ${app.clientName}?</h2>
+        <p>${app.clientName}${from} will be able to use Mo News as <strong>${reader}</strong>.</p>
+        ${caution(app)}
         <form method="post">
             <input type="hidden" name="handle" value="${handle}" />
-            <label><input type="radio" name="access" value="full" checked /> Read, and make changes I ask for</label>
-            <label><input type="radio" name="access" value="read" /> Only read</label>
-            <div>
+            <label>
+                <input type="radio" name="access" value="full" checked />
+                <span>Read and make changes<small>Can change your sources and preferences when you ask</small></span>
+            </label>
+            <label>
+                <input type="radio" name="access" value="read" />
+                <span>Only read<small>Can look, but change nothing</small></span>
+            </label>
+            <div class="buttons">
                 <button name="decision" value="deny">Cancel</button>
                 <button name="decision" value="approve" class="approve">Connect</button>
             </div>
         </form>`;
 }
 
-/** The page around `content`, in the colours of the app's own (web/src/app.css), and kept by no cache. */
+/** What the reader should know before saying yes: nothing, when access goes to the very site that vouches for the app. */
+function caution(app: ConsentDescription): ReturnType<typeof html> | '' {
+    if (app.clientDomain === app.redirectHost) {
+        return '';
+    }
+    const unnamed = app.clientDomain === undefined ? 'Nothing vouches for its name. ' : '';
+    return app.redirectIsLoopback
+        ? html`<p class="note">
+              ${unnamed}Access goes to a program on this computer (<strong>${app.redirectHost}</strong>). Continue only
+              if you just started connecting it yourself.
+          </p>`
+        : html`<p class="note">
+              ${unnamed}Access goes to <strong>${app.redirectHost}</strong>. Continue only if you know that site.
+          </p>`;
+}
+
+/**
+ * The page around `content`, kept by no cache. It is drawn to match the login page, which the reader often comes from:
+ * the colours are web/src/app.css's, and the name and where it stands are web/src/lib/auth/'s.
+ */
 async function page(status: number, content: ReturnType<typeof html>, headers = new Headers()): Promise<Response> {
     headers.set('content-type', 'text/html; charset=utf-8');
     headers.set('cache-control', 'no-store');
@@ -163,18 +175,21 @@ async function page(status: number, content: ReturnType<typeof html>, headers = 
                 <style>
                     :root {
                         color-scheme: light dark;
+                        --bg: light-dark(#faf9f6, #1c1c1e);
+                        --fg: light-dark(#1c1c1e, #f2f2f7);
                         --mut: light-dark(#6e6e73, #98989d);
+                        --line: light-dark(#e3e1dc, #38383a);
+                        --card: light-dark(#ffffff, #2c2c2e);
+                        --tile: light-dark(#ece9e2, #343436);
+                        --hover: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 8%));
+                    }
+                    * {
+                        box-sizing: border-box;
                     }
                     body {
-                        display: grid;
-                        align-content: center;
-                        min-height: 100dvh;
-                        max-width: 26rem;
-                        box-sizing: border-box;
-                        margin: 0 auto;
-                        padding: 24px;
-                        background: light-dark(#faf9f6, #1c1c1e);
-                        color: light-dark(#1c1c1e, #f2f2f7);
+                        margin: 0;
+                        background: var(--bg);
+                        color: var(--fg);
                         font:
                             1.0625rem / 1.5 ui-serif,
                             'Iowan Old Style',
@@ -183,33 +198,102 @@ async function page(status: number, content: ReturnType<typeof html>, headers = 
                             serif;
                         overflow-wrap: anywhere;
                     }
+                    main {
+                        display: grid;
+                        gap: 16px;
+                        max-width: 28rem;
+                        margin: 0 auto;
+                        padding: 26dvh 24px 24px;
+                        text-align: center;
+                    }
+                    /* Keeps the buttons in sight on a small phone, or one on its side. */
+                    @media (max-height: 780px) {
+                        main {
+                            padding-top: 6dvh;
+                        }
+                    }
                     h1 {
-                        margin: 0 0 8px;
-                        font-size: 1.375rem;
-                    }
-                    p {
-                        margin: 8px 0;
-                    }
-                    .warning {
-                        color: light-dark(#c0392b, #e05a4a);
-                    }
-                    form,
-                    label,
-                    div {
                         display: flex;
-                        gap: 12px;
+                        justify-self: center;
+                        margin: 0 0 8px;
+                        font-size: clamp(2.75rem, 14vw, 4.5rem);
+                        font-weight: 500;
+                        line-height: 1.333;
+                        white-space: nowrap;
+                    }
+                    h1 img {
+                        display: block;
+                        width: 1.333em;
+                        height: 1.333em;
+                    }
+                    h1 span {
+                        padding: 0 0.28em 0 0.11em;
+                        background: #1a2740;
+                        color: #ddd5c3;
+                    }
+                    h2 {
+                        margin: 0;
+                        font-size: 1.375rem;
+                        line-height: 1.3;
+                    }
+                    p,
+                    small {
+                        margin: 0;
+                        text-wrap: balance;
+                    }
+                    .note {
+                        padding: 12px 16px;
+                        border-radius: 12px;
+                        background: var(--tile);
+                        font-size: 0.9375rem;
+                        text-align: left;
                     }
                     form {
-                        flex-direction: column;
-                        margin-top: 16px;
+                        display: grid;
+                        gap: 10px;
+                        margin-top: 4px;
                     }
-                    div {
-                        margin-top: 12px;
+                    label {
+                        display: flex;
+                        gap: 14px;
+                        align-items: center;
+                        padding: 12px 16px;
+                        border: 1px solid var(--line);
+                        border-radius: 12px;
+                        background: var(--card);
+                        text-align: left;
+                        cursor: pointer;
+                    }
+                    label:has(:checked) {
+                        border-color: var(--fg);
+                    }
+                    label:has(:focus-visible) {
+                        outline: 2px solid var(--fg);
+                        outline-offset: 2px;
+                    }
+                    input {
+                        flex: none;
+                        width: 18px;
+                        height: 18px;
+                        margin: 0;
+                        outline: none;
+                        accent-color: var(--fg);
+                    }
+                    small {
+                        display: block;
+                        color: var(--mut);
+                        font-size: 0.9375rem;
+                        line-height: 1.4;
+                    }
+                    .buttons {
+                        display: flex;
+                        gap: 12px;
+                        margin-top: 10px;
                     }
                     button {
                         flex: 1;
                         padding: 12px 24px;
-                        border: 1px solid currentcolor;
+                        border: 1px solid transparent;
                         border-radius: 999px;
                         background: none;
                         color: var(--mut);
@@ -217,13 +301,29 @@ async function page(status: number, content: ReturnType<typeof html>, headers = 
                         cursor: pointer;
                     }
                     .approve {
-                        color: inherit;
+                        background: var(--fg);
+                        color: var(--bg);
                         font-weight: 600;
+                    }
+                    button:active {
+                        opacity: 0.65;
+                    }
+                    @media (hover: hover) {
+                        button:hover {
+                            background: var(--hover);
+                        }
+                        .approve:hover {
+                            background: var(--fg);
+                            opacity: 0.85;
+                        }
                     }
                 </style>
             </head>
             <body>
-                <main>${content}</main>
+                <main>
+                    <h1 aria-label="Mo News"><img alt="" src="/icon.svg" /><span aria-hidden="true">o News</span></h1>
+                    ${content}
+                </main>
             </body>
         </html>`;
     return new Response(body, { status, headers });

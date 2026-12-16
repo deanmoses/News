@@ -114,7 +114,7 @@
                 Paste in <span class="address">{address}</span>
                 <Button onclick={() => void copy()}>{isCopied ? 'Copied' : 'Copy'}</Button>
             </li>
-            <li>Sign in with your passkey and choose “Read, and make changes I ask for”.</li>
+            <li>Sign in with your passkey and choose “Read and make changes”.</li>
         </ol>
     </MaintenanceSection>
 

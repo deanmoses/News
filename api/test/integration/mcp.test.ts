@@ -7,6 +7,7 @@ import { orm, schema } from '../../src/db';
 import { ORIGIN, call } from '../helpers';
 import {
     ENDPOINT,
+    OTHER_CALLBACKS,
     addSource,
     addUsers,
     approvalPath,
@@ -95,6 +96,20 @@ describe('the approval page', () => {
         expect(html).toContain('Connect Test app?');
         expect(html).toContain('<strong>app.example.com</strong>');
         expect(html).toContain('<strong>ada</strong>');
+        expect(html).not.toContain('Access goes to');
+    });
+
+    it.each([
+        { to: OTHER_CALLBACKS.site, said: 'Access goes to <strong>other.example.net</strong>' },
+        { to: OTHER_CALLBACKS.program, said: 'a program on this computer (<strong>localhost</strong>)' },
+    ])('warns when access goes elsewhere than to the site that vouches for the app: $to', async ({ to, said }) => {
+        const path = await approvalPath(VERIFIER, { redirect_uri: to });
+
+        const response = await call(path, { headers: { cookie: await readerCookie('ada') } });
+
+        const html = await response.text();
+        expect(html).toContain('from <strong>app.example.com</strong>');
+        expect(html).toContain(said);
     });
 
     it('shows the name an app gave itself as text, whatever is in it', async () => {
