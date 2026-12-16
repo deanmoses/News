@@ -6,7 +6,7 @@ import { users } from '../settings/feeds';
 import { readSettings } from '../settings/read';
 
 // The sources and preferences are the one part of the database nothing can rebuild, and D1 keeps its history only 30
-// days. So each run copies them to the BACKUP bucket, one file a user, what `GET /api/settings` answers them, where
+// days. So the daily run copies them to the BACKUP bucket, one file a user, what `GET /api/settings` answers them, where
 // they are kept for good and load back with `npm run db:restore`. Every user's file holds every feed, so any one of
 // them brings the feeds back. Only a change is written, so history/ holds one entry per day on which something changed,
 // not one per day. The record of who changed what is kept with it: each entry holds the changes everyone made since the

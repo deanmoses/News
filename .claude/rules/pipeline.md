@@ -10,20 +10,32 @@ paths:
 
 # The pipeline
 
-A cron trigger, `triggers` in `api/wrangler.jsonc`, starts the Workflow `news-pipeline` each day at 13:00 UTC. `run.ts` holds the stages, `workflow.ts` the steps
-that run them, `runs.ts` the record of each run. The stages, in order:
+`run.ts` holds the stages, `workflow.ts` the steps of the Workflow `news-pipeline` that run them, `runs.ts` the record of each
+run and who may start one.
 
-1. **Fetch** every source that a user follows: items from the last 60 days, at most 12 a source.
+**A run is one user's.** It fetches only what they follow and scores only for them, whoever started it. Its stages, in order:
+
+1. **Fetch** the sources they follow: items from the last 60 days, at most 12 a source.
 2. **Store** new items only. One already seen keeps its scores and state.
-3. **Score** new items for each user whose feeds carry them. See Scoring.
+3. **Score** for them what has no score of theirs. See Scoring.
 4. **Group** items that repeat one another into stories. See Grouping.
 5. **Apple Podcasts**: find each new episode's page there, the only place the reading view links one.
-6. **Images**, only for items some user's score puts at 50 or more.
-7. **Back up** the settings. See Backups.
+6. **Images**, only for items their score puts at 50 or more.
+
+**The daily run is everyone's.** A cron trigger, `triggers` in `api/wrangler.jsonc`, starts it at 13:00 UTC. It fetches every source
+that anyone follows, asks Apple, starts a run for each user, then backs up the settings (see Backups). It hands each of those runs
+what became of the user's feeds and podcasts, so that no site is asked twice and each user is told on a run of their own.
 
 Each stage works from what the database holds, so a run picks up what an earlier one left undone, and a run with nothing new
-changes nothing. Grouping is the exception: it asks only when this run scored something. A failed step is tried again;
-scoring and grouping only once, since every try can spend money.
+changes nothing. A failed step is tried again; scoring and grouping only once, since every try can spend money.
+
+- **A feed that answered within the hour is not asked again,** whoever's run asked (`collect`). One that failed is, and so is one that
+  another `PARSER_VERSION` read. What waits from it is still scored.
+- **A user has one run going at a time.** An unfinished row is the claim: a unique index, `run_one_going`, refuses a second, so two starts at
+  once cannot both pay to score the same items. Never start the Workflow but through `runs.ts`. Users do not hold one another up.
+- **The daily run leaves a user whose own run is going to that run.** It has fetched their feeds within the hour, or found them so.
+- **A run that died without a word holds its place** until somebody starts another ten minutes or more after it began: then Cloudflare is
+  asked, and its row is ended (`settleSilent`). When Cloudflare cannot answer, the run counts as going until an hour is up.
 
 To run one by hand, see `docs/operations.md`. Read `docs/scoring-evidence.md` before changing a prompt, a model, its effort or
 how many items go in a request.
@@ -36,10 +48,11 @@ answer could be used, and Apple answered for every podcast. The header's warning
 part missing, red when it did not finish, scored none of what it had to, as when Anthropic's spending limit is reached, or a
 scheduled run is 10 minutes overdue.
 
-- **A user is told only of what went wrong for them:** a source they follow, scoring for them, or the run as a whole. `didFor()` in
-  `runs.ts` sees to it for the header, the status page and `get_status`. The count of new items alone is still everyone's.
-- **A run may go on for an hour,** since it scores for one user after another. Its row cannot tell one that died without a word
-  from one still going, so the status page and `startRun` ask Cloudflare about one silent for 10 minutes; the header does not, and
+- **A user is told of their own runs,** in the header, the status page and `get_status`, and of the daily run only while it is going
+  and when it failed (`toldTo` in `runs.ts`). New items are the ones new to them. Runs before 16 December 2026 were everyone's, and
+  `didFor()` picks out a user's part. The last of those go in March 2027: take out what is there for them then.
+- **A run may go on for an hour,** since it may wait for its turn to group. Its row cannot tell one that died without a word
+  from one still going, so the status page and the next run ask Cloudflare about one silent for 10 minutes; the header does not, and
   shows it as going until the hour is up.
 - The schedule is written nowhere else: each firing hands the Worker its cron expression, kept on the run's row.
 
@@ -71,7 +84,7 @@ figure the code goes by. This is the one place the docs give it.
   not charged for its archive. The score stays when they stop following it. Every list joins by `scoreOf(username)`.
 - **An item is stored under the first feed that brought it, which its user may not follow.** So it is scored as being from the source
   of theirs that carries it and that they regard most highly (`scoredAs` in `scoring.ts`). Every list still names the one it is stored under.
-- What is done once for everyone, the grouping and the pictures, goes by the best score any user gives (`bestScores`).
+- Grouping, which is done once for everyone, goes by the best score any user gives (`bestScores`).
 - An item the model stops at is stored as left out, under "Could not be scored". If it stops at all of them, nothing is
   stored and the next run tries again. A request that throws is tried twice more, unless the API refused it outright, then leaves its item for the next run.
 - A dislike that is a bare list of nouns gets pieces left out because a word comes up in them. Say what kind of coverage is meant.
@@ -98,6 +111,10 @@ No change to a setting recomputes a stored score, accepting a trial aside. `POST
 `group.ts` is the request, `grouping.ts` what is done with its answer. One request holds everything that makes the cut for any
 user, for under a cent. Stories are everyone's. Two kinds of repeat count: one piece published twice, and several outlets on one event.
 
+- **It asks only when something that made the cut has not been asked about,** which `item.grouping_asked` says, whichever run scored it.
+  So a run that never got to group loses nothing, and of several that wait the first does it for all.
+- **One run groups at a time,** since two could store one story twice. `takeGroupingTurn` gives out the turn; a run waits up to half an
+  hour for it, and then finishes with a part missing.
 - **The answer only adds.** An item never leaves a story or moves to another, and two stories are never joined, so the reading
   view holds still when the model's answers differ from day to day.
 - **An answer that cannot be trusted changes nothing,** the whole of it: cut short or declined, holding more groups of fewer than

@@ -12,7 +12,7 @@ import {
     TOKEN_SCOPE,
 } from '@news/shared';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, primaryKey, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 // Every rule about a single row is a constraint here, so that no code path can write a row the rules forbid. A check
 // whose expression comes out NULL passes, so every rule below says what it needs to be non-null.
@@ -223,8 +223,13 @@ export const item = sqliteTable(
         /** The day the source published it. Shown in the reading view, never sorted by. */
         publishedOn: text('published_on').$type<Day>().notNull(),
         imageUrl: text('image_url'),
-        /** Whether the article page has been asked for an image, which happens at most once. */
+        /** Whether the article page has been asked for an image, which happens at most once. Set as it is asked. */
         imageLookedUp: integer('image_looked_up', { mode: 'boolean' }).notNull().default(false),
+        /**
+         * Whether the model has been asked, and gave an answer that could be used, if the item repeats another. One that
+         * made the cut and has not been is what grouping still has to do, whichever run scored it.
+         */
+        groupingAsked: integer('grouping_asked', { mode: 'boolean' }).notNull().default(false),
         /**
          * The episode in Apple Podcasts, which the reading view links in place of `link` so that it opens in the
          * Podcasts app. Null until Apple's directory lists it, and for anything not a podcast. Its rule, an
@@ -388,7 +393,7 @@ function judgmentChecks(table: string): ReturnType<typeof check>[] {
 /**
  * The scorer's judgment of an item for one user, by that user's preferences; replaced when it is scored again.
  *
- * A row is also what makes an item the user's, to be shown and found by. The daily run gives them one for each item
+ * A row is also what makes an item the user's, to be shown and found by. Their daily run gives them one for each item
  * of a feed they follow (api/src/pipeline/scoring.ts), and nothing takes it away, so what was collected before they
  * stopped following a feed stays theirs.
  */
@@ -799,8 +804,8 @@ export type NewItemState = typeof itemState.$inferInsert;
 export type NewLike = typeof userLike.$inferInsert;
 
 /**
- * Each run of the pipeline, so that what one did outlives its log line and a run that failed or never started can be
- * seen. `created_at` is when it started. Whoever starts a run writes its row first; the run fills in the rest when it
+ * Each run of the pipeline, a user's own or the daily one that starts them, so that what one did outlives its log line and
+ * a run that failed or never started can be seen. `created_at` is when it started. Whoever starts a run writes its row first; the run fills in the rest when it
  * ends. A row that stays unfinished is a run that died without a word, and the next run records what Cloudflare says
  * became of it. Rows are kept 90 days.
  */
@@ -810,6 +815,11 @@ export const run = sqliteTable(
         id: integer('id').primaryKey({ autoIncrement: true }),
         /** The id of its Workflow instance, by which Cloudflare can be asked what became of it. */
         instanceId: text('instance_id').notNull().unique(),
+        /**
+         * Whose run it is. Null for the daily one, which fetches for everyone and starts a run for each user, and for
+         * a run before 16 December 2026, which did everything for everyone.
+         */
+        username: text('username').references(() => user.username),
         startedBy: text('started_by', { enum: RUN_STARTER.options }).notNull(),
         /**
          * The cron expression that fired, for a scheduled run. The schedule is written only in api/wrangler.jsonc, and
@@ -818,13 +828,25 @@ export const run = sqliteTable(
         cron: text('cron'),
         /** When it ended, well or badly, as `2001-06-15T12:34:56.789Z`. Null while it runs, and if it never said. */
         finishedAt: text('finished_at').$type<Moment>(),
-        /** What its stages did, as the RunSummary of api/src/pipeline/run.ts: only the stages that finished. */
+        /** Whether it is this run's turn to group, which one run has at a time until it gives it up or ends. */
+        isGrouping: integer('is_grouping', { mode: 'boolean' }).notNull().default(false),
+        /**
+         * What its stages did, as the RunSummary of api/src/pipeline/run.ts, or the DailySummary: only the stages that
+         * finished.
+         */
         summary: text('summary'),
         /** Why the run as a whole stopped. Null for a run that got through every stage, whatever failed within them. */
         error: text('error'),
         ...timestamps,
     },
-    () => [
+    (table) => [
+        // Writing an unfinished row is how a run claims its user's place, so two starts at once cannot both have it.
+        uniqueIndex('run_one_going')
+            .on(table.username)
+            .where(sql`finished_at IS NULL`),
+        uniqueIndex('run_one_grouping')
+            .on(table.isGrouping)
+            .where(sql`is_grouping = 1 AND finished_at IS NULL`),
         check('run_instance_id_check', sql.raw(filledSql('instance_id'))),
         check('run_started_by_check', sql.raw(`started_by IN (${sqlList(RUN_STARTER.options)})`)),
         check('run_cron_check', sql.raw(filledOrNullSql('cron'))),

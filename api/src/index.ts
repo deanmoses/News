@@ -1,4 +1,4 @@
-import { startRun } from './pipeline/runs';
+import { startDailyRun } from './pipeline/runs';
 import { createApp } from './routes/app';
 
 export { PipelineWorkflow } from './pipeline/workflow';
@@ -10,7 +10,7 @@ export default {
     fetch: app.fetch,
     // The cron trigger in wrangler.jsonc. The run itself is the Workflow's, which outlives this call.
     async scheduled(controller, env) {
-        const id = await startRun(env, 'schedule', { cron: controller.cron });
+        const id = await startDailyRun(env, controller.cron);
         console.log({ event: 'pipeline_started', id });
     },
 } satisfies ExportedHandler<Env>;

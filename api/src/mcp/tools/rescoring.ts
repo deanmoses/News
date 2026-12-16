@@ -56,7 +56,7 @@ export const rescoreItems = tool({
     name: 'rescore_items',
     title: 'Score items again',
     description:
-        'Scores the items given again by the preferences as they now are, so that a change to a like or dislike shows in what is already collected. It costs money: call find_affected_items first, which says how much as costInCents, and call this only once the person agrees to it. It starts a run like the daily one, which also collects anything new. It takes a few minutes: get_status says when it has finished, and find_items what an item is scored then. Scores move a little whenever anything is scored again.',
+        'Scores the items given again by the preferences as they now are, so that a change to a like or dislike shows in what is already collected. It costs money: call find_affected_items first, which says how much as costInCents, and call this only once the person agrees to it. It starts a run of their own, which also collects anything new from the sources they follow. It takes a few minutes: get_status says when it has finished, and find_items what an item is scored then. Scores move a little whenever anything is scored again.',
     access: 'full',
     input: valibot.strictObject({
         ids: valibot.pipe(
@@ -72,16 +72,15 @@ export const rescoreItems = tool({
     }),
     run: async ({ ids, agreedCents }, { env, actor }) => {
         const items = [...new Set(ids)];
-        const rescore = { username: actor.username, items };
         const cents = centsFor(items.length);
         if (agreedCents < cents) {
             throw new Refused(409, `It would cost ${String(cents)} cents. Ask the person whether to go ahead at that.`);
         }
-        if ((await countRescored(orm(env.DB), rescore, new Date())) !== items.length) {
+        if ((await countRescored(orm(env.DB), { username: actor.username, items }, new Date())) !== items.length) {
             throw new Refused(400, 'Not every id is an item. Take them from find_affected_items.');
         }
         try {
-            await startRun(env, 'user', { rescore });
+            await startRun(env, actor.username, { startedBy: 'user' }, { rescore: { items } });
         } catch (error) {
             if (error instanceof AlreadyRunning) {
                 throw new Refused(409, `${error.message}. Try again in a few minutes.`);

@@ -6,15 +6,18 @@ Procedures for when they are needed. Commands run from `api/` unless they name a
 
 ```bash
 npm run pipeline:local                                  # local; needs `npm run dev` running
-npx wrangler workflows trigger news-pipeline            # production
+npx wrangler workflows trigger news-pipeline            # production: the daily run, for everyone
+npx wrangler workflows trigger news-pipeline '{"username":"<a user>"}'  # one user's run
 npx wrangler workflows instances describe news-pipeline # what the latest run did, step by step; or --local
 ```
 
 `trigger` takes parameters as JSON, and `--local`:
 
-- `'{"rescore":{"username":"<a user>","sources":["A Source"]}}'` scores that source's items again, and
-  `'{"rescore":{"username":"<a user>","readingView":true}}'` what their reading view could show. `.claude/rules/pipeline.md` says what scoring costs; say it first.
-- `'{"group":true}'` asks for grouping though nothing was scored.
+- `'{"username":"<a user>","rescore":{"sources":["A Source"]}}'` scores that source's items again for them, and
+  `'{"username":"<a user>","rescore":{"readingView":true}}'` what their reading view could show. `.claude/rules/pipeline.md` says what scoring costs; say it first.
+- `'{"group":true}'` asks for grouping though there is nothing new to group.
+
+A run for a user who has one going fails at its first step and does nothing.
 
 To undo a wrong story, delete its row. Its items stand alone again, and the model may group them again:
 `npx wrangler d1 execute news --remote --command "DELETE FROM story WHERE id = 7"`.

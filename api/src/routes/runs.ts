@@ -24,7 +24,7 @@ async function sourceNames(database: Orm, ids: readonly number[]): Promise<strin
 }
 
 /**
- * Starts a run as the cron trigger would. A plain one scores only what is new; one given `rescore` also scores again
+ * Starts a run for the user alone. A plain one scores only what is new to them; one given `rescore` also scores again
  * what that names. No change to a setting does this on its own: the user asks, having been told what it costs.
  */
 export async function runNow(request: Request, env: RunsEnv, username: string): Promise<Response> {
@@ -38,8 +38,8 @@ export async function runNow(request: Request, env: RunsEnv, username: string): 
         return failure(400, 'No such source');
     }
     try {
-        const wanted = { username, sources: names, readingView: rescore === 'readingView' };
-        await startRun(env, 'user', rescore === undefined ? {} : { rescore: wanted });
+        const wanted = { sources: names, readingView: rescore === 'readingView' };
+        await startRun(env, username, { startedBy: 'user' }, rescore === undefined ? {} : { rescore: wanted });
     } catch (error) {
         if (error instanceof AlreadyRunning) {
             return failure(409, error.message);

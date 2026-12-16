@@ -1,31 +1,28 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { type Day, dayOf } from '@news/shared';
+import { type Day, dayOf, momentOf } from '@news/shared';
 import { asc } from 'drizzle-orm';
 import { orm, schema } from '../db';
-import { isFollowed } from '../settings/feeds';
+import { followedBy, isFollowed } from '../settings/feeds';
 import { type AppleOutcome, lookUpAppleLinks } from './apple';
 import { PARSER_VERSION, parseFeed } from './feed';
 import { type Validators, fetchFeed } from './fetch';
-import { type GroupingOutcome, NOT_GROUPED, groupItems } from './grouping';
+import { type GroupingOutcome, groupItems } from './grouping';
 import { userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
-import {
-    type Attempt,
-    type Rescore,
-    type RunScoringOutcome,
-    type ScoringOutcome,
-    planScoring,
-    scorePlanned,
-} from './scoring';
+import { type Again, type Attempt, type RunScoringOutcome, planScoring, scorePlanned } from './scoring';
 import { type Collected, storeFeed } from './store';
 
 /** Feeds asked at once: as many connections as a Worker may have open. */
 const CONCURRENCY = 6;
+/** How long after a feed answered it is not asked again, whoever's run it was. */
+const FRESH_MS = 60 * 60 * 1000;
 
 /** What fetching and storing did. */
 export interface CollectOutcome {
     feeds: number;
+    /** Feeds not asked, since they answered within the hour. */
+    freshFeeds: number;
     /** Feeds whose site said nothing had changed since the copy last collected, so they were not sent or read. */
     unchangedFeeds: number;
     /**
@@ -33,20 +30,37 @@ export interface CollectOutcome {
      * asked again next run.
      */
     failedFeeds: { source: string; error: string; lastCollected: Day | null }[];
-    newItems: number;
+    /** Items the database did not have. */
+    itemsStored: number;
 }
 
-/** What one run did, which is what its log line says. */
-export interface RunSummary extends CollectOutcome, RunScoringOutcome, GroupingOutcome, AppleOutcome, ImageOutcome {}
+/**
+ * What became of a user's feeds: all of what their run did with them, or what the daily run hands to the run it starts
+ * for them, having asked the sites and Apple for everyone.
+ */
+export type Collection = Pick<CollectOutcome, 'feeds' | 'failedFeeds'> & Pick<AppleOutcome, 'appleFailed'>;
 
-/** What a run can be given. */
+/** What one user's run did, which is what its log line says. The rest of collecting is missing when it was handed over. */
+export type RunSummary = Collection &
+    Partial<CollectOutcome & AppleOutcome> &
+    RunScoringOutcome &
+    GroupingOutcome &
+    ImageOutcome;
+
+/** What the daily run did, which is for everyone. */
+export interface DailySummary extends CollectOutcome, AppleOutcome, Partial<GroupingOutcome> {
+    /** The users it started a run for. One whose own run was going was left to that. */
+    runsStarted: string[];
+}
+
+/** What a user's run can be given. */
 export interface RunOptions {
     now?: Date;
     /** In place of the real model, for a test. */
     client?: Pick<Anthropic, 'messages'>;
     /** What is scored again though it has a score. */
-    rescore?: Rescore | undefined;
-    /** Whether to look for repeats even when the run scores nothing, as after a change to the grouping. */
+    rescore?: Again | undefined;
+    /** Whether to look for repeats even when there is nothing new among them, as after a change to the grouping. */
     group?: boolean;
 }
 
@@ -54,7 +68,7 @@ function asError(error: unknown): Error {
     return error instanceof Error ? error : new Error(String(error));
 }
 
-// A run is five stages, each working from what the database holds rather than from what the stage before did this
+// A user's run is five stages, each working from what the database holds rather than from what the stage before did this
 // run. So a run picks up whatever an earlier one left undone, a run with nothing new changes nothing, and a stage can
 // be tried again on its own, which is how api/src/pipeline/workflow.ts runs them.
 
@@ -65,22 +79,27 @@ async function pull(feedUrl: string, agent: string, known: Validators | undefine
 }
 
 /**
- * Fetches every source that anyone follows and stores the items not seen before. A feed is asked for only if it has
- * changed since the copy whose items were last stored, unless the parser has.
+ * Fetches every source that `username` follows, or that anyone does when it is null, and stores the items not seen
+ * before. One that answered within the hour is not asked. Of the others, a feed is asked for only if it has changed
+ * since the copy whose items were last stored. Neither holds for what another version of the parser read.
  */
-export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
+export async function collect(env: Env, username: string | null, now: Date): Promise<CollectOutcome> {
     const database = orm(env.DB);
     const agent = userAgent(env.SITE_ORIGIN);
     const { id, name, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt } = schema.source;
     const sources = await database
         .select({ id, name, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt })
         .from(schema.source)
-        .where(isFollowed(database))
+        .where(isFollowed(database, username))
         .orderBy(asc(id))
         .all();
+    const freshSince = momentOf(new Date(now.getTime() - FRESH_MS));
+    const due = sources.filter(
+        ({ feedCollectedAt: at, feedParser: parser }) => at === null || at <= freshSince || parser !== PARSER_VERSION,
+    );
 
     // A feed that fails is kept as its error, so that one does not stop the rest.
-    const pulled = await pooled(sources, CONCURRENCY, async (source) => {
+    const pulled = await pooled(due, CONCURRENCY, async (source) => {
         try {
             // What another version of the parser read is asked for whole, to be read by this one.
             const known =
@@ -94,13 +113,19 @@ export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
     });
 
     // One source at a time, in a fixed order, so an item two feeds carry always lands under the same one.
-    const outcome: CollectOutcome = { feeds: sources.length, unchangedFeeds: 0, failedFeeds: [], newItems: 0 };
+    const outcome: CollectOutcome = {
+        feeds: sources.length,
+        freshFeeds: sources.length - due.length,
+        unchangedFeeds: 0,
+        failedFeeds: [],
+        itemsStored: 0,
+    };
     for (const { source, feed } of pulled) {
         try {
             if (feed instanceof Error) {
                 throw feed;
             }
-            outcome.newItems += await storeFeed(database, source.id, feed, now);
+            outcome.itemsStored += await storeFeed(database, source.id, feed, now);
             outcome.unchangedFeeds += feed.changed ? 0 : 1;
         } catch (error) {
             outcome.failedFeeds.push({
@@ -113,14 +138,30 @@ export async function collect(env: Env, now: Date): Promise<CollectOutcome> {
     return outcome;
 }
 
+/** What `username` is told of feeds collected for everyone: those of their own, by name, as a user sees them. */
+export async function shareOf(env: Env, username: string, all: Collection): Promise<Collection> {
+    const follows = await followedBy(orm(env.DB), username);
+    const names = new Set(follows.map(({ name }) => name));
+    const isTheirs = ({ source }: { source: string }): boolean => names.has(source);
+    return {
+        feeds: follows.length,
+        failedFeeds: all.failedFeeds.filter(isTheirs),
+        appleFailed: all.appleFailed.filter(isTheirs),
+    };
+}
+
 /** The real model. A request that hangs is given up on well inside a step's ten minutes, and tried once more. */
 export function model(env: Pick<Env, 'ANTHROPIC_API_KEY'>): Anthropic {
     return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
 }
 
-/** Decides what to score for each user: what waits for a score, and what `rescore` names. */
-export async function plan(env: Env, { now = new Date(), rescore }: RunOptions): ReturnType<typeof planScoring> {
-    return planScoring(orm(env.DB), now, rescore);
+/** Decides what to score for `username`: what waits for a score, and what `rescore` names. */
+export async function plan(
+    env: Env,
+    username: string,
+    { now = new Date(), rescore }: RunOptions = {},
+): ReturnType<typeof planScoring> {
+    return planScoring(orm(env.DB), username, now, rescore);
 }
 
 /** Scores what was planned, each item in an attempt of its own. */
@@ -128,41 +169,38 @@ export async function score(
     env: Env,
     planned: Awaited<ReturnType<typeof planScoring>>,
     attempt: Attempt,
-    { now = new Date(), client }: RunOptions = {},
+    { client }: RunOptions = {},
 ): Promise<RunScoringOutcome> {
-    return scorePlanned(orm(env.DB), client ?? model(env), now, planned, attempt);
+    return scorePlanned(orm(env.DB), client ?? model(env), planned, attempt);
+}
+
+/** Stores as stories the items that repeat one another, when some have not been looked at or `group` asks for it. */
+export async function group(
+    env: Env,
+    { now = new Date(), client, group: isForced = false }: RunOptions,
+): Promise<GroupingOutcome> {
+    return groupItems(orm(env.DB), client ?? model(env), now, isForced);
 }
 
 /**
- * Stores as stories the items that repeat one another, when the run scored something or `group` asks for it. This is
- * the one stage that goes by what the stage before it did: nothing in the database says which items it has yet to
- * look at, and a day on which nothing was scored has nothing new to find.
+ * Links each podcast episode that could make the cut to its page in Apple Podcasts, when Apple lists it: those of the
+ * podcasts that `username` follows, or everyone's when it is null.
  */
-export async function group(
-    env: Env,
-    scoring: Pick<ScoringOutcome, 'scored'>,
-    { now = new Date(), client, group: isAsked = false }: RunOptions,
-): Promise<GroupingOutcome> {
-    return scoring.scored > 0 || isAsked
-        ? groupItems(orm(env.DB), client ?? model(env), now, scoring.scored)
-        : NOT_GROUPED;
+export async function linkToApple(env: Env, username: string | null, now = new Date()): Promise<AppleOutcome> {
+    return lookUpAppleLinks(orm(env.DB), userAgent(env.SITE_ORIGIN), now, username);
 }
 
-/** Links each podcast episode that could make the cut to its page in Apple Podcasts, when Apple lists it. */
-export async function linkToApple(env: Env, now = new Date()): Promise<AppleOutcome> {
-    return lookUpAppleLinks(orm(env.DB), userAgent(env.SITE_ORIGIN), now);
+/** Finds an image and a site icon for what made the cut for `username` and has none. */
+export async function picture(env: Env, username: string): Promise<ImageOutcome> {
+    return lookUpPictures(orm(env.DB), userAgent(env.SITE_ORIGIN), username);
 }
 
-/** Finds an image and a site icon for what made the cut and has none. */
-export async function picture(env: Env): Promise<ImageOutcome> {
-    return lookUpPictures(orm(env.DB), userAgent(env.SITE_ORIGIN));
-}
-
-/** One run, start to finish in one call. */
-export async function runPipeline(env: Env, options: RunOptions = {}): Promise<RunSummary> {
-    const collected = await collect(env, options.now ?? new Date());
-    const scoring = await score(env, await plan(env, options), async (_name, work) => work(), options);
-    const grouping = await group(env, scoring, options);
-    const apple = await linkToApple(env, options.now);
-    return { ...collected, ...scoring, ...grouping, ...apple, ...(await picture(env)) };
+/** One user's run, start to finish in one call, with nothing to keep it from another's. */
+export async function runPipeline(env: Env, username: string, options: RunOptions = {}): Promise<RunSummary> {
+    const collected = await collect(env, username, options.now ?? new Date());
+    const planned = await plan(env, username, options);
+    const scoring = await score(env, planned, async (_name, work) => work(), options);
+    const grouping = await group(env, options);
+    const apple = await linkToApple(env, username, options.now);
+    return { ...collected, ...scoring, ...grouping, ...apple, ...(await picture(env, username)) };
 }

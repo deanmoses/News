@@ -182,7 +182,7 @@ describe('what one user follows', () => {
         await addFollows('joan', { sourceId: 3 });
         await env.DB.batch(removal('ada').map((statement) => env.DB.prepare(statement)));
 
-        const { failedFeeds } = await collect(env, new Date());
+        const { failedFeeds } = await collect(env, null, new Date());
 
         expect(failedFeeds.map(({ source }) => source)).toStrictEqual(['Paper', 'Show']);
     });

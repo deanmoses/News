@@ -9,6 +9,9 @@ import { itemId, storeItems } from '../../src/pipeline/store';
 import { addFollows, addUser } from '../helpers';
 
 const NOW = new Date('2001-07-01T12:00:00Z');
+/** When a feed that answered at NOW may be asked again. */
+const LATER = new Date('2001-07-01T13:00:00Z');
+const LATER_STILL = new Date('2001-07-01T14:00:00Z');
 const AGENT = 'NewsReader/1.0 (a personal feed reader; +https://news.deanmoses.com)';
 const PNG = new Uint8Array([137, 80, 78, 71]);
 
@@ -189,12 +192,14 @@ describe(runPipeline, () => {
         const asked = site(PAGES);
         const { create, client } = model({ 'A bridge': 80, 'A canal': 60, 'A match': 10 }, ['A bridge', 'A canal']);
 
-        const summary = await runPipeline(env, { now: NOW, client });
+        const summary = await runPipeline(env, 'ada', { now: NOW, client });
 
         expect(summary).toStrictEqual({
             feeds: 2,
+            freshFeeds: 0,
             unchangedFeeds: 0,
             failedFeeds: [{ source: 'Paper', error: 'HTTP 404', lastCollected: null }],
+            itemsStored: 3,
             newItems: 3,
             scored: 3,
             unscored: 0,
@@ -212,7 +217,6 @@ describe(runPipeline, () => {
             appleIdsFound: 0,
             podcastsAsked: 0,
             appleLinksFound: 0,
-            users: [{ username: 'ada', scored: 3, unscored: 0, stopped: [] }],
             appleFailed: [],
             pagesAsked: 1,
             imagesFound: 1,
@@ -248,7 +252,7 @@ describe(runPipeline, () => {
 
     it('changes nothing on a second run, and asks no page, site or model again', async () => {
         site(PAGES);
-        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 80 }).client });
+        await runPipeline(env, 'ada', { now: NOW, client: model({ 'A bridge': 80 }).client });
         const database = orm(env.DB);
         const read = async () => ({
             items: await database.select().from(schema.item).all(),
@@ -259,7 +263,7 @@ describe(runPipeline, () => {
         const asked = site(PAGES);
         const { create, client } = model({});
 
-        const summary = await runPipeline(env, { now: NOW, client });
+        const summary = await runPipeline(env, 'ada', { now: LATER, client });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 0, unscored: 0, pagesAsked: 0, sitesAsked: 0 });
         expect(create).not.toHaveBeenCalled();
@@ -289,15 +293,15 @@ describe(runPipeline, () => {
         const { client } = model({});
 
         const runs = [
-            await runPipeline(env, { now: NOW, client }),
-            await runPipeline(env, { now: NOW, client }),
-            await runPipeline(env, { now: NOW, client }),
+            await runPipeline(env, 'ada', { now: NOW, client }),
+            await runPipeline(env, 'ada', { now: LATER, client }),
+            await runPipeline(env, 'ada', { now: LATER_STILL, client }),
         ];
 
-        expect(runs.map(({ unchangedFeeds, newItems }) => ({ unchangedFeeds, newItems }))).toStrictEqual([
-            { unchangedFeeds: 0, newItems: 3 },
-            { unchangedFeeds: 1, newItems: 0 },
-            { unchangedFeeds: 0, newItems: 0 },
+        expect(runs.map(({ unchangedFeeds, itemsStored }) => ({ unchangedFeeds, itemsStored }))).toStrictEqual([
+            { unchangedFeeds: 0, itemsStored: 3 },
+            { unchangedFeeds: 1, itemsStored: 0 },
+            { unchangedFeeds: 0, itemsStored: 0 },
         ]);
         expect(sent).toStrictEqual([null, '"one"', '"one"']);
         await expect(
@@ -319,10 +323,11 @@ describe(runPipeline, () => {
         const { client } = model({});
         const database = orm(env.DB);
 
-        await runPipeline(env, { now: NOW, client });
+        await runPipeline(env, 'ada', { now: NOW, client });
         await database.update(schema.source).set({ feedParser: 0 }).where(eq(schema.source.id, 1));
-        await runPipeline(env, { now: NOW, client });
-        await runPipeline(env, { now: NOW, client });
+        // Within the hour, since that rule is for what this parser has read.
+        await runPipeline(env, 'ada', { now: NOW, client });
+        await runPipeline(env, 'ada', { now: LATER, client });
 
         expect(sent).toStrictEqual([null, null, '"one"']);
     });
@@ -336,9 +341,9 @@ describe(runPipeline, () => {
         );
         const { client } = model({});
 
-        await runPipeline(env, { now: NOW, client });
+        await runPipeline(env, 'ada', { now: NOW, client });
         answer = () => new Response('', { status: 500 });
-        const later = await runPipeline(env, { now: new Date('2001-07-09T12:00:00Z'), client });
+        const later = await runPipeline(env, 'ada', { now: new Date('2001-07-09T12:00:00Z'), client });
 
         expect(later.failedFeeds).toStrictEqual([
             { source: 'Paper', error: 'HTTP 500', lastCollected: '2001-07-01' },
@@ -350,13 +355,16 @@ describe(runPipeline, () => {
         site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
         const { client } = model({ 'A bridge': 80 });
 
-        await expect(runPipeline(env, { now: NOW, client })).resolves.toMatchObject({
+        await expect(runPipeline(env, 'ada', { now: NOW, client })).resolves.toMatchObject({
             pagesAsked: 1,
             imagesFound: 0,
             sitesAsked: 1,
             iconsFound: 0,
         });
-        await expect(runPipeline(env, { now: NOW, client })).resolves.toMatchObject({ pagesAsked: 0, sitesAsked: 0 });
+        await expect(runPipeline(env, 'ada', { now: NOW, client })).resolves.toMatchObject({
+            pagesAsked: 0,
+            sitesAsked: 0,
+        });
 
         await expect(orm(env.DB).select().from(schema.siteIcon).all()).resolves.toMatchObject([
             { host: 'paper.example', dataUrl: null },
@@ -386,14 +394,14 @@ describe(runPipeline, () => {
             model: 'test',
             preferencesVersionId: 1,
         });
-        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55 }).client });
+        await runPipeline(env, 'ada', { now: NOW, client: model({ 'A bridge': 55 }).client });
         const { create, client } = model({ 'A bridge': 90, 'An old piece': 5 });
 
-        const summary = await runPipeline(env, { now: NOW, client, rescore: { username: 'ada', sources: ['Paper'] } });
+        const summary = await runPipeline(env, 'ada', { now: NOW, client, rescore: { sources: ['Paper'] } });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 3, unscored: 0 });
-        // A request to score each of the source's three items, and one to ask which of the two kept repeat one another.
-        expect(create.mock.calls).toHaveLength(4);
+        // A request to score each of the source's three items, and none to group the two kept, asked about already.
+        expect(create.mock.calls).toHaveLength(3);
         const scores = await database
             .select({ title: schema.item.title, score: schema.score.score })
             .from(schema.score)
@@ -433,7 +441,7 @@ describe(runPipeline, () => {
             model: 'test',
             preferencesVersionId: 1,
         });
-        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55 }).client });
+        await runPipeline(env, 'ada', { now: NOW, client: model({ 'A bridge': 55 }).client });
         const canal = await database.select().from(schema.item).where(eq(schema.item.title, 'A canal')).get();
         const match = await database.select().from(schema.item).where(eq(schema.item.title, 'A match')).get();
         await addUser('grace');
@@ -444,7 +452,7 @@ describe(runPipeline, () => {
         ]);
         const { client } = model({ 'A bridge': 90, 'A canal': 99, 'A match': 60, 'An old piece': 5 });
 
-        const summary = await runPipeline(env, { now: NOW, client, rescore: { username: 'ada', readingView: true } });
+        const summary = await runPipeline(env, 'ada', { now: NOW, client, rescore: { readingView: true } });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 2, unscored: 0 });
         const scores = await database
@@ -461,7 +469,7 @@ describe(runPipeline, () => {
         ]);
     });
 
-    it('scores for each user what their own feeds carry, by their own preferences', async () => {
+    it('scores for each user what their own feeds carry, by their own preferences, and for nobody else', async () => {
         site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
         const database = orm(env.DB);
         // Grace has said nothing of their preferences, and joan follows the other section alone.
@@ -479,9 +487,20 @@ describe(runPipeline, () => {
         await database.insert(schema.itemAlsoIn).values({ itemId: '00000000bb', sourceId: 2 });
         const { create, client } = model({ 'A bridge': 80, 'In two feeds': 60 });
 
-        const summary = await runPipeline(env, { now: NOW, client });
+        const scored = async (): Promise<string[]> => {
+            const all = await database.selectDistinct({ username: schema.score.username }).from(schema.score).all();
+            return all.map(({ username }) => username).toSorted();
+        };
 
-        expect(summary).toMatchObject({ scored: 8, unscored: 0 });
+        await expect(runPipeline(env, 'ada', { now: NOW, client })).resolves.toMatchObject({ newItems: 4, scored: 4 });
+        await expect(scored()).resolves.toStrictEqual(['ada']);
+        await expect(runPipeline(env, 'grace', { now: NOW, client })).resolves.toMatchObject({
+            itemsStored: 0,
+            newItems: 3,
+            scored: 3,
+        });
+        await expect(runPipeline(env, 'joan', { now: NOW, client })).resolves.toMatchObject({ newItems: 1, scored: 1 });
+
         const scores = await database
             .select({ username: schema.score.username, title: schema.item.title })
             .from(schema.score)
@@ -500,10 +519,50 @@ describe(runPipeline, () => {
         ]);
         const asked = create.mock.calls.map(([body]) => JSON.stringify(body.system));
         expect(asked.filter((prompt) => prompt.includes('How they stand.'))).toHaveLength(4);
-        // Nothing is scored twice, nor for one who can no longer log in.
-        await database.delete(schema.score).where(eq(schema.score.username, 'joan'));
-        await database.update(schema.user).set({ removedAt: schema.NOW }).where(eq(schema.user.username, 'joan'));
-        await expect(runPipeline(env, { now: NOW, client })).resolves.toMatchObject({ scored: 0, unscored: 0 });
+        // Nothing is scored twice.
+        await expect(runPipeline(env, 'ada', { now: NOW, client })).resolves.toMatchObject({ scored: 0, unscored: 0 });
+    });
+
+    it('asks only the feeds its user follows, and none that answered within the hour, whoever asked', async () => {
+        const feed = { type: 'application/rss+xml', body: rss([{ path: 'bridge', title: 'A bridge' }]) };
+        const asked = site({ 'https://paper.example/feed': feed });
+        await addFollows('grace', { sourceId: 1 }, { sourceId: 3 });
+        const { client } = model({});
+        const askedAt = async (username: string, now: Date): Promise<string[]> => {
+            asked.length = 0;
+            await runPipeline(env, username, { now, client });
+            return asked.map(({ url }) => url);
+        };
+
+        await expect(askedAt('ada', NOW)).resolves.toStrictEqual([
+            'https://paper.example/feed',
+            'https://paper.example/science/feed',
+        ]);
+        // The one that ada's run asked is fresh; grace's other never was asked.
+        await expect(askedAt('grace', new Date('2001-07-01T12:30:00Z'))).resolves.toStrictEqual([
+            'https://gone.example/feed',
+        ]);
+        // One that failed is asked again, however soon.
+        await expect(askedAt('ada', new Date('2001-07-01T12:59:59Z'))).resolves.toStrictEqual([
+            'https://paper.example/science/feed',
+        ]);
+        await expect(askedAt('ada', LATER)).resolves.toContain('https://paper.example/feed');
+        await expect(
+            orm(env.DB).select({ username: schema.score.username }).from(schema.score).orderBy(schema.score.username),
+        ).resolves.toStrictEqual([{ username: 'ada' }, { username: 'grace' }]);
+    });
+
+    it('finds pictures for what made the cut for its user, and asks a page that two of them share once', async () => {
+        const asked = site(PAGES);
+        await addFollows('grace', { sourceId: 1 });
+        await runPipeline(env, 'ada', { now: NOW, client: model({ 'A match': 80 }).client });
+        const pages = (): string[] => asked.map(({ url }) => url).filter((url) => /bridge$|match$/v.test(url));
+        expect(pages()).toStrictEqual(['https://paper.example/match']);
+
+        const { client } = model({ 'A bridge': 80, 'A match': 80 });
+
+        await expect(runPipeline(env, 'grace', { now: NOW, client })).resolves.toMatchObject({ pagesAsked: 1 });
+        expect(pages()).toStrictEqual(['https://paper.example/match', 'https://paper.example/bridge']);
     });
 
     it('holds to the stance on a source that carries an item another source brought in first', async () => {
@@ -531,14 +590,15 @@ describe(runPipeline, () => {
             return Object.fromEntries(found.map(({ username, score }) => [username, score]));
         };
 
-        await runPipeline(env, { now: NOW, client });
+        await runPipeline(env, 'grace', { now: NOW, client });
+        await runPipeline(env, 'joan', { now: NOW, client });
 
         await expect(scores()).resolves.toStrictEqual({ grace: 50, joan: 10 });
         const asked = create.mock.calls.map(([body]) => JSON.stringify(body.messages));
         expect(asked.filter((said) => said.includes('source: Second'))).toHaveLength(1);
 
         const again = model({ 'A bridge': 70 });
-        await runPipeline(env, { now: NOW, client: again.client, rescore: { username: 'grace', sources: ['Second'] } });
+        await runPipeline(env, 'grace', { now: NOW, client: again.client, rescore: { sources: ['Second'] } });
 
         await expect(scores()).resolves.toStrictEqual({ grace: 70, joan: 10 });
     });
@@ -557,7 +617,7 @@ describe(runPipeline, () => {
             }),
         );
 
-        await runPipeline(env, { now: NOW, client: model({}).client });
+        await runPipeline(env, 'ada', { now: NOW, client: model({}).client });
 
         const scores = await database.select({ id: schema.score.itemId }).from(schema.score).all();
         expect(scores).toStrictEqual([{ id: '00000000c1' }]);
@@ -574,7 +634,7 @@ describe(runPipeline, () => {
         });
         const wary = { messages: { create } } as unknown as Pick<Anthropic, 'messages'>;
 
-        const outcome = await runPipeline(env, { now: NOW, client: wary });
+        const outcome = await runPipeline(env, 'ada', { now: NOW, client: wary });
 
         expect(outcome).toMatchObject({ scored: 3, unscored: 0, stopped: ['refusal: left out "A canal"'] });
         expect(create.mock.calls).toHaveLength(3);
@@ -600,14 +660,18 @@ describe(runPipeline, () => {
         }));
         const cut = { messages: { create } } as unknown as Pick<Anthropic, 'messages'>;
 
-        await expect(runPipeline(env, { now: NOW, client: cut })).resolves.toMatchObject({
+        await expect(runPipeline(env, 'ada', { now: NOW, client: cut })).resolves.toMatchObject({
             scored: 0,
             unscored: 3,
             stopped: ['max_tokens'],
             pagesAsked: 0,
         });
-        await expect(runPipeline(env, { now: NOW, client: model({ 'A match': 10 }).client })).resolves.toMatchObject({
-            newItems: 0,
+        // Still new to them, having never been scored.
+        await expect(
+            runPipeline(env, 'ada', { now: NOW, client: model({ 'A match': 10 }).client }),
+        ).resolves.toMatchObject({
+            itemsStored: 0,
+            newItems: 3,
             scored: 3,
             unscored: 0,
         });

@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { asc, eq, gte } from 'drizzle-orm';
+import { asc, eq, gte, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { CUT, faded, seenSince } from './cut';
 import { faultOf } from './fault';
@@ -11,12 +11,12 @@ import { bestScores } from './scores';
 /** Rows per insert. D1 takes at most 100 bound values in a statement. */
 const ROWS_PER_INSERT = 10;
 /**
- * The most new stories one answer may start after a run that scored `scored` items. A day brings one or two; the first
- * run, over some 450 items never grouped, found eight, and a new user's first is as that was. An answer with more is
- * the model gone wrong, and none of it is applied.
+ * The most new stories one answer may start when `unasked` of the items have not been asked about before. A day brings
+ * one or two; the first run, over some 450 items never grouped, found eight, and a new user's first is as that was. An
+ * answer with more is the model gone wrong, and none of it is applied.
  */
-function mostNewStories(scored: number): number {
-    return 12 + Math.floor(scored / 40);
+function mostNewStories(unasked: number): number {
+    return 12 + Math.floor(unasked / 40);
 }
 
 /** What a run's grouping did. */
@@ -26,7 +26,7 @@ export interface GroupingOutcome {
     storiesAdded: number;
     /** Items put in a story, new or old. */
     itemsGrouped: number;
-    /** Why the model's answer was not used, when it was not. The next run that scores something asks again. */
+    /** Why the items were not grouped, when they should have been. The next run asks about them. */
     groupingStopped: string | null;
     groupingInputTokens: number;
     groupingOutputTokens: number;
@@ -42,24 +42,9 @@ export const NOT_GROUPED: GroupingOutcome = {
     groupingOutputTokens: 0,
 };
 
-/**
- * Finds the items that repeat one another among everything that makes the cut at `now` for any user, read or not, and
- * stores them as stories, which are everyone's. The model is asked about the whole list each time, which found more
- * than asking about the day's items alone and gives a repeat it missed another chance.
- *
- * Its answer only ever adds: an item with no story joins the one story the rest of its group is in, or a group with no
- * story starts one. An item never leaves a story or changes to another, and two stories are never joined, so the
- * reading view holds still however the model's answers differ from day to day.
- *
- * @param newlyScored - How many items the run scored, which is what there may be new stories among.
- */
-export async function groupItems(
-    database: Orm,
-    client: Pick<Anthropic, 'messages'>,
-    now: Date,
-    newlyScored = 0,
-): Promise<GroupingOutcome> {
-    const { item, source, story, storyItem } = schema;
+/** Everything that makes the cut at `now` for any user, read or not, the earliest published first. */
+async function everythingShown(database: Orm, now: Date) {
+    const { item, source, storyItem } = schema;
     const best = bestScores(database);
     const scored = await database
         .select({
@@ -74,6 +59,7 @@ export async function groupItems(
             cadence: source.cadence,
             seenAt: item.createdAt,
             storyId: storyItem.storyId,
+            isAsked: item.groupingAsked,
         })
         .from(item)
         .innerJoin(best, eq(best.itemId, item.id))
@@ -82,8 +68,41 @@ export async function groupItems(
         .where(gte(item.createdAt, seenSince(now)))
         .orderBy(asc(item.publishedOn), asc(item.id))
         .all();
-    const madeCut = scored.filter((row) => faded(row, now) >= CUT && !isShort(row.link));
-    if (madeCut.length < 2) {
+    return scored.filter((row) => faded(row, now) >= CUT && !isShort(row.link));
+}
+
+function needsGrouping(shown: readonly { isAsked: boolean }[], isForced: boolean): boolean {
+    return shown.length >= 2 && (isForced || shown.some(({ isAsked }) => !isAsked));
+}
+
+/** Whether groupItems() would ask the model, so that a run with nothing to group need not wait for its turn to. */
+export async function isGroupingDue(database: Orm, now: Date, isForced: boolean): Promise<boolean> {
+    return needsGrouping(await everythingShown(database, now), isForced);
+}
+
+/**
+ * Finds the items that repeat one another among everything that makes the cut at `now` for any user, read or not, and
+ * stores them as stories, which are everyone's. It asks only when there is an item the model has not been asked about,
+ * whichever run scored it, and then about the whole list, which found more than asking about the day's items alone and
+ * gives a repeat it missed another chance. An item counts as asked about once an answer has been used.
+ *
+ * Only one may go on at a time, or two could store the same story twice: api/src/pipeline/runs.ts gives out the turns.
+ *
+ * Its answer only ever adds: an item with no story joins the one story the rest of its group is in, or a group with no
+ * story starts one. An item never leaves a story or changes to another, and two stories are never joined, so the
+ * reading view holds still however the model's answers differ from day to day.
+ *
+ * @param isForced - Whether to ask even when there is nothing the model has not been asked about.
+ */
+export async function groupItems(
+    database: Orm,
+    client: Pick<Anthropic, 'messages'>,
+    now: Date,
+    isForced = false,
+): Promise<GroupingOutcome> {
+    const { item, story, storyItem } = schema;
+    const madeCut = await everythingShown(database, now);
+    if (!needsGrouping(madeCut, isForced)) {
         return NOT_GROUPED;
     }
 
@@ -110,7 +129,7 @@ export async function groupItems(
         return stories.size > 1 || joining.length === 0 ? [] : [{ label, storyId, joining }];
     });
     const starting = additions.filter((addition) => addition.storyId === null).length;
-    if (starting > mostNewStories(newlyScored)) {
+    if (starting > mostNewStories(madeCut.filter(({ isAsked }) => !isAsked).length)) {
         return { ...outcome, groupingStopped: `an answer that starts ${String(starting)} stories at once` };
     }
 
@@ -127,5 +146,11 @@ export async function groupItems(
         }
         outcome.storiesAdded += storyId === null ? 1 : 0;
     }
+    // Last, so that a step that fails before here asks again. One value for them all: D1 takes a hundred in a statement.
+    const asked = JSON.stringify(madeCut.map(({ id }) => id));
+    await database
+        .update(item)
+        .set({ groupingAsked: true })
+        .where(sql`${item.id} IN (SELECT value FROM json_each(${asked}))`);
     return outcome;
 }

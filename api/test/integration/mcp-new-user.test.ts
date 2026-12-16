@@ -93,12 +93,9 @@ describe('a new user', () => {
         });
         await expect(ask('find_items', { words: 'only for ada' })).resolves.toMatchObject({ items: [] });
 
-        // Ada has what their own paper brought, and nothing of the source joan added.
+        // Nothing is scored for ada by joan's check, not even what it brought from a paper they both follow.
         const after = await readingView('ada');
-        expect(after.items.map(({ title }) => title)).toStrictEqual(
-            expect.arrayContaining([...adas.items.map(({ title }) => title), 'A bridge']),
-        );
-        expect(after.items).toHaveLength(adas.items.length + 1);
+        expect(after.items.map(({ id }) => id)).toStrictEqual(adas.items.map(({ id }) => id));
         const changes = await callAsUser('/api/settings/changes', {}, 'ada');
         expect(valibot.parse(SETTINGS_CHANGES, await changes.json()).changes).toStrictEqual([]);
     });

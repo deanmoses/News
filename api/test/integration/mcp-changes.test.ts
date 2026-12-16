@@ -199,7 +199,7 @@ describe('scoring again what a change bears on', () => {
             await run.disableSleeps();
             await run.mockStepResult(
                 { name: 'fetch and store' },
-                { feeds: 0, unchangedFeeds: 0, failedFeeds: [], newItems: 0 },
+                { feeds: 0, freshFeeds: 0, unchangedFeeds: 0, failedFeeds: [], itemsStored: 0 },
             );
         });
         const input = { ids: ['aaaaaaaaa1', 'aaaaaaaaa2'], agreedCents: 1 };
@@ -208,8 +208,9 @@ describe('scoring again what a change bears on', () => {
         await expect(useTool(ada, 'rescore_items', input)).resolves.toMatchObject({ isError: true });
 
         const [run] = await runs.get();
-        await expect(run?.waitForStepResult({ name: 'choose what to score' })).resolves.toMatchObject([
-            { username: 'ada', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] },
-        ]);
+        await expect(run?.waitForStepResult({ name: 'choose what to score' })).resolves.toMatchObject({
+            username: 'ada',
+            ids: ['aaaaaaaaa1', 'aaaaaaaaa2'],
+        });
     });
 });

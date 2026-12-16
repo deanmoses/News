@@ -3,7 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { NOT_GROUPED, groupItems } from '../../src/pipeline/grouping';
+import { NOT_GROUPED, groupItems, isGroupingDue } from '../../src/pipeline/grouping';
 import { addUser } from '../helpers';
 
 const NOW = new Date();
@@ -110,6 +110,7 @@ describe(groupItems, () => {
     it('adds a new item to the story the rest of its group is in, and changes no story it already has', async () => {
         await items('abcde');
         await groupItems(orm(env.DB), model(['ab', 'cd']).client, NOW);
+        await items('f');
 
         // Now the model puts e with the first story, moves b to the second and leaves a out.
         const outcome = await groupItems(orm(env.DB), model(['be', 'cdb']).client, NOW);
@@ -121,6 +122,7 @@ describe(groupItems, () => {
     it('never joins two stories, and leaves where it is an item the model puts with both', async () => {
         await items('abcde');
         await groupItems(orm(env.DB), model(['ab', 'cd']).client, NOW);
+        await items('f');
 
         const outcome = await groupItems(orm(env.DB), model(['abcde']).client, NOW);
 
@@ -142,11 +144,33 @@ describe(groupItems, () => {
         });
         await expect(stories()).resolves.toStrictEqual({});
 
-        // As many are likely when the run scored a new user's first items.
-        await expect(groupItems(orm(env.DB), model(pairs).client, NOW, 40)).resolves.toMatchObject({
+        // As many are likely when there is as much to look at as a new user's first items.
+        await items('ABCDEFGHIJKLMN');
+        await expect(groupItems(orm(env.DB), model(pairs).client, NOW)).resolves.toMatchObject({
             storiesAdded: 13,
             groupingStopped: null,
         });
+    });
+
+    it('asks again only once there is something it has not asked about, or when it is told to', async () => {
+        await items('ab');
+        // An answer that could not be used leaves them to be asked about.
+        await groupItems(orm(env.DB), model(['ab'], 'max_tokens').client, NOW);
+        await expect(isGroupingDue(orm(env.DB), NOW, false)).resolves.toBe(true);
+        await groupItems(orm(env.DB), model([]).client, NOW);
+        const { create, client } = model(['ab']);
+
+        await expect(groupItems(orm(env.DB), client, NOW)).resolves.toStrictEqual(NOT_GROUPED);
+        await expect(isGroupingDue(orm(env.DB), NOW, false)).resolves.toBe(false);
+        expect(create).not.toHaveBeenCalled();
+
+        // One that did not make the cut is nothing to group.
+        await items('c', 10);
+        await expect(groupItems(orm(env.DB), client, NOW)).resolves.toStrictEqual(NOT_GROUPED);
+
+        await expect(groupItems(orm(env.DB), client, NOW, true)).resolves.toMatchObject({ storiesAdded: 1 });
+        await items('d');
+        await expect(groupItems(orm(env.DB), client, NOW)).resolves.toMatchObject({ groupingAsked: 3 });
     });
 
     it('says why and stores nothing when the model stops early or the request fails', async () => {

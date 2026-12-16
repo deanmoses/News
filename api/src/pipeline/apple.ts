@@ -221,13 +221,18 @@ export interface AppleOutcome {
  * the operation the user's own change goes through, so it is recorded as a change the pipeline made. A podcast with
  * no episodes yet waits for a run after its feed answers.
  */
-async function findAppleIds(database: Orm, agent: string, outcome: AppleOutcome): Promise<Map<number, AppleEpisode[]>> {
+async function findAppleIds(
+    database: Orm,
+    agent: string,
+    username: string | null,
+    outcome: AppleOutcome,
+): Promise<Map<number, AppleEpisode[]>> {
     const { item, source } = schema;
     const found = new Map<number, AppleEpisode[]>();
     const unfound = await database
         .select({ id: source.id, name: source.name })
         .from(source)
-        .where(and(eq(source.kind, 'listen'), isFollowed(database), isNull(source.applePodcastsId)))
+        .where(and(eq(source.kind, 'listen'), isFollowed(database, username), isNull(source.applePodcastsId)))
         .orderBy(asc(source.id))
         .all();
     for (const { id, name } of unfound) {
@@ -260,16 +265,29 @@ async function findAppleIds(database: Orm, agent: string, outcome: AppleOutcome)
  * left for the next run, and named in what the run did.
  *
  * @param agent - What the pipeline calls itself, from userAgent().
+ * @param username - Whose podcasts to look up, the ones they follow. Everyone's without it.
  */
-export async function lookUpAppleLinks(database: Orm, agent: string, now: Date): Promise<AppleOutcome> {
+export async function lookUpAppleLinks(
+    database: Orm,
+    agent: string,
+    now: Date,
+    username: string | null = null,
+): Promise<AppleOutcome> {
     const { item, source } = schema;
     const outcome: AppleOutcome = { appleIdsFound: 0, podcastsAsked: 0, appleLinksFound: 0, appleFailed: [] };
-    const found = await findAppleIds(database, agent, outcome);
+    const found = await findAppleIds(database, agent, username, outcome);
     const wanting = await database
         .select({ id: item.id, title: item.title, link: item.link, appleId: source.applePodcastsId, name: source.name })
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
-        .where(and(isNotNull(source.applePodcastsId), isNull(item.appleLink), gte(item.createdAt, seenSince(now))))
+        .where(
+            and(
+                isNotNull(source.applePodcastsId),
+                isNull(item.appleLink),
+                gte(item.createdAt, seenSince(now)),
+                username === null ? undefined : isFollowed(database, username),
+            ),
+        )
         .all();
     const byShow = Map.groupBy(wanting, (row) => row.appleId);
     outcome.podcastsAsked = byShow.size;

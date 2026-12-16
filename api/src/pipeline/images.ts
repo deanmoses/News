@@ -4,11 +4,15 @@ import { type Orm, schema } from '../db';
 import { CUT } from './cut';
 import { readBody } from './http';
 import { pooled } from './pool';
-import { bestScores } from './scores';
+import { scoreOf } from './scores';
 
-// Pictures for the items that made the cut for any user, as the Python prototype found them: an article's own image
+// Pictures for the items that made the cut for a user, as the Python prototype found them: an article's own image
 // from its page when its feed gave none, and each site's icon. Every page and site is asked once, whatever it answers,
 // and always under the pipeline's own name: a site that refuses automated requests gets a plain tile.
+//
+// The pictures are everyone's, and the runs of two users go on at once. So each page is marked as asked before it is,
+// and only the run that marked it asks; one that a run died in the middle of asking keeps its plain tile. Two runs may
+// both ask a site for its icon, the first time it is seen.
 
 /** Requests in flight at once: as many connections as a Worker may have open. */
 const CONCURRENCY = 6;
@@ -104,25 +108,38 @@ export interface ImageOutcome {
 }
 
 /**
- * Asks the article page of each item that made the cut, whose feed gave no image, for one. Each page is asked once:
- * the item is marked as looked up whatever came back.
+ * Asks the article page of each item that made the cut for `username`, whose feed gave no image, for one. Each page is
+ * asked once, whatever comes back.
  */
-async function lookUpImages(database: Orm, agent: string): Promise<{ pagesAsked: number; imagesFound: number }> {
-    const { item } = schema;
-    const best = bestScores(database);
+async function lookUpImages(
+    database: Orm,
+    agent: string,
+    username: string,
+): Promise<{ pagesAsked: number; imagesFound: number }> {
+    const { item, score } = schema;
     const wanting = await database
         .select({ id: item.id, link: item.link })
         .from(item)
-        .innerJoin(best, eq(best.itemId, item.id))
-        .where(and(gte(best.score, CUT), isNull(item.imageUrl), eq(item.imageLookedUp, false)))
+        .innerJoin(score, scoreOf(username))
+        .where(and(gte(score.score, CUT), isNull(item.imageUrl), eq(item.imageLookedUp, false)))
         .all();
     const found = await pooled(wanting, CONCURRENCY, async ({ id, link }) => {
+        const claimed = await database
+            .update(item)
+            .set({ imageLookedUp: true })
+            .where(and(eq(item.id, id), eq(item.imageLookedUp, false)))
+            .returning({ id: item.id });
+        if (claimed.length === 0) {
+            return null;
+        }
         const page = await ask(link, agent, PAGE_BYTES, 'text/html, application/xhtml+xml');
         const imageUrl = page === null ? null : pageImage(asText(page), page.url);
-        await database.update(item).set({ imageUrl, imageLookedUp: true }).where(eq(item.id, id));
+        if (imageUrl !== null) {
+            await database.update(item).set({ imageUrl }).where(eq(item.id, id));
+        }
         return imageUrl !== null;
     });
-    return { pagesAsked: wanting.length, imagesFound: found.filter(Boolean).length };
+    return { pagesAsked: found.filter((one) => one !== null).length, imagesFound: found.filter(Boolean).length };
 }
 
 /** A site's icon as a data URL: the first its home page links that answers with an image, else its `/favicon.ico`. */
@@ -141,16 +158,19 @@ async function siteIcon(host: string, agent: string): Promise<string | null> {
     return null;
 }
 
-/** Fetches the icon of each site with an item that made the cut, once per site, and records a site that has none. */
-async function lookUpIcons(database: Orm, agent: string): Promise<{ sitesAsked: number; iconsFound: number }> {
-    const { item, siteIcon: icons } = schema;
-    const best = bestScores(database);
+/** Fetches the icon of each site with an item that made the cut for `username`, and records a site that has none. */
+async function lookUpIcons(
+    database: Orm,
+    agent: string,
+    username: string,
+): Promise<{ sitesAsked: number; iconsFound: number }> {
+    const { item, score, siteIcon: icons } = schema;
     const [shown, known] = await Promise.all([
         database
             .select({ link: item.link })
             .from(item)
-            .innerJoin(best, eq(best.itemId, item.id))
-            .where(gte(best.score, CUT))
+            .innerJoin(score, scoreOf(username))
+            .where(gte(score.score, CUT))
             .all(),
         database.select({ host: icons.host }).from(icons).all(),
     ]);
@@ -165,10 +185,13 @@ async function lookUpIcons(database: Orm, agent: string): Promise<{ sitesAsked: 
 }
 
 /**
- * Finds the pictures the reading view still lacks: article images, then site icons.
+ * Finds the pictures that `username`'s reading view still lacks: article images, then site icons.
  *
  * @param agent - What the pipeline calls itself, from userAgent().
  */
-export async function lookUpPictures(database: Orm, agent: string): Promise<ImageOutcome> {
-    return { ...(await lookUpImages(database, agent)), ...(await lookUpIcons(database, agent)) };
+export async function lookUpPictures(database: Orm, agent: string, username: string): Promise<ImageOutcome> {
+    return {
+        ...(await lookUpImages(database, agent, username)),
+        ...(await lookUpIcons(database, agent, username)),
+    };
 }

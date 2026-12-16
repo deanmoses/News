@@ -5,7 +5,6 @@ import type { SourceKind } from '@news/shared';
 import { type SQL, and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
-import { users } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
 import { faultOf, isRefusal } from './fault';
 import { pooled } from './pool';
@@ -28,9 +27,10 @@ export interface ScoringOutcome extends Usage {
     stopped: string[];
 }
 
-/** What a run's scoring did for them all, and for each user it had anything to score for. */
+/** What a run's scoring did, and for how many items it was the first. */
 export interface RunScoringOutcome extends ScoringOutcome {
-    users: ({ username: string } & Pick<ScoringOutcome, 'scored' | 'unscored' | 'stopped'>)[];
+    /** Items that had no score of the user's as the run began to score: what was new to them. */
+    newItems: number;
 }
 
 /** Which items that have a score are scored again, and whose scores those are. */
@@ -50,6 +50,9 @@ export interface Rescore {
     /** The ids of items scored again, as those that a change to one like or dislike bears on. */
     items?: readonly string[] | undefined;
 }
+
+/** What a user's run scores again: a Rescore, whose user is the run's. */
+export type Again = Omit<Rescore, 'username'>;
 
 /** The items of the user's that `rescore` names, as a condition on `item` joined to its source and their score. */
 export function rescored(
@@ -108,17 +111,6 @@ export async function idsOf(database: Orm, username: string, condition: SQL | un
         .orderBy(asc(item.id))
         .all();
     return rows.map(({ id }) => id);
-}
-
-/**
- * The items a run scores for a user: every one that waits for a score, and one that has one only when `rescore` names
- * it, as after a change to the preferences that bears on it. Otherwise what the reading view shows holds still.
- *
- * @param now - The moment of the run.
- */
-async function toScore(database: Orm, username: string, now: Date, rescore?: Rescore): Promise<string[]> {
-    const again = rescore?.username === username ? rescored(database, rescore, now) : undefined;
-    return idsOf(database, username, or(isWaiting(database, username, now), again));
 }
 
 /**
@@ -314,47 +306,45 @@ function liveStore(database: Orm, username: string, versionId: number): Store {
     };
 }
 
-/** What a run is to score for one user, and by which version of their preferences. */
-interface UserPlan extends Pick<Plan, 'username' | 'ids' | 'preferences'> {
+/** What a user's run is to score, and by which version of their preferences. */
+interface RunPlan extends Plan {
     versionId: number;
-}
-
-/** What a run is to score for each user it has anything to score for, the first user first. */
-export async function planScoring(database: Orm, now: Date, rescore?: Rescore): Promise<UserPlan[]> {
-    const plans: UserPlan[] = [];
-    for (const username of await users(database)) {
-        const ids = await toScore(database, username, now, rescore);
-        if (ids.length > 0) {
-            plans.push({ username, ids, ...(await scoringVersion(database, username)) });
-        }
-    }
-    return plans;
+    newItems: number;
 }
 
 /**
- * Scores what a run planned to, one user after another, and answers what that did for them all. Each user's is
- * judged apart, so trouble with one's costs the others nothing.
+ * What a run is to score for `username`: every item that waits for a score, and one that has one only when `again` names
+ * it, as after a change to the preferences that bears on it. Otherwise what the reading view shows holds still. Null
+ * when there is nothing to score.
  */
+export async function planScoring(database: Orm, username: string, now: Date, again?: Again): Promise<RunPlan | null> {
+    const waiting = isWaiting(database, username, now);
+    const fresh = await idsOf(database, username, waiting);
+    const ids =
+        again === undefined
+            ? fresh
+            : await idsOf(database, username, or(waiting, rescored(database, { ...again, username }, now)));
+    return ids.length === 0
+        ? null
+        : {
+              username,
+              ids,
+              now: now.toISOString(),
+              newItems: fresh.length,
+              ...(await scoringVersion(database, username)),
+          };
+}
+
+/** Scores what a run planned to, if anything. */
 export async function scorePlanned(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
-    now: Date,
-    plans: readonly UserPlan[],
+    plan: RunPlan | null,
     attempt: Attempt,
 ): Promise<RunScoringOutcome> {
-    const outcomes: (ScoringOutcome & { username: string })[] = [];
-    for (const { versionId, ...plan } of plans) {
-        const store = liveStore(database, plan.username, versionId);
-        const outcome = await scoreAll(database, client, { ...plan, now: now.toISOString() }, store, attempt);
-        outcomes.push({ username: plan.username, ...outcome });
+    if (plan === null) {
+        return { ...total([]), newItems: 0, scored: 0, unscored: 0, stopped: [] };
     }
-    const sum = (of: (outcome: ScoringOutcome) => number): number =>
-        outcomes.reduce((all, outcome) => all + of(outcome), 0);
-    return {
-        ...total(outcomes),
-        scored: sum(({ scored }) => scored),
-        unscored: sum(({ unscored }) => unscored),
-        stopped: [...new Set(outcomes.flatMap(({ stopped }) => stopped))],
-        users: outcomes.map(({ username, scored, unscored, stopped }) => ({ username, scored, unscored, stopped })),
-    };
+    const store = liveStore(database, plan.username, plan.versionId);
+    return { newItems: plan.newItems, ...(await scoreAll(database, client, plan, store, attempt)) };
 }

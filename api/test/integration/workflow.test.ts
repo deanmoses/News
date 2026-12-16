@@ -9,7 +9,7 @@ const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</tit
 <link>https://paper.example/bridge</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
 
 describe('the daily run', () => {
-    it('is a Workflow the cron trigger starts, which fetches, scores, groups, pictures and backs up', async () => {
+    it('is a Workflow the cron trigger starts, which fetches, backs up and has a run of their own score for each user', async () => {
         const database = orm(env.DB);
         await database
             .insert(schema.source)
@@ -20,8 +20,10 @@ describe('the daily run', () => {
         await database
             .insert(schema.preferencesVersion)
             .values({ username: 'ada', id: 1, note: 'test', snapshot: '{}' });
+        const asked: string[] = [];
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
             const request = new Request(input, init);
+            asked.push(request.url);
             if (request.url === 'https://paper.example/feed') {
                 return new Response(FEED, { headers: { 'Content-Type': 'application/rss+xml' } });
             }
@@ -49,42 +51,59 @@ describe('the daily run', () => {
 
         await worker.scheduled(createScheduledController({ cron: '0 13 * * *' }), env);
 
-        const [run] = await runs.get();
-        await run?.waitForStatus('complete');
-        await expect(run?.getOutput()).resolves.toStrictEqual({
+        const [daily] = await runs.get();
+        await daily?.waitForStatus('complete');
+        await expect(daily?.getOutput()).resolves.toStrictEqual({
             feeds: 1,
+            freshFeeds: 0,
             unchangedFeeds: 0,
             failedFeeds: [],
+            itemsStored: 1,
+            appleIdsFound: 0,
+            podcastsAsked: 0,
+            appleLinksFound: 0,
+            appleFailed: [],
+            settingsBackedUp: expect.any(String) as string,
+            runsStarted: ['ada', 'grace'],
+        });
+        const [, ...theirs] = await runs.get();
+        expect(theirs).toHaveLength(2);
+        for (const run of theirs) {
+            await run.waitForStatus('complete');
+        }
+        await expect(theirs[0]?.getOutput()).resolves.toMatchObject({
+            feeds: 1,
+            failedFeeds: [],
             newItems: 1,
-            scored: 2,
+            scored: 1,
             unscored: 0,
             stopped: [],
-            inputTokens: 200,
+            inputTokens: 100,
             cacheWriteTokens: 0,
             cacheReadTokens: 0,
-            outputTokens: 40,
+            outputTokens: 20,
             groupingAsked: 0,
             storiesAdded: 0,
             itemsGrouped: 0,
             groupingStopped: null,
             groupingInputTokens: 0,
             groupingOutputTokens: 0,
-            appleIdsFound: 0,
-            podcastsAsked: 0,
-            appleLinksFound: 0,
-            users: ['ada', 'grace'].map((username) => ({ username, scored: 1, unscored: 0, stopped: [] })),
             appleFailed: [],
-            pagesAsked: 1,
-            imagesFound: 0,
-            sitesAsked: 1,
-            iconsFound: 0,
         });
-        await expect(database.select().from(schema.score).all()).resolves.toMatchObject([
-            { username: 'ada', score: 80, preferencesVersionId: 2 },
-            { username: 'grace', score: 80, preferencesVersionId: 3 },
+        // The feed and the article are everyone's, and each is asked for once.
+        expect(asked.filter((url) => url === 'https://paper.example/feed')).toHaveLength(1);
+        expect(asked.filter((url) => url === 'https://paper.example/bridge')).toHaveLength(1);
+        expect(asked.filter((url) => url.startsWith('https://api.anthropic.com/'))).toHaveLength(2);
+        const { score } = schema;
+        await expect(database.select().from(score).orderBy(score.username).all()).resolves.toMatchObject([
+            { username: 'ada', score: 80 },
+            { username: 'grace', score: 80 },
         ]);
-        await expect(database.select().from(schema.run).all()).resolves.toMatchObject([
-            { startedBy: 'schedule', cron: '0 13 * * *', error: null },
+        const scheduled = { startedBy: 'schedule', cron: '0 13 * * *', error: null };
+        await expect(database.select().from(schema.run).orderBy(schema.run.id).all()).resolves.toMatchObject([
+            { ...scheduled, username: null },
+            { ...scheduled, username: 'ada' },
+            { ...scheduled, username: 'grace' },
         ]);
         const backup = await env.BACKUP.get('latest/ada/settings.json');
         await expect(backup?.json()).resolves.toMatchObject({

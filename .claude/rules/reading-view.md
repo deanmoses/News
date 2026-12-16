@@ -24,7 +24,7 @@ Moses likes how it behaves; change it only when asked to.
 - **Under the first tab, which is the articles while there are any, are up to three folded sections,** each there only while it has something in it: "Left out", by reason
   ("Lower ranked", then "Aged out", then the user's dislikes in their order), "I've read" and "I won't read".
 - **A user whom no news has ever reached is told why** (`blank.ts`): no check since they added a source, one going on, one that
-  failed, or nothing recent. Whether a run has been is judged by when they followed their latest source, as runs are everyone's.
+  failed, or nothing recent. Whether a run has been is judged by when they followed their latest source.
 - **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a user with no news yet. A warning beside the M links there when all
   is not well.
 - **The M at the top left always goes home,** to the first tab. The gear at the right leads to the pages behind the reading view, and

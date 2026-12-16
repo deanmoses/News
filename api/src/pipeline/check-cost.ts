@@ -15,8 +15,7 @@ export interface CheckCost {
 /**
  * About the most a check started now would cost for what is the user's: what waits for a score, and as many items as
  * a run takes from each feed of theirs that was never collected. What their other feeds have since is a day's worth at
- * most, and is the cent that any check is said to cost. What waits for other users is scored too, as the daily run
- * would have, and is not counted.
+ * most, and is the cent that any check is said to cost.
  */
 export async function checkCost(database: Orm, username: string, now: Date): Promise<CheckCost> {
     const { follow, source } = schema;

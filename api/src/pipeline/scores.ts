@@ -4,7 +4,7 @@ import { type Orm, schema } from '../db';
 import { seenSince } from './cut';
 
 // Whose an item is. Items and the feeds that bring them are everyone's; an item is a user's once it has been scored
-// for them. The daily run scores for each user what the feeds they follow carry, and that score stays theirs when they
+// for them. A user's run scores for them what the feeds they follow carry, and that score stays theirs when they
 // stop following the feed. So a list that joins an item to its score by scoreOf() holds what is the user's and no more.
 
 /** The condition that joins `score` to `item`: `username`'s score of it. Every query of a user's scores joins by this. */

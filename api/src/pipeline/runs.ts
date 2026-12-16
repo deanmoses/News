@@ -1,23 +1,30 @@
 import { DAY, markOf, momentOf, type Run, type RunHealth, type RunStarter, type Runs } from '@news/shared';
-import { and, desc, eq, isNotNull, isNull, lt, ne } from 'drizzle-orm';
+import { NonRetryableError } from 'cloudflare:workflows';
+import { type SQL, and, desc, eq, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
-import type { RunSummary } from './run';
-import type { Rescore } from './scoring';
+import { isGroupingDue } from './grouping';
+import type { Collection, DailySummary, RunSummary } from './run';
+import type { Again } from './scoring';
 import { followedBy } from '../settings/feeds';
 
 // The record of each run: who writes it, and what it says about the pipeline's health. Health is worked out when it
 // is read, from the rows and the clock, so that a run which never started or died without a word shows as plainly as
 // one that recorded its own failure.
 //
-// A run is everyone's, and what it did for each user is theirs: one is told of trouble with the sources they follow and
-// with scoring for them, and of nothing that went wrong for another alone (didFor()).
+// A run is one user's, who is told of it and of nobody else's. The daily run is nobody's: it fetches for everyone and
+// starts a run for each user, which says what became of their feeds. So a user is told of the daily run itself only while
+// it is going and when it failed (toldTo()). Runs before 16 December 2026 did everything for everyone, and each user is
+// told of their part (didFor()).
+//
+// An unfinished row holds its user's place, and a unique index lets a user have one. A run that died without a word is
+// found out by asking Cloudflare, and its row is ended, which gives the place up (settleSilent()).
 
 /** How late a scheduled run may start before it counts as missed, and how long one may be silent before Cloudflare is asked. */
 const GRACE_MS = 10 * 60 * 1000;
 /**
- * How long a run may go on before its silence is a failure. Scoring nine hundred items took eight minutes, and a run
- * scores for one user after another.
+ * How long a run may go on before its silence is a failure. Scoring nine hundred items took eight minutes, and a run may
+ * wait half an hour for its turn to group.
  */
 const GOING_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,7 +51,7 @@ const SUMMARY = valibot.object({
     scored: valibot.optional(valibot.number()),
     unscored: valibot.optional(valibot.number()),
     stopped: valibot.optional(valibot.array(valibot.string())),
-    /** What scoring did for each user it had anything to score for. Missing from a run before 16 December 2026. */
+    /** What scoring did for each user, in a few runs of 16 December 2026 that were everyone's. */
     users: valibot.optional(
         valibot.array(
             valibot.object({
@@ -78,13 +85,20 @@ async function viewerOf(database: Orm, username: string): Promise<Viewer> {
     return { username, follows: followed.map(({ name }) => name) };
 }
 
-/** What a run's row says it did for `viewer`. A source goes by its name, as it does wherever a user sees one. */
+/**
+ * What a run's row says it did for `viewer`: all of it when the run is theirs, and their part of one that was everyone's.
+ * A source goes by its name, as it does wherever a user sees one.
+ */
 function didFor({ username, follows }: Viewer, row: Row): Did {
     const parsed = valibot.safeParse(valibot.pipe(valibot.string(), valibot.parseJson(), SUMMARY), row.summary);
     if (!parsed.success) {
         return {};
     }
-    const { users, feeds, failedFeeds, appleFailed, ...did } = parsed.output;
+    const { users, ...own } = parsed.output;
+    if (row.username !== null) {
+        return own;
+    }
+    const { feeds, failedFeeds, appleFailed, ...did } = own;
     const isFollowed = ({ source }: { source: string }): boolean => follows.includes(source);
     const scoring =
         users === undefined
@@ -152,31 +166,57 @@ export function lastDue(cron: string, now: Date): Date | null {
     return due;
 }
 
-/**
- * When a run was last due by the schedule, which is the cron expression the latest scheduled run was fired by. Null
- * before the first of those.
- */
-async function lastScheduled(database: Orm, now: Date): Promise<Date | null> {
+async function latestRuns(database: Orm, where: SQL | undefined, limit: number): Promise<Row[]> {
+    return database.select().from(schema.run).where(where).orderBy(desc(schema.run.id)).limit(limit).all();
+}
+
+/** Whether a run is one that every user is told of beside their own: a daily run that is going or failed, or an older run. */
+function isShared(): SQL | undefined {
     const { run } = schema;
-    const scheduled = await database
-        .select({ cron: run.cron })
-        .from(run)
-        .where(isNotNull(run.cron))
-        .orderBy(desc(run.id))
-        .limit(1)
-        .get();
-    return lastDue(scheduled?.cron ?? '', now);
+    // Only a daily run says which runs it started, and only once it has ended.
+    const isOlder = sql`json_type(${run.summary}, '$.runsStarted') IS NULL`;
+    return and(isNull(run.username), or(isNull(run.finishedAt), isNotNull(run.error), isOlder));
 }
 
-/** The time a scheduled run was `due`, when none has started since and it is late enough to say so. */
-function missedRun(due: Date | null, latest: Row | undefined, now: Date): Date | null {
-    const isLate = due !== null && now.getTime() - due.getTime() > GRACE_MS;
-    const startedSince = due !== null && latest !== undefined && Date.parse(latest.createdAt) >= due.getTime();
-    return isLate && !startedSince ? due : null;
+/** The runs that `username` is told of. */
+function toldTo(username: string): SQL | undefined {
+    return or(eq(schema.run.username, username), isShared());
 }
 
-async function latestRuns(database: Orm, limit: number): Promise<Row[]> {
-    return database.select().from(schema.run).orderBy(desc(schema.run.id)).limit(limit).all();
+/**
+ * The run that says how things stand for `username`: their own latest, unless a daily run they are told of started or
+ * failed after that one began. It fails after when its trouble came once the users' runs had started, as with the backup.
+ */
+async function latestFor(database: Orm, username: string): Promise<Row | undefined> {
+    const [[own], [shared]] = await Promise.all([
+        latestRuns(database, eq(schema.run.username, username), 1),
+        latestRuns(database, isShared(), 1),
+    ]);
+    if (own === undefined || shared === undefined) {
+        return own ?? shared;
+    }
+    return (shared.finishedAt ?? shared.createdAt) > own.createdAt ? shared : own;
+}
+
+/**
+ * When a run was last due by the schedule, and whether it was missed: none has started since, by the schedule or for
+ * the user whose latest run is `latest`, and it is late enough to say so. The schedule is the cron expression the latest
+ * scheduled run was fired by, so before the first of those none was ever due.
+ */
+async function lastScheduled(
+    database: Orm,
+    latest: Row | undefined,
+    now: Date,
+): Promise<{ due: Date | null; missed: Date | null }> {
+    const [scheduled] = await latestRuns(database, isNotNull(schema.run.cron), 1);
+    const due = lastDue(scheduled?.cron ?? '', now);
+    if (due === null || now.getTime() - due.getTime() <= GRACE_MS) {
+        return { due, missed: null };
+    }
+    const isStarted = [scheduled, latest].some(
+        (row) => row !== undefined && Date.parse(row.createdAt) >= due.getTime(),
+    );
+    return { due, missed: isStarted ? null : due };
 }
 
 function healthOf(latest: Row, did: Did, isMissed: boolean, now: Date): RunHealth['health'] {
@@ -193,11 +233,11 @@ function healthOf(latest: Row, did: Did, isMissed: boolean, now: Date): RunHealt
 
 /** The latest run and how well all is for `username`, for the reading view's header. Null before there has been a run. */
 export async function readHealth(database: Orm, username: string, now: Date): Promise<RunHealth | null> {
-    const [[latest], viewer] = await Promise.all([latestRuns(database, 1), viewerOf(database, username)]);
+    const [latest, viewer] = await Promise.all([latestFor(database, username), viewerOf(database, username)]);
     if (latest === undefined) {
         return null;
     }
-    const missed = missedRun(await lastScheduled(database, now), latest, now);
+    const { missed } = await lastScheduled(database, latest, now);
     return { at: latest.createdAt, health: healthOf(latest, didFor(viewer, latest), missed !== null, now) };
 }
 
@@ -214,8 +254,8 @@ export async function checkOf(
     followed: { since: number; unscored: number },
     now: Date,
 ): Promise<'waiting' | 'checking' | 'failed' | 'nothing'> {
-    const [latest] = await latestRuns(database, 1);
-    if (missedRun(await lastScheduled(database, now), latest, now) !== null) {
+    const latest = await latestFor(database, viewer.username);
+    if ((await lastScheduled(database, latest, now)).missed !== null) {
         return 'failed';
     }
     if (latest === undefined || Date.parse(latest.createdAt) < followed.since) {
@@ -238,12 +278,17 @@ export async function checkOf(
 const MID_DEPLOY = 'does not implement the method';
 
 /**
- * What became of a run that did not record its own end, as Cloudflare tells it. Null while it is still going. A run
- * can die before any of its code runs, as when a deploy lands while it starts, and then this is the only account.
+ * What became of a run that has been silent for long enough to ask, as Cloudflare tells it. Null for any other, and for
+ * one still going. A run can die before any of its code runs, as when a deploy lands while it starts, and then this is
+ * the only account.
  */
-async function fate(env: Pick<Env, 'PIPELINE'>, instanceId: string): Promise<{ error: string | null } | null> {
+async function silentEnd(env: Pick<Env, 'PIPELINE'>, row: Row, now: Date): Promise<{ error: string | null } | null> {
+    // A younger one may have its row and not yet its Workflow.
+    if (row.finishedAt !== null || ageOf(row, now) < GRACE_MS) {
+        return null;
+    }
     try {
-        const instance = await env.PIPELINE.get(instanceId);
+        const instance = await env.PIPELINE.get(row.instanceId);
         const { status, error } = await instance.status();
         if (status === 'complete') {
             return { error: null };
@@ -255,14 +300,35 @@ async function fate(env: Pick<Env, 'PIPELINE'>, instanceId: string): Promise<{ e
         return {
             error: message.includes(MID_DEPLOY) ? `${message} (a deploy landed as the run was starting)` : message,
         };
-    } catch {
-        return { error: 'The run did not finish, and Cloudflare no longer says why' };
+    } catch (error) {
+        // Cloudflare failing to answer does not mean the run has ended, and to say so would let another start beside it.
+        const isGone = /not.?found/iv.test(String(error)) || !isGoing(row, now);
+        return isGone ? { error: 'The run did not finish, and Cloudflare no longer says why' } : null;
     }
 }
 
-/** What became of a run that has been silent for long enough to ask. Null for any other, and for one still going. */
-async function silentEnd(env: Pick<Env, 'PIPELINE'>, row: Row, now: Date): Promise<{ error: string | null } | null> {
-    return row.finishedAt === null && ageOf(row, now) >= GRACE_MS ? fate(env, row.instanceId) : null;
+/**
+ * Ends the rows of the runs `which` picks that died without a word, while Cloudflare still remembers them, so that what
+ * they held is free.
+ */
+async function settleSilent(env: Pick<Env, 'DB' | 'PIPELINE'>, which: SQL, now: Date): Promise<void> {
+    const database = orm(env.DB);
+    const { run } = schema;
+    const since = momentOf(new Date(now.getTime() - GRACE_MS));
+    const silent = await database
+        .select()
+        .from(run)
+        .where(and(isNull(run.finishedAt), lte(run.createdAt, since), which))
+        .all();
+    for (const row of silent) {
+        const ending = await silentEnd(env, row, now);
+        if (ending !== null) {
+            await database
+                .update(run)
+                .set({ finishedAt: momentOf(now), error: ending.error ?? 'The run did not record how it ended' })
+                .where(and(eq(run.id, row.id), isNull(run.finishedAt)));
+        }
+    }
 }
 
 function report(row: Row, summary: Did, now: Date, error: string | null): Run {
@@ -290,7 +356,10 @@ function report(row: Row, summary: Did, now: Date, error: string | null): Run {
  */
 export async function readRuns(env: Pick<Env, 'DB' | 'PIPELINE'>, username: string, now: Date): Promise<Runs> {
     const database = orm(env.DB);
-    const [rows, viewer] = await Promise.all([latestRuns(database, LISTED), viewerOf(database, username)]);
+    const [rows, viewer] = await Promise.all([
+        latestRuns(database, toldTo(username), LISTED),
+        viewerOf(database, username),
+    ]);
     const runs = await Promise.all(
         rows.map(async (row) => {
             const ending = await silentEnd(env, row, now);
@@ -302,8 +371,7 @@ export async function readRuns(env: Pick<Env, 'DB' | 'PIPELINE'>, username: stri
             };
         }),
     );
-    const due = await lastScheduled(database, now);
-    const missed = missedRun(due, rows[0], now);
+    const { due, missed } = await lastScheduled(database, rows[0], now);
     return {
         runs,
         missed: missed === null ? null : momentOf(missed),
@@ -311,39 +379,45 @@ export async function readRuns(env: Pick<Env, 'DB' | 'PIPELINE'>, username: stri
     };
 }
 
-/** Thrown for a run asked for while another is going. */
+/** Thrown for a run asked for while the user has one going. */
 export class AlreadyRunning extends Error {}
 
+/** Who starts a run, and the cron expression that fired when it is the schedule. */
+export interface Start {
+    startedBy: RunStarter;
+    cron?: string | null;
+}
+
+/** What a user's run is given. */
+export interface RunParams {
+    /** What it is to score again, when the user asks for that. */
+    rescore?: Again | undefined;
+    /** What became of the user's feeds, when the daily run has fetched them. */
+    collected?: Collection | undefined;
+}
+
 /**
- * Starts a run, having first written its row, so that a run which dies before any of its code runs is still on record.
- *
- * @param cron - The cron expression that fired, for a scheduled run.
- * @param rescore - What the run is to score again, when the user asks for that; nothing otherwise.
- * @throws AlreadyRunning when the user asks for a run while one is going, so that two taps start one run.
+ * Starts a Workflow, having first written its row, so that a run which dies before any of its code runs is still on
+ * record, and so that of two starts at once only one gets the user's place.
  */
-export async function startRun(
+async function launch(
     env: Pick<Env, 'DB' | 'PIPELINE'>,
-    startedBy: RunStarter,
-    {
-        cron = null,
-        now = new Date(),
-        rescore,
-    }: {
-        cron?: string | null;
-        now?: Date;
-        rescore?: Rescore;
-    } = {},
+    username: string | null,
+    { startedBy, cron = null }: Start,
+    params: object,
 ): Promise<string> {
     const database = orm(env.DB);
-    const [latest] = await latestRuns(database, 1);
-    const isBusy = latest !== undefined && isGoing(latest, now) && (await silentEnd(env, latest, now)) === null;
-    if (startedBy === 'user' && isBusy) {
+    const instanceId = crypto.randomUUID();
+    const written = await database
+        .insert(schema.run)
+        .values({ instanceId, username, startedBy, cron })
+        .onConflictDoNothing()
+        .returning({ id: schema.run.id });
+    if (written.length === 0) {
         throw new AlreadyRunning('A run is already going');
     }
-    const instanceId = crypto.randomUUID();
-    await database.insert(schema.run).values({ instanceId, startedBy, cron });
     try {
-        await env.PIPELINE.create({ id: instanceId, params: rescore === undefined ? {} : { rescore } });
+        await env.PIPELINE.create({ id: instanceId, params });
     } catch (error) {
         await recordEnd(database, instanceId, {}, `The run could not be started: ${String(error)}`);
         throw error;
@@ -352,32 +426,95 @@ export async function startRun(
 }
 
 /**
- * What a run does first: writes its own row if nobody did, as for one started by a command; settles the rows of earlier
- * runs that never recorded their end, while Cloudflare still remembers them; and drops rows past their keep.
+ * Starts a run for `username`, which is theirs alone.
+ *
+ * @throws AlreadyRunning when they have one going, whoever started it, so that two taps start one run.
  */
-export async function recordStart(env: Pick<Env, 'DB' | 'PIPELINE'>, instanceId: string, now: Date): Promise<void> {
-    const database = orm(env.DB);
-    const { run } = schema;
-    await database.insert(run).values({ instanceId, startedBy: 'hand' }).onConflictDoNothing();
-    const silent = await database
-        .select({ instanceId: run.instanceId })
-        .from(run)
-        .where(and(isNull(run.finishedAt), ne(run.instanceId, instanceId)))
-        .all();
-    for (const earlier of silent) {
-        const ending = await fate(env, earlier.instanceId);
-        if (ending !== null) {
-            await database
-                .update(run)
-                .set({ finishedAt: momentOf(now), error: ending.error ?? 'The run did not record how it ended' })
-                .where(eq(run.instanceId, earlier.instanceId));
-        }
-    }
-    await database.delete(run).where(lt(run.createdAt, momentOf(new Date(now.getTime() - KEPT_MS))));
+export async function startRun(
+    env: Pick<Env, 'DB' | 'PIPELINE'>,
+    username: string,
+    start: Start,
+    params: RunParams = {},
+): Promise<string> {
+    await settleSilent(env, eq(schema.run.username, username), new Date());
+    return launch(env, username, start, { username, ...params });
+}
+
+/** Starts the daily run, which fetches for everyone and then starts a run for each user. */
+export async function startDailyRun(env: Pick<Env, 'DB' | 'PIPELINE'>, cron: string): Promise<string> {
+    return launch(env, null, { startedBy: 'schedule', cron }, {});
 }
 
 /**
- * Records how a run ended.
+ * What a run does first: settles the rows of earlier runs that never recorded their end; writes its own row if nobody
+ * did, as for one started by a command; and drops rows past their keep. Answers how it was started.
+ *
+ * @param username - Whose run it is, null for the daily one.
+ * @throws NonRetryableError when the run does not have its user's place, so that it goes no further.
+ */
+export async function recordStart(
+    env: Pick<Env, 'DB' | 'PIPELINE'>,
+    instanceId: string,
+    username: string | null,
+    now: Date,
+): Promise<Required<Start>> {
+    const database = orm(env.DB);
+    const { run } = schema;
+    await settleSilent(env, ne(run.instanceId, instanceId), now);
+    await database.insert(run).values({ instanceId, username, startedBy: 'hand' }).onConflictDoNothing();
+    const own = await database.select().from(run).where(eq(run.instanceId, instanceId)).get();
+    if (own?.finishedAt !== null) {
+        throw new NonRetryableError(`${username ?? 'The daily run'} has another run going`);
+    }
+    await database.delete(run).where(lt(run.createdAt, momentOf(new Date(now.getTime() - KEPT_MS))));
+    return { startedBy: own.startedBy, cron: own.cron };
+}
+
+/**
+ * Takes the turn to group for a run, which one run has at a time. Answers false, and takes nothing, when there is nothing
+ * to group: what this run scored may have been grouped by another that had its turn since.
+ *
+ * @throws when another run has the turn, so that the step that asks is tried again.
+ */
+export async function takeGroupingTurn(
+    env: Pick<Env, 'DB' | 'PIPELINE'>,
+    instanceId: string,
+    isForced: boolean,
+    now: Date,
+): Promise<boolean> {
+    const database = orm(env.DB);
+    const { run } = schema;
+    if (!(await isGroupingDue(database, now, isForced))) {
+        return false;
+    }
+    await settleSilent(env, and(eq(run.isGrouping, true), ne(run.instanceId, instanceId)) ?? sql`FALSE`, now);
+    // One statement, so that of two runs that ask at once only one finds the turn free.
+    const taken = await database
+        .update(run)
+        .set({ isGrouping: true })
+        .where(
+            and(
+                eq(run.instanceId, instanceId),
+                sql`NOT EXISTS (
+                    SELECT 1 FROM run other
+                    WHERE other.is_grouping = 1 AND other.finished_at IS NULL AND other.instance_id <> ${instanceId}
+                )`,
+            ),
+        )
+        .returning({ id: run.id });
+    if (taken.length === 0) {
+        throw new Error('Another run is grouping');
+    }
+    return true;
+}
+
+/** Gives up the turn to group. A run that ends without doing so gives it up by ending. */
+export async function endGroupingTurn(database: Orm, instanceId: string): Promise<void> {
+    await database.update(schema.run).set({ isGrouping: false }).where(eq(schema.run.instanceId, instanceId));
+}
+
+/**
+ * Records how a run ended, which gives up its user's place.
  *
  * @param summary - What the stages that finished did.
  * @param error - Why the run stopped, or null when it got through every stage.
@@ -385,7 +522,7 @@ export async function recordStart(env: Pick<Env, 'DB' | 'PIPELINE'>, instanceId:
 export async function recordEnd(
     database: Orm,
     instanceId: string,
-    summary: Partial<RunSummary>,
+    summary: Partial<RunSummary> | Partial<DailySummary>,
     error: string | null,
 ): Promise<void> {
     await database

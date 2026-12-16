@@ -12,7 +12,7 @@ export const getStatus = tool({
     name: 'get_status',
     title: 'Check how the news is running',
     description:
-        'How the daily collection is going: who is signed in, the latest runs, newest first, with what each collected and what went wrong in it, and whether a scheduled run was missed. A run whose state is warning did finish, with the part missing that it names: say it as that, not as a failure. A failed one did not finish. checkNow is what check_now would cost, scoring only what is new to the person or everything they could be shown again. Use it when asked if all is well, or why nothing has come from a source; for one item, use find_items.',
+        'How the collection of news for the person is going: who is signed in, their latest runs, newest first, with what each collected and what went wrong in it, and whether a scheduled run was missed. A run whose state is warning did finish, with the part missing that it names: say it as that, not as a failure. A failed one did not finish. checkNow is what check_now would cost, scoring only what is new to the person or everything they could be shown again. Use it when asked if all is well, or why nothing has come from a source; for one item, use find_items.',
     access: 'read',
     input: valibot.strictObject({}),
     run: async (_input, { env, actor }) => {

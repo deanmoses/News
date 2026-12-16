@@ -270,6 +270,29 @@ describe('a run row', () => {
     const RUN = { instanceId: 'a-run', startedBy: 'hand' } as const;
     const FINISHED = '2026-12-07T08:00:00.000Z' as Moment;
 
+    it('is the one unfinished run of its user, and holds nobody else up', async () => {
+        await addUser('ada');
+        await addUser('grace');
+        const add = async (instanceId: string, own: Partial<typeof schema.run.$inferInsert>): Promise<unknown> =>
+            database()
+                .insert(schema.run)
+                .values({ instanceId, startedBy: 'hand', ...own });
+        await add('first', { username: 'ada' });
+
+        await expect(add('second', { username: 'ada' })).rejects.toMatchObject({
+            cause: { message: expect.stringContaining('run.username') as string },
+        });
+        await add('finished', { username: 'ada', finishedAt: FINISHED });
+        await add('hers', { username: 'grace', isGrouping: true });
+        await add('daily', {});
+        await add('another daily', {});
+        await expect(add('also grouping', { isGrouping: true })).rejects.toMatchObject({
+            cause: { message: expect.stringContaining('run.is_grouping') as string },
+        });
+
+        await expect(database().select().from(schema.run).all()).resolves.toHaveLength(5);
+    });
+
     it.each<{ name: string; row: Partial<typeof schema.run.$inferInsert>; constraint: string }>([
         {
             name: 'a cron expression on a run the schedule did not start',

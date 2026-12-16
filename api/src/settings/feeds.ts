@@ -42,15 +42,25 @@ export function standingOn({ active, inactiveReason }: Source): 'followed' | 'st
     return inactiveReason === null ? 'not followed' : 'stopped';
 }
 
-/** Whether anyone follows the source a query is at, which is what keeps it collected. One who was removed does not count. */
-export function isFollowed(database: Orm): SQL {
+/**
+ * Whether `username` follows the source a query is at, or, without one, whether anyone does, which is what keeps it
+ * collected. One who was removed does not count.
+ */
+export function isFollowed(database: Orm, username: string | null = null): SQL {
     const { follow, source, user } = schema;
     return exists(
         database
             .select({ username: follow.username })
             .from(follow)
             .innerJoin(user, eq(user.username, follow.username))
-            .where(and(eq(follow.sourceId, source.id), eq(follow.active, true), isNull(user.removedAt))),
+            .where(
+                and(
+                    eq(follow.sourceId, source.id),
+                    eq(follow.active, true),
+                    isNull(user.removedAt),
+                    username === null ? undefined : eq(follow.username, username),
+                ),
+            ),
     );
 }
 
