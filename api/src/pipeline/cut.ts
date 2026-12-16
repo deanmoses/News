@@ -14,14 +14,16 @@ const FADE_PER_DAY = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The highest score there is. */
 const TOP_SCORE = 100;
-/**
- * An item first seen this many days ago or more has faded below the cut, even a top-scored one from the slowest source.
- */
-const LONGEST_SHOWN_DAYS = Math.max(...Object.values(FULL_DAYS)) + Math.floor((TOP_SCORE - CUT) / FADE_PER_DAY) + 1;
+/** After this many days of losing points, even a top-scored item has faded below the cut. */
+const FADING_DAYS = Math.floor((TOP_SCORE - CUT) / FADE_PER_DAY) + 1;
 
-/** When an item must have been first seen, to have any chance of making the cut at `now`. */
-export function seenSince(now: Date): Moment {
-    return momentOf(new Date(now.getTime() - LONGEST_SHOWN_DAYS * DAY_MS));
+/**
+ * When an item must have been first seen, to have any chance of making the cut at `now`: one from a source of this
+ * cadence, or from the slowest source there is without it.
+ */
+export function seenSince(now: Date, cadence?: SourceCadence): Moment {
+    const full = cadence === undefined ? Math.max(...Object.values(FULL_DAYS)) : FULL_DAYS[cadence];
+    return momentOf(new Date(now.getTime() - (full + FADING_DAYS) * DAY_MS));
 }
 
 /** What fading an item's score needs to know of it. */

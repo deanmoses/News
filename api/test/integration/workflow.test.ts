@@ -14,7 +14,9 @@ describe('the daily run', () => {
         await database
             .insert(schema.source)
             .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
+        // Two readers of one feed: each is scored for, in steps of their own.
         await addFollows('ada', { sourceId: 1 });
+        await addFollows('grace', { sourceId: 1 });
         await database
             .insert(schema.preferencesVersion)
             .values({ username: 'ada', id: 1, note: 'test', snapshot: '{}' });
@@ -54,13 +56,13 @@ describe('the daily run', () => {
             unchangedFeeds: 0,
             failedFeeds: [],
             newItems: 1,
-            scored: 1,
+            scored: 2,
             unscored: 0,
             stopped: [],
-            inputTokens: 100,
+            inputTokens: 200,
             cacheWriteTokens: 0,
             cacheReadTokens: 0,
-            outputTokens: 20,
+            outputTokens: 40,
             groupingAsked: 0,
             storiesAdded: 0,
             itemsGrouped: 0,
@@ -76,7 +78,10 @@ describe('the daily run', () => {
             sitesAsked: 1,
             iconsFound: 0,
         });
-        await expect(database.select().from(schema.score).all()).resolves.toMatchObject([{ score: 80 }]);
+        await expect(database.select().from(schema.score).all()).resolves.toMatchObject([
+            { username: 'ada', score: 80, preferencesVersionId: 2 },
+            { username: 'grace', score: 80, preferencesVersionId: 3 },
+        ]);
         await expect(database.select().from(schema.run).all()).resolves.toMatchObject([
             { startedBy: 'schedule', cron: '0 13 * * *', error: null },
         ]);

@@ -1,7 +1,7 @@
 import { type Day, type Moment, momentOf, READING_VIEW, type ReadingView, TRIAL, type Trial } from '@news/shared';
 import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
@@ -131,7 +131,7 @@ describe('starting a trial', () => {
     it('answers a trial that is scoring, with what it proposes', async () => {
         await using scorings = await introspectWorkflow(env.TRIAL);
         await scorings.modifyAll(async (modifier) =>
-            modifier.mockStepResult({ name: `score ${STAYS}` }, { title: 'A title', stopped: null, usage: {} }),
+            modifier.mockStepResult({ name: `score ada ${STAYS}` }, { title: 'A title', stopped: null, usage: {} }),
         );
         await item(STAYS, 1, 80);
 
@@ -254,7 +254,7 @@ describe('scoring a trial', () => {
         await using scorings = await introspectWorkflow(env.TRIAL);
         await scorings.modifyAll(async (modifier) => {
             await modifier.disableRetryDelays();
-            await modifier.mockStepError({ name: `score ${LEAVES}` }, new Error('internal workflows error'), 1);
+            await modifier.mockStepError({ name: `score ada ${LEAVES}` }, new Error('internal workflows error'), 1);
         });
 
         const response = await send('POST', '/api/trial', { note: NOTE });
@@ -274,7 +274,7 @@ describe('scoring a trial', () => {
         await using scorings = await introspectWorkflow(env.TRIAL);
         await scorings.modifyAll(async (modifier) => {
             await modifier.disableRetryDelays();
-            await modifier.mockStepError({ name: `score ${STAYS}` }, new Error('a fault'));
+            await modifier.mockStepError({ name: `score ada ${STAYS}` }, new Error('a fault'));
         });
 
         const response = await send('POST', '/api/trial', { note: NOTE });
@@ -498,6 +498,29 @@ describe('accepting a trial', () => {
             [CLOSED, 90, `Reason for ${CLOSED}`, 1],
         ]);
         await expect(database.select().from(schema.trialScore).all()).resolves.toStrictEqual([]);
+    });
+
+    it("changes no score of another reader's, nor scores what is theirs alone", async () => {
+        await item(JOINS, 2, 30, { readers: ['grace'] });
+        const database = orm(env.DB);
+        const { score } = schema;
+        await database.run(sql`
+            INSERT INTO score (username, item_id, score, category, topic, reason, model, preferences_version_id)
+            SELECT 'grace', item_id, 33, category, topic, reason, model, preferences_version_id
+            FROM score WHERE item_id = ${STAYS}
+        `);
+        await database.update(schema.follow).set({ active: false }).where(eq(schema.follow.sourceId, 2));
+        const graces = async (): Promise<unknown> =>
+            database.select().from(score).where(eq(score.username, 'grace')).all();
+        const before = await graces();
+        const asked = model({ [STAYS]: 72, [LEAVES]: 20 });
+
+        await tried({ dislikes: [DULL] });
+        await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
+
+        expect(asked.messages).toHaveLength(2);
+        await expect(graces()).resolves.toStrictEqual(before);
+        expect(before).toHaveLength(2);
     });
 
     it('makes the text about the reader the one it proposed, and leaves the lists alone', async () => {

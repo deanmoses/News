@@ -254,9 +254,9 @@ export const item = sqliteTable(
 
 /**
  * The other feeds that carry an item, as two sections of one magazine carry one article. An item is stored once, under
- * the feed that brought it in first, its `source_id`; a row here is a feed seen to carry it since. Nothing reads them
- * yet: they are for when readers follow different feeds (deanmoses/News#74), and an item that has dropped out of a feed
- * leaves no other sign that the feed had it.
+ * the feed that brought it in first, its `source_id`; a row here is a feed seen to carry it since. A reader who follows
+ * only the second feed is given the item by it, and an item that has dropped out of a feed leaves no other sign that
+ * the feed had it.
  */
 export const itemAlsoIn = sqliteTable(
     'item_also_in',
@@ -386,12 +386,21 @@ function judgmentChecks(table: string): ReturnType<typeof check>[] {
     ];
 }
 
-/** The scorer's judgment of an item: one row per item, replaced when the item is rescored. */
+/**
+ * The scorer's judgment of an item for one reader, by that reader's preferences; replaced when it is scored again.
+ *
+ * A row is also what makes an item the reader's, to be shown and found by. The daily run gives them one for each item
+ * of a feed they follow (api/src/pipeline/scoring.ts), and nothing takes it away, so what was collected before they
+ * stopped following a feed stays theirs.
+ */
 export const score = sqliteTable(
     'score',
     {
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
         itemId: text('item_id')
-            .primaryKey()
+            .notNull()
             .references(() => item.id, { onDelete: 'cascade' }),
         ...judgment,
         preferencesVersionId: integer('preferences_version_id')
@@ -399,7 +408,14 @@ export const score = sqliteTable(
             .references(() => preferencesVersion.id),
         ...timestamps,
     },
-    () => [...judgmentChecks('score'), ...timestampChecks('score')],
+    (table) => [
+        primaryKey({ columns: [table.username, table.itemId] }),
+        // The key finds a reader's scores; this finds an item's, whoever's they are.
+        index('score_item_id').on(table.itemId),
+        readerCheck('score'),
+        ...judgmentChecks('score'),
+        ...timestampChecks('score'),
+    ],
 );
 
 /**

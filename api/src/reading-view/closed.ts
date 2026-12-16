@@ -42,6 +42,7 @@ function closedItems(database: Orm, reader: string, state: ItemState, before: Cu
                     SELECT 1 FROM item_state other
                     JOIN story_item other_story ON other_story.item_id = other.item_id
                     JOIN score other_score ON other_score.item_id = other.item_id
+                        AND other_score.username = other.username
                     WHERE other_story.story_id = ${storyItem.storyId}
                     AND other.username = ${reader}
                     AND (other.updated_at, other_score.score, other.item_id)

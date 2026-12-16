@@ -134,6 +134,7 @@ describe('an item row', () => {
 
 describe('the rows about an item', () => {
     const SCORE = {
+        username: 'ada',
         itemId: ITEM.id,
         score: 72,
         category: 'keep',

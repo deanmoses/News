@@ -14,11 +14,11 @@ A cron trigger, `triggers` in `api/wrangler.jsonc`, starts the Workflow `news-pi
 that run them, `runs.ts` the record of each run. The stages, in order:
 
 1. **Fetch** every source that a reader follows: items from the last 60 days, at most 12 a source.
-2. **Store** new items only. One already seen keeps its score and state.
-3. **Score** new items. See Scoring.
+2. **Store** new items only. One already seen keeps its scores and state.
+3. **Score** new items for each reader whose feeds carry them. See Scoring.
 4. **Group** items that repeat one another into stories. See Grouping.
 5. **Apple Podcasts**: find each new episode's page there, the only place the reading view links one.
-6. **Images**, only for items whose stored score is 50 or more.
+6. **Images**, only for items some reader's score puts at 50 or more.
 7. **Back up** the settings. See Backups.
 
 Each stage works from what the database holds, so a run picks up what an earlier one left undone, and a run with nothing new
@@ -60,10 +60,13 @@ then goes by how good a piece is.
 view can show, some 900 items, about 25 cents. `CENTS_PER_ITEM` in `api/src/pipeline/scoring.ts` is the
 figure the code goes by. This is the one place the docs give it.
 
-- Each item is a Workflow step of its own, from the question to the stored score (`scoreAll`), named by its id so that a
-  Workflow that resumes does not score it again. One step for everything was ended by Cloudflare twice at about a
+- Each item is a Workflow step of its own for each reader, from the question to the stored score (`scoreAll`). It is named by both,
+  since a Workflow that resumes, or meets a name again, gives the answer it kept for that name. One step for everything was ended by Cloudflare twice at about a
   thousand seconds, and paid for all its items again when it was retried.
-- Scores are everyone's, made by the first user's preferences (`scoring.ts`).
+- **A score is one reader's of one item, and having one is what makes the item theirs** (`scores.ts`). A run scores for a reader what
+  the feeds they follow carry that has no score of theirs and is young enough to make the cut, so one who comes to follow a feed is
+  not charged for its archive. The score stays when they stop following it. Every list joins by `scoreOf(reader)`.
+- What is done once for everyone, the grouping and the pictures, goes by the best score any reader gives (`bestScores`).
 - An item the model stops at is stored as left out, under "Could not be scored". If it stops at all of them, nothing is
   stored and the next run tries again. A request that throws is tried twice more, unless the API refused it outright, then leaves its item for the next run.
 - A dislike that is a bare list of nouns gets pieces left out because a word comes up in them. Say what kind of coverage is meant.
@@ -86,8 +89,8 @@ No change to a setting recomputes a stored score, accepting a trial aside. `POST
 
 ## Grouping
 
-`group.ts` is the request, `grouping.ts` what is done with its answer. One request holds everything that makes the cut, for
-under a cent. Two kinds of repeat count: one piece published twice, and several outlets on one event.
+`group.ts` is the request, `grouping.ts` what is done with its answer. One request holds everything that makes the cut for any
+reader, for under a cent. Stories are everyone's. Two kinds of repeat count: one piece published twice, and several outlets on one event.
 
 - **The answer only adds.** An item never leaves a story or moves to another, and two stories are never joined, so the reading
   view holds still when the model's answers differ from day to day.

@@ -375,7 +375,17 @@ describe(runPipeline, () => {
             link: 'https://gone.example/old',
             publishedOn: '2001-06-01' as Day,
         });
-        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55, 'An old piece': 70 }).client });
+        await database.insert(schema.score).values({
+            username: 'ada',
+            itemId: '00000000aa',
+            score: 70,
+            category: 'keep',
+            topic: 'Science',
+            reason: '',
+            model: 'test',
+            preferencesVersionId: 1,
+        });
+        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55 }).client });
         const { create, client } = model({ 'A bridge': 90, 'An old piece': 5 });
 
         const summary = await runPipeline(env, { now: NOW, client, rescore: { reader: 'ada', sources: ['Paper'] } });
@@ -412,7 +422,17 @@ describe(runPipeline, () => {
             createdAt: '2001-01-01T00:00:00.000Z' as Moment,
             updatedAt: '2001-01-01T00:00:00.000Z' as Moment,
         });
-        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55, 'An old piece': 70 }).client });
+        await database.insert(schema.score).values({
+            username: 'ada',
+            itemId: '00000000aa',
+            score: 70,
+            category: 'keep',
+            topic: 'Science',
+            reason: '',
+            model: 'test',
+            preferencesVersionId: 1,
+        });
+        await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55 }).client });
         const canal = await database.select().from(schema.item).where(eq(schema.item.title, 'A canal')).get();
         const match = await database.select().from(schema.item).where(eq(schema.item.title, 'A match')).get();
         await addUser('grace');
@@ -438,6 +458,71 @@ describe(runPipeline, () => {
             { title: 'A match', score: 60 },
             { title: 'An old piece', score: 70 },
         ]);
+    });
+
+    it('scores for each reader what their own feeds carry, by their own preferences', async () => {
+        site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
+        const database = orm(env.DB);
+        // Grace has said nothing of their preferences, and joan follows the other section alone.
+        await addFollows('grace', { sourceId: 1 });
+        await addFollows('joan', { sourceId: 2 });
+        await database.insert(schema.item).values({
+            id: '00000000bb',
+            sourceId: 3,
+            title: 'In two feeds',
+            link: 'https://gone.example/two',
+            publishedOn: '2001-06-15' as Day,
+            createdAt: '2001-06-30T00:00:00.000Z' as Moment,
+            updatedAt: '2001-06-30T00:00:00.000Z' as Moment,
+        });
+        await database.insert(schema.itemAlsoIn).values({ itemId: '00000000bb', sourceId: 2 });
+        const { create, client } = model({ 'A bridge': 80, 'In two feeds': 60 });
+
+        const summary = await runPipeline(env, { now: NOW, client });
+
+        expect(summary).toMatchObject({ scored: 8, unscored: 0 });
+        const scores = await database
+            .select({ reader: schema.score.username, title: schema.item.title })
+            .from(schema.score)
+            .innerJoin(schema.item, eq(schema.item.id, schema.score.itemId))
+            .orderBy(schema.score.username, schema.item.title)
+            .all();
+        expect(scores.map(({ reader, title }) => `${reader}: ${title}`)).toStrictEqual([
+            'ada: A bridge',
+            'ada: A canal',
+            'ada: A match',
+            'ada: In two feeds',
+            'grace: A bridge',
+            'grace: A canal',
+            'grace: A match',
+            'joan: In two feeds',
+        ]);
+        const asked = create.mock.calls.map(([body]) => JSON.stringify(body.system));
+        expect(asked.filter((prompt) => prompt.includes('How they stand.'))).toHaveLength(4);
+        // Nothing is scored twice, nor for one who can no longer log in.
+        await database.delete(schema.score).where(eq(schema.score.username, 'joan'));
+        await database.update(schema.user).set({ removedAt: schema.NOW }).where(eq(schema.user.username, 'joan'));
+        await expect(runPipeline(env, { now: NOW, client })).resolves.toMatchObject({ scored: 0, unscored: 0 });
+    });
+
+    it('scores for one who comes to follow a feed only what could still be shown', async () => {
+        site({});
+        const database = orm(env.DB);
+        const piece = { sourceId: 2, publishedOn: '2001-01-01' as Day };
+        await database.insert(schema.item).values(
+            [
+                { id: '00000000c1', day: '2001-06-30' },
+                { id: '00000000c2', day: '2001-01-01' },
+            ].map(({ id, day }) => {
+                const at = `${day}T00:00:00.000Z` as Moment;
+                return { ...piece, id, title: id, link: `https://paper.example/${id}`, createdAt: at, updatedAt: at };
+            }),
+        );
+
+        await runPipeline(env, { now: NOW, client: model({}).client });
+
+        const scores = await database.select({ id: schema.score.itemId }).from(schema.score).all();
+        expect(scores).toStrictEqual([{ id: '00000000c1' }]);
     });
 
     it('leaves out only the item the model stops at', async () => {

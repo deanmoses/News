@@ -214,10 +214,7 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
         );
     }
     // The version the trial's scores are of: the preferences as they now are, which scoring alone records.
-    const version = await scoringVersion(database, actor.reader);
-    if (version === null) {
-        throw new Refused(409, 'No preferences are set');
-    }
+    const { versionId } = await scoringVersion(database, actor.reader);
     const judged = Object.fromEntries(
         Object.entries(schema.judgmentOf(score)).map(([field, { name }]) => [
             field,
@@ -230,9 +227,10 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
             .select(
                 database
                     .select({
+                        username: sql<string>`${actor.reader}`.as('username'),
                         itemId: trialScore.itemId,
                         ...schema.judgmentOf(trialScore),
-                        preferencesVersionId: sql<number>`${version.versionId}`.as('preferences_version_id'),
+                        preferencesVersionId: sql<number>`${versionId}`.as('preferences_version_id'),
                         createdAt: sql<string>`${schema.NOW}`.as('created_at'),
                         updatedAt: sql<string>`${schema.NOW}`.as('updated_at'),
                     })
@@ -240,7 +238,7 @@ export async function acceptTrial(database: Orm, actor: ReaderActor, now = new D
                     .where(eq(trialScore.trialId, row.id)),
             )
             .onConflictDoUpdate({
-                target: score.itemId,
+                target: [score.username, score.itemId],
                 set: {
                     ...judged,
                     preferencesVersionId: sql`excluded.preferences_version_id`,

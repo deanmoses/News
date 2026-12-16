@@ -15,8 +15,10 @@ export async function planTrial(database: Orm, trialId: number, now: Date): Prom
     if (under === null) {
         throw new Error('The trial is no longer there');
     }
+    const { reader } = under;
     return {
-        ids: await idsOf(database, rescored({ reader: under.reader, readingView: true }, now)),
+        reader,
+        ids: await idsOf(database, reader, rescored(database, { reader, readingView: true }, now)),
         preferences: scoringPreferences(under.settings),
         now: now.toISOString(),
     };

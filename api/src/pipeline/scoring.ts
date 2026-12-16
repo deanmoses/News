@@ -2,15 +2,14 @@ import type { WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SourceKind } from '@news/shared';
-import { type SQL, and, asc, count, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
+import { type SQL, and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { readers } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
-import { seenSince } from './cut';
 import { faultOf, isRefusal } from './fault';
 import { pooled } from './pool';
 import { type ScoringPreferences, preferencesFor } from './prompt';
-import { scoreOf } from './scores';
+import { isTheirs, isWaiting, isYoung, scoreOf } from './scores';
 import { type ItemScore, type Judge, SCORING_MODEL, type Usage, judgeFor, scoreItem, total } from './score';
 
 /** Items asked about at once. */
@@ -43,8 +42,9 @@ export interface Rescore {
     items?: readonly string[] | undefined;
 }
 
-/** The items `rescore` names, as a condition on `item` joined to `source`. */
+/** The items of the reader's that `rescore` names, as a condition on `item` joined to its source and their score. */
 export function rescored(
+    database: Orm,
     { reader, sources = [], readingView = false, items = [] }: Rescore,
     now: Date,
 ): SQL | undefined {
@@ -52,12 +52,13 @@ export function rescored(
     const isOpen = sql`NOT EXISTS (
         SELECT 1 FROM item_state closed WHERE closed.item_id = ${item.id} AND closed.username = ${reader}
     )`;
-    return or(
+    const named = or(
         inArray(source.name, [...sources]),
         // One value however many there are, since D1 takes a hundred in a statement.
         items.length === 0 ? undefined : sql`${item.id} IN (SELECT value FROM json_each(${JSON.stringify(items)}))`,
-        readingView ? and(gte(item.createdAt, seenSince(now)), isOpen) : undefined,
+        readingView ? and(isYoung(now), isOpen) : undefined,
     );
+    return and(isTheirs(database, reader, now), named);
 }
 
 /** What scoring an item costs in US cents, rounded up from what runs in December 2026 used. */
@@ -70,24 +71,25 @@ export function centsFor(items: number): number {
 
 /** How many items `rescore` would score again, so that what it costs can be said before it is asked for. */
 export async function countRescored(database: Orm, rescore: Rescore, now: Date): Promise<number> {
-    const { item, source } = schema;
+    const { item, score, source } = schema;
     const counted = await database
         .select({ items: count() })
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
-        .where(rescored(rescore, now) ?? sql`false`)
+        .leftJoin(score, scoreOf(rescore.reader))
+        .where(rescored(database, rescore, now))
         .get();
     return counted?.items ?? 0;
 }
 
-/** The ids of the items `condition` picks, which is on `item` joined to its source and score. */
-export async function idsOf(database: Orm, condition: SQL | undefined): Promise<string[]> {
+/** The ids of the items `condition` picks, which is on `item` joined to its source and the reader's score. */
+export async function idsOf(database: Orm, reader: string, condition: SQL | undefined): Promise<string[]> {
     const { item, score, source } = schema;
     const rows = await database
         .select({ id: item.id })
         .from(item)
         .innerJoin(source, eq(source.id, item.sourceId))
-        .leftJoin(score, scoreOf())
+        .leftJoin(score, scoreOf(reader))
         .where(condition)
         .orderBy(asc(item.id))
         .all();
@@ -95,13 +97,14 @@ export async function idsOf(database: Orm, condition: SQL | undefined): Promise<
 }
 
 /**
- * The items a run scores: every one that has no score, and one that has only when `rescore` names it, as after a change
- * to the preferences that bears on it. Otherwise what the reading view shows holds still.
+ * The items a run scores for a reader: every one that waits for a score, and one that has one only when `rescore` names
+ * it, as after a change to the preferences that bears on it. Otherwise what the reading view shows holds still.
  *
  * @param now - The moment of the run.
  */
-async function toScore(database: Orm, now: Date, rescore?: Rescore): Promise<string[]> {
-    return idsOf(database, or(isNull(schema.score.itemId), rescore && rescored(rescore, now)));
+async function toScore(database: Orm, reader: string, now: Date, rescore?: Rescore): Promise<string[]> {
+    const again = rescore?.reader === reader ? rescored(database, rescore, now) : undefined;
+    return idsOf(database, reader, or(isWaiting(database, reader, now), again));
 }
 
 /**
@@ -109,6 +112,8 @@ async function toScore(database: Orm, now: Date, rescore?: Rescore): Promise<str
  * Workflow keeps what its steps answer.
  */
 export interface Plan {
+    /** The reader they are scored for. */
+    reader: string;
     /** The items to score. */
     ids: string[];
     preferences: ScoringPreferences;
@@ -189,7 +194,7 @@ async function scoreOne(
 export async function scoreAll(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
-    { ids, preferences, now }: Plan,
+    { reader, ids, preferences, now }: Plan,
     store: Store,
     attempt: Attempt,
 ): Promise<ScoringOutcome> {
@@ -198,8 +203,12 @@ export async function scoreAll(
     const judges = { read: judgeOfKind('read'), watch: judgeOfKind('watch'), listen: judgeOfKind('listen') };
     const askOne = async (id: string): Promise<{ id: string } & (Scored | { failed: string })> => {
         try {
-            // Named by its id: a Workflow that resumes finds what a step answered by its name.
-            return { id, ...(await attempt(`score ${id}`, async () => scoreOne(database, client, judges, id, store))) };
+            // Named by the reader and the item: a Workflow keeps what a step answered by its name, and gives it again
+            // to another step of that name.
+            return {
+                id,
+                ...(await attempt(`score ${reader} ${id}`, async () => scoreOne(database, client, judges, id, store))),
+            };
         } catch (error) {
             return { id, failed: faultOf(error) };
         }
@@ -212,7 +221,7 @@ export async function scoreAll(
     const declined = answered.filter(({ stopped }) => stopped !== null);
     const isModelWell = declined.length < answered.length;
     for (const { id, title, stopped, usage } of isModelWell ? declined : []) {
-        await attempt(`leave out ${id}`, async () => {
+        await attempt(`leave out ${reader} ${id}`, async () => {
             await store({
                 id,
                 score: 0,
@@ -240,46 +249,61 @@ export async function scoreAll(
     };
 }
 
-/** Stores a judgment as the item's score, made by the version of the preferences `versionId` names. */
-function liveStore(database: Orm, versionId: number): Store {
+/** Stores a judgment as the reader's score of the item, made by the version of their preferences `versionId` names. */
+function liveStore(database: Orm, reader: string, versionId: number): Store {
     const { score } = schema;
     return async ({ id, ...judgment }) => {
         const judged = { ...judgment, model: SCORING_MODEL, preferencesVersionId: versionId };
         await database
             .insert(score)
-            .values({ ...judged, itemId: id })
-            // Scoring finds no duplicates now; what an earlier way of it found goes with its score.
-            .onConflictDoUpdate({ target: score.itemId, set: { ...judged, duplicateOf: null, updatedAt: schema.NOW } });
+            .values({ ...judged, username: reader, itemId: id })
+            .onConflictDoUpdate({
+                target: [score.username, score.itemId],
+                // Scoring finds no duplicates now; what an earlier way of it found goes with its score.
+                set: { ...judged, duplicateOf: null, updatedAt: schema.NOW },
+            });
     };
 }
 
-/**
- * What a run is to score, and by which version of the preferences. The version is null when there is nothing to score
- * or no preferences to score by.
- */
-export async function planScoring(
-    database: Orm,
-    now: Date,
-    rescore?: Rescore,
-): Promise<{ ids: string[]; version: { preferences: ScoringPreferences; versionId: number } | null }> {
-    const ids = await toScore(database, now, rescore);
-    // Scores are everyone's until they belong to each reader, and are made by the first reader's preferences.
-    const [reader] = ids.length === 0 ? [] : await readers(database);
-    return { ids, version: reader === undefined ? null : await scoringVersion(database, reader) };
+/** What a run is to score for one reader, and by which version of their preferences. */
+interface ReaderPlan extends Pick<Plan, 'reader' | 'ids' | 'preferences'> {
+    versionId: number;
 }
 
-/** Scores what a run planned to. */
+/** What a run is to score for each reader it has anything to score for, the first user first. */
+export async function planScoring(database: Orm, now: Date, rescore?: Rescore): Promise<ReaderPlan[]> {
+    const plans: ReaderPlan[] = [];
+    for (const reader of await readers(database)) {
+        const ids = await toScore(database, reader, now, rescore);
+        if (ids.length > 0) {
+            plans.push({ reader, ids, ...(await scoringVersion(database, reader)) });
+        }
+    }
+    return plans;
+}
+
+/**
+ * Scores what a run planned to, one reader after another, and answers what that did for them all. Each reader's is
+ * judged apart, so trouble with one's costs the others nothing.
+ */
 export async function scorePlanned(
     database: Orm,
     client: Pick<Anthropic, 'messages'>,
     now: Date,
-    { ids, version }: Awaited<ReturnType<typeof planScoring>>,
+    plans: readonly ReaderPlan[],
     attempt: Attempt,
 ): Promise<ScoringOutcome> {
-    if (version === null) {
-        const stopped = ids.length === 0 ? [] : ['no preferences are set'];
-        return { ...total([]), scored: 0, unscored: ids.length, stopped };
+    const outcomes: ScoringOutcome[] = [];
+    for (const { versionId, ...plan } of plans) {
+        const store = liveStore(database, plan.reader, versionId);
+        outcomes.push(await scoreAll(database, client, { ...plan, now: now.toISOString() }, store, attempt));
     }
-    const plan = { ids, preferences: version.preferences, now: now.toISOString() };
-    return scoreAll(database, client, plan, liveStore(database, version.versionId), attempt);
+    const sum = (of: (outcome: ScoringOutcome) => number): number =>
+        outcomes.reduce((all, outcome) => all + of(outcome), 0);
+    return {
+        ...total(outcomes),
+        scored: sum(({ scored }) => scored),
+        unscored: sum(({ unscored }) => unscored),
+        stopped: [...new Set(outcomes.flatMap(({ stopped }) => stopped))],
+    };
 }

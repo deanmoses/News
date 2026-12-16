@@ -1,4 +1,4 @@
-import { type Moment, momentOf } from '@news/shared';
+import { type Day, type Moment, momentOf } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
@@ -56,7 +56,6 @@ describe('why the reading view is blank', () => {
 
     it.for([
         { how: 'stopped', summary: DID, error: 'the database is away' },
-        { how: 'left items unscored', summary: { ...DID, scored: 3, unscored: 1 }, error: null },
         {
             how: 'had no answer from any source of theirs',
             summary: { ...DID, failedFeeds: [{ source: 'Paper', error: '503', lastCollected: null }] },
@@ -64,6 +63,23 @@ describe('why the reading view is blank', () => {
         },
     ])('is that the latest $how', async ({ summary, error }) => {
         await run(30, summary, error);
+
+        await expect(readingView()).resolves.toMatchObject({ blank: 'failed' });
+    });
+
+    it('is that the latest left something of theirs unscored, and not that it left another reader’s', async () => {
+        const database = orm(env.DB);
+        await run(30, { ...DID, scored: 3, unscored: 1 });
+        const piece = { title: 'A piece', publishedOn: '2026-12-07' as Day };
+        await addFollows('grace', { sourceId: 2 });
+        await database
+            .insert(schema.item)
+            .values({ ...piece, id: 'aaaaaaaaa2', sourceId: 2, link: 'https://channel.example/2' });
+        await expect(readingView()).resolves.toMatchObject({ blank: 'nothing' });
+
+        await database
+            .insert(schema.item)
+            .values({ ...piece, id: 'aaaaaaaaa1', sourceId: 1, link: 'https://paper.example/1' });
 
         await expect(readingView()).resolves.toMatchObject({ blank: 'failed' });
     });

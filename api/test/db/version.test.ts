@@ -3,7 +3,7 @@ import type { Day } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { scoringVersion } from '../../src/settings/version';
-import { addFollows } from '../helpers';
+import { addFollows, addUser } from '../helpers';
 import { rows, run } from './run';
 
 async function preferences(): Promise<void> {
@@ -51,9 +51,15 @@ async function versions(): Promise<{ id: number; note: string }[]> {
 }
 
 describe(scoringVersion, () => {
-    it('answers null, and writes nothing, before anything is set', async () => {
-        await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toBeNull();
-        await expect(versions()).resolves.toStrictEqual([]);
+    it('is of nothing for a reader who has said nothing, since they are scored too', async () => {
+        await addUser();
+
+        await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toStrictEqual({
+            versionId: 1,
+            preferences: { sourceStances: [], likes: [], dislikes: [] },
+        });
+        await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toMatchObject({ versionId: 1 });
+        await expect(versions()).resolves.toHaveLength(1);
     });
 
     it('reads the rows in their order, each stance once, and writes the first version', async () => {

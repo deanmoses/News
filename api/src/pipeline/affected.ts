@@ -44,13 +44,13 @@ export async function affectedBy(
     if (bearing === undefined) {
         return { items: [], count: 0 };
     }
-    const where = and(rescored({ reader, readingView: true }, now), bearing);
+    const where = and(rescored(database, { reader, readingView: true }, now), bearing);
     const [items, counted] = await Promise.all([
         database
             .select({ id: item.id, title: item.title, source: source.name, score: score.score })
             .from(item)
             .innerJoin(source, eq(source.id, item.sourceId))
-            .innerJoin(score, scoreOf())
+            .innerJoin(score, scoreOf(reader))
             .where(where)
             .orderBy(desc(score.score), item.id)
             .limit(limit)
@@ -59,7 +59,7 @@ export async function affectedBy(
             .select({ items: count() })
             .from(item)
             .innerJoin(source, eq(source.id, item.sourceId))
-            .innerJoin(score, scoreOf())
+            .innerJoin(score, scoreOf(reader))
             .where(where)
             .get(),
     ]);

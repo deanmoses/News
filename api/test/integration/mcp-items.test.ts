@@ -41,7 +41,7 @@ describe('finding items', () => {
     });
 
     it('says what whoever signed in closed, and nobody else', async () => {
-        await item('aaaaaaaaa1', 1, 70, { title: 'Canal' });
+        await item('aaaaaaaaa1', 1, 70, { title: 'Canal', readers: ['ada', 'grace'] });
         await close('aaaaaaaaa1', 1);
 
         const adas = await useTool(ada, TOOL, { words: 'canal' });
@@ -49,6 +49,14 @@ describe('finding items', () => {
 
         expect(JSON.parse(adas.text)).toMatchObject({ items: [{ place: 'closed as read' }] });
         expect(JSON.parse(graces.text)).toMatchObject({ items: [{ place: 'made the cut' }] });
+    });
+
+    it('finds nothing that is only another reader’s', async () => {
+        await item('aaaaaaaaa1', 1, 70, { title: 'Canal' });
+
+        const { text } = await useTool(grace, TOOL, { words: 'canal' });
+
+        expect(JSON.parse(text)).toMatchObject({ items: [] });
     });
 
     it('says when there are more than it answers', async () => {

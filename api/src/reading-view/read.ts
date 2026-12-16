@@ -61,7 +61,7 @@ export async function scoredRows(database: Orm, reader: string, now: Date, trial
             live: { score: score.score, category: score.category, reason: score.reason },
         })
         .from(item)
-        .innerJoin(score, scoreOf())
+        .innerJoin(score, scoreOf(reader))
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
         .leftJoin(itemState, closedBy(reader))
@@ -96,10 +96,6 @@ export async function buildReadingView(
         hasClosed(database, reader, 'skipped'),
     ]);
     const closed = { read, skipped };
-    if (setup === 'sources') {
-        // Items are everyone's, so one who follows nothing would otherwise be shown other readers'.
-        return { items: [], leftOut: [], hasClosed: closed, setup, blank: null };
-    }
     const [rows, icons, dislikes] = await Promise.all([
         scoredRows(database, reader, now, trialId),
         database
@@ -120,14 +116,18 @@ export async function buildReadingView(
         icon: withIcon.has(row.host) ? `${API.icon}/${row.host}` : null,
     }));
     const items = layOut(scored, now).filter((placed) => isAt(placed.id, 'madeCut'));
-    // A trial is the reader saying something of their preferences.
     const low = leftOut(shown, isAt, dislikes);
-    const isBlank = items.length === 0 && low.length === 0 && !read && !skipped;
+    const isBare = items.length === 0 && low.length === 0;
+    // One who has stopped following everything keeps what they had, and is asked for sources once it is gone.
+    if (setup === 'sources') {
+        return { items, leftOut: low, hasClosed: closed, setup: isBare ? setup : null, blank: null };
+    }
     return {
         items,
         leftOut: low,
         hasClosed: closed,
-        blank: isBlank ? await blankOf(database, reader, now) : null,
+        blank: isBare && !read && !skipped ? await blankOf(database, reader, now) : null,
+        // A trial is the reader saying something of their preferences.
         setup: trialId === null ? setup : null,
     };
 }

@@ -111,7 +111,7 @@ export function model(env: Pick<Env, 'ANTHROPIC_API_KEY'>): Anthropic {
     return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
 }
 
-/** Decides what to score: what has no score, and what `rescore` names. */
+/** Decides what to score for each reader: what waits for a score, and what `rescore` names. */
 export async function plan(env: Env, { now = new Date(), rescore }: RunOptions): ReturnType<typeof planScoring> {
     return planScoring(orm(env.DB), now, rescore);
 }

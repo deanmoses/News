@@ -55,6 +55,8 @@ export async function item(
         /** A podcast's is its id's page in Apple Podcasts unless given; null for one Apple does not list. */
         appleLink?: string | null;
         seenAt?: Moment;
+        /** Whose it is: each of these readers has the score. */
+        readers?: readonly string[];
     } = {},
 ): Promise<void> {
     const host = ['paper', 'channel', 'show'][sourceId - 1] ?? 'paper';
@@ -69,7 +71,7 @@ export async function item(
         appleLink: fields.appleLink === undefined ? podcastLink(sourceId, id) : fields.appleLink,
         ...(fields.seenAt === undefined ? {} : { createdAt: fields.seenAt, updatedAt: fields.seenAt }),
     });
-    await database.insert(schema.score).values({
+    const judged = {
         itemId: id,
         score,
         category: fields.category ?? (score >= 50 ? 'keep' : 'Other'),
@@ -78,7 +80,11 @@ export async function item(
         duplicateOf: fields.duplicateOf ?? null,
         model: 'test-model',
         preferencesVersionId: 1,
-    });
+    };
+    for (const username of fields.readers ?? ['ada']) {
+        await addUser(username);
+        await database.insert(schema.score).values({ ...judged, username });
+    }
 }
 
 /** What `GET /api/reading-view` answers the reader. */

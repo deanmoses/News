@@ -45,7 +45,7 @@ export function shownItems(database: Orm, reader: string, where?: SQL) {
             closedAt: itemState.updatedAt,
         })
         .from(item)
-        .innerJoin(score, scoreOf())
+        .innerJoin(score, scoreOf(reader))
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(itemState, closedBy(reader))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))

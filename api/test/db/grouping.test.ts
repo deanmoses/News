@@ -35,6 +35,7 @@ async function items(letters: string, score = 70, link = (letter: string) => `ht
             publishedOn: '2001-06-15' as Day,
         });
         await database.insert(schema.score).values({
+            username: 'ada',
             itemId: id(letter),
             score,
             category: 'keep',

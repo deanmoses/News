@@ -9,6 +9,7 @@ import {
     type Settings,
 } from '@news/shared';
 import { env } from 'cloudflare:workers';
+import { and, eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
@@ -25,9 +26,10 @@ const THIRD = 'aaaaaaaaa3';
 
 beforeEach(async () => {
     await sources([]);
-    await item(FIRST, 1, 90);
-    await item(SECOND, 1, 80);
-    await item(THIRD, 2, 70);
+    const readers = ['ada', 'grace'];
+    await item(FIRST, 1, 90, { readers });
+    await item(SECOND, 1, 80, { readers });
+    await item(THIRD, 2, 70, { readers });
 });
 
 async function shown(username: string): Promise<string[]> {
@@ -186,12 +188,56 @@ describe('what one reader follows', () => {
     });
 });
 
+describe('what is scored for one reader', () => {
+    const FOURTH = 'aaaaaaaaa4';
+    const FIFTH = 'aaaaaaaaa5';
+
+    beforeEach(async () => {
+        for (const reader of ['ada', 'grace']) {
+            await addFollows(reader, { sourceId: 1 }, { sourceId: 2 });
+        }
+        await item(FOURTH, 1, 60, { title: 'Only of ada', readers: ['ada'] });
+        await item(FIFTH, 1, 60, { title: 'Scored for both', readers: ['ada', 'grace'] });
+        await orm(env.DB)
+            .update(schema.score)
+            .set({ score: 10, category: 'Columns', reason: 'Dull to grace.' })
+            .where(and(eq(schema.score.itemId, FIFTH), eq(schema.score.username, 'grace')));
+    });
+
+    it('is what their reading view goes by, and what was not is in no list of theirs', async () => {
+        await expect(shown('ada')).resolves.toStrictEqual(expect.arrayContaining([FOURTH, FIFTH]));
+        const graces = await readingView('grace');
+
+        expect(graces.items.map(({ id }) => id).toSorted()).toStrictEqual([FIRST, SECOND, THIRD]);
+        expect(graces.leftOut).toMatchObject([{ reason: 'Columns', items: [{ id: FIFTH, why: 'Dull to grace.' }] }]);
+        expect(JSON.stringify(graces)).not.toContain('Only of ada');
+    });
+
+    it('is what their search finds', async () => {
+        const look = async (username: string, words: string): Promise<string> =>
+            (await callAsReader(`/api/search?q=${encodeURIComponent(words)}`, {}, username)).text();
+
+        await expect(look('ada', 'only of ada')).resolves.toContain(FOURTH);
+        await expect(look('grace', 'only of ada')).resolves.not.toContain(FOURTH);
+        await expect(look('ada', 'scored for both')).resolves.not.toContain('Dull to grace.');
+        await expect(look('grace', 'scored for both')).resolves.toContain('Dull to grace.');
+    });
+
+    it('stays theirs when they stop following everything, until it is gone', async () => {
+        const before = await shown('grace');
+
+        await orm(env.DB).update(schema.follow).set({ active: false }).where(eq(schema.follow.username, 'grace'));
+
+        await expect(readingView('grace')).resolves.toMatchObject({ setup: null });
+        await expect(shown('grace')).resolves.toStrictEqual(before);
+    });
+});
+
 describe('setting up', () => {
     it('is for each reader: one with no source is shown nothing, and one who has said nothing of themselves all', async () => {
         await addFollows('ada', { sourceId: 1 });
-        await addFollows('grace', { sourceId: 1, active: false });
 
-        await expect(readingView('grace')).resolves.toMatchObject({ setup: 'sources', items: [], leftOut: [] });
+        await expect(readingView('joan')).resolves.toMatchObject({ setup: 'sources', items: [], leftOut: [] });
         const adas = await readingView('ada');
         expect(adas.setup).toBe('preferences');
         expect(adas.items).toHaveLength(3);

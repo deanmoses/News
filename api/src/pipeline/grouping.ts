@@ -6,7 +6,7 @@ import { faultOf } from './fault';
 import { isShort } from './feed';
 import { askGroups } from './group';
 import { chunks } from './pool';
-import { scoreOf } from './scores';
+import { bestScores } from './scores';
 
 /** Rows per insert. D1 takes at most 100 bound values in a statement. */
 const ROWS_PER_INSERT = 10;
@@ -40,9 +40,9 @@ export const NOT_GROUPED: GroupingOutcome = {
 };
 
 /**
- * Finds the items that repeat one another among everything that makes the cut at `now`, read or not, and stores them
- * as stories. The model is asked about the whole list each time, which found more than asking about the day's items
- * alone and gives a repeat it missed another chance.
+ * Finds the items that repeat one another among everything that makes the cut at `now` for any reader, read or not, and
+ * stores them as stories, which are everyone's. The model is asked about the whole list each time, which found more
+ * than asking about the day's items alone and gives a repeat it missed another chance.
  *
  * Its answer only ever adds: an item with no story joins the one story the rest of its group is in, or a group with no
  * story starts one. An item never leaves a story or changes to another, and two stories are never joined, so the
@@ -53,7 +53,8 @@ export async function groupItems(
     client: Pick<Anthropic, 'messages'>,
     now: Date,
 ): Promise<GroupingOutcome> {
-    const { item, score, source, story, storyItem } = schema;
+    const { item, source, story, storyItem } = schema;
+    const best = bestScores(database);
     const scored = await database
         .select({
             id: item.id,
@@ -63,13 +64,13 @@ export async function groupItems(
             title: item.title,
             summary: item.summary,
             link: item.link,
-            score: score.score,
+            score: best.score,
             cadence: source.cadence,
             seenAt: item.createdAt,
             storyId: storyItem.storyId,
         })
         .from(item)
-        .innerJoin(score, scoreOf())
+        .innerJoin(best, eq(best.itemId, item.id))
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
         .where(gte(item.createdAt, seenSince(now)))

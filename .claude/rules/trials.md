@@ -32,7 +32,6 @@ Traps:
 
 - The settings are changed in several steps and the scores copied after, not in one batch. A failure partway leaves some lists
   changed, and the trial can then only be started again.
-- Live scores are everyone's, so accepting any reader's trial changes what every reader sees.
 - An item collected after the trial started keeps the score the old preferences gave it.
 - In the preview, `/?trial=<id>`, only the reading view's scores are the trial's. Closing an item there is real, and the search
   and the closed lists show live data.

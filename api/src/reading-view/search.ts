@@ -74,7 +74,7 @@ async function matching(database: Orm, reader: string, words: readonly string[],
                   })
                   .from(storyItem)
                   .innerJoin(item, eq(item.id, storyItem.itemId))
-                  .innerJoin(score, scoreOf())
+                  .innerJoin(score, scoreOf(reader))
                   .innerJoin(source, eq(source.id, item.sourceId))
                   .leftJoin(itemState, closedBy(reader))
                   // One value however many there are, since D1 takes a hundred in a statement.

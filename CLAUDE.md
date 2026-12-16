@@ -2,9 +2,8 @@
 
 A personal news reader. Once a day it collects items from about 80 slow, analytical sources, has a model score each
 against the reader's stated preferences, and serves a reading view ranked by how much they would want to read each
-item. Moses reads it with morning coffee, mostly on an iPad, also on iPhone and Mac. Sources, preferences and what is
-read are already each reader's own; scores are still everyone's, made by the first user's preferences
-(deanmoses/News#74), so invite nobody else yet.
+item. Moses reads it with morning coffee, mostly on an iPad, also on iPhone and Mac. Sources, preferences, scores and
+what is read are each reader's own. What is left before anyone else is invited is in deanmoses/News#74.
 
 ## Where things are
 

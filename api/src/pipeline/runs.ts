@@ -140,11 +140,12 @@ export async function readHealth(database: Orm, now: Date): Promise<RunHealth | 
  * What the latest run means to a reader who has nothing to show for it: whether it is yet to come, is going on, failed
  * them, or worked and found nothing.
  *
- * @param followed - The names of the sources they follow, and when they followed the latest of them.
+ * @param followed - The names of the sources they follow, when they followed the latest of them, and how many items
+ * from them still wait for a score.
  */
 export async function checkOf(
     database: Orm,
-    followed: { names: readonly string[]; since: number },
+    followed: { names: readonly string[]; since: number; unscored: number },
     now: Date,
 ): Promise<'waiting' | 'checking' | 'failed' | 'nothing'> {
     const [latest] = await latestRuns(database, 1);
@@ -157,10 +158,12 @@ export async function checkOf(
     if (stateOf(latest, now) === 'running') {
         return 'checking';
     }
-    const { failedFeeds = [], unscored = 0 } = summaryOf(latest);
+    const { failedFeeds = [] } = summaryOf(latest);
     const failed = new Set(failedFeeds.map(({ source }) => source));
     const isFailed =
-        healthOf(latest, false, now) === 'failed' || unscored > 0 || followed.names.every((name) => failed.has(name));
+        healthOf(latest, false, now) === 'failed' ||
+        followed.unscored > 0 ||
+        followed.names.every((name) => failed.has(name));
     return isFailed ? 'failed' : 'nothing';
 }
 

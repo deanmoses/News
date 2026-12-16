@@ -43,23 +43,18 @@ async function noteSince(database: Orm, reader: string, since: Moment | undefine
  * What the scorer is to be told for `reader`, with the version it is, which each score records. A version is written here and
  * nowhere else: when what the scorer is to be told differs from the latest version's snapshot, whatever changed it.
  * So a sitting's worth of edits is one version, a change that does not bear on scoring is none, and every version is
- * one that scored something. The daily run's scoring asks for it, and so does accepting a trial. Null when nothing is set and there has never been a version.
+ * one that scored something. The daily run's scoring asks for it, and so does accepting a trial. One who has said
+ * nothing has a version that says nothing, since the scorer judges for them too.
  */
 export async function scoringVersion(
     database: Orm,
     reader: string,
-): Promise<{ preferences: ScoringPreferences; versionId: number } | null> {
+): Promise<{ preferences: ScoringPreferences; versionId: number }> {
     const [settings, latest] = await Promise.all([readSettings(database, reader), latestVersion(database, reader)]);
     const preferences = scoringPreferences(settings);
     const snapshot = JSON.stringify(preferences);
     if (latest?.snapshot === snapshot) {
         return { preferences, versionId: latest.id };
-    }
-    if (
-        latest === undefined &&
-        Object.values(preferences).every((told: string | readonly unknown[]) => told.length === 0)
-    ) {
-        return null;
     }
     const [written] = await database
         .insert(schema.preferencesVersion)

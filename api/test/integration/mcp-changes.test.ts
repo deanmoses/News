@@ -179,6 +179,20 @@ describe('scoring again what a change bears on', () => {
         await expect(orm(env.DB).select().from(schema.run).all()).resolves.toStrictEqual([]);
     });
 
+    it('neither finds nor scores what is only another reader’s', async () => {
+        await orm(env.DB).update(schema.follow).set({ active: false }).where(eq(schema.follow.sourceId, 2));
+        await item('aaaaaaaaa6', 2, 40, { title: 'A kiln elsewhere', readers: ['grace'] });
+
+        await expect(ask(ada, 'find_affected_items', { searches: ['elsewhere'] })).resolves.toMatchObject({ count: 0 });
+        await expect(ask(grace, 'find_affected_items', { searches: ['kiln'] })).resolves.toMatchObject({
+            items: [{ id: 'aaaaaaaaa6' }],
+        });
+        await expect(useTool(ada, 'rescore_items', { ids: ['aaaaaaaaa6'], agreedCents: 1 })).resolves.toMatchObject({
+            isError: true,
+        });
+        await expect(orm(env.DB).select().from(schema.run).all()).resolves.toStrictEqual([]);
+    });
+
     it('starts a run that scores those again, and refuses another while it goes', async () => {
         await using runs = await introspectWorkflow(env.PIPELINE);
         await runs.modifyAll(async (run) => {
@@ -194,8 +208,8 @@ describe('scoring again what a change bears on', () => {
         await expect(useTool(ada, 'rescore_items', input)).resolves.toMatchObject({ isError: true });
 
         const [run] = await runs.get();
-        await expect(run?.waitForStepResult({ name: 'choose what to score' })).resolves.toMatchObject({
-            ids: ['aaaaaaaaa1', 'aaaaaaaaa2'],
-        });
+        await expect(run?.waitForStepResult({ name: 'choose what to score' })).resolves.toMatchObject([
+            { reader: 'ada', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] },
+        ]);
     });
 });
