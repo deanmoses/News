@@ -16,7 +16,7 @@ Moses likes how it behaves; change it only when asked to.
 
 - **No scores, no section labels, no counts** but the one beside each reason in "Left out", no site name in an image's place, no
   ✓ or ✕ on a closed row. Dates read "Dec 7", with the year when it is not this one.
-- **Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it".** Say it that way wherever the user sees it, and
+- **Swipe right or ✓ means "I've read it", swipe left or ✕ means "I won't read it".** Say it that way wherever the user sees it, and
   "Restore" for undoing either.
 - **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab the user is on
   shows the first one left.
@@ -55,7 +55,7 @@ Moses likes how it behaves; change it only when asked to.
 - **`/what-we-read`, "What We're Reading", is everything anyone here has marked "I've read",** the latest marked first, with who read it,
   followed or not. It is for finding what people have in common, so it is a record and not a suggestion: never filter it by the user's
   dislikes, order it by their interests or score anything for it. The usual swipe and ✓ say that
-  the user has read it too, and the item slides back with their name on it. There is no ✕, and a swipe right does nothing.
+  the user has read it too, and the item slides back with their name on it. There is no ✕, and a swipe left does nothing.
 - **`/sources`, "My Sources", shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and
   "Favorites" for the priorities `always shown` and `favorite`.
 - **`/sources/all`, "All Sources", lists every source that anyone follows,** with who does and a button to follow it. By kind, the
