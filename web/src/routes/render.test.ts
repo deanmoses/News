@@ -489,7 +489,7 @@ describe('the reading view', () => {
             )
             .toStrictEqual([]);
         expect(document.querySelector('a[href="/status"]')?.getAttribute('title')).toBe(
-            'Latest run: Monday, December 7',
+            'Something went wrong with the latest check, Monday, December 7',
         );
     });
 

@@ -1,7 +1,7 @@
 <!--
   @component
 
-  The frame of the pages behind the reading view, which the M there leads to: a header with the M, which goes back to the
+  The frame of the pages behind the reading view, which the gear there leads to: a header with the M, which goes back to the
   news, and a link to each of these pages, and under it a line or two on what the page is for, then its sections. What
   the pages have in common is drawn here, in MaintenanceSection and by the components in ui/
 -->

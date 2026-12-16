@@ -24,8 +24,10 @@ The reader likes how it behaves; change it only when he asks.
   ("Lower ranked", then "Aged out", then the reader's dislikes in their order), "I've read" and "I won't read".
 - **A reader whom no news has ever reached is told why** (`blank.ts`): no check since they added a source, one going on, one that
   failed, or nothing recent. Whether a run has been is judged by when they followed their latest source, as runs are everyone's.
-- **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a reader with no news yet. The M at the top left links there and has a warning beside
-  it when all is not well.
+- **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a reader with no news yet. A warning beside the M links there when all
+  is not well.
+- **The M at the top left always goes home,** to the first tab. The gear at the right leads to the pages behind the reading view, and
+  opens `/sources`, which means more to a new reader than `/status`.
 - **The reader is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.
 - **`/prefs` shows what the scorer is told of the reader and changes nothing,** as `/sources` does. Leave out what the scorer is not
@@ -70,7 +72,7 @@ The reader likes how it behaves; change it only when he asks.
   when the reader came from elsewhere, as from `/sources` (`steps.ts`).
 - **Only the tab showing is drawn,** so what must outlive leaving it is in `Reading`, as which folded sections are open is.
 - **What is under an item that leaves slides into place** (`closeUp.ts`), in lists but not in cards or the two-column list.
-- **A page behind the M** is framed by `MaintenancePage.svelte`, whose header links them all. Add a new one to its list. Its
+- **A page behind the gear** is framed by `MaintenancePage.svelte`, whose header links them all. Add a new one to its list. Its
   sections are `MaintenanceSection.svelte`, and its buttons, rows and notes come from `web/src/lib/ui/`: give a page no look of its
   own for them (`.claude/rules/svelte.md`).
 - **`web/src/routes/render.test.ts` draws every page** from made-up answers of the Worker: give it a new page, and whatever an
