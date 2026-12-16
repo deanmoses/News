@@ -22,6 +22,7 @@
         'What are potential sources of long form articles about science I might want to add?',
         'Add the site you just suggested to my sources',
         'Always show me everything from that site',
+        'Check for new articles now',
         'I’m seeing too much about space. Show me less.',
         'Add pottery to my likes, until the end of June',
     ];

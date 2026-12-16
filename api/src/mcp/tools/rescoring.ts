@@ -14,7 +14,7 @@ const NAMED = 200;
 export const findAffectedItems = tool({
     name: 'find_affected_items',
     title: 'Find what a change to your preferences affects',
-    description: `Finds the items already collected that a change to a like or dislike may bear on, so that only those are scored again, and says what that would cost as costInCents. Nothing is changed. Use it after saving or removing one. Only items the person could still be shown are listed, up to ${String(NAMED)}, the best scored first. Look over the titles: leave out of rescore_items any that plainly have nothing to do with the change. An item that uses none of the words is missed, and keeps the score it has until it ages out. A change to the text about the person bears on everything, and is what try_preferences is for.`,
+    description: `Finds the items already collected that a change to a like or dislike may bear on, so that only those are scored again, and says what that would cost as costInCents. Nothing is changed. Use it after saving or removing one. Only items the person could still be shown are listed, up to ${String(NAMED)}, the best scored first. Look over the titles: leave out of rescore_items any that plainly have nothing to do with the change. An item that uses none of the words is missed, and keeps the score it has until it ages out. A change to the text about the person bears on everything, and is what try_preferences is for, or check_now with everythingAgain once it is saved.`,
     access: 'read',
     input: valibot.strictObject({
         matched: valibot.optional(

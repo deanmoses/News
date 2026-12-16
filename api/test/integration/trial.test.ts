@@ -152,6 +152,8 @@ describe('starting a trial', () => {
     });
 
     it('keeps what a row that stays has of each field the proposal leaves out, and gives a new one the defaults', async () => {
+        model();
+        await item(STAYS, 1, 80);
         await using scorings = await introspectWorkflow(env.TRIAL);
         const database = orm(env.DB);
         const said = { name: 'Rivers' } as const;
@@ -202,6 +204,8 @@ describe('starting a trial', () => {
     });
 
     it('clears a field of a row that stays when the proposal gives null for it', async () => {
+        model();
+        await item(STAYS, 1, 80);
         await using scorings = await introspectWorkflow(env.TRIAL);
         await orm(env.DB)
             .update(schema.readerDislike)

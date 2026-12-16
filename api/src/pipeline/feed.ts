@@ -15,7 +15,7 @@ import * as valibot from 'valibot';
 export const PARSER_VERSION = 2;
 
 /** How many of a feed's newest items one run keeps. */
-const MAX_PER_FEED = 12;
+export const MAX_PER_FEED = 12;
 /** An item published longer ago than this is not collected. */
 const MAX_AGE_DAYS = 60;
 
