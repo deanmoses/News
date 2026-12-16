@@ -72,6 +72,7 @@ describe('the daily run', () => {
             appleIdsFound: 0,
             podcastsAsked: 0,
             appleLinksFound: 0,
+            users: ['ada', 'grace'].map((username) => ({ username, scored: 1, unscored: 0, stopped: [] })),
             appleFailed: [],
             pagesAsked: 1,
             imagesFound: 0,

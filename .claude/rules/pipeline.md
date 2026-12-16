@@ -36,6 +36,8 @@ answer could be used, and Apple answered for every podcast. The header's warning
 part missing, red when it did not finish, scored none of what it had to, as when Anthropic's spending limit is reached, or a
 scheduled run is 10 minutes overdue.
 
+- **A user is told only of what went wrong for them:** a source they follow, scoring for them, or the run as a whole. `didFor()` in
+  `runs.ts` sees to it for the header, the status page and `get_status`. The count of new items alone is still everyone's.
 - **A run may go on for an hour,** since it scores for one user after another. Its row cannot tell one that died without a word
   from one still going, so the status page and `startRun` ask Cloudflare about one silent for 10 minutes; the header does not, and
   shows it as going until the hour is up.

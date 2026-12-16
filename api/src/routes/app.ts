@@ -156,7 +156,7 @@ export function createApp(): Hono<App> {
         unmarkItems(context.req.raw, context.env, context.get('actor').username),
     );
     app.get(`${API.icon}/:host`, async (context) => icon(context.env, context.req.param('host')));
-    app.get(API.runs, async (context) => runs(context.env));
+    app.get(API.runs, async (context) => runs(context.env, context.get('actor').username));
     app.post(API.runs, async (context) => runNow(context.req.raw, context.env, context.get('actor').username));
     app.get(API.rescore, async (context) =>
         rescoreCount(

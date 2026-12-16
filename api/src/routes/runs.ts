@@ -8,8 +8,8 @@ import { countRescored } from '../pipeline/scoring';
 
 type RunsEnv = Pick<Env, 'DB' | 'PIPELINE'>;
 
-export async function runs(env: RunsEnv): Promise<Response> {
-    return json(await readRuns(env, new Date()));
+export async function runs(env: RunsEnv, username: string): Promise<Response> {
+    return json(await readRuns(env, username, new Date()));
 }
 
 /** The names of the sources with `ids`, or null when one of them is no source. The pipeline rescores by name. */

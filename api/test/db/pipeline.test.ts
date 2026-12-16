@@ -212,6 +212,7 @@ describe(runPipeline, () => {
             appleIdsFound: 0,
             podcastsAsked: 0,
             appleLinksFound: 0,
+            users: [{ username: 'ada', scored: 3, unscored: 0, stopped: [] }],
             appleFailed: [],
             pagesAsked: 1,
             imagesFound: 1,

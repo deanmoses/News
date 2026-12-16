@@ -28,6 +28,11 @@ export interface ScoringOutcome extends Usage {
     stopped: string[];
 }
 
+/** What a run's scoring did for them all, and for each user it had anything to score for. */
+export interface RunScoringOutcome extends ScoringOutcome {
+    users: ({ username: string } & Pick<ScoringOutcome, 'scored' | 'unscored' | 'stopped'>)[];
+}
+
 /** Which items that have a score are scored again, and whose scores those are. */
 export interface Rescore {
     username: string;
@@ -336,11 +341,12 @@ export async function scorePlanned(
     now: Date,
     plans: readonly UserPlan[],
     attempt: Attempt,
-): Promise<ScoringOutcome> {
-    const outcomes: ScoringOutcome[] = [];
+): Promise<RunScoringOutcome> {
+    const outcomes: (ScoringOutcome & { username: string })[] = [];
     for (const { versionId, ...plan } of plans) {
         const store = liveStore(database, plan.username, versionId);
-        outcomes.push(await scoreAll(database, client, { ...plan, now: now.toISOString() }, store, attempt));
+        const outcome = await scoreAll(database, client, { ...plan, now: now.toISOString() }, store, attempt);
+        outcomes.push({ username: plan.username, ...outcome });
     }
     const sum = (of: (outcome: ScoringOutcome) => number): number =>
         outcomes.reduce((all, outcome) => all + of(outcome), 0);
@@ -349,5 +355,6 @@ export async function scorePlanned(
         scored: sum(({ scored }) => scored),
         unscored: sum(({ unscored }) => unscored),
         stopped: [...new Set(outcomes.flatMap(({ stopped }) => stopped))],
+        users: outcomes.map(({ username, scored, unscored, stopped }) => ({ username, scored, unscored, stopped })),
     };
 }

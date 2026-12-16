@@ -40,7 +40,10 @@ export async function trialReadingView(env: TrialEnv, username: string): Promise
     if (id === null) {
         return failure(404, NO_TRIAL);
     }
-    const [read, run] = await Promise.all([buildReadingView(database, username, id), readHealth(database, new Date())]);
+    const [read, run] = await Promise.all([
+        buildReadingView(database, username, id),
+        readHealth(database, username, new Date()),
+    ]);
     return json({ ...read, run } satisfies ReadingView);
 }
 

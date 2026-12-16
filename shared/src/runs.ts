@@ -13,7 +13,10 @@ export const RUN_HEALTH = valibot.object({
 });
 export type RunHealth = valibot.InferOutput<typeof RUN_HEALTH>;
 
-/** One run of the pipeline, as the status page lists it. */
+/**
+ * One run of the pipeline, as the status page lists it for a user. What went wrong in it for another user alone, with a
+ * source this one does not follow or with scoring for the other, is not in it.
+ */
 export const RUN = valibot.object({
     id: valibot.number(),
     startedAt: MOMENT,
@@ -26,7 +29,7 @@ export const RUN = valibot.object({
     state: valibot.picklist(['running', 'good', 'failed']),
     /** Why the run as a whole stopped, when it did. */
     error: valibot.nullable(valibot.string()),
-    /** What the run did, each null when it did not get that far. */
+    /** What the run did, each null when it did not get that far. The feeds and the scores are the user's. */
     feeds: valibot.nullable(valibot.number()),
     newItems: valibot.nullable(valibot.number()),
     scored: valibot.nullable(valibot.number()),

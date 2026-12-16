@@ -1,4 +1,4 @@
-import type { Source } from '@news/shared';
+import type { Moment, Source } from '@news/shared';
 import { type SQL, and, asc, eq, exists, isNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
@@ -52,6 +52,17 @@ export function isFollowed(database: Orm): SQL {
             .innerJoin(user, eq(user.username, follow.username))
             .where(and(eq(follow.sourceId, source.id), eq(follow.active, true), isNull(user.removedAt))),
     );
+}
+
+/** The feeds `username` follows: the name of each, and when they first said something of it. */
+export async function followedBy(database: Orm, username: string): Promise<{ name: string; at: Moment }[]> {
+    const { follow, source } = schema;
+    return database
+        .select({ name: source.name, at: follow.createdAt })
+        .from(follow)
+        .innerJoin(source, eq(source.id, follow.sourceId))
+        .where(and(eq(follow.username, username), eq(follow.active, true)))
+        .all();
 }
 
 /** Everyone who may log in, the first user first. */

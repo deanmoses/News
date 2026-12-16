@@ -4,10 +4,14 @@ import * as valibot from 'valibot';
 import { type Orm, orm, schema } from '../db';
 import type { RunSummary } from './run';
 import type { Rescore } from './scoring';
+import { followedBy } from '../settings/feeds';
 
 // The record of each run: who writes it, and what it says about the pipeline's health. Health is worked out when it
 // is read, from the rows and the clock, so that a run which never started or died without a word shows as plainly as
 // one that recorded its own failure.
+//
+// A run is everyone's, and what it did for each user is theirs: one is told of trouble with the sources they follow and
+// with scoring for them, and of nothing that went wrong for another alone (didFor()).
 
 /** How late a scheduled run may start before it counts as missed, and how long one may be silent before Cloudflare is asked. */
 const GRACE_MS = 10 * 60 * 1000;
@@ -40,6 +44,17 @@ const SUMMARY = valibot.object({
     scored: valibot.optional(valibot.number()),
     unscored: valibot.optional(valibot.number()),
     stopped: valibot.optional(valibot.array(valibot.string())),
+    /** What scoring did for each user it had anything to score for. Missing from a run before 16 December 2026. */
+    users: valibot.optional(
+        valibot.array(
+            valibot.object({
+                username: valibot.string(),
+                scored: valibot.number(),
+                unscored: valibot.number(),
+                stopped: valibot.array(valibot.string()),
+            }),
+        ),
+    ),
     /** Missing from a run before there was grouping, and null when grouping had no trouble. */
     groupingStopped: valibot.optional(valibot.nullable(valibot.string())),
     /** Missing from a run before Apple Podcasts links were looked up. */
@@ -48,14 +63,48 @@ const SUMMARY = valibot.object({
     pagesAsked: valibot.optional(valibot.number()),
 });
 
-function summaryOf(row: Row): valibot.InferOutput<typeof SUMMARY> {
+/** Whoever is told of a run. */
+export interface Viewer {
+    username: string;
+    /** The name of each feed they follow, as often as they follow a feed of that name. */
+    follows: readonly string[];
+}
+
+/** What a run did, as far as it is a user's to know. */
+type Did = Omit<valibot.InferOutput<typeof SUMMARY>, 'users'>;
+
+async function viewerOf(database: Orm, username: string): Promise<Viewer> {
+    const followed = await followedBy(database, username);
+    return { username, follows: followed.map(({ name }) => name) };
+}
+
+/** What a run's row says it did for `viewer`. A source goes by its name, as it does wherever a user sees one. */
+function didFor({ username, follows }: Viewer, row: Row): Did {
     const parsed = valibot.safeParse(valibot.pipe(valibot.string(), valibot.parseJson(), SUMMARY), row.summary);
-    return parsed.success ? parsed.output : {};
+    if (!parsed.success) {
+        return {};
+    }
+    const { users, feeds, failedFeeds, appleFailed, ...did } = parsed.output;
+    const isFollowed = ({ source }: { source: string }): boolean => follows.includes(source);
+    const scoring =
+        users === undefined
+            ? // Whose item an older run left out is not known, so its title is kept from everyone.
+              { stopped: did.stopped?.map((reason) => reason.replace(/: left out ".*"$/sv, ': left out an item')) }
+            : (users.find((user) => user.username === username) ?? { scored: 0, unscored: 0, stopped: [] });
+    return {
+        ...did,
+        scored: scoring.scored ?? did.scored,
+        unscored: scoring.unscored ?? did.unscored,
+        stopped: scoring.stopped,
+        feeds: feeds === undefined ? undefined : follows.length,
+        failedFeeds: failedFeeds?.filter(isFollowed),
+        appleFailed: appleFailed?.filter(isFollowed),
+    };
 }
 
 /** Whether every part of a run worked: it ended without an error, got through every stage, and left nothing undone. */
-function isGood(row: Row): boolean {
-    const { failedFeeds, unscored, stopped, groupingStopped = null, appleFailed = [], pagesAsked } = summaryOf(row);
+function isGood(row: Row, did: Did): boolean {
+    const { failedFeeds, unscored, stopped, groupingStopped = null, appleFailed = [], pagesAsked } = did;
     return (
         row.finishedAt !== null &&
         row.error === null &&
@@ -73,12 +122,17 @@ function ageOf(row: Row, now: Date): number {
     return now.getTime() - Date.parse(row.createdAt);
 }
 
-/** How a run stands by its row alone, which takes one that died without a word to be going until its time is up. */
-function stateOf(row: Row, now: Date): Run['state'] {
-    if (row.finishedAt === null) {
-        return ageOf(row, now) < GOING_MS ? 'running' : 'failed';
+/** Whether a run is going by its row alone, which takes one that died without a word to be until its time is up. */
+function isGoing(row: Row, now: Date): boolean {
+    return row.finishedAt === null && ageOf(row, now) < GOING_MS;
+}
+
+/** How a run that did `did` stands by its row alone. */
+function stateOf(row: Row, did: Did, now: Date): Run['state'] {
+    if (isGoing(row, now)) {
+        return 'running';
     }
-    return isGood(row) ? 'good' : 'failed';
+    return isGood(row, did) ? 'good' : 'failed';
 }
 
 /**
@@ -125,38 +179,39 @@ async function latestRuns(database: Orm, limit: number): Promise<Row[]> {
     return database.select().from(schema.run).orderBy(desc(schema.run.id)).limit(limit).all();
 }
 
-function healthOf(latest: Row, isMissed: boolean, now: Date): RunHealth['health'] {
+function healthOf(latest: Row, did: Did, isMissed: boolean, now: Date): RunHealth['health'] {
     if (isMissed) {
         return 'failed';
     }
-    if (stateOf(latest, now) !== 'failed') {
+    if (stateOf(latest, did, now) !== 'failed') {
         return 'good';
     }
     // One that has not finished never will, its time being up.
-    const isWarning = latest.finishedAt !== null && markOf(report(latest, now, latest.error)) === 'warning';
+    const isWarning = latest.finishedAt !== null && markOf(report(latest, did, now, latest.error)) === 'warning';
     return isWarning ? 'warning' : 'failed';
 }
 
-/** The latest run and how well all is, for the reading view's header. Null before there has been a run. */
-export async function readHealth(database: Orm, now: Date): Promise<RunHealth | null> {
-    const [latest] = await latestRuns(database, 1);
+/** The latest run and how well all is for `username`, for the reading view's header. Null before there has been a run. */
+export async function readHealth(database: Orm, username: string, now: Date): Promise<RunHealth | null> {
+    const [[latest], viewer] = await Promise.all([latestRuns(database, 1), viewerOf(database, username)]);
     if (latest === undefined) {
         return null;
     }
     const missed = missedRun(await lastScheduled(database, now), latest, now);
-    return { at: latest.createdAt, health: healthOf(latest, missed !== null, now) };
+    return { at: latest.createdAt, health: healthOf(latest, didFor(viewer, latest), missed !== null, now) };
 }
 
 /**
  * What the latest run means to a user who has nothing to show for it: whether it is yet to come, is going on, failed
  * them, or worked and found nothing.
  *
- * @param followed - The names of the sources they follow, when they followed the latest of them, and how many items
- * from them still wait for a score.
+ * @param followed - When they followed the latest of their sources, and how many items from them still wait for a
+ * score.
  */
 export async function checkOf(
     database: Orm,
-    followed: { names: readonly string[]; since: number; unscored: number },
+    viewer: Viewer,
+    followed: { since: number; unscored: number },
     now: Date,
 ): Promise<'waiting' | 'checking' | 'failed' | 'nothing'> {
     const [latest] = await latestRuns(database, 1);
@@ -166,15 +221,16 @@ export async function checkOf(
     if (latest === undefined || Date.parse(latest.createdAt) < followed.since) {
         return 'waiting';
     }
-    if (stateOf(latest, now) === 'running') {
+    if (isGoing(latest, now)) {
         return 'checking';
     }
-    const { failedFeeds = [] } = summaryOf(latest);
+    const did = didFor(viewer, latest);
+    const { failedFeeds = [] } = did;
     const failed = new Set(failedFeeds.map(({ source }) => source));
     const isFailed =
-        healthOf(latest, false, now) === 'failed' ||
+        healthOf(latest, did, false, now) === 'failed' ||
         followed.unscored > 0 ||
-        followed.names.every((name) => failed.has(name));
+        viewer.follows.every((name) => failed.has(name));
     return isFailed ? 'failed' : 'nothing';
 }
 
@@ -209,14 +265,13 @@ async function silentEnd(env: Pick<Env, 'PIPELINE'>, row: Row, now: Date): Promi
     return row.finishedAt === null && ageOf(row, now) >= GRACE_MS ? fate(env, row.instanceId) : null;
 }
 
-function report(row: Row, now: Date, error: string | null): Run {
-    const summary = summaryOf(row);
+function report(row: Row, summary: Did, now: Date, error: string | null): Run {
     return {
         id: row.id,
         startedAt: row.createdAt,
         finishedAt: row.finishedAt,
         startedBy: row.startedBy,
-        state: stateOf(row, now),
+        state: stateOf(row, summary, now),
         error,
         feeds: summary.feeds ?? null,
         newItems: summary.newItems ?? null,
@@ -229,16 +284,22 @@ function report(row: Row, now: Date, error: string | null): Run {
     };
 }
 
-/** The latest runs for the status page, newest first. A run that never said how it ended has Cloudflare's account. */
-export async function readRuns(env: Pick<Env, 'DB' | 'PIPELINE'>, now: Date): Promise<Runs> {
+/**
+ * The latest runs for the status page as `username` is told of them, newest first. A run that never said how it ended
+ * has Cloudflare's account.
+ */
+export async function readRuns(env: Pick<Env, 'DB' | 'PIPELINE'>, username: string, now: Date): Promise<Runs> {
     const database = orm(env.DB);
-    const rows = await latestRuns(database, LISTED);
+    const [rows, viewer] = await Promise.all([latestRuns(database, LISTED), viewerOf(database, username)]);
     const runs = await Promise.all(
         rows.map(async (row) => {
             const ending = await silentEnd(env, row, now);
-            const isSilent = row.finishedAt === null && (ending !== null || stateOf(row, now) === 'failed');
+            const isSilent = row.finishedAt === null && (ending !== null || !isGoing(row, now));
             const error = row.error ?? ending?.error ?? (isSilent ? 'The run has not finished' : null);
-            return { ...report(row, now, error), ...(isSilent ? { state: 'failed' as const } : {}) };
+            return {
+                ...report(row, didFor(viewer, row), now, error),
+                ...(isSilent ? { state: 'failed' as const } : {}),
+            };
         }),
     );
     const due = await lastScheduled(database, now);
@@ -275,9 +336,8 @@ export async function startRun(
 ): Promise<string> {
     const database = orm(env.DB);
     const [latest] = await latestRuns(database, 1);
-    const isGoing =
-        latest !== undefined && stateOf(latest, now) === 'running' && (await silentEnd(env, latest, now)) === null;
-    if (startedBy === 'user' && isGoing) {
+    const isBusy = latest !== undefined && isGoing(latest, now) && (await silentEnd(env, latest, now)) === null;
+    if (startedBy === 'user' && isBusy) {
         throw new AlreadyRunning('A run is already going');
     }
     const instanceId = crypto.randomUUID();

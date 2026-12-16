@@ -10,7 +10,14 @@ import { type GroupingOutcome, NOT_GROUPED, groupItems } from './grouping';
 import { userAgent } from './http';
 import { type ImageOutcome, lookUpPictures } from './images';
 import { pooled } from './pool';
-import { type Attempt, type Rescore, type ScoringOutcome, planScoring, scorePlanned } from './scoring';
+import {
+    type Attempt,
+    type Rescore,
+    type RunScoringOutcome,
+    type ScoringOutcome,
+    planScoring,
+    scorePlanned,
+} from './scoring';
 import { type Collected, storeFeed } from './store';
 
 /** Feeds asked at once: as many connections as a Worker may have open. */
@@ -30,7 +37,7 @@ export interface CollectOutcome {
 }
 
 /** What one run did, which is what its log line says. */
-export interface RunSummary extends CollectOutcome, ScoringOutcome, GroupingOutcome, AppleOutcome, ImageOutcome {}
+export interface RunSummary extends CollectOutcome, RunScoringOutcome, GroupingOutcome, AppleOutcome, ImageOutcome {}
 
 /** What a run can be given. */
 export interface RunOptions {
@@ -122,7 +129,7 @@ export async function score(
     planned: Awaited<ReturnType<typeof planScoring>>,
     attempt: Attempt,
     { now = new Date(), client }: RunOptions = {},
-): Promise<ScoringOutcome> {
+): Promise<RunScoringOutcome> {
     return scorePlanned(orm(env.DB), client ?? model(env), now, planned, attempt);
 }
 

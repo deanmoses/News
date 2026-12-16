@@ -18,7 +18,7 @@ export const getStatus = tool({
     run: async (_input, { env, actor }) => {
         const now = new Date();
         const [{ runs, missed }, { cents, everythingAgainCents }] = await Promise.all([
-            readRuns(env, now),
+            readRuns(env, actor.username, now),
             checkCost(orm(env.DB), actor.username, now),
         ]);
         return {

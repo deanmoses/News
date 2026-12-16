@@ -12,7 +12,10 @@ type ReadingViewEnv = Pick<Env, 'DB'>;
 
 export async function readingView(env: ReadingViewEnv, username: string): Promise<Response> {
     const database = orm(env.DB);
-    const [read, run] = await Promise.all([buildReadingView(database, username), readHealth(database, new Date())]);
+    const [read, run] = await Promise.all([
+        buildReadingView(database, username),
+        readHealth(database, username, new Date()),
+    ]);
     return json({ ...read, run } satisfies ReadingView);
 }
 
