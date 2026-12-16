@@ -9,7 +9,7 @@ function daysAgo(days: number): string {
     return new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
 }
 
-/** A fresh item good enough to make the cut that the reader has not touched, with whatever a test says differs. */
+/** A fresh item good enough to make the cut that the user has not touched, with whatever a test says differs. */
 function stood(fields: Partial<Stood> & { id: string }): Stood {
     return { score: 80, cadence: 'daily', seenAt: daysAgo(1), storyId: null, state: null, closedAt: null, ...fields };
 }
@@ -38,7 +38,7 @@ describe(standings, () => {
         });
     });
 
-    it('puts a closed item where the reader put it, however it scored and however old it is', () => {
+    it('puts a closed item where the user put it, however it scored and however old it is', () => {
         const at = '2026-12-10T08:00:00.000Z' as Moment;
         const where = standings(
             [

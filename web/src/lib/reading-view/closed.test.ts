@@ -17,7 +17,7 @@ function closed(id: string, day: number, hour: number, ids: string[] = [id]): Cl
 }
 
 describe(closedDays, () => {
-    it("puts each item under the day it was closed where the reader is, keeping the list's order", () => {
+    it("puts each item under the day it was closed where the user is, keeping the list's order", () => {
         const days = closedDays([], [closed('a', 10, 23), closed('b', 10, 0), closed('c', 9, 23)]);
 
         expect(days.map(({ day, items }) => [day, items.map(({ id }) => id)])).toStrictEqual([

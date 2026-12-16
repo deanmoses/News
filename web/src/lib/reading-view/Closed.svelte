@@ -1,7 +1,7 @@
 <!--
   @component
 
-  One of the two lists of what the reader closed, what they read or what they would not, collapsed: the latest first,
+  One of the two lists of what the user closed, what they read or what they would not, collapsed: the latest first,
   with a quiet heading for each day. It is fetched when first opened, a hundred at a time. Swiping an item either way
   restores it, as does the button a mouse's hover shows.
 -->

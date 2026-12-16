@@ -182,7 +182,7 @@ describe('the rows about an item', () => {
     });
 });
 
-describe('a reader’s side of a source', () => {
+describe('a user’s side of a source', () => {
     it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
         { name: 'a following that is neither yes nor no', row: { active: 2 }, constraint: 'follow_active_check' },
         {
@@ -237,21 +237,21 @@ describe('a preference row', () => {
         { name: 'a list of no kinds', row: { kinds: [] }, constraint: 'reader_like_kinds_check' },
     ])('refuses a like with $name', async ({ row, constraint }) => {
         const insert = database()
-            .insert(schema.readerLike)
+            .insert(schema.userLike)
             .values({ username: 'ada', ...LIKE, ...row } as schema.NewLike);
 
         await expect(insert).rejects.toMatchObject(refusedBy(constraint));
     });
 
-    it('refuses a blank text about a reader', async () => {
-        const insert = database().insert(schema.aboutReader).values({ username: 'ada', body: ' ' });
+    it('refuses a blank text about a user', async () => {
+        const insert = database().insert(schema.aboutUser).values({ username: 'ada', body: ' ' });
 
         await expect(insert).rejects.toMatchObject(refusedBy('about_reader_body_check'));
     });
 
     it.each([-1, 1.5, 'first'])('refuses a position of %s', async (position) => {
         const insert = database()
-            .insert(schema.readerLike)
+            .insert(schema.userLike)
             .values({ username: 'ada', ...LIKE, position } as schema.NewLike);
 
         await expect(insert).rejects.toMatchObject(refusedBy('reader_like_position_check'));
@@ -429,7 +429,7 @@ describe('a trial row', () => {
     const TRIAL = { username: 'ada', proposal: '{}', base: '{}' } as const;
     const FINISHED = '2026-12-07T08:00:00.000Z' as Moment;
 
-    async function withReader(): Promise<Orm> {
+    async function withUser(): Promise<Orm> {
         const db = await withItem();
         await addUser();
         return db;
@@ -452,15 +452,15 @@ describe('a trial row', () => {
         },
         { name: 'a blank error', row: { finishedAt: FINISHED, error: '' }, constraint: 'trial_error_check' },
     ])('refuses $name', async ({ row, constraint }) => {
-        const db = await withReader();
+        const db = await withUser();
 
         const insert = db.insert(schema.trial).values({ ...TRIAL, ...row });
 
         await expect(insert).rejects.toMatchObject(refusedBy(constraint));
     });
 
-    it('is the only one its reader has', async () => {
-        const db = await withReader();
+    it('is the only one its user has', async () => {
+        const db = await withUser();
         await db.insert(schema.trial).values(TRIAL);
 
         const second = db.insert(schema.trial).values(TRIAL);
@@ -474,7 +474,7 @@ describe('a trial row', () => {
         { name: 'a blank topic', row: { topic: ' ' }, constraint: 'trial_score_topic_check' },
         { name: 'a blank model', row: { model: '' }, constraint: 'trial_score_model_check' },
     ])('refuses a score of its own with $name', async ({ row, constraint }) => {
-        const db = await withReader();
+        const db = await withUser();
         await db.insert(schema.trial).values({ ...TRIAL, id: 1 });
 
         const insert = db.insert(schema.trialScore).values({
@@ -492,7 +492,7 @@ describe('a trial row', () => {
     });
 
     it('takes its scores with it when it is removed', async () => {
-        const db = await withReader();
+        const db = await withUser();
         await db.insert(schema.trial).values({ ...TRIAL, id: 1 });
         await db.insert(schema.trialScore).values({
             trialId: 1,

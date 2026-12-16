@@ -1,7 +1,7 @@
 <!--
   @component
 
-  The assistant page: the AIs the reader has connected, each with a button that disconnects it, what they can ask one to
+  The assistant page: the AIs the user has connected, each with a button that disconnects it, what they can ask one to
   do for them here, and how to connect one
 -->
 <script lang="ts">
@@ -125,7 +125,7 @@
 </MaintenancePage>
 
 <style>
-    /* Grey is what explains. White is left for what is the reader's, and for the address they are to paste. */
+    /* Grey is what explains. White is left for what is the user's, and for the address they are to paste. */
     .examples,
     ol {
         padding-left: 22px;

@@ -21,7 +21,7 @@ import {
     sources,
     useTool,
 } from '../mcp';
-import { readerCookie } from '../session';
+import { userCookie } from '../session';
 
 const VERIFIER = 'a-verifier-that-is-long-enough-to-be-one-of-them';
 
@@ -30,15 +30,15 @@ beforeEach(async () => {
     publishApp();
 });
 
-async function connectionsOf(reader: string): Promise<valibot.InferOutput<typeof CONNECTIONS>['connections']> {
-    const response = await call('/api/connections', { headers: { cookie: await readerCookie(reader) } });
+async function connectionsOf(username: string): Promise<valibot.InferOutput<typeof CONNECTIONS>['connections']> {
+    const response = await call('/api/connections', { headers: { cookie: await userCookie(username) } });
     return valibot.parse(CONNECTIONS, await response.json()).connections;
 }
 
-async function disconnect(reader: string, id: string): Promise<Response> {
+async function disconnect(username: string, id: string): Promise<Response> {
     return call(`/api/connections/${id}`, {
         method: 'DELETE',
-        headers: { cookie: await readerCookie(reader), origin: ORIGIN },
+        headers: { cookie: await userCookie(username), origin: ORIGIN },
     });
 }
 
@@ -78,7 +78,7 @@ describe('finding the way in', () => {
 });
 
 describe('the approval page', () => {
-    it('sends a reader who is not logged in to log in and come back', async () => {
+    it('sends a user who is not logged in to log in and come back', async () => {
         const path = await approvalPath(VERIFIER);
 
         const response = await call(path, { redirect: 'manual' });
@@ -105,7 +105,7 @@ describe('the approval page', () => {
     ])('warns when access goes elsewhere than to the site that vouches for the app: $to', async ({ to, said }) => {
         const path = await approvalPath(VERIFIER, { redirect_uri: to });
 
-        const response = await call(path, { headers: { cookie: await readerCookie('ada') } });
+        const response = await call(path, { headers: { cookie: await userCookie('ada') } });
 
         const html = await response.text();
         expect(html).toContain('from <strong>app.example.com</strong>');
@@ -124,7 +124,7 @@ describe('the approval page', () => {
     it('never sends anyone to an address the app did not publish', async () => {
         const path = await approvalPath(VERIFIER, { redirect_uri: 'https://evil.example.com/callback' });
 
-        const response = await call(path, { redirect: 'manual', headers: { cookie: await readerCookie() } });
+        const response = await call(path, { redirect: 'manual', headers: { cookie: await userCookie() } });
 
         expect(response.status).toBe(400);
         expect(response.headers.get('location')).toBeNull();
@@ -137,7 +137,7 @@ describe('the approval page', () => {
         expect(response.headers.get('location')).toMatch(/^\/login\?next=/v);
     });
 
-    it('tells the app when the reader cancels', async () => {
+    it('tells the app when the user cancels', async () => {
         const response = await decide(await openApproval('ada', VERIFIER), 'deny');
 
         const location = new URL(response.headers.get('location') ?? '');
@@ -161,7 +161,7 @@ describe('the approval page', () => {
     it('takes no answer from a browser it was not shown in', async () => {
         const approval = await openApproval('ada', VERIFIER);
 
-        const response = await decide({ ...approval, cookie: await readerCookie('ada') }, 'approve');
+        const response = await decide({ ...approval, cookie: await userCookie('ada') }, 'approve');
 
         expect(response.status).toBe(400);
         await expect(connectionsOf('ada')).resolves.toStrictEqual([]);
@@ -193,7 +193,7 @@ describe('the endpoint', () => {
     });
 
     it('refuses the session of a browser', async () => {
-        const response = await send(null, 'tools/list', {}, { cookie: await readerCookie() });
+        const response = await send(null, 'tools/list', {}, { cookie: await userCookie() });
 
         expect(response.status).toBe(401);
     });
@@ -304,7 +304,7 @@ describe('the endpoint', () => {
 });
 
 describe('a connection', () => {
-    it('acts as whoever approved it, with two readers connected at once', async () => {
+    it('acts as whoever approved it, with two users connected at once', async () => {
         const ada = await connect('ada');
         const grace = await connect('grace');
 
@@ -319,7 +319,7 @@ describe('a connection', () => {
         ]);
     });
 
-    it('is renewed by the app without asking the reader again', async () => {
+    it('is renewed by the app without asking the user again', async () => {
         const tokens = await connect('ada');
 
         const response = await refresh(tokens);
@@ -331,7 +331,7 @@ describe('a connection', () => {
         expect((await send(renewed, 'tools/list')).status).toBe(200);
     });
 
-    it('ends when its reader is no longer a user', async () => {
+    it('ends when its user is no longer a user', async () => {
         const tokens = await connect('ada');
         await env.DB.batch(removal('ada').map((statement) => env.DB.prepare(statement)));
 
@@ -340,7 +340,7 @@ describe('a connection', () => {
         expect(response.status).toBe(401);
     });
 
-    it('is listed for its own reader alone', async () => {
+    it('is listed for its own user alone', async () => {
         await connect('ada', 'read');
 
         await expect(connectionsOf('ada')).resolves.toMatchObject([
@@ -366,7 +366,7 @@ describe('a connection', () => {
         expect(hoursFrom(after?.since, after?.lastUsed)).toBe(2);
     });
 
-    it('replaces the one the same app had for the reader, and no one else', async () => {
+    it('replaces the one the same app had for the user, and no one else', async () => {
         const first = await connect('ada');
         const grace = await connect('grace');
 
@@ -379,7 +379,7 @@ describe('a connection', () => {
         expect((await send(grace.access_token, 'tools/list')).status).toBe(200);
     });
 
-    it('ends when its reader disconnects it, and no other does', async () => {
+    it('ends when its user disconnects it, and no other does', async () => {
         const ada = await connect('ada');
         const grace = await connect('grace');
         const [connection] = await connectionsOf('ada');

@@ -6,7 +6,7 @@ import { ITEM_STATE, SOURCE_KIND } from './vocabulary.ts';
 /** Another version of an item's story, linked from its "Also:" line. */
 const ALSO = valibot.object({ source: valibot.string(), link: valibot.string(), tab: SOURCE_KIND });
 
-/** One item in the tabs of the reading view: one that made the cut and that the reader has not closed. */
+/** One item in the tabs of the reading view: one that made the cut and that the user has not closed. */
 export const TAB_ITEM = valibot.object({
     id: valibot.string(),
     /** Every item of its story, itself included, whatever each scored: what closing it closes. */
@@ -27,7 +27,7 @@ export const TAB_ITEM = valibot.object({
 export type TabItem = valibot.InferOutput<typeof TAB_ITEM>;
 
 /**
- * What was left out and the reader has not closed, under one reason: what never made the cut, each under the reason
+ * What was left out and the user has not closed, under one reason: what never made the cut, each under the reason
  * the scorer gave, or "Aged out" for what made the cut and has since faded below it.
  */
 const LEFT_OUT = valibot.object({
@@ -53,23 +53,23 @@ const LEFT_OUT = valibot.object({
 export type LeftOut = valibot.InferOutput<typeof LEFT_OUT>;
 
 /**
- * What `GET /api/reading-view` answers: every item the reader could still be shown, best first across all three tabs,
- * and what was left out. The reading view shows the top of each tab and brings the next ones in as the reader clears
+ * What `GET /api/reading-view` answers: every item the user could still be shown, best first across all three tabs,
+ * and what was left out. The reading view shows the top of each tab and brings the next ones in as the user clears
  * those above. `run` is the pipeline's latest run, whose day heads the reading view; null before there has been one.
  */
 export const READING_VIEW = valibot.object({
     items: valibot.array(TAB_ITEM),
     leftOut: valibot.array(LEFT_OUT),
-    /** Whether the reader has closed anything in each way, so that a list with nothing in it is not offered. */
+    /** Whether the user has closed anything in each way, so that a list with nothing in it is not offered. */
     hasClosed: valibot.object({ read: valibot.boolean(), skipped: valibot.boolean() }),
     /**
-     * What the reader has yet to do to be set up: choose `sources`, without which there is nothing to show, or say
+     * What the user has yet to do to be set up: choose `sources`, without which there is nothing to show, or say
      * anything of their `preferences`, without which the items are ranked for nobody in particular. Null once both are
      * done.
      */
     setup: valibot.nullable(valibot.picklist(['sources', 'preferences'])),
     /**
-     * Why there is nothing at all to show a reader who follows something and has closed nothing: no check for new
+     * Why there is nothing at all to show a user who follows something and has closed nothing: no check for new
      * articles has begun since they followed their latest source (`waiting`), one is going on, the latest `failed`
      * them, or it worked and their sources had `nothing` recent. Null when there is something, or when they follow
      * nothing.
@@ -81,7 +81,7 @@ export type ReadingView = valibot.InferOutput<typeof READING_VIEW>;
 
 const IDS = valibot.pipe(valibot.array(valibot.string()), valibot.minLength(1), valibot.maxLength(50));
 
-/** The body of `PUT /api/item-state`: the reader has read these items, or won't. */
+/** The body of `PUT /api/item-state`: the user has read these items, or won't. */
 export const MARK_BODY = valibot.object({ ids: IDS, state: ITEM_STATE });
 export type MarkBody = valibot.InferOutput<typeof MARK_BODY>;
 
@@ -89,7 +89,7 @@ export type MarkBody = valibot.InferOutput<typeof MARK_BODY>;
 export const UNMARK_BODY = valibot.object({ ids: IDS });
 export type UnmarkBody = valibot.InferOutput<typeof UNMARK_BODY>;
 
-/** One item the reader closed, or one story of them: the version they are likeliest to have seen. */
+/** One item the user closed, or one story of them: the version they are likeliest to have seen. */
 export const CLOSED_ITEM = valibot.object({
     id: valibot.string(),
     /** Every closed item of its story, itself included: what restoring it restores. */
@@ -104,7 +104,7 @@ export const CLOSED_ITEM = valibot.object({
 export type ClosedItem = valibot.InferOutput<typeof CLOSED_ITEM>;
 
 /**
- * What `GET /api/closed` answers: what the reader read, or what they would not, latest first. `next` is what to ask for
+ * What `GET /api/closed` answers: what the user read, or what they would not, latest first. `next` is what to ask for
  * `before` to get the ones closed earlier; null when there are none.
  */
 export const CLOSED = valibot.object({ items: valibot.array(CLOSED_ITEM), next: valibot.nullable(valibot.string()) });
@@ -124,7 +124,7 @@ export type FoundItem = valibot.InferOutput<typeof FOUND_ITEM>;
 
 /**
  * What `GET /api/search` answers, in the reading view's sections and each in the reading view's order: what made the
- * cut, best first; what was left out, by reason; what the reader read and what they would not, each latest first. A
+ * cut, best first; what was left out, by reason; what the user read and what they would not, each latest first. A
  * section holds at most a hundred, and `more` says whether any had more.
  */
 export const FOUND = valibot.object({

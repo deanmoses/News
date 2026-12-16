@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { addFollows, call, callAsReader } from '../helpers';
+import { addFollows, call, callAsUser } from '../helpers';
 
 const FEED = 'https://paper.example/feed';
 const NEW = { name: 'Paper', feedUrl: FEED, kind: 'read', cadence: 'weekly' } as const;
@@ -24,7 +24,7 @@ function world(...feeds: string[]): void {
 }
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
-    return callAsReader(`/api/settings/sources${path}`, {
+    return callAsUser(`/api/settings/sources${path}`, {
         method,
         headers: { 'content-type': 'application/json', origin: 'http://localhost:8787' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -45,12 +45,12 @@ async function refusal(method: string, path: string, body?: unknown): Promise<[n
 }
 
 async function sources(): Promise<Source[]> {
-    const response = await callAsReader('/api/settings');
+    const response = await callAsUser('/api/settings');
     return valibot.parse(SETTINGS, await response.json()).sources;
 }
 
 async function changes(): Promise<SettingsChange[]> {
-    const response = await callAsReader('/api/settings/changes');
+    const response = await callAsUser('/api/settings/changes');
     return valibot.parse(SETTINGS_CHANGES, await response.json()).changes;
 }
 
@@ -65,11 +65,11 @@ beforeEach(async () => {
 });
 
 describe('adding a source', () => {
-    it('needs the reader, and a write from the site itself', async () => {
+    it('needs the user, and a write from the site itself', async () => {
         const init = { method: 'POST', body: JSON.stringify(NEW) };
 
         const anonymous = await call('/api/settings/sources', init);
-        const elsewhere = await callAsReader('/api/settings/sources', {
+        const elsewhere = await callAsUser('/api/settings/sources', {
             ...init,
             headers: { origin: 'https://evil.example' },
         });
@@ -93,7 +93,7 @@ describe('adding a source', () => {
         await expect(sources()).resolves.toStrictEqual([added]);
         await expect(changes()).resolves.toMatchObject([
             {
-                reader: 'ada',
+                username: 'ada',
                 via: 'session',
                 operation: 'source.add',
                 subject: 'source',
@@ -141,7 +141,7 @@ describe('adding a source', () => {
     });
 
     it.for([
-        { name: 'a feed the reader has', body: NEW, status: 409 },
+        { name: 'a feed the user has', body: NEW, status: 409 },
         {
             name: 'no cadence',
             body: { name: 'Paper', feedUrl: 'https://other.example/feed', kind: 'read' },
@@ -283,7 +283,7 @@ describe('changing a source', () => {
         ]);
     });
 
-    it('keeps the stance its reader gave it when it is renamed, whatever other feeds of the name have', async () => {
+    it('keeps the stance its user gave it when it is renamed, whatever other feeds of the name have', async () => {
         await done('PUT', '/1/stance', { stance: 'favorite' });
 
         await expect(done('PUT', '/2/name', { name: 'Paper' })).resolves.toMatchObject({ stance: 'normal' });
@@ -309,6 +309,6 @@ describe('changing a source', () => {
         });
 
         expect(response.status).toBe(200);
-        await expect(changes()).resolves.toMatchObject([{ reader: 'ada', via: 'token', tokenName: 'scripts' }]);
+        await expect(changes()).resolves.toMatchObject([{ username: 'ada', via: 'token', tokenName: 'scripts' }]);
     });
 });

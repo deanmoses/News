@@ -9,24 +9,24 @@ export type SourceKind = valibot.InferOutput<typeof SOURCE_KIND>;
 
 /**
  * How often a source publishes, which sets how long its items keep their full score: a monthly essay waits
- * longer for the reader than a daily post. Evergreen writing counts as slower than it is published.
+ * longer for the user than a daily post. Evergreen writing counts as slower than it is published.
  */
 export const SOURCE_CADENCE = valibot.picklist(['daily', 'weekly', 'monthly']);
 export type SourceCadence = valibot.InferOutput<typeof SOURCE_CADENCE>;
 
 /**
- * How the reader regards a source before any one item is judged: a `favorite` starts with the benefit of the doubt, and
+ * How the user regards a source before any one item is judged: a `favorite` starts with the benefit of the doubt, and
  * everything from an `always shown` one is shown, whatever else applies.
  */
 export const SOURCE_STANCE = valibot.picklist(['normal', 'favorite', 'always shown']);
 export type SourceStance = valibot.InferOutput<typeof SOURCE_STANCE>;
 
-/** What the reader did with an item: "I've read it", or "I won't read it". */
+/** What the user did with an item: "I've read it", or "I won't read it". */
 export const ITEM_STATE = valibot.picklist(['read', 'skipped']);
 export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
 
 /**
- * What started a run of the pipeline: the cron trigger, the reader's button on the status page, or a command given
+ * What started a run of the pipeline: the cron trigger, the user's button on the status page, or a command given
  * by hand, which the run itself records when it finds nobody has.
  */
 export const RUN_STARTER = valibot.picklist(['schedule', 'reader', 'hand']);

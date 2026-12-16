@@ -17,7 +17,7 @@ function under(reason: string, count = 1): LeftOutItem[] {
 }
 
 describe(byReason, () => {
-    it("puts the reader's dislikes in their order, after what is only not good enough and before any other reason", () => {
+    it("puts the user's dislikes in their order, after what is only not good enough and before any other reason", () => {
         const items = [
             ...under('Other', 5),
             ...under('Sport', 3),

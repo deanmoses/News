@@ -257,7 +257,7 @@ describe(Reading, () => {
         expect(listed(reading)).toStrictEqual(['a']);
     });
 
-    it('saves in the order the reader acted, so an undo never reaches the server before its close', async () => {
+    it('saves in the order the user acted, so an undo never reaches the server before its close', async () => {
         const saved = Promise.withResolvers<undefined>();
         const calls: string[] = [];
         const { reading } = start(viewOf('a'), {
@@ -279,7 +279,7 @@ describe(Reading, () => {
         });
     });
 
-    it('sends the reader to log in when a save finds nobody logged in', async () => {
+    it('sends the user to log in when a save finds nobody logged in', async () => {
         const { reading, onloggedout } = start(viewOf('a'), {
             markItems: async () => {
                 throw new LoggedOut('Nobody is logged in');
@@ -360,7 +360,7 @@ describe(Reading, () => {
         expect(idsOf(reading.live)).toStrictEqual(['b']);
     });
 
-    it('fetches the reading view once more when the reader closed something while it was being fetched', async () => {
+    it('fetches the reading view once more when the user closed something while it was being fetched', async () => {
         const first = Promise.withResolvers<ReadingView>();
         const loadReadingView = vi
             .fn<Server['loadReadingView']>()
@@ -450,7 +450,7 @@ describe('the search', () => {
         return reading;
     }
 
-    it('searches once the reader stops typing, and not for a single letter', async () => {
+    it('searches once the user stops typing, and not for a single letter', async () => {
         vi.useFakeTimers();
         const findItems = vi.fn<Server['findItems']>().mockResolvedValue(found(['a']));
         const { reading } = start(viewOf('a'), { findItems });
@@ -508,7 +508,7 @@ describe('the search', () => {
         expect(during).toStrictEqual([]);
     });
 
-    it('drops an answer the reader has closed something since it was asked for', async () => {
+    it('drops an answer the user has closed something since it was asked for', async () => {
         const first = Promise.withResolvers<Found>();
         const findItems = vi.fn<Server['findItems']>().mockReturnValueOnce(first.promise);
         findItems.mockResolvedValue(found(['b']));

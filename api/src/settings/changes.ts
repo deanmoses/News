@@ -15,7 +15,7 @@ function changeOf(row: Row): SettingsChange {
     return {
         id: row.id,
         at: row.createdAt,
-        reader: row.username,
+        username: row.username,
         via: row.via,
         tokenName: row.tokenName,
         operation: row.operation,
@@ -27,21 +27,21 @@ function changeOf(row: Row): SettingsChange {
     };
 }
 
-/** The changes that are the reader's to see: their own, and those nobody logged in made, the pipeline's and restores. */
-export function changesFor(reader: string): SQL | undefined {
-    const { username } = schema.settingsChange;
-    return or(eq(username, reader), isNull(username));
+/** The changes that are the user's to see: their own, and those nobody logged in made, the pipeline's and restores. */
+export function changesFor(username: string): SQL | undefined {
+    const { username: owner } = schema.settingsChange;
+    return or(eq(owner, username), isNull(owner));
 }
 
 /**
- * The reader's record of changes to the settings, the latest first: a hundred, from the one before `before` when it is given.
+ * The user's record of changes to the settings, the latest first: a hundred, from the one before `before` when it is given.
  */
-export async function readChanges(database: Orm, reader: string, before: number | null): Promise<SettingsChanges> {
+export async function readChanges(database: Orm, username: string, before: number | null): Promise<SettingsChanges> {
     const { settingsChange } = schema;
     const rows = await database
         .select()
         .from(settingsChange)
-        .where(and(changesFor(reader), before === null ? undefined : lt(settingsChange.id, before)))
+        .where(and(changesFor(username), before === null ? undefined : lt(settingsChange.id, before)))
         .orderBy(desc(settingsChange.id))
         .limit(CHANGES_MAX + 1)
         .all();
@@ -61,14 +61,14 @@ export async function changesAfter(database: Orm, after: number): Promise<Settin
     return rows.map((row) => changeOf(row));
 }
 
-/** Who is changing a setting: the reader it is changed for, and how the change came in. */
+/** Who is changing a setting: the user it is changed for, and how the change came in. */
 export type Actor =
-    | { reader: string; via: 'session' }
-    | { reader: string; via: 'token'; tokenName: string }
-    | { reader: null; via: 'pipeline' };
+    | { username: string; via: 'session' }
+    | { username: string; via: 'token'; tokenName: string }
+    | { username: null; via: 'pipeline' };
 
 /** Someone changing what is theirs: any actor but the pipeline, which has no settings of its own. */
-export type ReaderActor = Exclude<Actor, { reader: null }>;
+export type UserActor = Exclude<Actor, { username: null }>;
 
 /** A change to record: what was done to which row, and the row's fields on each side of it. */
 export interface Change {
@@ -86,7 +86,7 @@ export interface Change {
  */
 export function changeRow(actor: Actor, change: Change): typeof schema.settingsChange.$inferInsert {
     return {
-        username: actor.reader,
+        username: actor.username,
         via: actor.via,
         tokenName: actor.via === 'token' ? actor.tokenName : null,
         operation: change.operation,

@@ -3,7 +3,7 @@ import { DAY, MOMENT } from './dates.ts';
 import { ABOUT, DISLIKE_EDIT, DISLIKE_ROW, FILLED, ID, LIKE_EDIT, LIKE_ROW } from './settings.ts';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). The proposal is the text about
-// the reader and each list as they would be, and the trial scores what the reading view could show under it without touching a setting or a live score.
+// the user and each list as they would be, and the trial scores what the reading view could show under it without touching a setting or a live score.
 
 /** A row of a proposed list names the row it is with `id`; one without is new. */
 const ROW = {
@@ -42,7 +42,7 @@ export const TRIAL_BODY = valibot.strictObject({
     about: valibot.optional(
         valibot.pipe(
             ABOUT,
-            valibot.description('Who the person is as a reader, in plain English; null to take the text away.'),
+            valibot.description('Who the person is and how they read, in plain English; null to take the text away.'),
         ),
     ),
     likes: valibot.optional(

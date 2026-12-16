@@ -46,7 +46,7 @@ describe(followed, () => {
         ]);
     });
 
-    it('leaves out what the reader does not follow', () => {
+    it('leaves out what the user does not follow', () => {
         expect(followed([source({ active: false, inactiveReason: 'Too fast' })])).toStrictEqual([]);
     });
 

@@ -84,7 +84,7 @@ describe(rewriteRebuilds, () => {
 });
 
 describe(fillOwners, () => {
-    it('gives the rows of a table that gains readers to the first user', () => {
+    it('gives the rows of a table that gains users to the first user', () => {
         const filled = fillOwners(rawOzymandias, rictorAfter, ozymandiasAfter, reason(ozymandias));
         expect(filled).toBe(ozymandias);
         expect(filled).toContain('SELECT (SELECT "username" FROM "user"');
@@ -100,16 +100,16 @@ describe(fillOwners, () => {
 
     it('refuses a column added in place, which SQLite does not take', () => {
         const migration = 'ALTER TABLE `interest` ADD `username` text NOT NULL REFERENCES user(username);';
-        expect(() => fillOwners(migration, tiresomeAfter, waspAfter, 'why')).toThrow(/readerCheck\(\)/v);
+        expect(() => fillOwners(migration, tiresomeAfter, waspAfter, 'why')).toThrow(/usernameCheck\(\)/v);
     });
 
-    it('leaves alone a migration that gives no table readers', () => {
+    it('leaves alone a migration that gives no table users', () => {
         expect(fillOwners(rawMongoose, mongooseBefore, mongooseAfter, 'why')).toBe(rawMongoose);
     });
 });
 
 describe(fillTakenOver, () => {
-    it('fills a new table of the readers’ from the columns it takes over, for the first user', () => {
+    it('fills a new table of the users’ from the columns it takes over, for the first user', () => {
         const filled = fillTakenOver(rawTiresome, ozymandiasAfter, tiresomeAfter);
         expect(filled).toBe(tiresome);
         expect(filled).toContain('"stance", "stance_note" FROM `source` WHERE (SELECT "username" FROM "user"');

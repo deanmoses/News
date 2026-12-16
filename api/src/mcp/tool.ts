@@ -9,9 +9,9 @@ import { type Actor, Refused } from '../settings/changes';
 /** What a tool acts with: the Worker's bindings and whoever signed in, which is the only way a tool learns who. */
 export interface Caller {
     env: Env;
-    /** The reader it acts for, and the app it came through, which a change to the settings records. */
+    /** The user it acts for, and the app it came through, which a change to the settings records. */
     actor: Extract<Actor, { via: 'token' }>;
-    /** What the reader let the app do. */
+    /** What the user let the app do. */
     access: TokenScope;
 }
 

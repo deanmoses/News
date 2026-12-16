@@ -1,7 +1,7 @@
 name: Dependabot auto-merge
 
 # Dependabot's pull requests merge themselves once `merge-ok` passes, majors included: a broken update reaches one
-# reader, who would rather fix it than review every bump. This only asks GitHub to merge when the required check is
+# user, who would rather fix it than review every bump. This only asks GitHub to merge when the required check is
 # green; the rulesets of scripts/github-setup.sh still decide whether it may.
 #
 # The merge is made with the workflow's own token, and GitHub starts no workflow for what that token does, so the

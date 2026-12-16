@@ -27,11 +27,11 @@
     // The apps connected through MCP and the hashes of their tokens, kept by the OAuth library, which names the binding
     // (.claude/rules/mcp.md). scripts/cloudflare-setup.sh creates it. `wrangler dev` and the tests use a local one.
     "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "7d8244ff33ce4b8c9def3cfab543f6a3" }],
-    // A copy of each reader's sources and preferences, a file each, written by the daily run when they change: the
+    // A copy of each user's sources and preferences, a file each, written by the daily run when they change: the
     // latest at latest/, and each change kept for good under history/. scripts/cloudflare-setup.sh creates the bucket,
     // which has to exist before a deploy. `wrangler dev` and the tests use a local one.
     "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "news-backup" }],
-    // The one address the reader is served at. A deploy makes its DNS record and certificate. A passkey is bound to
+    // The one address the user is served at. A deploy makes its DNS record and certificate. A passkey is bound to
     // it, so changing it means registering again on every device.
     "routes": [
         { "pattern": "news.deanmoses.com", "custom_domain": true },
@@ -50,7 +50,7 @@
         // page on localhost cannot log in to or write to the deployed Worker; api/.dev.vars and the tests set them.
         "LOCAL_ORIGINS": "",
     },
-    // SESSION_SECRET signs the session cookie; rotating it logs the reader out everywhere. ANTHROPIC_API_KEY pays for
+    // SESSION_SECRET signs the session cookie; rotating it logs the user out everywhere. ANTHROPIC_API_KEY pays for
     // scoring. scripts/cloudflare-setup.sh sets both, and a deploy fails while either is missing.
     "secrets": { "required": ["SESSION_SECRET", "ANTHROPIC_API_KEY"] },
     // The daily run, at 13:00 UTC: 6am in California in summer and 5am in winter, so the reading view is ready by 6 all year.
@@ -69,7 +69,7 @@
         // Paths the app routes in the browser have no file, so they get the app's index.html.
         "not_found_handling": "single-page-application",
         // Every request reaches the Worker, which hands what is not under /api/ back to this binding. That costs a
-        // Worker invocation per file, which a few readers never notice, and lets the Worker redirect plain HTTP and put
+        // Worker invocation per file, which a few users never notice, and lets the Worker redirect plain HTTP and put
         // the site's headers on the app's files as well.
         "run_worker_first": true,
     },

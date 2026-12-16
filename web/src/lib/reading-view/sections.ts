@@ -1,6 +1,6 @@
 import type { TabItem } from '@news/shared';
 
-// Each tab shows only the top of its list. Lower-ranked items move in as the reader clears those above.
+// Each tab shows only the top of its list. Lower-ranked items move in as the user clears those above.
 const CARDS = 3;
 const ROWS = 30;
 const LIST = 40;

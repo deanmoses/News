@@ -155,7 +155,7 @@ describe('the status page', () => {
                     'The check due Tue, Dec 8 @',
                     'Mon, Dec 7 @',
                     'Checking…',
-                    'started by a reader',
+                    'started by a user',
                     '2 of 12 feeds failed',
                     'Canal Weekly: HTTP 503 last answered Dec 5',
                     'Bridge Review: HTTP 404 has never answered',
@@ -185,7 +185,7 @@ describe('the status page', () => {
             .toStrictEqual([]);
     });
 
-    it('says when the next run is, by the clock where the reader is', async () => {
+    it('says when the next run is, by the clock where the user is', async () => {
         const next = new Date();
         next.setDate(next.getDate() + 1);
         next.setHours(5, 0, 0, 0);
@@ -233,7 +233,7 @@ describe('the assistant page', () => {
     it('lists those connected', async () => {
         const connections: Connections = [
             ASSISTANT,
-            { ...ASSISTANT, id: 'b', app: 'Example Reader', access: 'read', lastUsed: new Date().toISOString() },
+            { ...ASSISTANT, id: 'b', app: 'Example User', access: 'read', lastUsed: new Date().toISOString() },
         ];
         answering({ [API.connections]: { connections } });
 
@@ -243,7 +243,7 @@ describe('the assistant page', () => {
             .poll(
                 missing(
                     'Example Assistant Can make changes, last used Dec 4',
-                    'Example Reader Can only read, last used today at',
+                    'Example User Can only read, last used today at',
                 ),
             )
             .toStrictEqual([]);
@@ -282,7 +282,7 @@ describe('the sources page', () => {
         applePodcastsId: null,
     } satisfies Settings['sources'][number];
 
-    it('shows what the reader follows in its groups, each linked to the search for it', async () => {
+    it('shows what the user follows in its groups, each linked to the search for it', async () => {
         const sources: Settings['sources'] = [
             { ...SOURCE, id: 1, stance: 'always shown' },
             { ...SOURCE, id: 2, name: 'Bridge Review', stance: 'favorite' },
@@ -309,7 +309,7 @@ describe('the sources page', () => {
         expect(document.querySelector('a[href="/search?q=Bridge+Review"]')).not.toBeNull();
     });
 
-    it('says so when the reader follows nothing', async () => {
+    it('says so when the user follows nothing', async () => {
         answering({ [API.settings]: NONE });
 
         await draw(SourcesPage, loadSourcesPage);
@@ -363,7 +363,7 @@ describe('the preferences page', () => {
         }
     });
 
-    it('says so when the reader has said nothing', async () => {
+    it('says so when the user has said nothing', async () => {
         answering({ [API.settings]: NONE });
 
         await draw(PrefsPage, loadPrefsPage);
@@ -527,7 +527,7 @@ describe('the reading view', () => {
         expect(said()).not.toContain('Title of read-0.');
     });
 
-    it('leaves a folded section as the reader left it when they come back to the first tab', async () => {
+    it('leaves a folded section as the user left it when they come back to the first tab', async () => {
         answering({ [API.readingView]: VIEW });
         const show = await drawReading();
         const leftOut = (): HTMLDetailsElement | undefined =>
@@ -611,8 +611,8 @@ describe('the reading view', () => {
         expect(said()).toContain('Title of read-0.');
     });
 
-    it('has a reader with no sources connect an AI, and shows no tab to be empty', async () => {
-        answering({ [API.readingView]: { ...EMPTY, setup: 'sources' }, [API.authStatus]: { reader: 'ada' } });
+    it('has a user with no sources connect an AI, and shows no tab to be empty', async () => {
+        answering({ [API.readingView]: { ...EMPTY, setup: 'sources' }, [API.authStatus]: { username: 'ada' } });
 
         await drawReading();
 
@@ -624,7 +624,7 @@ describe('the reading view', () => {
         expect(said()).not.toContain("That's everything.");
     });
 
-    it('shows a reader who has said nothing of what they like the items, and asks them to', async () => {
+    it('shows a user who has said nothing of what they like the items, and asks them to', async () => {
         answering({ [API.readingView]: { ...VIEW, setup: 'preferences' } });
 
         await drawReading();
@@ -634,7 +634,7 @@ describe('the reading view', () => {
             .toStrictEqual([]);
     });
 
-    it('shows what the reader closed, under its day, once its section is opened', async () => {
+    it('shows what the user closed, under its day, once its section is opened', async () => {
         const closed: InferInput<typeof CLOSED> = {
             items: [{ ...LINE, id: 'closed', state: 'read', closedAt: '2026-12-08T12:00:00.000Z' }],
             next: null,
@@ -797,7 +797,7 @@ describe('the reading view', () => {
 describe('the login page', () => {
     it('offers to log in', async () => {
         visit('/login');
-        answering({ [API.authStatus]: { reader: null } });
+        answering({ [API.authStatus]: { username: null } });
 
         await draw(LoginPage);
 
@@ -806,7 +806,7 @@ describe('the login page', () => {
 
     it('offers to log out to one who is logged in', async () => {
         visit('/login');
-        answering({ [API.authStatus]: { reader: 'ada' } });
+        answering({ [API.authStatus]: { username: 'ada' } });
 
         await draw(LoginPage);
 

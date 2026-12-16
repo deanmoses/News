@@ -48,9 +48,9 @@ export const getPreferences = tool({
         const database = orm(env.DB);
         const now = new Date();
         const [live, { cents }, waiting] = await Promise.all([
-            readSettings(database, actor.reader),
-            trialCost(database, actor.reader, now),
-            waitingTrial(database, actor.reader, now),
+            readSettings(database, actor.username),
+            trialCost(database, actor.username, now),
+            waitingTrial(database, actor.username, now),
         ]);
         return {
             about: live.about,
@@ -91,7 +91,7 @@ export const getTrial = tool({
         ),
     }),
     run: async ({ group, after }, { env, actor }) => {
-        const trial = await readTrial(orm(env.DB), actor.reader, new Date());
+        const trial = await readTrial(orm(env.DB), actor.username, new Date());
         if (trial === null) {
             throw new Refused(404, 'There is no trial. try_preferences starts one.');
         }
@@ -159,13 +159,13 @@ export const tryPreferences = tool({
         const database = orm(env.DB);
         const now = new Date();
         const [{ items, cents }, live] = await Promise.all([
-            trialCost(database, actor.reader, now),
-            readSettings(database, actor.reader),
+            trialCost(database, actor.username, now),
+            readSettings(database, actor.username),
         ]);
         if (agreedCents < cents) {
             throw new Refused(409, `It would cost ${String(cents)} cents. Ask the person whether to go ahead at that.`);
         }
-        const { id, proposal } = await startTrial(env, actor.reader, body, { now, replacesWaiting });
+        const { id, proposal } = await startTrial(env, actor.username, body, { now, replacesWaiting });
         return { changes: changesOf(live, proposal), items, costInCents: cents, preview: previewOf(env, id) };
     },
 });

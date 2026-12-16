@@ -1,6 +1,6 @@
 import type { ClosedItem } from '@news/shared';
 
-/** One thing the reader did: closed the versions of a story, or restored them. */
+/** One thing the user did: closed the versions of a story, or restored them. */
 export interface Act {
     /** Its place among all they did, from 1. */
     readonly number: number;
@@ -11,7 +11,7 @@ export interface Act {
 }
 
 /**
- * What the reader has done to items since the reading view loaded, in order, which is laid over what the server
+ * What the user has done to items since the reading view loaded, in order, which is laid over what the server
  * answered to say what shows now. Where an item is goes by the last thing done to it.
  *
  * Each answer of the server is kept with the number of the last act it was asked for after, and only the acts since
@@ -31,7 +31,7 @@ export class Acts {
         ),
     );
 
-    /** Records that the reader closed the items, as `closed` shows them, or restored them when it is null. */
+    /** Records that the user closed the items, as `closed` shows them, or restored them when it is null. */
     add(ids: readonly string[], closed: ClosedItem | null): Act {
         this.latest += 1;
         const act: Act = { number: this.latest, ids, closed };

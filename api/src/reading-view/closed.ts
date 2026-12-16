@@ -28,11 +28,11 @@ export function parsedCursor(before: string): Cursor | undefined {
  * the one the tabs showed, and it is listed by what was done with that one. Only a scored item is ever shown to be
  * closed, so only those are read.
  */
-function closedItems(database: Orm, reader: string, state: ItemState, before: Cursor | null) {
+function closedItems(database: Orm, username: string, state: ItemState, before: Cursor | null) {
     const { itemState, score, storyItem } = schema;
     return shownItems(
         database,
-        reader,
+        username,
         and(
             eq(itemState.state, state),
             before === null
@@ -44,7 +44,7 @@ function closedItems(database: Orm, reader: string, state: ItemState, before: Cu
                     JOIN score other_score ON other_score.item_id = other.item_id
                         AND other_score.username = other.username
                     WHERE other_story.story_id = ${storyItem.storyId}
-                    AND other.username = ${reader}
+                    AND other.username = ${username}
                     AND (other.updated_at, other_score.score, other.item_id)
                         > (${itemState.updatedAt}, ${score.score}, ${itemState.itemId})
                 )`,
@@ -53,19 +53,19 @@ function closedItems(database: Orm, reader: string, state: ItemState, before: Cu
 }
 
 /** Whether the closed list has anything in it. */
-export async function hasClosed(database: Orm, reader: string, state: ItemState): Promise<boolean> {
-    return (await closedItems(database, reader, state, null).limit(1).all()).length > 0;
+export async function hasClosed(database: Orm, username: string, state: ItemState): Promise<boolean> {
+    return (await closedItems(database, username, state, null).limit(1).all()).length > 0;
 }
 
-/** What the reader read, or what they would not, the latest first, a hundred from `before` on. */
+/** What the user read, or what they would not, the latest first, a hundred from `before` on. */
 export async function readClosed(
     database: Orm,
-    reader: string,
+    username: string,
     state: ItemState,
     before: Cursor | null,
 ): Promise<Closed> {
     const { itemState, storyItem } = schema;
-    const found = await closedItems(database, reader, state, before)
+    const found = await closedItems(database, username, state, before)
         .orderBy(desc(itemState.updatedAt), desc(itemState.itemId))
         .limit(CLOSED_MAX + 1)
         .all();
@@ -80,7 +80,7 @@ export async function readClosed(
             : await database
                   .select({ id: storyItem.itemId, storyId: storyItem.storyId })
                   .from(storyItem)
-                  .innerJoin(itemState, and(eq(itemState.itemId, storyItem.itemId), eq(itemState.username, reader)))
+                  .innerJoin(itemState, and(eq(itemState.itemId, storyItem.itemId), eq(itemState.username, username)))
                   .where(inArray(storyItem.storyId, stories))
                   .all();
     const byStory = Map.groupBy(versions, (version) => version.storyId);

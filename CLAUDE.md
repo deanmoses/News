@@ -31,6 +31,9 @@ Users are invited by Moses.
 
 Use these everywhere: code, API, docs and what the user sees.
 
+- **A user** is a person who reads here. **The reader** is this product, a feed reader: never call a person that. Code calls
+  the name that says whose something is `username`. Still the old way: the prompts, whose wording is measured; the tables
+  `about_reader`, `reader_like` and `reader_dislike`; and a run's `started_by`, which says `reader` for a user.
 - **The reading view** is the screen a user reads on: the tabs, the sections folded under the first of them, and
   the search. Never "the page": a page is a web page, such as an article's, the status page or the login page.
 - **The cut** is a score of 50 (`CUT`). An item that **made the cut** is in a tab until the user closes it or it ages out.

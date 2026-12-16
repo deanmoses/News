@@ -5,14 +5,14 @@ import { vi } from 'vitest';
 import { orm, schema } from '../src/db';
 import { feedsOf } from '../src/settings/feeds';
 import { ORIGIN, addFollows, call } from './helpers';
-import { readerCookie } from './session';
+import { userCookie } from './session';
 
 // An app that connects to the MCP endpoint as Claude does, written against the standards rather than the library.
 
 export const ENDPOINT = `${ORIGIN}/mcp`;
 const CLIENT_ID = 'https://app.example.com/identity';
 const CALLBACK = 'https://app.example.com/callback';
-/** Where else the app may have access sent: to another site, and to a program on the reader's computer. */
+/** Where else the app may have access sent: to another site, and to a program on the user's computer. */
 export const OTHER_CALLBACKS = { site: 'https://other.example.net/callback', program: 'http://localhost/callback' };
 /** Where the protocol keeps what every request says about itself. */
 const META = '_meta';
@@ -37,11 +37,11 @@ export async function addSource(name: string, feedUrl: string, inactiveReason: s
     await addFollows('ada', { sourceId: row?.id ?? 0, active: inactiveReason === null, inactiveReason });
 }
 
-/** The sources as `reader` has them. */
+/** The sources as `username` has them. */
 export async function sources(
-    reader = 'ada',
+    username = 'ada',
 ): Promise<{ feedUrl: string; active: boolean; inactiveReason: string | null }[]> {
-    const feeds = await feedsOf(orm(env.DB), reader);
+    const feeds = await feedsOf(orm(env.DB), username);
     return feeds.map(({ feedUrl, active, inactiveReason }) => ({ feedUrl, active, inactiveReason }));
 }
 
@@ -72,7 +72,7 @@ async function challengeOf(verifier: string): Promise<string> {
     return new Uint8Array(digest).toBase64({ alphabet: 'base64url', omitPadding: true });
 }
 
-/** The address the app sends the reader to. */
+/** The address the app sends the user to. */
 export async function approvalPath(verifier: string, changes: Record<string, string> = {}): Promise<string> {
     const asked = new URLSearchParams({
         response_type: 'code',
@@ -87,13 +87,13 @@ export async function approvalPath(verifier: string, changes: Record<string, str
     return `/oauth/authorize?${asked.toString()}`;
 }
 
-/** Opens the approval page as `reader`, and answers it with what its form would post back. */
+/** Opens the approval page as `username`, and answers it with what its form would post back. */
 export async function openApproval(
-    reader: string,
+    username: string,
     verifier: string,
 ): Promise<{ html: string; response: Response; path: string; handle: string; cookie: string }> {
     const path = await approvalPath(verifier);
-    const session = await readerCookie(reader);
+    const session = await userCookie(username);
     const response = await call(path, { headers: { cookie: session } });
     const html = await response.clone().text();
     const handle = /name="handle" value="(?<handle>[^"]+)"/v.exec(html)?.groups?.['handle'] ?? '';
@@ -128,10 +128,10 @@ export async function refresh(tokens: Tokens): Promise<Response> {
     return tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token });
 }
 
-/** Connects the app as `reader` from start to finish. Call publishApp() and addUsers() first. */
-export async function connect(reader: string, access: TokenScope = 'full'): Promise<Tokens> {
+/** Connects the app as `username` from start to finish. Call publishApp() and addUsers() first. */
+export async function connect(username: string, access: TokenScope = 'full'): Promise<Tokens> {
     const verifier = crypto.randomUUID().repeat(2);
-    const decided = await decide(await openApproval(reader, verifier), 'approve', access);
+    const decided = await decide(await openApproval(username, verifier), 'approve', access);
     const code = new URL(decided.headers.get('location') ?? '').searchParams.get('code') ?? '';
     const response = await tokenRequest({
         grant_type: 'authorization_code',

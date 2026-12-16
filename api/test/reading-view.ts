@@ -2,7 +2,7 @@ import { type Day, type ItemState, type Moment, momentOf, READING_VIEW, type Rea
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { orm, schema } from '../src/db';
-import { ORIGIN, addFollows, addUser, callAsReader } from './helpers';
+import { ORIGIN, addFollows, addUser, callAsUser } from './helpers';
 
 // What the tests of the reading view's endpoints share: the rows they start from, and the requests most of them make.
 
@@ -55,8 +55,8 @@ export async function item(
         /** A podcast's is its id's page in Apple Podcasts unless given; null for one Apple does not list. */
         appleLink?: string | null;
         seenAt?: Moment;
-        /** Whose it is: each of these readers has the score. */
-        readers?: readonly string[];
+        /** Whose it is: each of these users has the score. */
+        users?: readonly string[];
     } = {},
 ): Promise<void> {
     const host = ['paper', 'channel', 'show'][sourceId - 1] ?? 'paper';
@@ -81,21 +81,21 @@ export async function item(
         model: 'test-model',
         preferencesVersionId: 1,
     };
-    for (const username of fields.readers ?? ['ada']) {
+    for (const username of fields.users ?? ['ada']) {
         await addUser(username);
         await database.insert(schema.score).values({ ...judged, username });
     }
 }
 
-/** What `GET /api/reading-view` answers the reader. */
+/** What `GET /api/reading-view` answers the user. */
 export async function readingView(username?: string): Promise<ReadingView> {
-    const response = await callAsReader('/api/reading-view', {}, username);
+    const response = await callAsUser('/api/reading-view', {}, username);
     return valibot.parse(READING_VIEW, await response.json());
 }
 
-/** Marks or unmarks items as the reader, from the site's own origin. */
+/** Marks or unmarks items as the user, from the site's own origin. */
 export async function write(method: string, body: unknown, username?: string): Promise<Response> {
-    return callAsReader(
+    return callAsUser(
         '/api/item-state',
         {
             method,

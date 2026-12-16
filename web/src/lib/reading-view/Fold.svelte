@@ -1,7 +1,7 @@
 <!--
   @component
 
-  A section under the reading view's items that the reader folds and unfolds: what was left out, what they read and what
+  A section under the reading view's items that the user folds and unfolds: what was left out, what they read and what
   they would not. Under the tabs it starts folded; the search, which shows the same sections, starts it open.
 -->
 <script lang="ts">
@@ -13,7 +13,7 @@
         label: string;
         /**
          * The labels of the sections that are unfolded, which this adds its own to and takes it from, so that it is as
-         * the reader left it when it is drawn again. Without it, it starts unfolded.
+         * the user left it when it is drawn again. Without it, it starts unfolded.
          */
         unfolded?: Set<string> | undefined;
         /** Called each time it is opened. */

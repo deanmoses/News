@@ -3,18 +3,18 @@ import { type SQL, and, eq, exists, isNotNull, isNull, max, or, sql } from 'driz
 import { type Orm, schema } from '../db';
 import { seenSince } from './cut';
 
-// Whose an item is. Items and the feeds that bring them are everyone's; an item is a reader's once it has been scored
-// for them. The daily run scores for each reader what the feeds they follow carry, and that score stays theirs when they
-// stop following the feed. So a list that joins an item to its score by scoreOf() holds what is the reader's and no more.
+// Whose an item is. Items and the feeds that bring them are everyone's; an item is a user's once it has been scored
+// for them. The daily run scores for each user what the feeds they follow carry, and that score stays theirs when they
+// stop following the feed. So a list that joins an item to its score by scoreOf() holds what is the user's and no more.
 
-/** The condition that joins `score` to `item`: `reader`'s score of it. Every query of a reader's scores joins by this. */
-export function scoreOf(reader: string): SQL | undefined {
+/** The condition that joins `score` to `item`: `username`'s score of it. Every query of a user's scores joins by this. */
+export function scoreOf(username: string): SQL | undefined {
     const { item, score } = schema;
-    return and(eq(score.itemId, item.id), eq(score.username, reader));
+    return and(eq(score.itemId, item.id), eq(score.username, username));
 }
 
-/** Whether `reader` follows a feed that carries the item a query is at: the one that brought it in, or another. */
-function isFromFollowed(database: Orm, reader: string): SQL {
+/** Whether `username` follows a feed that carries the item a query is at: the one that brought it in, or another. */
+function isFromFollowed(database: Orm, username: string): SQL {
     const { follow, item, itemAlsoIn } = schema;
     const carries = or(
         eq(follow.sourceId, item.sourceId),
@@ -29,7 +29,7 @@ function isFromFollowed(database: Orm, reader: string): SQL {
         database
             .select({ sourceId: follow.sourceId })
             .from(follow)
-            .where(and(eq(follow.username, reader), eq(follow.active, true), carries)),
+            .where(and(eq(follow.username, username), eq(follow.active, true), carries)),
     );
 }
 
@@ -42,17 +42,17 @@ export function isYoung(now: Date): SQL {
 }
 
 /**
- * Whether the item a query is at waits to be scored for `reader`: one that a feed they follow carries, that has no score
+ * Whether the item a query is at waits to be scored for `username`: one that a feed they follow carries, that has no score
  * of theirs and is young enough to make the cut. So one who comes to follow a feed is given what it has that could still
  * be shown, and not its archive. The query joins the item to its source and to their score.
  */
-export function isWaiting(database: Orm, reader: string, now: Date): SQL | undefined {
-    return and(isNull(schema.score.itemId), isFromFollowed(database, reader), isYoung(now));
+export function isWaiting(database: Orm, username: string, now: Date): SQL | undefined {
+    return and(isNull(schema.score.itemId), isFromFollowed(database, username), isYoung(now));
 }
 
-/** Whether the item a query is at is `reader`'s or waits to be. The query joins what isWaiting() needs. */
-export function isTheirs(database: Orm, reader: string, now: Date): SQL | undefined {
-    return or(isNotNull(schema.score.itemId), isWaiting(database, reader, now));
+/** Whether the item a query is at is `username`'s or waits to be. The query joins what isWaiting() needs. */
+export function isTheirs(database: Orm, username: string, now: Date): SQL | undefined {
+    return or(isNotNull(schema.score.itemId), isWaiting(database, username, now));
 }
 
 /** The best score that anyone who may log in has for each item, for what is done once for everyone. */

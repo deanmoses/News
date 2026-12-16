@@ -27,11 +27,11 @@
     --radius-l: 12px; /* a card */
 
     /* Every size of text in the app: the sizes of the system's own text styles, a step of about a sixth apart, in rem
-       so that they follow the size of text the reader has set in the browser. The glyphs on the round buttons are sized
+       so that they follow the size of text the user has set in the browser. The glyphs on the round buttons are sized
        as the icons they are, apart. */
     --fs-meta: 0.8125rem; /* 13px: a source and date, a note under a headline, a count */
     --fs-text: 0.9375rem; /* 15px: a summary, a line of a compact list */
-    --fs-body: 1.0625rem; /* 17px: the app's own text, a row's headline, what the reader types */
+    --fs-body: 1.0625rem; /* 17px: the app's own text, a row's headline, what the user types */
     --fs-title: 1.25rem; /* 20px: a card's headline */
     --fs-display: 1.375rem; /* 22px: what a swipe says, and the toast's button */
 }

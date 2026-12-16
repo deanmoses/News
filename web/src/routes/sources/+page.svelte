@@ -1,7 +1,7 @@
 <!--
   @component
 
-  The sources page: what the reader follows, by kind and then by how they regard it. It only shows them; they are changed
+  The sources page: what the user follows, by kind and then by how they regard it. It only shows them; they are changed
   over MCP. Each links to the search for its name, which finds what it has published
 -->
 <script lang="ts">
@@ -28,7 +28,7 @@
     {#each kinds as { kind, label, groups } (kind)}
         <MaintenanceSection icon={kind} {label}>
             {#each groups as group (group.label)}
-                <!-- A kind the reader regards all alike is a plain list. -->
+                <!-- A kind the user regards all alike is a plain list. -->
                 {#if groups.length > 1 || group.label !== 'Others'}
                     <h3>{group.label}</h3>
                 {/if}

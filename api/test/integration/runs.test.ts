@@ -5,7 +5,7 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import worker from '../../src/index';
-import { addFollows, call, callAsReader } from '../helpers';
+import { addFollows, call, callAsUser } from '../helpers';
 
 const CRON = '0 13 * * *';
 
@@ -62,12 +62,12 @@ async function scheduledRun(ending: 'complete' | 'errored' = 'complete', failing
 }
 
 async function listed(): Promise<Runs> {
-    const response = await callAsReader('/api/runs');
+    const response = await callAsUser('/api/runs');
     return valibot.parse(RUNS, await response.json());
 }
 
 async function health(): Promise<valibot.InferOutput<typeof READING_VIEW>['run']> {
-    const response = await callAsReader('/api/reading-view');
+    const response = await callAsUser('/api/reading-view');
     return valibot.parse(READING_VIEW, await response.json()).run;
 }
 
@@ -106,7 +106,7 @@ beforeEach(async () => {
 });
 
 describe('the record of runs', () => {
-    it('needs the reader', async () => {
+    it('needs the user', async () => {
         const responses = await Promise.all([call('/api/runs'), call('/api/runs', { method: 'POST' })]);
 
         expect(responses.map(({ status }) => status)).toStrictEqual([401, 401]);
@@ -242,13 +242,13 @@ describe('the health of the pipeline', () => {
     });
 });
 
-describe('a run the reader starts', () => {
-    it('starts a run as the reader, and refuses a second while it is going', async () => {
+describe('a run the user starts', () => {
+    it('starts a run as the user, and refuses a second while it is going', async () => {
         world();
         await using runs = await introspectWorkflow(env.PIPELINE);
 
-        const first = await callAsReader('/api/runs', { method: 'POST' });
-        const second = await callAsReader('/api/runs', { method: 'POST' });
+        const first = await callAsUser('/api/runs', { method: 'POST' });
+        const second = await callAsUser('/api/runs', { method: 'POST' });
         const [run] = await runs.get();
         await run?.waitForStatus('complete');
 
@@ -265,7 +265,7 @@ describe('a run the reader starts', () => {
             return answer(input, init);
         });
         await using runs = await introspectWorkflow(env.PIPELINE);
-        const start = async (): Promise<number> => (await callAsReader('/api/runs', { method: 'POST' })).status;
+        const start = async (): Promise<number> => (await callAsUser('/api/runs', { method: 'POST' })).status;
         await expect(start()).resolves.toBe(202);
         const began = momentOf(new Date(Date.now() - 20 * 60_000));
         await orm(env.DB).update(schema.run).set({ createdAt: began });
@@ -287,7 +287,7 @@ describe('a run the reader starts', () => {
         world();
         const started = async (body?: unknown): Promise<void> => {
             await using runs = await introspectWorkflow(env.PIPELINE);
-            const response = await callAsReader('/api/runs', {
+            const response = await callAsUser('/api/runs', {
                 method: 'POST',
                 ...(body === undefined ? {} : { body: JSON.stringify(body) }),
             });
@@ -311,7 +311,7 @@ describe('a run the reader starts', () => {
         { name: 'a scope that is not one', body: { rescore: 'everything' } },
         { name: 'a key it does not know', body: { rescoreSources: ['Paper'] } },
     ])('refuses $name, and starts nothing', async ({ body }) => {
-        const response = await callAsReader('/api/runs', { method: 'POST', body: JSON.stringify(body) });
+        const response = await callAsUser('/api/runs', { method: 'POST', body: JSON.stringify(body) });
 
         expect(response.status).toBe(400);
         expect((await listed()).runs).toStrictEqual([]);
@@ -321,7 +321,7 @@ describe('a run the reader starts', () => {
         world();
         await scheduledRun();
         const count = async (query: string): Promise<unknown> => {
-            const response = await callAsReader(`/api/runs/rescore${query}`);
+            const response = await callAsUser(`/api/runs/rescore${query}`);
             return response.status === 200 ? response.json() : response.status;
         };
 
@@ -341,7 +341,7 @@ describe('a run the reader starts', () => {
     });
 
     it('is refused from another site', async () => {
-        const response = await callAsReader('/api/runs', {
+        const response = await callAsUser('/api/runs', {
             method: 'POST',
             headers: { origin: 'https://evil.example' },
         });

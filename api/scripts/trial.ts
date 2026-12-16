@@ -11,7 +11,7 @@ import { LOCAL_WORKER } from './local.ts';
 // an access token that scripts/token.ts makes, in the environment or in the root's .env. A session whose network adds
 // the token itself needs none.
 //
-// What it prints holds the reader's items and preferences. Leave it in the terminal: the one file it writes is the
+// What it prints holds the user's items and preferences. Leave it in the terminal: the one file it writes is the
 // settings, and only under private/, which git ignores.
 //
 // Usage: node scripts/trial.ts settings <file>   write the preferences as they are, to edit into a
@@ -22,7 +22,7 @@ import { LOCAL_WORKER } from './local.ts';
 //        node scripts/trial.ts reject            remove it
 //   --local   this checkout's local Worker, in place of the deployed site.
 //
-// A proposal is a JSON object with any of `about`, the text about the reader, and `likes` and
+// A proposal is a JSON object with any of `about`, the text about the user, and `likes` and
 // `dislikes`, each the whole list as it would be: a row with an `id` is that row, one without is new, one left out is removed. A row that stays keeps
 // what it has of a field it leaves out. It may hold the `note`, which a trial needs, in place of --note.
 

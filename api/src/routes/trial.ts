@@ -4,7 +4,7 @@ import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { buildReadingView } from '../reading-view/read';
 import { readHealth } from '../pipeline/runs';
-import { type ReaderActor, Refused } from '../settings/changes';
+import { type UserActor, Refused } from '../settings/changes';
 import { acceptTrial, readTrial, rejectTrial, startTrial, trialId } from '../trial/trial';
 
 type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
@@ -12,13 +12,13 @@ type TrialEnv = Pick<Env, 'DB' | 'TRIAL'>;
 const NO_TRIAL = 'There is no trial';
 
 /** Starts a trial of the proposal the body holds, and answers it as it starts: scoring. */
-export async function start(request: Request, env: TrialEnv, reader: string): Promise<Response> {
+export async function start(request: Request, env: TrialEnv, username: string): Promise<Response> {
     const body = await parsedBody(request, TRIAL_BODY);
     if ('response' in body) {
         return body.response;
     }
     try {
-        return json((await startTrial(env, reader, body.output)) satisfies Trial, 202);
+        return json((await startTrial(env, username, body.output)) satisfies Trial, 202);
     } catch (error) {
         if (error instanceof Refused) {
             return failure(error.status, error.message);
@@ -27,30 +27,30 @@ export async function start(request: Request, env: TrialEnv, reader: string): Pr
     }
 }
 
-/** The reader's trial: how it stands and, once scored, what it would change of the reading view. */
-export async function trial(env: TrialEnv, reader: string): Promise<Response> {
-    const found = await readTrial(orm(env.DB), reader, new Date());
+/** The user's trial: how it stands and, once scored, what it would change of the reading view. */
+export async function trial(env: TrialEnv, username: string): Promise<Response> {
+    const found = await readTrial(orm(env.DB), username, new Date());
     return found === null ? failure(404, NO_TRIAL) : json(found satisfies Trial);
 }
 
-/** The reading view as it would be under the reader's trial, in the shape of the reading view itself. */
-export async function trialReadingView(env: TrialEnv, reader: string): Promise<Response> {
+/** The reading view as it would be under the user's trial, in the shape of the reading view itself. */
+export async function trialReadingView(env: TrialEnv, username: string): Promise<Response> {
     const database = orm(env.DB);
-    const id = await trialId(database, reader);
+    const id = await trialId(database, username);
     if (id === null) {
         return failure(404, NO_TRIAL);
     }
-    const [read, run] = await Promise.all([buildReadingView(database, reader, id), readHealth(database, new Date())]);
+    const [read, run] = await Promise.all([buildReadingView(database, username, id), readHealth(database, new Date())]);
     return json({ ...read, run } satisfies ReadingView);
 }
 
-/** Rejects the reader's trial, which removes it. */
-export async function reject(env: TrialEnv, reader: string): Promise<Response> {
-    return (await rejectTrial(env, reader)) ? new Response(null, { status: 204 }) : failure(404, NO_TRIAL);
+/** Rejects the user's trial, which removes it. */
+export async function reject(env: TrialEnv, username: string): Promise<Response> {
+    return (await rejectTrial(env, username)) ? new Response(null, { status: 204 }) : failure(404, NO_TRIAL);
 }
 
-/** Accepts the reader's trial: its proposal becomes the preferences and its scores the live ones. */
-export async function accept(env: TrialEnv, actor: ReaderActor): Promise<Response> {
+/** Accepts the user's trial: its proposal becomes the preferences and its scores the live ones. */
+export async function accept(env: TrialEnv, actor: UserActor): Promise<Response> {
     try {
         await acceptTrial(orm(env.DB), actor);
         return new Response(null, { status: 204 });

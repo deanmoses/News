@@ -98,7 +98,7 @@ describe('trying a change to the preferences', () => {
             text: 'There is no trial. try_preferences starts one.',
             isError: true,
         });
-        await expect(orm(env.DB).select().from(schema.readerDislike).all()).resolves.toStrictEqual([]);
+        await expect(orm(env.DB).select().from(schema.userDislike).all()).resolves.toStrictEqual([]);
     });
 
     it('answers one group of items alone, with the reasons, from where it is asked to', async () => {
@@ -141,7 +141,7 @@ describe('trying a change to the preferences', () => {
 
     it('says which rows a change would add, remove, change and reorder', async () => {
         await using scorings = await introspectWorkflow(env.TRIAL);
-        const row = (id: number, name: string): typeof schema.readerDislike.$inferInsert => ({
+        const row = (id: number, name: string): typeof schema.userDislike.$inferInsert => ({
             id,
             username: 'ada',
             name,
@@ -149,7 +149,7 @@ describe('trying a change to the preferences', () => {
             position: id,
         });
         await orm(env.DB)
-            .insert(schema.readerDislike)
+            .insert(schema.userDislike)
             .values([row(1, 'Sport'), row(2, 'Crime'), row(3, 'Weather')]);
 
         const started = await ask(ada, 'try_preferences', {
@@ -176,7 +176,7 @@ describe('trying a change to the preferences', () => {
         });
     });
 
-    it('refuses a row that is not the reader’s', async () => {
+    it('refuses a row that is not the user’s', async () => {
         await expect(
             useTool(ada, 'try_preferences', { dislikes: [{ ...DULL, id: 99 }], note: 'Not mine', agreedCents: 1 }),
         ).resolves.toStrictEqual({ text: 'No dislike has the id 99', isError: true });
@@ -192,7 +192,7 @@ describe('trying a change to the preferences', () => {
 describe('looking up the preferences', () => {
     it('answers those of whoever signed in alone', async () => {
         await orm(env.DB)
-            .insert(schema.readerDislike)
+            .insert(schema.userDislike)
             .values({ username: 'ada', ...DULL, position: 0 });
 
         await expect(ask(ada, 'get_preferences')).resolves.toMatchObject({ about: null, dislikes: [DULL] });

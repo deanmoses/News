@@ -2,28 +2,28 @@ import { SETTINGS, type Settings } from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../db';
 import { changesAfter } from '../settings/changes';
-import { readers } from '../settings/feeds';
+import { users } from '../settings/feeds';
 import { readSettings } from '../settings/read';
 
 // The sources and preferences are the one part of the database nothing can rebuild, and D1 keeps its history only 30
-// days. So each run copies them to the BACKUP bucket, one file a reader, what `GET /api/settings` answers them, where
-// they are kept for good and load back with `npm run db:restore`. Every reader's file holds every feed, so any one of
+// days. So each run copies them to the BACKUP bucket, one file a user, what `GET /api/settings` answers them, where
+// they are kept for good and load back with `npm run db:restore`. Every user's file holds every feed, so any one of
 // them brings the feeds back. Only a change is written, so history/ holds one entry per day on which something changed,
 // not one per day. The record of who changed what is kept with it: each entry holds the changes everyone made since the
 // entry before.
 //
-//   latest/<reader>/settings.json           what the reader's settings are now
+//   latest/<user>/settings.json           what the user's settings are now
 //   latest/changes.json                     the changes of the newest entry, and which change the backup is up to
-//   history/<time>/<reader>/settings.json   each state they have been in, from its first run
+//   history/<time>/<user>/settings.json   each state they have been in, from its first run
 //   history/<time>/changes.json             the changes recorded since the entry before, the earliest first
 //
-// Until settings had readers there was one settings.json, beside changes.json, and until December 2026 two files in the
+// Until settings had users there was one settings.json, beside changes.json, and until December 2026 two files in the
 // formats of the seed that restore replaced, feeds.json and preferences.json. Those entries stay under history/, and the
 // seed that reads the older ones is in the repository's history.
 
 const FILE = 'settings.json';
 const CHANGES_FILE = 'changes.json';
-/** The latest copy as it was before settings had readers, which says which change the backup was up to. */
+/** The latest copy as it was before settings had users, which says which change the backup was up to. */
 const SHARED_LATEST = `latest/${FILE}`;
 /** The latest copies in the old layouts, which the first backup in the new one takes away; history/ keeps them. */
 const OLD_LATEST = ['latest/feeds.json', 'latest/preferences.json', SHARED_LATEST];
@@ -38,17 +38,17 @@ export interface BackupOutcome {
     settingsBackedUp: string | null;
 }
 
-/** The text of each reader's file that differs from their latest copy; a reader with nothing to keep has none. */
-async function changedFiles(env: Pick<Env, 'DB' | 'BACKUP'>): Promise<{ reader: string; text: string }[]> {
+/** The text of each user's file that differs from their latest copy; a user with nothing to keep has none. */
+async function changedFiles(env: Pick<Env, 'DB' | 'BACKUP'>): Promise<{ username: string; text: string }[]> {
     const database = orm(env.DB);
     const files = await Promise.all(
-        (await readers(database)).map(async (reader) => {
+        (await users(database)).map(async (username) => {
             // Parsed, so a backup that restore would refuse fails the run instead of being kept.
-            const settings: Settings = valibot.parse(SETTINGS, await readSettings(database, reader));
+            const settings: Settings = valibot.parse(SETTINGS, await readSettings(database, username));
             const text = fileText(settings);
-            const latest = await env.BACKUP.get(`latest/${reader}/${FILE}`);
+            const latest = await env.BACKUP.get(`latest/${username}/${FILE}`);
             const empty = Object.values(settings).every((rows) => rows === null || rows.length === 0);
-            return empty || (await latest?.text()) === text ? [] : [{ reader, text }];
+            return empty || (await latest?.text()) === text ? [] : [{ username, text }];
         }),
     );
     return files.flat();
@@ -61,7 +61,7 @@ async function backedUpTo(bucket: Env['BACKUP']): Promise<number> {
 }
 
 /**
- * Copies each reader's sources and preferences to the BACKUP bucket if they differ from the latest copy there, with the
+ * Copies each user's sources and preferences to the BACKUP bucket if they differ from the latest copy there, with the
  * changes recorded since the last entry.
  */
 export async function backUpSettings(env: Pick<Env, 'DB' | 'BACKUP'>, now: Date): Promise<BackupOutcome> {
@@ -74,15 +74,15 @@ export async function backUpSettings(env: Pick<Env, 'DB' | 'BACKUP'>, now: Date)
     const time = now.toISOString();
     const httpMetadata = { contentType: 'application/json' };
     // History first, so a failure between the two leaves latest/ behind and the next run writes the entry again.
-    for (const { reader, text } of files) {
-        await env.BACKUP.put(`history/${time}/${reader}/${FILE}`, text, { httpMetadata });
+    for (const { username, text } of files) {
+        await env.BACKUP.put(`history/${time}/${username}/${FILE}`, text, { httpMetadata });
     }
     const recorded = fileText(changes);
     if (changes.length > 0) {
         await env.BACKUP.put(`history/${time}/${CHANGES_FILE}`, recorded, { httpMetadata });
     }
-    for (const { reader, text } of files) {
-        await env.BACKUP.put(`latest/${reader}/${FILE}`, text, { httpMetadata });
+    for (const { username, text } of files) {
+        await env.BACKUP.put(`latest/${username}/${FILE}`, text, { httpMetadata });
     }
     const customMetadata = { lastChange: String(changes.at(-1)?.id ?? upTo) };
     await env.BACKUP.put(`latest/${CHANGES_FILE}`, recorded, { httpMetadata, customMetadata });

@@ -33,7 +33,7 @@ export const SNAPSHOT = valibot.object({
 });
 export type Snapshot = valibot.InferOutput<typeof SNAPSHOT>;
 
-/** Whose the rows are that were there before rows had readers: the first user's, who was then the only one. */
+/** Whose the rows are that were there before rows had a `username`: the first user's, who was then the only one. */
 const FIRST_USER = `(SELECT "username" FROM "user" WHERE "removed_at" IS NULL ORDER BY "created_at" LIMIT 1)`;
 
 /**
@@ -74,7 +74,7 @@ export function rewriteRebuilds(migration: string, before: Snapshot, after: Snap
             .split(', ')
             .filter((column) => oldColumns.includes(column.slice(1, -1)))
             .join(', ');
-        // A table that gains readers has its rows given to the first user, as fillOwners() gives those of other tables.
+        // A table that gains users has its rows given to the first user, as fillOwners() gives those of other tables.
         const isOwned = columns.split(', ').includes('"username"') && !oldColumns.includes('username');
         const into = isOwned ? `"username", ${kept}` : kept;
         const from = isOwned ? `${FIRST_USER}, ${kept}` : kept;
@@ -114,7 +114,7 @@ export function fillOwners(migration: string, before: Snapshot, after: Snapshot,
         if (migration.includes(`ALTER TABLE \`${table}\` ADD \`username\` text NOT NULL`)) {
             throw new Error(
                 `SQLite cannot add a \`username\` that must be filled to \`${table}\`, which may have rows. ` +
-                    `Give the table readerCheck() in schema.ts, so that drizzle-kit rebuilds it, and generate again.`,
+                    `Give the table usernameCheck() in schema.ts, so that drizzle-kit rebuilds it, and generate again.`,
             );
         }
         filled = filled

@@ -8,7 +8,7 @@ import { inSteps } from './scoring';
 
 /**
  * What a run can be given, by `POST /api/runs` or by hand: `npx wrangler workflows trigger news-pipeline
- * '{"rescore":{"reader":"<a reader>","readingView":true}}'`, or `"sources":["…"]` in place of `"readingView"`, or
+ * '{"rescore":{"username":"<a user>","readingView":true}}'`, or `"sources":["…"]` in place of `"readingView"`, or
  * `'{"group":true}'`.
  */
 const PARAMS = valibot.nullish(
@@ -16,7 +16,7 @@ const PARAMS = valibot.nullish(
         /** What is scored again though it has a score, as the Rescore of ./scoring.ts. */
         rescore: valibot.optional(
             valibot.strictObject({
-                reader: valibot.string(),
+                username: valibot.string(),
                 sources: valibot.optional(valibot.array(valibot.string())),
                 readingView: valibot.optional(valibot.boolean()),
                 items: valibot.optional(valibot.array(valibot.string())),

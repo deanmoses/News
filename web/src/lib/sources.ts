@@ -1,14 +1,14 @@
 import type { Source, SourceKind, SourceStance } from '@news/shared';
 import { KINDS } from '#lib/kinds.ts';
 
-/** A source as the reader knows it: one name, however many feeds go by it. */
+/** A source as the user knows it: one name, however many feeds go by it. */
 interface Named {
     name: string;
     /** What each of its feeds is of, when it has several; empty when it has one. */
     sections: string[];
 }
 
-/** The sources of one kind that the reader regards alike. */
+/** The sources of one kind that the user regards alike. */
 interface Group {
     label: string;
     sources: Named[];
@@ -30,7 +30,7 @@ const STANCES: readonly { stance: SourceStance; label: string }[] = [
 /** Words a title leaves in small letters, but for its first. */
 const SMALL_WORDS = new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'the', 'to']);
 
-/** The sources the reader follows, by kind and then by how they regard them. No kind and no group is empty. */
+/** The sources the user follows, by kind and then by how they regard them. No kind and no group is empty. */
 export function followed(sources: readonly Source[]): KindGroups[] {
     const active = sources.filter((source) => source.active);
     return KINDS.map(({ kind, label }) => ({

@@ -47,10 +47,10 @@ class Browser {
     }
 
     /** Who the Worker says is logged in with this browser's cookies. */
-    async reader(): Promise<string | null> {
+    async username(): Promise<string | null> {
         const response = await call('/api/auth/status', { headers: { cookie: this.cookieHeader() } });
-        const { reader } = await response.json<{ reader: string | null }>();
-        return reader;
+        const { username } = await response.json<{ username: string | null }>();
+        return username;
     }
 
     /** Another browser holding the same cookies, as someone who copied them would. */
@@ -88,7 +88,7 @@ async function storedPasskeys(): Promise<(typeof schema.passkey.$inferSelect)[]>
 }
 
 describe('checking an invite before using it', () => {
-    it('names the reader a live invite is for', async () => {
+    it('names the user a live invite is for', async () => {
         await invite('ada');
         const response = await new Browser().post('/api/auth/invite', { token: TOKEN });
 
@@ -118,14 +118,14 @@ describe('checking an invite before using it', () => {
 });
 
 describe('registering a passkey through an invite', () => {
-    it('stores the passkey for the invited reader and logs them in', async () => {
+    it('stores the passkey for the invited user and logs them in', async () => {
         await invite('ada');
         const browser = new Browser();
         const authenticator = await SoftwareAuthenticator.create();
         const response = await register(browser, authenticator);
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: 'ada' });
-        await expect(browser.reader()).resolves.toBe('ada');
+        await expect(response.json()).resolves.toStrictEqual({ username: 'ada' });
+        await expect(browser.username()).resolves.toBe('ada');
         await expect(storedPasskeys()).resolves.toMatchObject([
             { credentialId: authenticator.id, username: 'ada', counter: 0, transports: ['internal'] },
         ]);
@@ -188,7 +188,7 @@ describe('registering a passkey through an invite', () => {
 describe('logging in with a passkey', () => {
     let authenticator: SoftwareAuthenticator;
 
-    // Two readers, so a login has to pick out the right one.
+    // Two users, so a login has to pick out the right one.
     beforeEach(async () => {
         await invite('ada');
         await invite('grace', undefined, 'another-invite-token');
@@ -197,7 +197,7 @@ describe('logging in with a passkey', () => {
         await register(new Browser(), authenticator, 'another-invite-token');
     });
 
-    it('logs in the reader it was registered to, and records its use', async () => {
+    it('logs in the user it was registered to, and records its use', async () => {
         const browser = new Browser();
         const response = await logIn(browser, authenticator);
         const used = await orm(env.DB)
@@ -210,8 +210,8 @@ describe('logging in with a passkey', () => {
             .where(eq(schema.passkey.credentialId, authenticator.id))
             .get();
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: 'grace' });
-        await expect(browser.reader()).resolves.toBe('grace');
+        await expect(response.json()).resolves.toStrictEqual({ username: 'grace' });
+        await expect(browser.username()).resolves.toBe('grace');
         expect(used).toStrictEqual({ username: 'grace', counter: 1, lastUsedAt: expect.any(String) });
         expect(response.headers.getSetCookie()).toContainEqual(
             expect.stringMatching(/^__Host-session=[^;]+;.*\bSameSite=Strict\b/v),
@@ -223,7 +223,7 @@ describe('logging in with a passkey', () => {
         const response = await logIn(browser, await SoftwareAuthenticator.create());
 
         expect(response.status).toBe(401);
-        await expect(browser.reader()).resolves.toBeNull();
+        await expect(browser.username()).resolves.toBeNull();
     });
 
     it("refuses another key's signature under the registered passkey's id", async () => {
@@ -238,7 +238,7 @@ describe('logging in with a passkey', () => {
         });
 
         expect(response.status).toBe(401);
-        await expect(browser.reader()).resolves.toBeNull();
+        await expect(browser.username()).resolves.toBeNull();
     });
 
     it('refuses an answer to the challenge of an earlier login attempt', async () => {
@@ -249,7 +249,7 @@ describe('logging in with a passkey', () => {
 
         expect(response.status).toBe(401);
         await expect(response.json()).resolves.toStrictEqual({ errorMessage: 'Passkey could not be verified.' });
-        await expect(browser.reader()).resolves.toBeNull();
+        await expect(browser.username()).resolves.toBeNull();
     });
 
     it('refuses a login without the challenge cookie from its own options call', async () => {
@@ -259,7 +259,7 @@ describe('logging in with a passkey', () => {
         const response = await browser.post('/api/auth/login/verify', assertion);
 
         expect(response.status).toBe(400);
-        await expect(browser.reader()).resolves.toBeNull();
+        await expect(browser.username()).resolves.toBeNull();
     });
 
     // Someone who copied both the assertion and the challenge cookie, within the cookie's five minutes.
@@ -279,7 +279,7 @@ describe('logging in with a passkey', () => {
 
         expect(first.status).toBe(200);
         expect(replayed.status).toBe(401);
-        await expect(thief.reader()).resolves.toBeNull();
+        await expect(thief.username()).resolves.toBeNull();
     });
 });
 
@@ -291,7 +291,7 @@ describe('passkeys in local development', () => {
         const browser = new Browser(VITE_ORIGIN);
         const response = await logIn(browser, authenticator);
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: 'ada' });
+        await expect(response.json()).resolves.toStrictEqual({ username: 'ada' });
     });
 });
 

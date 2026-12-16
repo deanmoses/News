@@ -2,7 +2,7 @@
 paths:
     - 'api/src/reading-view/**'
     - 'api/src/routes/reading-view.ts'
-    - 'api/test/integration/{reading-view,search,two-readers}.test.ts'
+    - 'api/test/integration/{reading-view,search,two-users}.test.ts'
     - 'api/test/unit/layout.test.ts'
     - 'shared/src/{reading-view,vocabulary}.ts'
     - 'web/src/**'
@@ -12,29 +12,29 @@ paths:
 
 Moses likes how it behaves; change it only when asked to.
 
-## What the reader sees
+## What the user sees
 
 - **No scores, no section labels, no counts** but the one beside each reason in "Left out", no site name in an image's place, no
   ✓ or ✕ on a closed row. Dates read "Dec 7", with the year when it is not this one.
-- **Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it".** Say it that way wherever the reader sees it, and
+- **Swipe left or ✓ means "I've read it", swipe right or ✕ means "I won't read it".** Say it that way wherever the user sees it, and
   "Restore" for undoing either.
-- **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab the reader is on
+- **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab the user is on
   shows the first one left.
 - **Under the first tab, which is the articles while there are any, are up to three folded sections,** each there only while it has something in it: "Left out", by reason
-  ("Lower ranked", then "Aged out", then the reader's dislikes in their order), "I've read" and "I won't read".
-- **A reader whom no news has ever reached is told why** (`blank.ts`): no check since they added a source, one going on, one that
+  ("Lower ranked", then "Aged out", then the user's dislikes in their order), "I've read" and "I won't read".
+- **A user whom no news has ever reached is told why** (`blank.ts`): no check since they added a source, one going on, one that
   failed, or nothing recent. Whether a run has been is judged by when they followed their latest source, as runs are everyone's.
-- **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a reader with no news yet. A warning beside the M links there when all
+- **The pipeline's errors show on `/status`,** never in the reading view, but for that one line to a user with no news yet. A warning beside the M links there when all
   is not well.
 - **The M at the top left always goes home,** to the first tab. The gear at the right leads to the pages behind the reading view, and
-  opens `/sources`, which means more to a new reader than `/status`.
-- **The reader is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
+  opens `/sources`, which means more to a new user than `/status`.
+- **The user is told of a run as a "check for new articles"** on `/status`. What a button does is said on the page: an iPad shows no
   tooltip.
-- **`/prefs` shows what the scorer is told of the reader and changes nothing,** as `/sources` does. Leave out what the scorer is not
+- **`/prefs` shows what the scorer is told of the user and changes nothing,** as `/sources` does. Leave out what the scorer is not
   told, and how scoring works: the page is about the information, not the mechanics.
-- **A reader with no sources and nothing left from any** is shown only how to connect an AI, which is how a reader is set up. One with sources who
+- **A user with no sources and nothing left from any** is shown only how to connect an AI, which is how a user is set up. One with sources who
   has said nothing of themselves is shown items and asked to say what they like (`setup.ts`).
-- **`/sources` shows what the reader follows and changes nothing;** changes go through MCP. They see "Always shown" and "Favorites"
+- **`/sources` shows what the user follows and changes nothing;** changes go through MCP. They see "Always shown" and "Favorites"
   for the stances `always shown` and `favorite`.
 
 ## Server
@@ -44,20 +44,20 @@ Moses likes how it behaves; change it only when asked to.
 - **Where an item stands** is `api/src/reading-view/standing.ts`, which the reading view and the search both ask. A story closes as
   one. Add no second answer. Two places still work part of it out themselves and must change with it: `search.ts`, for lower ranked
   against aged out, and `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed.
-- **What a reader closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(reader)` in `link.ts` or names the
-  reader. Test a change to it with two readers, as `api/test/integration/two-readers.test.ts` does.
+- **What a user closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(username)` in `link.ts` or names the
+  user. Test a change to it with two users, as `api/test/integration/two-users.test.ts` does.
 - **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. The
   reading view alone reads every version, for where a story stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
   that rule: `read.ts` and `search.ts` each drop them with `isShort`.
 - **The search** shares the reading view's sections and components, not its order: what made the cut is by stored score, each version
-  of a story listed apart. `explain()` beside it finds the same items for the MCP tool `find_items`, with the scores the reader is
+  of a story listed apart. `explain()` beside it finds the same items for the MCP tool `find_items`, with the scores the user is
   not shown.
 
 ## App
 
-- **`web/src/lib/reading-view/reading.svelte.ts` alone holds what the server answered,** with what the reader has done since laid over
+- **`web/src/lib/reading-view/reading.svelte.ts` alone holds what the server answered,** with what the user has done since laid over
   it. The route and the components only draw it: give none a copy to keep in step.
-- **What the reader has done is one list,** `acts.svelte.ts`. Each answer is kept with the number of the last act it holds, and only
+- **What the user has done is one list,** `acts.svelte.ts`. Each answer is kept with the number of the last act it holds, and only
   later acts are laid over it; one that fails to save is dropped. Never record a close or a restore anywhere else, or clear
   the list when an answer comes.
 - **Every row that is not a card is drawn by `Line.svelte`,** in the tabs' compact list, the folded sections and the search, so that each
@@ -66,10 +66,10 @@ Moses likes how it behaves; change it only when asked to.
 - **Each tab, and the search, has an address of its own** (`place.ts`), under one layout, `web/src/routes/(reading)/+layout.svelte`, which
   loads the reading view and makes the one `Reading` they all show (`context.ts`). Never load or hold a second copy in a tab, and
   never let the layout's loader depend on the tab, or going between them fetches it all again. The search box alone may run
-  ahead of the address, while the reader types.
-- **Back goes to wherever the reader last was,** tab or search. The tabs are plain links, so the browser does that. Only typing in the
+  ahead of the address, while the user types.
+- **Back goes to wherever the user last was,** tab or search. The tabs are plain links, so the browser does that. Only typing in the
   search replaces the current step. Cancel in the search is Back when it was opened from a tab, and goes to the first tab
-  when the reader came from elsewhere, as from `/sources` (`steps.ts`).
+  when the user came from elsewhere, as from `/sources` (`steps.ts`).
 - **Only the tab showing is drawn,** so what must outlive leaving it is in `Reading`, as which folded sections are open is.
 - **What is under an item that leaves slides into place** (`closeUp.ts`), in lists but not in cards or the two-column list.
 - **A page behind the gear** is framed by `MaintenancePage.svelte`, whose header links them all. Add a new one to its list. Its

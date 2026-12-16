@@ -11,7 +11,7 @@ export function openSearch(): void {
 }
 
 /**
- * Leaves the search for where it was opened from, as Back would, or for the first tab when the reader came to it from
+ * Leaves the search for where it was opened from, as Back would, or for the first tab when the user came to it from
  * outside the reading view.
  */
 export function leaveSearch(): void {

@@ -1,11 +1,11 @@
 import type { SourceKind, SourceStance } from '@news/shared';
 
-// The scoring prompt. The text here knows nothing of any reader, and names no subject of its own: who the reader is and
+// The scoring prompt. The text here knows nothing of any user, and names no subject of its own: who the user is and
 // what they like and dislike are slotted in from their settings. Change the wording only with evidence.
 
 /** The preferences the scorer is told, in the order each list has. The rows of the preference tables. */
 export interface ScoringPreferences {
-    /** Who the reader is as a reader, in plain English; not there when they have said nothing. */
+    /** Who the user is and how they read, in plain English; not there when they have said nothing. */
     about?: string | undefined;
     /** Sources that are not `normal`. */
     sourceStances: readonly { source: string; stance: SourceStance }[];
@@ -40,7 +40,7 @@ export const FORMS = {
     'round-up': 'a list of many separate items or links',
 } as const;
 
-/** A part of the prompt in tags, or nothing when the reader has said nothing that goes in it. */
+/** A part of the prompt in tags, or nothing when the user has said nothing that goes in it. */
 function part(tag: string, intro: string | null, lines: readonly string[]): string[] {
     return lines.length === 0
         ? []
@@ -76,7 +76,7 @@ export function preferencesFor(preferences: ScoringPreferences, kind: SourceKind
 }
 
 /**
- * The system prompt for scoring one item. It is told the text about the reader, their likes, their dislikes and
+ * The system prompt for scoring one item. It is told the text about the user, their likes, their dislikes and
  * the names of their favorite and always shown sources. Its wording has a few older names, such as `exclusions` for the
  * dislikes an item matches: they are what its scores were measured with.
  *

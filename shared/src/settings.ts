@@ -2,7 +2,7 @@ import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
 import { CHANGE_SUBJECT, CHANGE_VIA, SOURCE_CADENCE, SOURCE_KIND, SOURCE_STANCE } from './vocabulary.ts';
 
-// The reader's settings: the sources the pipeline collects from and the preferences the scorer is told. Each field is
+// The user's settings: the sources the pipeline collects from and the preferences the scorer is told. Each field is
 // described here once, and what answers `GET /api/settings`, what an operation that changes a setting takes and what
 // the settings backup holds are all built from these.
 
@@ -19,9 +19,9 @@ export const FEED_URL = valibot.pipe(valibot.string(), valibot.url(), valibot.re
 export const ID = valibot.pipe(valibot.number(), valibot.integer());
 
 /**
- * A feed as one reader has it: one they follow, one they turned down, kept so that it is not suggested again, or one
- * only other readers follow. Its name, address, kind, cadence and Apple Podcasts id are everyone's, the rest is the
- * reader's own. The rules that span its fields are the database's own checks.
+ * A feed as one user has it: one they follow, one they turned down, kept so that it is not suggested again, or one
+ * only other users follow. Its name, address, kind, cadence and Apple Podcasts id are everyone's, the rest is the
+ * user's own. The rules that span its fields are the database's own checks.
  */
 export const SOURCE = valibot.pipe(
     valibot.object({
@@ -32,11 +32,11 @@ export const SOURCE = valibot.pipe(
         kind: SOURCE_KIND,
         /** How often it publishes; when in doubt, the slower. */
         cadence: SOURCE_CADENCE,
-        /** Whether the reader follows it. The pipeline collects what anyone follows. */
+        /** Whether the user follows it. The pipeline collects what anyone follows. */
         active: valibot.boolean(),
-        /** Why the reader does not follow it; null for one they do, and for one they have said nothing of. */
+        /** Why the user does not follow it; null for one they do, and for one they have said nothing of. */
         inactiveReason: valibot.nullable(FILLED),
-        /** Set on every feed the reader has of a name at once, since the scorer is told it once per name. */
+        /** Set on every feed the user has of a name at once, since the scorer is told it once per name. */
         stance: SOURCE_STANCE,
         /** A podcast's id in Apple Podcasts, the number after `id` in its address there; null for anything else. */
         applePodcastsId: valibot.nullable(COUNT),
@@ -53,7 +53,7 @@ export const SOURCE = valibot.pipe(
 export type Source = valibot.InferOutput<typeof SOURCE>;
 
 /**
- * What the scorer is told of the reader before their lists: who they are as a reader and how they mean to be served, in
+ * What the scorer is told of the user before their lists: who they are, how they read and how they mean to be served, in
  * plain English. Null when they have said nothing.
  */
 export const ABOUT = valibot.nullable(FILLED);
@@ -97,7 +97,7 @@ const DISLIKE_FIELDS = {
 
 const LIKE_FIELDS = {
     name: valibot.pipe(FILLED, valibot.description('A short name, which no other like has.')),
-    /** In the reader's own words, which the scorer reads as written. */
+    /** In the user's own words, which the scorer reads as written. */
     description: valibot.pipe(FILLED, valibot.description('What they want to read about, in their own words.')),
     endsOn: valibot.pipe(
         valibot.nullable(DAY),
@@ -123,16 +123,16 @@ export const LIKE_ROW = {
 export const DISLIKE_EDIT = editing(DISLIKE_FIELDS);
 export const LIKE_EDIT = editing(LIKE_FIELDS);
 
-/** Something the reader wants to read about. */
+/** Something the user wants to read about. */
 const LIKE = valibot.object({ id: ID, ...LIKE_ROW });
 export type Like = valibot.InferOutput<typeof LIKE>;
 
-/** A kind of piece the reader does not want shown. */
+/** A kind of piece the user does not want shown. */
 const DISLIKE = valibot.object({ id: ID, ...DISLIKE_ROW });
 export type Dislike = valibot.InferOutput<typeof DISLIKE>;
 
 /**
- * Everything a reader has set: every source, the ones they do not follow included, in the order they were added, the
+ * Everything a user has set: every source, the ones they do not follow included, in the order they were added, the
  * text about them, and each list of preferences in the order the scorer is given it.
  */
 export const SETTINGS = valibot.object({
@@ -151,8 +151,8 @@ const WHY = valibot.optional(FILLED);
 // it does not know is refused instead of dropped.
 
 /**
- * Adds a source, which the reader then follows; with `inactiveReason`, one they considered and turned down. A feed
- * another reader added already keeps the name, kind and cadence it has.
+ * Adds a source, which the user then follows; with `inactiveReason`, one they considered and turned down. A feed
+ * another user added already keeps the name, kind and cadence it has.
  */
 export const ADD_SOURCE_BODY = valibot.strictObject({
     name: FILLED,
@@ -179,7 +179,7 @@ export const SOURCE_STANCE_BODY = valibot.strictObject({
 /** What an operation that only undoes takes: turning a source back on, or clearing a stance or an Apple Podcasts id. */
 export const WHY_BODY = valibot.strictObject({ why: WHY });
 
-/** Sets the text about the reader; deleting it takes it away. */
+/** Sets the text about the user; deleting it takes it away. */
 export const ABOUT_BODY = valibot.strictObject({ about: FILLED, why: WHY });
 
 // What each operation on a list of preferences takes. An edit takes any of the row's fields and leaves the rest as they
@@ -197,8 +197,8 @@ export const ORDER_BODY = valibot.strictObject({ ids: valibot.array(ID), why: WH
 export const SETTINGS_CHANGE = valibot.object({
     id: ID,
     at: MOMENT,
-    /** The reader whose settings changed; null for a change the pipeline or a restore made. */
-    reader: valibot.nullable(valibot.string()),
+    /** The user whose settings changed; null for a change the pipeline or a restore made. */
+    username: valibot.nullable(valibot.string()),
     via: CHANGE_VIA,
     /** The name of the access token it came in with, when it came in with one. */
     tokenName: valibot.nullable(valibot.string()),

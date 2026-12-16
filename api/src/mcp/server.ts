@@ -58,7 +58,7 @@ function serverFor(caller: Caller): McpServer {
 
 /**
  * Answers one MCP request for whoever signed in. Everything is made for the request and dropped with it, so nothing of
- * one reader's is there for another's. The library speaks both the stateless protocol and the one before it.
+ * one user's is there for another's. The library speaks both the stateless protocol and the one before it.
  */
 export async function answerMcp(request: Request, caller: Caller): Promise<Response> {
     const handler = createMcpHandler(() => serverFor(caller), {

@@ -16,7 +16,7 @@
     interface Props {
         item: TabItem;
         shape: 'card' | 'row' | 'line';
-        /** Called once the item has slid away, with what the reader meant. It answers whether the item was cleared. */
+        /** Called once the item has slid away, with what the user meant. It answers whether the item was cleared. */
         onclear: (state: ItemState) => Promise<boolean>;
     }
 

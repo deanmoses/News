@@ -15,7 +15,7 @@ export interface ReturnOptions {
 }
 
 /**
- * Calls `onreturn` when the reader comes back to the reading view after it was out of sight for at least `awayMs`:
+ * Calls `onreturn` when the user comes back to the reading view after it was out of sight for at least `awayMs`:
  * switching back to the tab or app, unlocking the iPad, or the browser restoring the page from its cache. So one left
  * open overnight shows the morning's run, and items cleared on another device go, without anything changing while it is
  * being read. Answers a function that stops listening.

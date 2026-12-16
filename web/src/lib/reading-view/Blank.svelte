@@ -1,7 +1,7 @@
 <!--
   @component
 
-  What a reader sees in place of their news when they follow something and none of it has ever reached them: why, and
+  What a user sees in place of their news when they follow something and none of it has ever reached them: why, and
   what there is to do about it
 -->
 <script lang="ts">

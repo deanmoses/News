@@ -5,7 +5,7 @@ import { orm, schema } from '../../src/db';
 import { addFollows } from '../helpers';
 import { close, item, readingView, sources } from '../reading-view';
 
-// Why a reader who follows something has nothing at all to be shown. Ada followed the paper an hour ago.
+// Why a user who follows something has nothing at all to be shown. Ada followed the paper an hour ago.
 
 function minutesAgo(minutes: number): Moment {
     return momentOf(new Date(Date.now() - minutes * 60_000));
@@ -39,7 +39,7 @@ describe('why the reading view is blank', () => {
         await expect(readingView()).resolves.toMatchObject({ blank: 'waiting' });
     });
 
-    it('is that none has begun since the reader followed their latest source', async () => {
+    it('is that none has begun since the user followed their latest source', async () => {
         await run(30, DID);
         await expect(readingView()).resolves.toMatchObject({ blank: 'nothing' });
 
@@ -67,7 +67,7 @@ describe('why the reading view is blank', () => {
         await expect(readingView()).resolves.toMatchObject({ blank: 'failed' });
     });
 
-    it('is that the latest left something of theirs unscored, and not that it left another reader’s', async () => {
+    it('is that the latest left something of theirs unscored, and not that it left another user’s', async () => {
         const database = orm(env.DB);
         await run(30, { ...DID, scored: 3, unscored: 1 });
         const piece = { title: 'A piece', publishedOn: '2026-12-07' as Day };
@@ -84,7 +84,7 @@ describe('why the reading view is blank', () => {
         await expect(readingView()).resolves.toMatchObject({ blank: 'failed' });
     });
 
-    it("is not that another reader's source failed", async () => {
+    it("is not that another user's source failed", async () => {
         await run(30, { ...DID, failedFeeds: [{ source: 'Channel', error: '503', lastCollected: null }] });
 
         await expect(readingView()).resolves.toMatchObject({ blank: 'nothing' });

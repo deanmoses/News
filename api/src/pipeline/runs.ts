@@ -13,7 +13,7 @@ import type { Rescore } from './scoring';
 const GRACE_MS = 10 * 60 * 1000;
 /**
  * How long a run may go on before its silence is a failure. Scoring nine hundred items took eight minutes, and a run
- * scores for one reader after another.
+ * scores for one user after another.
  */
 const GOING_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -148,7 +148,7 @@ export async function readHealth(database: Orm, now: Date): Promise<RunHealth | 
 }
 
 /**
- * What the latest run means to a reader who has nothing to show for it: whether it is yet to come, is going on, failed
+ * What the latest run means to a user who has nothing to show for it: whether it is yet to come, is going on, failed
  * them, or worked and found nothing.
  *
  * @param followed - The names of the sources they follow, when they followed the latest of them, and how many items
@@ -257,8 +257,8 @@ export class AlreadyRunning extends Error {}
  * Starts a run, having first written its row, so that a run which dies before any of its code runs is still on record.
  *
  * @param cron - The cron expression that fired, for a scheduled run.
- * @param rescore - What the run is to score again, when the reader asks for that; nothing otherwise.
- * @throws AlreadyRunning when the reader asks for a run while one is going, so that two taps start one run.
+ * @param rescore - What the run is to score again, when the user asks for that; nothing otherwise.
+ * @throws AlreadyRunning when the user asks for a run while one is going, so that two taps start one run.
  */
 export async function startRun(
     env: Pick<Env, 'DB' | 'PIPELINE'>,

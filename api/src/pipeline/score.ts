@@ -4,7 +4,7 @@ import * as valibot from 'valibot';
 import { CUT } from './cut';
 import { FORMS, type ScoringPreferences, currentLikes, scoringPrompt, sourcesWith } from './prompt';
 
-// Scores one item against a reader's preferences: a request of its own, answered as JSON the API holds to a schema.
+// Scores one item against a user's preferences: a request of its own, answered as JSON the API holds to a schema.
 // Asked once: the middle of three answers cost three times as much and put an item on the other side of the cut from
 // one scoring to the next about as often, 11 times in a hundred rather than 12.
 
@@ -28,7 +28,7 @@ const TOPICS = [
     'Other',
 ] as const;
 
-/** What the scorer is shown of an item: what the reader sees before deciding to click. */
+/** What the scorer is shown of an item: what the user sees before deciding to click. */
 export interface ScorableItem {
     id: string;
     source: string;
@@ -47,7 +47,7 @@ interface Judgment {
     category: string;
     topic: string;
     reason: string;
-    /** The kind of piece it is, and the names of the reader's likes and dislikes it matched. */
+    /** The kind of piece it is, and the names of the user's likes and dislikes it matched. */
     form: string | null;
     likes: string[] | null;
     dislikes: string[] | null;
@@ -84,8 +84,8 @@ const ANSWER = valibot.object({
 });
 
 /**
- * Judges an item for a reader by the scoring prompt. What the prompt asks for is also held to here: an item that
- * matches a dislike never makes the cut, and one from a source the reader is always shown always does.
+ * Judges an item for a user by the scoring prompt. What the prompt asks for is also held to here: an item that
+ * matches a dislike never makes the cut, and one from a source the user is always shown always does.
  *
  * @param today - The day of the scoring, as `2001-06-15`.
  */

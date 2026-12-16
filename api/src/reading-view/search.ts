@@ -46,12 +46,12 @@ export function holding(words: readonly string[]): SQL | undefined {
 }
 
 /**
- * Every scored item the reader can be shown whose title, summary or source's name holds each of `words`, whatever
+ * Every scored item the user can be shown whose title, summary or source's name holds each of `words`, whatever
  * became of it, best scored first, with where each stands at `now`. Letters match whatever their case.
  */
-async function matching(database: Orm, reader: string, words: readonly string[], now: Date) {
+async function matching(database: Orm, username: string, words: readonly string[], now: Date) {
     const { item, itemState, score, source, storyItem } = schema;
-    const rows = await shownItems(database, reader, holding(words))
+    const rows = await shownItems(database, username, holding(words))
         .orderBy(desc(score.score), item.id)
         .limit(READ_MAX)
         .all();
@@ -74,9 +74,9 @@ async function matching(database: Orm, reader: string, words: readonly string[],
                   })
                   .from(storyItem)
                   .innerJoin(item, eq(item.id, storyItem.itemId))
-                  .innerJoin(score, scoreOf(reader))
+                  .innerJoin(score, scoreOf(username))
                   .innerJoin(source, eq(source.id, item.sourceId))
-                  .leftJoin(itemState, closedBy(reader))
+                  .leftJoin(itemState, closedBy(username))
                   // One value however many there are, since D1 takes a hundred in a statement.
                   .where(sql`${storyItem.storyId} IN (SELECT value FROM json_each(${JSON.stringify(stories)}))`)
                   .all();
@@ -86,14 +86,14 @@ async function matching(database: Orm, reader: string, words: readonly string[],
 
 type Match = Awaited<ReturnType<typeof matching>>['matches'][number];
 
-/** The items that `rows` were left out as repeating, by id, as far as the reader can open them. */
+/** The items that `rows` were left out as repeating, by id, as far as the user can open them. */
 async function repeated(
     database: Orm,
-    reader: string,
+    username: string,
     rows: readonly Match[],
 ): Promise<Map<string, { link: string; title: string; source: string }>> {
     const ids = [...new Set(rows.map((row) => row.duplicateOf).filter((id) => id !== null))];
-    const others = ids.length === 0 ? [] : await shownItems(database, reader, inArray(schema.item.id, ids)).all();
+    const others = ids.length === 0 ? [] : await shownItems(database, username, inArray(schema.item.id, ids)).all();
     return new Map(others.map((other) => [other.id, { link: other.link, title: other.title, source: other.source }]));
 }
 
@@ -109,7 +109,7 @@ export interface Explained {
     fadedScore: number;
     category: string;
     why: string;
-    /** The names of the reader's likes and dislikes it matched; null from a prompt that does not ask. */
+    /** The names of the user's likes and dislikes it matched; null from a prompt that does not ask. */
     likes: string[] | null;
     dislikes: string[] | null;
     /** The better item it was left out as repeating. */
@@ -122,14 +122,14 @@ export interface Explained {
  */
 export async function explain(
     database: Orm,
-    reader: string,
+    username: string,
     words: readonly string[],
     now: Date,
     limit: number,
 ): Promise<{ items: Explained[]; more: boolean }> {
-    const { matches, stands } = await matching(database, reader, words, now);
+    const { matches, stands } = await matching(database, username, words, now);
     const first = matches.slice(0, limit);
-    const better = await repeated(database, reader, first);
+    const better = await repeated(database, username, first);
     return {
         items: first.flatMap((row): Explained[] => {
             const stand = stands.get(row.id);
@@ -161,12 +161,12 @@ export async function explain(
 /**
  * Every scored item whose title, summary or source's name holds each of `words`, whatever became of it, in the reading
  * view's sections and each in the reading view's order: what made the cut, best scored first; what was left out or has
- * aged out, by reason and then score; what the reader read and what they would not, each latest first. Letters match
+ * aged out, by reason and then score; what the user read and what they would not, each latest first. Letters match
  * whatever their case. Unlike the reading view it reaches back past the days that one reads, and an open story's
  * versions are each listed.
  */
-export async function search(database: Orm, reader: string, words: readonly string[], now: Date): Promise<Found> {
-    const { matches, versions, stands, isCapped } = await matching(database, reader, words, now);
+export async function search(database: Orm, username: string, words: readonly string[], now: Date): Promise<Found> {
+    const { matches, versions, stands, isCapped } = await matching(database, username, words, now);
     const at = (where: Standing): typeof matches => matches.filter((row) => stands.get(row.id)?.is === where);
     const all = {
         madeCut: at('madeCut'),
@@ -179,7 +179,7 @@ export async function search(database: Orm, reader: string, words: readonly stri
     const read = all.read.slice(0, SECTION_MAX);
     const skipped = all.skipped.slice(0, SECTION_MAX);
 
-    const byId = await repeated(database, reader, out);
+    const byId = await repeated(database, username, out);
     const idsOf = versionIds(versions);
     const closed = (found: readonly Shut[]): ClosedItem[] =>
         found.map((row) => ({
@@ -217,7 +217,7 @@ export async function search(database: Orm, reader: string, words: readonly stri
                     duplicateOf: (isLow && row.duplicateOf !== null ? byId.get(row.duplicateOf) : undefined) ?? null,
                 };
             }),
-            await dislikesOf(database, reader),
+            await dislikesOf(database, username),
         ),
         read: closed(read),
         skipped: closed(skipped),
@@ -225,7 +225,7 @@ export async function search(database: Orm, reader: string, words: readonly stri
     };
 }
 
-/** A match the reader closed. */
+/** A match the user closed. */
 interface Shut {
     id: string;
     link: string;
@@ -238,7 +238,7 @@ interface Shut {
 }
 
 /**
- * `found`, which the reader closed, the latest closed first, each as `stands` has it. A story is one row, as it is in
+ * `found`, which the user closed, the latest closed first, each as `stands` has it. A story is one row, as it is in
  * the closed lists: the best scored of its versions that matched, which `found` has first.
  */
 function latestFirst(found: readonly Omit<Shut, 'state' | 'closedAt'>[], stands: ReadonlyMap<string, Stand>): Shut[] {

@@ -10,7 +10,7 @@ export interface Stood {
     seenAt: string;
     /** The story it is a version of, when it shares one with other items. */
     storyId: number | null;
-    /** What the reader did with it; null when they did nothing. */
+    /** What the user did with it; null when they did nothing. */
     state: ItemState | null;
     /** When they did, as an ISO timestamp; null when they did nothing. */
     closedAt: Moment | null;
@@ -18,7 +18,7 @@ export interface Stood {
 
 /**
  * Where an item is, which the tabs, the sections under them and the search all show it by:
- * - `read` or `skipped`: the reader closed it, or closed another version of its story;
+ * - `read` or `skipped`: the user closed it, or closed another version of its story;
  * - `leftOut`: it never made the cut;
  * - `madeCut`: it made the cut and its score has not faded below it;
  * - `agedOut`: it made the cut, and its score has.

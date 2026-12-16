@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { ORIGIN, call, callAsReader } from '../helpers';
-import { readerCookie } from '../session';
+import { ORIGIN, call, callAsUser } from '../helpers';
+import { userCookie } from '../session';
 
 const DAY = 86_400_000;
 
@@ -14,44 +14,44 @@ describe('session', () => {
     it('reports nobody without a cookie', async () => {
         const response = await call('/api/auth/status');
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: null });
+        await expect(response.json()).resolves.toStrictEqual({ username: null });
         expect(response.headers.get('set-cookie')).toBeNull();
     });
 
-    it('reports the reader with a signed cookie', async () => {
-        const response = await callAsReader('/api/auth/status');
+    it('reports the user with a signed cookie', async () => {
+        const response = await callAsUser('/api/auth/status');
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: 'ada' });
+        await expect(response.json()).resolves.toStrictEqual({ username: 'ada' });
     });
 
     it('reads its own session past a cookie another host of the domain planted under a longer path', async () => {
         // The browser sends the longer path's cookie first. It cannot take one named __Host- from another host.
         const planted = 'session=junk';
-        const response = await call('/api/auth/status', { headers: { cookie: `${planted}; ${await readerCookie()}` } });
+        const response = await call('/api/auth/status', { headers: { cookie: `${planted}; ${await userCookie()}` } });
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: 'ada' });
+        await expect(response.json()).resolves.toStrictEqual({ username: 'ada' });
     });
 
     it('rejects a tampered cookie', async () => {
-        const cookie = await readerCookie();
+        const cookie = await userCookie();
         const tampered = cookie.replace(/.(?=\.[^.]+$)/v, 'x');
         const response = await call('/api/auth/status', { headers: { cookie: tampered } });
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: null });
+        await expect(response.json()).resolves.toStrictEqual({ username: null });
     });
 
     it('rejects a cookie signed with another secret', async () => {
-        const cookie = await readerCookie('ada', Date.now(), Date.now() + DAY, 'another-secret');
+        const cookie = await userCookie('ada', Date.now(), Date.now() + DAY, 'another-secret');
         const response = await call('/api/auth/status', { headers: { cookie } });
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: null });
+        await expect(response.json()).resolves.toStrictEqual({ username: null });
     });
 
     it('rejects an expired cookie', async () => {
-        const cookie = await readerCookie('ada', Date.now() - 31 * DAY, Date.now() - 1);
+        const cookie = await userCookie('ada', Date.now() - 31 * DAY, Date.now() - 1);
         const response = await call('/api/auth/status', { headers: { cookie } });
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: null });
+        await expect(response.json()).resolves.toStrictEqual({ username: null });
         expect(response.headers.get('set-cookie')).toBeNull();
     });
 
@@ -64,25 +64,25 @@ describe('session', () => {
 
 describe('session renewal', () => {
     it('leaves a session signed less than a day ago alone', async () => {
-        const cookie = await readerCookie('ada', Date.now() - DAY / 2);
+        const cookie = await userCookie('ada', Date.now() - DAY / 2);
         const response = await call('/api/auth/status', { headers: { cookie } });
 
         expect(response.headers.get('set-cookie')).toBeNull();
     });
 
     it('answers a session signed more than a day ago with a fresh 30-day one', async () => {
-        const cookie = await readerCookie('ada', Date.now() - DAY - 60_000);
+        const cookie = await userCookie('ada', Date.now() - DAY - 60_000);
         const response = await call('/api/auth/status', { headers: { cookie } });
         const renewed = response.headers.get('set-cookie') ?? '';
         const [value = ''] = renewed.split(';', 1);
         const status = await call('/api/auth/status', { headers: { cookie: value } });
 
         expect(renewed).toMatch(/^__Host-session=[^;]+; Max-Age=2592000; Path=\/; HttpOnly; Secure; SameSite=Strict$/v);
-        await expect(status.json()).resolves.toStrictEqual({ reader: 'ada' });
+        await expect(status.json()).resolves.toStrictEqual({ username: 'ada' });
     });
 
     it('lets logout clear an old session rather than renew it', async () => {
-        const cookie = await readerCookie('ada', Date.now() - 28 * DAY);
+        const cookie = await userCookie('ada', Date.now() - 28 * DAY);
         const response = await call('/api/auth/logout', { method: 'POST', headers: { origin: ORIGIN, cookie } });
 
         expect(response.headers.getSetCookie()).toStrictEqual([expect.stringMatching(/^__Host-session=; Max-Age=0;/v)]);
@@ -144,8 +144,8 @@ describe('everything else under /api/', () => {
         expect(response.headers.get('cache-control')).toBe('private, no-cache');
     });
 
-    it('lets the reader through, to a 404 where there is no such route', async () => {
-        const response = await callAsReader('/api/anything');
+    it('lets the user through, to a 404 where there is no such route', async () => {
+        const response = await callAsUser('/api/anything');
 
         expect(response.status).toBe(404);
     });
@@ -156,9 +156,9 @@ describe('everything else under /api/', () => {
         expect(response.status).toBe(200);
     });
 
-    it("lets the reader's write through from the site's own pages and from a script, which sends no Origin", async () => {
-        const fromPage = await callAsReader('/api/anything', { method: 'POST', headers: { origin: ORIGIN } });
-        const fromScript = await callAsReader('/api/anything', { method: 'POST' });
+    it("lets the user's write through from the site's own pages and from a script, which sends no Origin", async () => {
+        const fromPage = await callAsUser('/api/anything', { method: 'POST', headers: { origin: ORIGIN } });
+        const fromScript = await callAsUser('/api/anything', { method: 'POST' });
 
         expect(fromPage.status).toBe(404);
         expect(fromScript.status).toBe(404);
@@ -167,14 +167,14 @@ describe('everything else under /api/', () => {
     it.each([
         { from: 'a page on another host of the domain', origin: 'https://www.deanmoses.com' },
         { from: 'a page whose origin the browser hides', origin: 'null' },
-    ])("refuses the reader's write from $from", async ({ origin }) => {
-        const response = await callAsReader('/api/anything', { method: 'POST', headers: { origin } });
+    ])("refuses the user's write from $from", async ({ origin }) => {
+        const response = await callAsUser('/api/anything', { method: 'POST', headers: { origin } });
 
         expect(response.status).toBe(403);
     });
 
-    it("answers the reader's read whatever page asks, since the browser keeps the answer from other sites", async () => {
-        const response = await callAsReader('/api/anything', { headers: { origin: 'https://www.deanmoses.com' } });
+    it("answers the user's read whatever page asks, since the browser keeps the answer from other sites", async () => {
+        const response = await callAsUser('/api/anything', { headers: { origin: 'https://www.deanmoses.com' } });
 
         expect(response.status).toBe(404);
     });

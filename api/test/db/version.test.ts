@@ -23,9 +23,9 @@ async function preferences(): Promise<void> {
     ]);
     const trusted = { stance: 'favorite' } as const;
     await addFollows('ada', { sourceId: 1, ...trusted }, { sourceId: 2, ...trusted }, { sourceId: 3, active: false });
-    // Another reader's stance is nothing to ada's scorer.
+    // Another user's stance is nothing to ada's scorer.
     await addFollows('grace', { sourceId: 3, stance: 'always shown' });
-    await database.insert(schema.readerLike).values([
+    await database.insert(schema.userLike).values([
         {
             username: 'ada',
             name: 'Canals',
@@ -42,7 +42,7 @@ async function preferences(): Promise<void> {
         },
     ]);
     await database
-        .insert(schema.readerDislike)
+        .insert(schema.userDislike)
         .values({ username: 'ada', name: 'Sport', description: 'All of it.', position: 0 });
 }
 
@@ -51,7 +51,7 @@ async function versions(): Promise<{ id: number; note: string }[]> {
 }
 
 describe(scoringVersion, () => {
-    it('is of nothing for a reader who has said nothing, since they are scored too', async () => {
+    it('is of nothing for a user who has said nothing, since they are scored too', async () => {
         await addUser();
 
         await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toStrictEqual({
@@ -131,19 +131,19 @@ describe(scoringVersion, () => {
         ]);
     });
 
-    it('is of the text about the reader too, and is one for each reader', async () => {
+    it('is of the text about the user too, and is one for each user', async () => {
         await preferences();
         const database = orm(env.DB);
         await scoringVersion(database, 'ada');
-        await database.insert(schema.aboutReader).values({ username: 'grace', body: 'Reads slowly.' });
+        await database.insert(schema.aboutUser).values({ username: 'grace', body: 'Reads slowly.' });
 
         await expect(scoringVersion(database, 'grace')).resolves.toMatchObject({
             versionId: 2,
             preferences: { about: 'Reads slowly.', likes: [] },
         });
-        // The newest version is now another reader's, and ada's is still their own latest.
+        // The newest version is now another user's, and ada's is still their own latest.
         await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({ versionId: 1 });
-        await database.insert(schema.aboutReader).values({ username: 'ada', body: 'Reads fast.' });
+        await database.insert(schema.aboutUser).values({ username: 'ada', body: 'Reads fast.' });
         await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({ versionId: 3 });
     });
 });

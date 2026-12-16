@@ -3,7 +3,7 @@ import { openLink } from './opening.ts';
 
 // How an item answers the pointer: a swipe one way means "I've read it", the other way "I won't read it", and a click
 // anywhere on it opens the article. Ported from the prototype. This is the gesture alone: it moves the item and says
-// what is happening, and Swipe.svelte draws what the reader sees over it.
+// what is happening, and Swipe.svelte draws what the user sees over it.
 
 /**
  * Which way a swipe that means "I've read it" goes: 1 for right, -1 for left. The other way means "I won't read it".
@@ -44,7 +44,7 @@ export interface SwipeOptions {
     link: () => string | null;
     /** Called as the item moves, and with null once it is back at rest. */
     onslide: (slide: Slide | null) => void;
-    /** Called once the item has slid away, with what the reader meant. An item it answers false for springs back. */
+    /** Called once the item has slid away, with what the user meant. An item it answers false for springs back. */
     onswipe: (state: ItemState) => Promise<boolean>;
 }
 
@@ -148,7 +148,7 @@ export function swipe({ link, onslide, onswipe }: SwipeOptions): Swipe {
                 if (Math.abs(dx) > START_PX && Math.abs(dx) > Math.abs(dy) * START_SLOPE) {
                     drag.active = true;
                 } else {
-                    // Mostly vertical: the reader is scrolling, not swiping.
+                    // Mostly vertical: the user is scrolling, not swiping.
                     if (Math.abs(dy) > SCROLL_PX) {
                         drop();
                     }

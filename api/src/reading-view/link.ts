@@ -2,27 +2,27 @@ import { type SQL, and, eq, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { scoreOf } from '../pipeline/scores';
 
-// What the reader can be shown, and where an item sends them. A podcast episode opens in Apple Podcasts and nowhere
+// What the user can be shown, and where an item sends them. A podcast episode opens in Apple Podcasts and nowhere
 // else: the pipeline finds its page there, and until it has, the episode is not shown, in the tabs or in any list or
 // search. Every list reads its items through shownItems(), so none can forget that. The reading view alone reads
 // every item, since a story stands by all its versions, and leaves out what canOpen says it cannot show.
 
-/** Where the reader is sent for an item: a podcast episode's page in Apple Podcasts, anything else's own link. */
+/** Where the user is sent for an item: a podcast episode's page in Apple Podcasts, anything else's own link. */
 export const opensAt = sql<string>`coalesce(${schema.item.appleLink}, ${schema.item.link})`;
 
 /** Whether an item can be shown: anything not a podcast, and a podcast episode found in Apple Podcasts. */
 export const canOpen = sql<boolean>`(${schema.source.kind} <> 'listen' OR ${schema.item.appleLink} IS NOT NULL)`;
 
-/** What `reader` did with an item, as the condition that joins `item_state` to `item`. */
-export function closedBy(reader: string): SQL | undefined {
-    return and(eq(schema.itemState.itemId, schema.item.id), eq(schema.itemState.username, reader));
+/** What `username` did with an item, as the condition that joins `item_state` to `item`. */
+export function closedBy(username: string): SQL | undefined {
+    return and(eq(schema.itemState.itemId, schema.item.id), eq(schema.itemState.username, username));
 }
 
 /**
- * Every scored item the reader can be shown that `where` holds for, with all any list says of it: its source, its
- * score, what the reader did with it and its story.
+ * Every scored item the user can be shown that `where` holds for, with all any list says of it: its source, its
+ * score, what the user did with it and its story.
  */
-export function shownItems(database: Orm, reader: string, where?: SQL) {
+export function shownItems(database: Orm, username: string, where?: SQL) {
     const { item, itemState, score, source, storyItem } = schema;
     return database
         .select({
@@ -45,9 +45,9 @@ export function shownItems(database: Orm, reader: string, where?: SQL) {
             closedAt: itemState.updatedAt,
         })
         .from(item)
-        .innerJoin(score, scoreOf(reader))
+        .innerJoin(score, scoreOf(username))
         .innerJoin(source, eq(source.id, item.sourceId))
-        .leftJoin(itemState, closedBy(reader))
+        .leftJoin(itemState, closedBy(username))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
         .where(and(canOpen, where));
 }

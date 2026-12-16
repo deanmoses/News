@@ -7,7 +7,7 @@ import { compilerOptions } from './svelte-options.ts';
 
 export default defineConfig({
     plugins: [sveltekit({ compilerOptions, adapter: adapter({ fallback: 'index.html' }) })],
-    // The reader's browsers are current ones, so nothing is lowered for older ones.
+    // The user's browsers are current ones, so nothing is lowered for older ones.
     build: { target: 'esnext' },
     // The render tests mount components, which Svelte's build for the browser can do and the one Node picks cannot.
     ...(process.env['VITEST'] === undefined ? {} : { resolve: { conditions: [...defaultClientConditions] } }),

@@ -4,30 +4,30 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { type Orm, schema } from '../db';
 import { parseFeed } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
-import { type Actor, type ReaderActor, Refused, changeRow } from './changes';
+import { type Actor, type UserActor, Refused, changeRow } from './changes';
 import { feedsOf, standingOn } from './feeds';
 
 // The operations on a source. Each does one thing, refuses what would break a rule by throwing Refused, and stores the
 // change with the row that records it in one batch. Nothing deletes a source: its items point at it, and a source that
 // was turned down is the record that keeps it from being suggested again.
 //
-// A feed's name, kind, cadence and Apple Podcasts id are everyone's, and any reader may change them. Its address is
-// nobody's to change: a feed that has moved is added as a new one. Whether a reader follows it, why not, and their
+// A feed's name, kind, cadence and Apple Podcasts id are everyone's, and any user may change them. Its address is
+// nobody's to change: a feed that has moved is added as a new one. Whether a user follows it, why not, and their
 // stance on it are theirs alone.
 //
 // Several feeds can share a name, and the scorer is told a stance once per name. So setting a stance sets it on each of
-// the reader's feeds of that name, and one they come to follow takes it. Each feed keeps its own, though, so a feed
-// that someone renames keeps the stance its readers gave it.
+// the user's feeds of that name, and one they come to follow takes it. Each feed keeps its own, though, so a feed
+// that someone renames keeps the stance its users gave it.
 
 /** How many names are offered in place of one that no source has. */
 const NEAR_NAMES = 10;
 
 /** What is true of a feed for everyone, apart from its address, which never changes. */
 type Shared = Partial<Pick<Source, 'name' | 'kind' | 'cadence' | 'applePodcastsId'>>;
-/** What a reader says of a feed for themselves. */
+/** What a user says of a feed for themselves. */
 type Own = Pick<Source, 'active' | 'inactiveReason' | 'stance'>;
 
-/** A source's settings without its id, as a change to the reader's side of it records each side of itself. */
+/** A source's settings without its id, as a change to the user's side of it records each side of itself. */
 function fieldsOf(source: Source): Omit<Source, 'id'> {
     const { active, inactiveReason, stance } = source;
     return { ...sharedOf(source), active, inactiveReason, stance };
@@ -40,7 +40,7 @@ function sharedOf({ name, feedUrl, kind, cadence, applePodcastsId }: Source): Om
 
 /** The source as the actor has it, or a refusal when there is none. */
 async function feedOf(database: Orm, actor: Actor, id: number): Promise<Source> {
-    const [feed] = await feedsOf(database, actor.reader, eq(schema.source.id, id));
+    const [feed] = await feedsOf(database, actor.username, eq(schema.source.id, id));
     if (feed === undefined) {
         throw new Refused(404, 'No such source');
     }
@@ -60,14 +60,14 @@ async function checkFeed(feedUrl: string, agent: string): Promise<void> {
     }
 }
 
-/** The stance the reader's feeds of `name` carry, or `normal` when they have said none. */
-async function stanceOfName(database: Orm, reader: string, name: string): Promise<Pick<Source, 'stance'>> {
+/** The stance the user's feeds of `name` carry, or `normal` when they have said none. */
+async function stanceOfName(database: Orm, username: string, name: string): Promise<Pick<Source, 'stance'>> {
     const { follow, source } = schema;
     const said = await database
         .select({ stance: follow.stance })
         .from(follow)
         .innerJoin(source, eq(source.id, follow.sourceId))
-        .where(and(eq(follow.username, reader), eq(source.name, name), ne(follow.stance, 'normal')))
+        .where(and(eq(follow.username, username), eq(source.name, name), ne(follow.stance, 'normal')))
         .orderBy(asc(source.id))
         .get();
     return said ?? { stance: 'normal' };
@@ -109,10 +109,10 @@ async function alterFeed(
     return changed;
 }
 
-/** The statements that make `own` what the reader says of `feed`, and record it as `operation`. */
+/** The statements that make `own` what the user says of `feed`, and record it as `operation`. */
 function say(
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     feed: Source,
     operation: string,
     why: string | undefined,
@@ -125,7 +125,7 @@ function say(
     return [
         database
             .insert(follow)
-            .values({ username: actor.reader, sourceId: feed.id, ...set })
+            .values({ username: actor.username, sourceId: feed.id, ...set })
             .onConflictDoUpdate({ target: [follow.username, follow.sourceId], set: { ...set, updatedAt: schema.NOW } }),
         database.insert(settingsChange).values(
             changeRow(actor, {
@@ -141,28 +141,23 @@ function say(
 }
 
 /**
- * Adds a source, which the reader then follows; with `inactiveReason`, one they turned down, which they do not. One
+ * Adds a source, which the user then follows; with `inactiveReason`, one they turned down, which they do not. One
  * to follow has its feed asked once first, and is refused if what answers is not a feed.
  *
- * A feed that is already there, because another reader added it, is followed or turned down as it is: its name, kind
- * and cadence stay what they are. One the reader has already followed or turned down is refused.
+ * A feed that is already there, because another user added it, is followed or turned down as it is: its name, kind
+ * and cadence stay what they are. One the user has already followed or turned down is refused.
  *
  * @param agent - What the pipeline calls itself to the sites it asks, from userAgent().
  */
-export async function addSource(
-    database: Orm,
-    actor: ReaderActor,
-    body: AddSourceBody,
-    agent: string,
-): Promise<Source> {
+export async function addSource(database: Orm, actor: UserActor, body: AddSourceBody, agent: string): Promise<Source> {
     const { follow, source, settingsChange } = schema;
     if (body.applePodcastsId !== undefined && body.kind !== 'listen') {
         throw new Refused(400, 'Only a podcast has an id in Apple Podcasts');
     }
     const { inactiveReason } = body;
-    const [known] = await feedsOf(database, actor.reader, eq(source.feedUrl, body.feedUrl));
+    const [known] = await feedsOf(database, actor.username, eq(source.feedUrl, body.feedUrl));
     if (known !== undefined) {
-        const own = and(eq(follow.username, actor.reader), eq(follow.sourceId, known.id));
+        const own = and(eq(follow.username, actor.username), eq(follow.sourceId, known.id));
         if ((await database.select().from(follow).where(own).get()) !== undefined) {
             throw new Refused(409, `You already have that feed, as ${known.name} (${standingText(known)})`);
         }
@@ -183,12 +178,12 @@ export async function addSource(
     const own = {
         active: inactiveReason === undefined,
         inactiveReason: inactiveReason ?? null,
-        ...(await stanceOfName(database, actor.reader, body.name)),
+        ...(await stanceOfName(database, actor.username, body.name)),
     };
     const id = sql<number>`(SELECT id FROM source WHERE feed_url = ${body.feedUrl})`;
     const [[row]] = await database.batch([
         database.insert(source).values(shared).returning({ id: source.id }),
-        database.insert(follow).values({ username: actor.reader, sourceId: id, ...own }),
+        database.insert(follow).values({ username: actor.username, sourceId: id, ...own }),
         database.insert(settingsChange).values({
             ...changeRow(actor, {
                 operation: 'source.add',
@@ -265,10 +260,10 @@ export async function setApplePodcastsId(
 }
 
 /**
- * Has the reader stop following the source, or turn it down, and keeps why. On one they do not follow, replaces the
+ * Has the user stop following the source, or turn it down, and keeps why. On one they do not follow, replaces the
  * reason. Once nobody follows it, it is no longer collected.
  */
-export async function turnOffSource(database: Orm, actor: ReaderActor, id: number, reason: string): Promise<Source> {
+export async function turnOffSource(database: Orm, actor: UserActor, id: number, reason: string): Promise<Source> {
     const feed = await feedOf(database, actor, id);
     if (!feed.active && feed.inactiveReason === reason) {
         return feed;
@@ -279,10 +274,10 @@ export async function turnOffSource(database: Orm, actor: ReaderActor, id: numbe
 }
 
 /**
- * Has the reader follow the source, and clears the reason they did not. It takes the stance they gave the other feeds
+ * Has the user follow the source, and clears the reason they did not. It takes the stance they gave the other feeds
  * of its name, unless they gave it one.
  */
-export async function turnOnSource(database: Orm, actor: ReaderActor, id: number, why?: string): Promise<Source> {
+export async function turnOnSource(database: Orm, actor: UserActor, id: number, why?: string): Promise<Source> {
     const feed = await feedOf(database, actor, id);
     if (feed.active) {
         return feed;
@@ -290,20 +285,20 @@ export async function turnOnSource(database: Orm, actor: ReaderActor, id: number
     const own = {
         active: true,
         inactiveReason: null,
-        ...(feed.stance === 'normal' ? await stanceOfName(database, actor.reader, feed.name) : {}),
+        ...(feed.stance === 'normal' ? await stanceOfName(database, actor.username, feed.name) : {}),
     };
     await database.batch(say(database, actor, feed, 'source.turn_on', why, own));
     return { ...feed, ...own };
 }
 
 /**
- * The feeds of a name, however it is capitalised, as the reader has them. Refuses a name with none, saying which names
+ * The feeds of a name, however it is capitalised, as the user has them. Refuses a name with none, saying which names
  * hold it.
  */
-async function feedsNamed(database: Orm, reader: string, name: string): Promise<Source[]> {
+async function feedsNamed(database: Orm, username: string, name: string): Promise<Source[]> {
     const { source } = schema;
     const asked = name.toLowerCase();
-    const feeds = await feedsOf(database, reader, sql`lower(${source.name}) = ${asked}`);
+    const feeds = await feedsOf(database, username, sql`lower(${source.name}) = ${asked}`);
     if (feeds.length > 0) {
         return feeds;
     }
@@ -319,20 +314,20 @@ async function feedsNamed(database: Orm, reader: string, name: string): Promise<
 }
 
 /**
- * Has the reader follow one feed or stop following it, by its source's name because that is how a person says it. When
+ * Has the user follow one feed or stop following it, by its source's name because that is how a person says it. When
  * several feeds share the name, as a magazine's sections do, it has to be told which: each is followed for itself, and
  * only shown and ranked as one source. A feed that is already so is left as it is, its reason included; stopping one the
- * reader has said nothing of turns it down.
+ * user has said nothing of turns it down.
  *
  * @param feedUrl - The feed meant, when the name has several.
  */
 export async function setFollowing(
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     wanted: { name: string; following: boolean; why: string; feedUrl?: string | undefined },
 ): Promise<Source> {
     const { name, following, why, feedUrl } = wanted;
-    const named = await feedsNamed(database, actor.reader, name);
+    const named = await feedsNamed(database, actor.username, name);
     const [feed, another] = feedUrl === undefined ? named : named.filter((row) => row.feedUrl === feedUrl);
     if (feed === undefined || another !== undefined) {
         const choices = named.map((row) => `${row.feedUrl} (${standingText(row)})`).join('; ');
@@ -346,29 +341,29 @@ export async function setFollowing(
     return following ? turnOnSource(database, actor, feed.id, why) : turnOffSource(database, actor, feed.id, why);
 }
 
-/** Where the reader stands on the feed, with the reason they gave for stopping it. */
+/** Where the user stands on the feed, with the reason they gave for stopping it. */
 function standingText(feed: Source): string {
     const standing = standingOn(feed);
     return standing === 'stopped' ? `${standing}: ${String(feed.inactiveReason)}` : standing;
 }
 
 /**
- * Sets the reader's stance on the source and on every other feed of its name that they follow or have turned down,
+ * Sets the user's stance on the source and on every other feed of its name that they follow or have turned down,
  * each recorded as a change.
  */
 export async function setStance(
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     id: number,
     stance: Source['stance'],
     why?: string,
 ): Promise<Source> {
     const { follow, source } = schema;
     const feed = await feedOf(database, actor, id);
-    const theirs = database.select({ id: follow.sourceId }).from(follow).where(eq(follow.username, actor.reader));
+    const theirs = database.select({ id: follow.sourceId }).from(follow).where(eq(follow.username, actor.username));
     const named = await feedsOf(
         database,
-        actor.reader,
+        actor.username,
         and(eq(source.name, feed.name), or(eq(source.id, id), inArray(source.id, theirs))),
     );
     const operation = stance === 'normal' ? 'source.clear_stance' : 'source.set_stance';
@@ -382,25 +377,25 @@ export async function setStance(
 }
 
 /**
- * Sets the reader's stance on a source by its name, because that is how a person says it, on each of the feeds they
+ * Sets the user's stance on a source by its name, because that is how a person says it, on each of the feeds they
  * have of it at once. Refuses a source they follow no feed of. Answers the feeds of it that they follow.
  */
 export async function setStanceByName(
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     wanted: { name: string; stance: Source['stance']; why: string },
 ): Promise<Source[]> {
     const { name, stance, why } = wanted;
-    const followed = (await feedsNamed(database, actor.reader, name)).filter(({ active }) => active);
+    const followed = (await feedsNamed(database, actor.username, name)).filter(({ active }) => active);
     if (followed.length === 0) {
-        throw new Refused(409, 'The reader does not follow that source, and a stance is for one they follow');
+        throw new Refused(409, 'The user does not follow that source, and a stance is for one they follow');
     }
     // setStance() reaches every feed of one exact name, so one of each is enough, however the names are capitalised.
     const oneOfEach = new Map(followed.map((feed) => [feed.name, feed.id]));
     await Promise.all([...oneOfEach.values()].map(async (id) => setStance(database, actor, id, stance, why)));
     return feedsOf(
         database,
-        actor.reader,
+        actor.username,
         inArray(
             schema.source.id,
             followed.map(({ id }) => id),

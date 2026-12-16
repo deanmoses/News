@@ -21,7 +21,7 @@ export function scoringPreferences(settings: Scorable): ScoringPreferences {
         }
     }
     return {
-        // Left out when there is none, so that what a reader without one is told is what earlier versions hold.
+        // Left out when there is none, so that what a user without one is told is what earlier versions hold.
         ...(settings.about === null ? {} : { about: settings.about }),
         sourceStances: [...stances.values()],
         likes: settings.likes.map((row) => ({

@@ -1,7 +1,7 @@
 /**
  * Logging in with a passkey, creating one from an invite, and logging out.
  *
- * The WebAuthn library is imported where it is used, so a reader already logged in never downloads it.
+ * The WebAuthn library is imported where it is used, so a user already logged in never downloads it.
  */
 import type {
     PublicKeyCredentialCreationOptionsJSON,
@@ -14,9 +14,9 @@ import { getJson, okJson, post, serverMessage } from '#lib/http.ts';
 /** What an invite link can do, asked before offering to create a passkey with it. */
 export type InviteCheck = { live: true; username: string } | { live: false; message: string };
 
-/** The logged-in reader's name, or null for anyone else. */
-export async function currentReader(): Promise<string | null> {
-    return (await getJson(API.authStatus, AUTH_STATUS))?.reader ?? null;
+/** The logged-in user's name, or null for anyone else. */
+export async function currentUser(): Promise<string | null> {
+    return (await getJson(API.authStatus, AUTH_STATUS))?.username ?? null;
 }
 
 export async function checkInvite(token: string): Promise<InviteCheck> {

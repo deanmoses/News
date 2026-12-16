@@ -1,7 +1,7 @@
 <!--
   @component
 
-  Makes the element it is put in swipeable, and draws what the reader sees of that: the colour and words that show over
+  Makes the element it is put in swipeable, and draws what the user sees of that: the colour and words that show over
   the item as it is swiped, and the round buttons a mouse's hover shows at its right edge. A swipe, or a button, does
   what `does` says; a click anywhere else on the item opens its link.
 

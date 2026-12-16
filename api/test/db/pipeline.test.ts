@@ -86,7 +86,7 @@ async function seed(): Promise<void> {
         { sourceId: 2, stance: 'favorite' },
         { sourceId: 3, active: false },
     );
-    await database.insert(schema.readerLike).values([
+    await database.insert(schema.userLike).values([
         {
             username: 'ada',
             name: 'Canals',
@@ -97,7 +97,7 @@ async function seed(): Promise<void> {
         { username: 'ada', name: 'Bridges', description: 'How they stand.', position: 0 },
     ]);
     await database
-        .insert(schema.readerDislike)
+        .insert(schema.userDislike)
         .values({ username: 'ada', name: 'Sport', description: 'All of it.', position: 0 });
     await database.insert(schema.preferencesVersion).values([
         { username: 'ada', id: 1, note: 'first', snapshot: '{}' },
@@ -388,7 +388,7 @@ describe(runPipeline, () => {
         await runPipeline(env, { now: NOW, client: model({ 'A bridge': 55 }).client });
         const { create, client } = model({ 'A bridge': 90, 'An old piece': 5 });
 
-        const summary = await runPipeline(env, { now: NOW, client, rescore: { reader: 'ada', sources: ['Paper'] } });
+        const summary = await runPipeline(env, { now: NOW, client, rescore: { username: 'ada', sources: ['Paper'] } });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 3, unscored: 0 });
         // A request to score each of the source's three items, and one to ask which of the two kept repeat one another.
@@ -407,7 +407,7 @@ describe(runPipeline, () => {
         ]);
     });
 
-    it('scores again what the reading view could still show, and not what the reader closed or what has aged out', async () => {
+    it('scores again what the reading view could still show, and not what the user closed or what has aged out', async () => {
         site({
             'https://paper.example/feed': PAGES['https://paper.example/feed'],
             'https://gone.example/old': { type: 'text/html', body: '' },
@@ -438,12 +438,12 @@ describe(runPipeline, () => {
         await addUser('grace');
         await database.insert(schema.itemState).values([
             { username: 'ada', itemId: canal?.id ?? '', state: 'read' },
-            // What another reader closed is still open for this one.
+            // What another user closed is still open for this one.
             { username: 'grace', itemId: match?.id ?? '', state: 'read' },
         ]);
         const { client } = model({ 'A bridge': 90, 'A canal': 99, 'A match': 60, 'An old piece': 5 });
 
-        const summary = await runPipeline(env, { now: NOW, client, rescore: { reader: 'ada', readingView: true } });
+        const summary = await runPipeline(env, { now: NOW, client, rescore: { username: 'ada', readingView: true } });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 2, unscored: 0 });
         const scores = await database
@@ -460,7 +460,7 @@ describe(runPipeline, () => {
         ]);
     });
 
-    it('scores for each reader what their own feeds carry, by their own preferences', async () => {
+    it('scores for each user what their own feeds carry, by their own preferences', async () => {
         site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
         const database = orm(env.DB);
         // Grace has said nothing of their preferences, and joan follows the other section alone.
@@ -482,12 +482,12 @@ describe(runPipeline, () => {
 
         expect(summary).toMatchObject({ scored: 8, unscored: 0 });
         const scores = await database
-            .select({ reader: schema.score.username, title: schema.item.title })
+            .select({ username: schema.score.username, title: schema.item.title })
             .from(schema.score)
             .innerJoin(schema.item, eq(schema.item.id, schema.score.itemId))
             .orderBy(schema.score.username, schema.item.title)
             .all();
-        expect(scores.map(({ reader, title }) => `${reader}: ${title}`)).toStrictEqual([
+        expect(scores.map(({ username, title }) => `${username}: ${title}`)).toStrictEqual([
             'ada: A bridge',
             'ada: A canal',
             'ada: A match',

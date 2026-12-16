@@ -1,6 +1,6 @@
 import { type Run, scoredNothing } from '@news/shared';
 
-// The reader is told of a run as a check for new articles.
+// The user is told of a run as a check for new articles.
 
 /** A number of things, as "1 new item" or "3 new items". */
 export function count(number: number, one: string, many: string): string {

@@ -24,8 +24,8 @@ import { check, index, integer, primaryKey, sqliteTable, text, unique } from 'dr
 // that copies the rows into a new table, drops the old and renames the new. That is safe only for a table nothing
 // points at, and lint refuses it for any other; see .claude/rules/database.md before changing a check on such a table.
 //
-// A reader's preferences are rows, not a document: `reader_like` and `reader_dislike`, plus the text
-// in `about_reader` and the stance each `follow` gives a source. Each row is one reader's. The scoring prompt is
+// A user's preferences are rows, not a document: `reader_like` and `reader_dislike`, plus the text
+// in `about_reader` and the stance each `follow` gives a source. Each row is one user's. The scoring prompt is
 // assembled from them, and `preferences_version` records each state they have been in. The rows themselves are personal and are never in a migration; api/src/settings/ reads and changes them.
 
 function sqlList(values: readonly string[]): string {
@@ -108,7 +108,7 @@ const kinds = text('kinds', { mode: 'json' }).$type<SourceKind[]>();
  * has drizzle-kit rebuild the table, which `npm run db:rebuild` then fills, where it would otherwise add a column that
  * SQLite does not take.
  */
-function readerCheck(table: string): ReturnType<typeof check> {
+function usernameCheck(table: string): ReturnType<typeof check> {
     return check(`${table}_username_check`, sql.raw(filledSql('username')));
 }
 
@@ -124,7 +124,7 @@ function positionCheck(table: string): ReturnType<typeof check> {
 }
 
 /**
- * A feed, as it is for everyone. Who follows it, and what each reader thinks of it, is in `follow`; the pipeline
+ * A feed, as it is for everyone. Who follows it, and what each user thinks of it, is in `follow`; the pipeline
  * collects from a feed while anyone does. Its address never changes: a feed that has moved is a new row.
  */
 export const source = sqliteTable(
@@ -254,7 +254,7 @@ export const item = sqliteTable(
 
 /**
  * The other feeds that carry an item, as two sections of one magazine carry one article. An item is stored once, under
- * the feed that brought it in first, its `source_id`; a row here is a feed seen to carry it since. A reader who follows
+ * the feed that brought it in first, its `source_id`; a row here is a feed seen to carry it since. A user who follows
  * only the second feed is given the item by it, and an item that has dropped out of a feed leaves no other sign that
  * the feed had it.
  */
@@ -292,7 +292,7 @@ export const preferencesVersion = sqliteTable(
         ...timestamps,
     },
     () => [
-        readerCheck('preferences_version'),
+        usernameCheck('preferences_version'),
         check('preferences_version_note_check', sql.raw(filledSql('note'))),
         check('preferences_version_snapshot_check', sql.raw(`json_valid(snapshot) AND json_type(snapshot) = 'object'`)),
         ...timestampChecks('preferences_version'),
@@ -307,7 +307,7 @@ export const settingsChange = sqliteTable(
     'settings_change',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
-        /** The reader whose settings changed. Null for the pipeline's change to a feed and for a restore. */
+        /** The user whose settings changed. Null for the pipeline's change to a feed and for a restore. */
         username: text('username').references(() => user.username),
         via: text('via', { enum: CHANGE_VIA.options }).notNull(),
         /** The name of the access token the change came in with. */
@@ -369,7 +369,7 @@ const judgment = {
      * The three have no check, since adding one would rebuild the table; api/src/pipeline/score.ts sees to them.
      */
     form: text('form'),
-    /** The names of the reader's likes and dislikes it matched, as JSON lists, best fit first. A name may be gone since. */
+    /** The names of the user's likes and dislikes it matched, as JSON lists, best fit first. A name may be gone since. */
     likes: text('likes', { mode: 'json' }).$type<string[]>(),
     dislikes: text('dislikes', { mode: 'json' }).$type<string[]>(),
     /** The model that scored it, as the API names it. */
@@ -387,9 +387,9 @@ function judgmentChecks(table: string): ReturnType<typeof check>[] {
 }
 
 /**
- * The scorer's judgment of an item for one reader, by that reader's preferences; replaced when it is scored again.
+ * The scorer's judgment of an item for one user, by that user's preferences; replaced when it is scored again.
  *
- * A row is also what makes an item the reader's, to be shown and found by. The daily run gives them one for each item
+ * A row is also what makes an item the user's, to be shown and found by. The daily run gives them one for each item
  * of a feed they follow (api/src/pipeline/scoring.ts), and nothing takes it away, so what was collected before they
  * stopped following a feed stays theirs.
  */
@@ -410,9 +410,9 @@ export const score = sqliteTable(
     },
     (table) => [
         primaryKey({ columns: [table.username, table.itemId] }),
-        // The key finds a reader's scores; this finds an item's, whoever's they are.
+        // The key finds a user's scores; this finds an item's, whoever's they are.
         index('score_item_id').on(table.itemId),
-        readerCheck('score'),
+        usernameCheck('score'),
         ...judgmentChecks('score'),
         ...timestampChecks('score'),
     ],
@@ -420,7 +420,7 @@ export const score = sqliteTable(
 
 /**
  * A change to the preferences being tried before it is made (deanmoses/News#96): what is proposed, and how the items
- * the reading view could show score under it. A reader has at most one, and it changes no setting and no live score
+ * the reading view could show score under it. A user has at most one, and it changes no setting and no live score
  * until it is accepted, which removes it, as rejecting it does. The row is personal.
  */
 export const trial = sqliteTable(
@@ -524,8 +524,8 @@ export const storyItem = sqliteTable(
 );
 
 /**
- * What a reader did with an item, kept here so that each of their devices agrees. No row means they have done nothing
- * with it. What one reader closes stays open for every other, so whatever reads or writes these names the reader.
+ * What a user did with an item, kept here so that each of their devices agrees. No row means they have done nothing
+ * with it. What one user closes stays open for every other, so whatever reads or writes these names the user.
  */
 export const itemState = sqliteTable(
     'item_state',
@@ -547,7 +547,7 @@ export const itemState = sqliteTable(
 );
 
 /**
- * A reader's side of a feed: whether they follow it, and what they think of it. A reader with no row for a feed has
+ * A user's side of a feed: whether they follow it, and what they think of it. A user with no row for a feed has
  * never followed it or turned it down.
  */
 export const follow = sqliteTable(
@@ -560,10 +560,10 @@ export const follow = sqliteTable(
         sourceId: integer('source_id')
             .notNull()
             .references(() => source.id),
-        /** Whether the reader follows the feed. One nobody follows is no longer fetched; its items stay. */
+        /** Whether the user follows the feed. One nobody follows is no longer fetched; its items stay. */
         active: integer('active', { mode: 'boolean' }).notNull(),
         /**
-         * Why the reader does not follow it, in their words: what was wrong with it when it was tried or considered, so
+         * Why the user does not follow it, in their words: what was wrong with it when it was tried or considered, so
          * that it is not suggested again. Null for a feed they follow, and for one turned off before reasons were kept
          * or by a restore whose file did not list it.
          */
@@ -573,7 +573,7 @@ export const follow = sqliteTable(
     },
     (table) => [
         primaryKey({ columns: [table.username, table.sourceId] }),
-        // The key finds a reader's feeds; this finds a feed's readers.
+        // The key finds a user's feeds; this finds a feed's users.
         index('follow_source_id').on(table.sourceId),
         check('follow_active_check', sql.raw('active IN (0, 1)')),
         check('follow_inactive_reason_check', sql.raw(filledOrNullSql('inactive_reason'))),
@@ -584,10 +584,10 @@ export const follow = sqliteTable(
 );
 
 /**
- * What the scorer is told of a reader before their lists: who they are as a reader and how they mean to be served, in
- * plain English. A reader who has said nothing has no row.
+ * What the scorer is told of a user before their lists: who they are, how they read and how they mean to be served, in
+ * plain English. A user who has said nothing has no row.
  */
-export const aboutReader = sqliteTable(
+export const aboutUser = sqliteTable(
     'about_reader',
     {
         username: text('username')
@@ -599,8 +599,8 @@ export const aboutReader = sqliteTable(
     () => [check('about_reader_body_check', sql.raw(filledSql('body'))), ...timestampChecks('about_reader')],
 );
 
-/** Something the reader wants to read about: `like` is a word of SQL's. Likes come and go, some within weeks. */
-export const readerLike = sqliteTable(
+/** Something the user wants to read about: `like` is a word of SQL's. Likes come and go, some within weeks. */
+export const userLike = sqliteTable(
     'reader_like',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
@@ -608,7 +608,7 @@ export const readerLike = sqliteTable(
             .notNull()
             .references(() => user.username),
         name: text('name').notNull(),
-        /** The like in the reader's own words, nuance included; the prompt carries it verbatim. */
+        /** The like in the user's own words, nuance included; the prompt carries it verbatim. */
         description: text('description').notNull(),
         position,
         /** The last day the like counts; null for one with no end. */
@@ -620,7 +620,7 @@ export const readerLike = sqliteTable(
     },
     (table) => [
         unique('reader_like_username_name').on(table.username, table.name),
-        readerCheck('reader_like'),
+        usernameCheck('reader_like'),
         check('reader_like_name_check', sql.raw(filledSql('name'))),
         check('reader_like_description_check', sql.raw(filledSql('description'))),
         check('reader_like_ends_on_format', sql.raw(daySql('ends_on', { nullable: true }))),
@@ -631,8 +631,8 @@ export const readerLike = sqliteTable(
     ],
 );
 
-/** A kind of piece the reader does not want shown. */
-export const readerDislike = sqliteTable(
+/** A kind of piece the user does not want shown. */
+export const userDislike = sqliteTable(
     'reader_dislike',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
@@ -647,7 +647,7 @@ export const readerDislike = sqliteTable(
     },
     (table) => [
         unique('reader_dislike_username_name').on(table.username, table.name),
-        readerCheck('reader_dislike'),
+        usernameCheck('reader_dislike'),
         check('reader_dislike_name_check', sql.raw(filledSql('name'))),
         check('reader_dislike_description_check', sql.raw(filledSql('description'))),
         kindsCheck('reader_dislike'),
@@ -797,7 +797,7 @@ export type NewSource = typeof source.$inferInsert;
 export type NewItem = typeof item.$inferInsert;
 export type NewFollow = typeof follow.$inferInsert;
 export type NewItemState = typeof itemState.$inferInsert;
-export type NewLike = typeof readerLike.$inferInsert;
+export type NewLike = typeof userLike.$inferInsert;
 
 /**
  * Each run of the pipeline, so that what one did outlives its log line and a run that failed or never started can be

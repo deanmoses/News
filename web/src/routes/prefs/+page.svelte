@@ -1,7 +1,7 @@
 <!--
   @component
 
-  The preferences page: what the reader has said that their news is chosen by, which is the text about them, what they
+  The preferences page: what the user has said that their news is chosen by, which is the text about them, what they
   like and what they dislike, in the order of each list. It only shows them; they are changed over MCP. What the scorer
   is not told is left out: a like whose last day has passed, and any like's note
 -->
@@ -88,7 +88,7 @@
 </MaintenancePage>
 
 <style>
-    /* The reader's own words, with the paragraphs they wrote them in. */
+    /* The user's own words, with the paragraphs they wrote them in. */
     .about {
         white-space: pre-line;
         overflow-wrap: anywhere;

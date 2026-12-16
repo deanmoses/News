@@ -1,42 +1,42 @@
 import { eq } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { type ReaderActor, changeRow } from './changes';
+import { type UserActor, changeRow } from './changes';
 
-// The text about a reader: what the scorer is told of them before their lists, in plain English.
+// The text about a user: what the scorer is told of them before their lists, in plain English.
 
-/** The text about `reader`; null when they have none. */
-export async function readAbout(database: Orm, reader: string): Promise<string | null> {
-    const { aboutReader } = schema;
+/** The text about `username`; null when they have none. */
+export async function readAbout(database: Orm, username: string): Promise<string | null> {
+    const { aboutUser } = schema;
     const row = await database
-        .select({ body: aboutReader.body })
-        .from(aboutReader)
-        .where(eq(aboutReader.username, reader))
+        .select({ body: aboutUser.body })
+        .from(aboutUser)
+        .where(eq(aboutUser.username, username))
         .get();
     return row?.body ?? null;
 }
 
 /**
- * Makes `about` the text about the reader, or takes it away when that is null, and answers it. Records nothing if it
+ * Makes `about` the text about the user, or takes it away when that is null, and answers it. Records nothing if it
  * is what the text was.
  */
 export async function setAbout(
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     about: string | null,
     why?: string,
 ): Promise<{ about: string | null }> {
-    const { aboutReader, settingsChange } = schema;
-    const before = await readAbout(database, actor.reader);
+    const { aboutUser, settingsChange } = schema;
+    const before = await readAbout(database, actor.username);
     if (about === before) {
         return { about };
     }
     await database.batch([
         about === null
-            ? database.delete(aboutReader).where(eq(aboutReader.username, actor.reader))
+            ? database.delete(aboutUser).where(eq(aboutUser.username, actor.username))
             : database
-                  .insert(aboutReader)
-                  .values({ username: actor.reader, body: about })
-                  .onConflictDoUpdate({ target: aboutReader.username, set: { body: about, updatedAt: schema.NOW } }),
+                  .insert(aboutUser)
+                  .values({ username: actor.username, body: about })
+                  .onConflictDoUpdate({ target: aboutUser.username, set: { body: about, updatedAt: schema.NOW } }),
         database.insert(settingsChange).values(
             changeRow(actor, {
                 operation: about === null ? 'about.remove' : 'about.set',

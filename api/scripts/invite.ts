@@ -4,7 +4,7 @@ import { execute } from './d1.ts';
 import { LOCAL_WORKER } from './local.ts';
 import { refuseRemoved } from './users.ts';
 
-// Mints a one-time, 7-day invite link that lets a reader create a passkey, and prints it. Also how a reader who has
+// Mints a one-time, 7-day invite link that lets a user create a passkey, and prints it. Also how a user who has
 // lost every passkey gets back in. The name becomes a user if it is not one yet, unless it was
 // a user's who was removed. The link is the only copy of its
 // token: the database holds the token's hash.

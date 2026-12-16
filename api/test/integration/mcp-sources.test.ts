@@ -68,7 +68,7 @@ describe('following a source', () => {
         await expect(sources()).resolves.toMatchObject([{ active: false, inactiveReason: 'Moved' }]);
     });
 
-    it('turns down, with the reason, a source the reader never followed', async () => {
+    it('turns down, with the reason, a source the user never followed', async () => {
         await addSource('A journal', 'https://journal.example.com/1');
         const tokens = await connect('grace');
 
@@ -118,9 +118,9 @@ describe('following a source', () => {
 describe('setting a stance on a source', () => {
     const TOOL = 'set_source_stance';
 
-    /** The stance on each feed, as `reader` has them. */
-    async function stances(reader = 'ada'): Promise<string[]> {
-        const feeds = await feedsOf(orm(env.DB), reader);
+    /** The stance on each feed, as `username` has them. */
+    async function stances(username = 'ada'): Promise<string[]> {
+        const feeds = await feedsOf(orm(env.DB), username);
         return feeds.map(({ stance }) => stance);
     }
 
@@ -172,7 +172,7 @@ describe('setting a stance on a source', () => {
         await expect(stances()).resolves.toStrictEqual(Array.from({ length: 4 }, () => 'normal'));
     });
 
-    it('refuses a source the reader does not follow', async () => {
+    it('refuses a source the user does not follow', async () => {
         await addSource('A journal', 'https://journal.example.com/1');
         const tokens = await connect('grace');
 
@@ -183,7 +183,7 @@ describe('setting a stance on a source', () => {
         });
 
         expect(answer).toStrictEqual({
-            text: 'The reader does not follow that source, and a stance is for one they follow',
+            text: 'The user does not follow that source, and a stance is for one they follow',
             isError: true,
         });
         await expect(stances('grace')).resolves.toStrictEqual(['normal']);
@@ -298,7 +298,7 @@ describe('adding a source', () => {
         await expect(sources()).resolves.toStrictEqual([{ feedUrl: FEED, active: false, inactiveReason: 'Slow' }]);
     });
 
-    it('follows one another reader added as it is, and says what it is', async () => {
+    it('follows one another user added as it is, and says what it is', async () => {
         await addSource('The Journal', FEED);
         const tokens = await connect('grace');
 
@@ -321,7 +321,7 @@ describe('adding a source', () => {
         await expect(sources()).resolves.toStrictEqual([]);
     });
 
-    it('refuses one the reader stopped, with the reason they gave', async () => {
+    it('refuses one the user stopped, with the reason they gave', async () => {
         await addSource('A journal', FEED, 'Dull');
         const tokens = await connect('ada');
 

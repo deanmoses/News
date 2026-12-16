@@ -7,10 +7,10 @@ import {
 import { TOKEN_SCOPE } from '@news/shared';
 import { html } from 'hono/html';
 import * as valibot from 'valibot';
-import { readerSession, requestSite } from '../auth/passkeys';
+import { userSession, requestSite } from '../auth/passkeys';
 import { type ConnectionProps, oauthHelpers, scopesOf } from './oauth';
 
-// The approval page: an app being connected sends the reader here, and what they decide sends them back to it. The
+// The approval page: an app being connected sends the user here, and what they decide sends them back to it. The
 // Worker writes the page itself, with no script in it. The library keeps the app's request on the server between
 // showing the page and the answer, and ties the form to the browser that was shown it, so it can be neither forged nor
 // framed.
@@ -25,7 +25,7 @@ const DECISION = valibot.object({
 });
 
 /**
- * Shows the page. A reader who is not logged in goes to the login page first, which sends them back. So does one who
+ * Shows the page. A user who is not logged in goes to the login page first, which sends them back. So does one who
  * is: the session cookie is not sent with a request that came from another site, so the login page finds them logged
  * in and returns them at once.
  */
@@ -33,7 +33,7 @@ export async function askApproval(request: Request, env: Env): Promise<Response>
     return explained(async () => {
         const helpers = oauthHelpers(request, env);
         const asked = await helpers.parseAuthRequest(request);
-        const session = await readerSession(request, env);
+        const session = await userSession(request, env);
         if (session === null) {
             const { pathname, search } = new URL(request.url);
             return redirect(`/login?next=${encodeURIComponent(`${pathname}${search}`)}`);
@@ -44,12 +44,12 @@ export async function askApproval(request: Request, env: Env): Promise<Response>
     });
 }
 
-/** Takes the reader's decision and sends them back to the app with it. */
+/** Takes the user's decision and sends them back to the app with it. */
 export async function decideApproval(request: Request, env: Env): Promise<Response> {
     if (requestSite(request, env) === null) {
         return page(403, html`<p>This form came from another site.</p>`);
     }
-    const session = await readerSession(request, env);
+    const session = await userSession(request, env);
     if (session === null) {
         return page(401, html`<p>You are no longer logged in. Go back to the app and connect again.</p>`);
     }
@@ -75,11 +75,11 @@ export async function decideApproval(request: Request, env: Env): Promise<Respon
             // The same again, where the list of connections can read it: props are sealed with the app's own token.
             metadata: props,
             // Connecting an app again ends its connection before, which removing it in Claude was seen to leave behind.
-            // The library would keep both, since every copy of an app has the one id: so a reader who connects two
+            // The library would keep both, since every copy of an app has the one id: so a user who connects two
             // accounts of the same app keeps only the latest.
             revokeExistingGrants: true,
         });
-        console.info({ event: 'mcp_connected', reader: session.name, app, access });
+        console.info({ event: 'mcp_connected', username: session.name, app, access });
         approved.headers.set('location', redirectTo);
         return new Response(null, { status: 302, headers: approved.headers });
     });
@@ -93,7 +93,7 @@ async function appName(helpers: OAuthHelpers, clientId: string): Promise<string>
 
 /**
  * What `step` answers, or what stopped it. The library says when it is safe to send an error back to the app, which is
- * once the app and its address have been checked; any other is told to the reader here.
+ * once the app and its address have been checked; any other is told to the user here.
  */
 async function explained(step: () => Promise<Response>): Promise<Response> {
     try {
@@ -121,10 +121,10 @@ function redirect(location: string): Response {
 }
 
 /** Everything in `app` may have been chosen by the app, and the template escapes it. */
-function approvalForm(app: ConsentDescription, reader: string, handle: string): ReturnType<typeof html> {
+function approvalForm(app: ConsentDescription, username: string, handle: string): ReturnType<typeof html> {
     const from = app.clientDomain === undefined ? '' : html`, from <strong>${app.clientDomain}</strong>,`;
     return html`<h2>Connect ${app.clientName}?</h2>
-        <p>${app.clientName}${from} will be able to use Mo News as <strong>${reader}</strong>.</p>
+        <p>${app.clientName}${from} will be able to use Mo News as <strong>${username}</strong>.</p>
         ${caution(app)}
         <form method="post">
             <input type="hidden" name="handle" value="${handle}" />
@@ -143,7 +143,7 @@ function approvalForm(app: ConsentDescription, reader: string, handle: string): 
         </form>`;
 }
 
-/** What the reader should know before saying yes: nothing, when access goes to the very site that vouches for the app. */
+/** What the user should know before saying yes: nothing, when access goes to the very site that vouches for the app. */
 function caution(app: ConsentDescription): ReturnType<typeof html> | '' {
     if (app.clientDomain === app.redirectHost) {
         return '';
@@ -160,7 +160,7 @@ function caution(app: ConsentDescription): ReturnType<typeof html> | '' {
 }
 
 /**
- * The page around `content`, kept by no cache. It is drawn to match the login page, which the reader often comes from:
+ * The page around `content`, kept by no cache. It is drawn to match the login page, which the user often comes from:
  * the colours are web/src/app.css's, and the name and where it stands are web/src/lib/auth/'s.
  */
 async function page(status: number, content: ReturnType<typeof html>, headers = new Headers()): Promise<Response> {

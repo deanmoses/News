@@ -23,7 +23,7 @@ import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { userAgent } from '../pipeline/http';
 import { setAbout } from '../settings/about';
-import { type ReaderActor, Refused, readChanges } from '../settings/changes';
+import { type UserActor, Refused, readChanges } from '../settings/changes';
 import { DISLIKES, LIKES, addRow, editRow, removeRow, reorderRows } from '../settings/lists';
 import { readSettings } from '../settings/read';
 import {
@@ -39,20 +39,24 @@ import {
 
 type SettingsEnv = Pick<Env, 'DB' | 'SITE_ORIGIN'>;
 
-/** Everything the reader has set. */
-export async function settings(env: SettingsEnv, reader: string): Promise<Response> {
-    return json((await readSettings(orm(env.DB), reader)) satisfies Settings);
+/** Everything the user has set. */
+export async function settings(env: SettingsEnv, username: string): Promise<Response> {
+    return json((await readSettings(orm(env.DB), username)) satisfies Settings);
 }
 
 /**
- * The reader's record of changes to the settings, latest first: the hundred before `before`, or the latest hundred without it.
+ * The user's record of changes to the settings, latest first: the hundred before `before`, or the latest hundred without it.
  */
-export async function settingsChanges(env: SettingsEnv, reader: string, before: string | undefined): Promise<Response> {
+export async function settingsChanges(
+    env: SettingsEnv,
+    username: string,
+    before: string | undefined,
+): Promise<Response> {
     if (before !== undefined && !/^[1-9]\d{0,14}$/v.test(before)) {
         return failure(400, 'before is not a place in the list');
     }
     const cursor = before === undefined ? null : Number(before);
-    return json((await readChanges(orm(env.DB), reader, cursor)) satisfies SettingsChanges);
+    return json((await readChanges(orm(env.DB), username, cursor)) satisfies SettingsChanges);
 }
 
 /**
@@ -61,7 +65,7 @@ export async function settingsChanges(env: SettingsEnv, reader: string, before: 
  */
 interface Call<Body> {
     database: Orm;
-    actor: ReaderActor;
+    actor: UserActor;
     id: number;
     body: Body;
     agent: string;
@@ -71,7 +75,7 @@ interface Call<Body> {
 interface Route {
     method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     path: string;
-    handle: (request: Request, env: SettingsEnv, actor: ReaderActor, id: string | undefined) => Promise<Response>;
+    handle: (request: Request, env: SettingsEnv, actor: UserActor, id: string | undefined) => Promise<Response>;
 }
 
 /**
@@ -157,7 +161,7 @@ function sourceRoutes(): Route[] {
     ];
 }
 
-/** The operations on the text about the reader. Each answers the text as it now is. */
+/** The operations on the text about the user. Each answers the text as it now is. */
 function aboutRoutes(): Route[] {
     return [
         route('PUT', API.settingsAbout, ABOUT_BODY, async ({ database, actor, body }) =>

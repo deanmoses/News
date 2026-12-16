@@ -57,12 +57,12 @@ export function mcpRoutes(): Hono<{ Bindings: Env }> {
     return app;
 }
 
-export async function connections(request: Request, env: Env, reader: string): Promise<Response> {
-    return json({ connections: await readConnections(request, env, reader) } satisfies Connections);
+export async function connections(request: Request, env: Env, username: string): Promise<Response> {
+    return json({ connections: await readConnections(request, env, username) } satisfies Connections);
 }
 
-export async function disconnect(request: Request, env: Env, reader: string, id: string): Promise<Response> {
-    return (await endConnection(request, env, reader, id))
+export async function disconnect(request: Request, env: Env, username: string, id: string): Promise<Response> {
+    return (await endConnection(request, env, username, id))
         ? new Response(null, { status: 204 })
         : failure(404, 'No such connection');
 }

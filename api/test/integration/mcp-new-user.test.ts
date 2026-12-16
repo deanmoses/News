@@ -4,11 +4,11 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { callAsReader } from '../helpers';
+import { callAsUser } from '../helpers';
 import { addUsers, connect, publishApp, useTool } from '../mcp';
 import { item, readingView, sources } from '../reading-view';
 
-// A reader who starts with nothing, beside ada, who has been here a while. Everything they do is through MCP.
+// A user who starts with nothing, beside ada, who has been here a while. Everything they do is through MCP.
 
 const FEED = 'https://kilns.example/feed';
 const PAPER = 'https://paper.example/feed';
@@ -63,7 +63,7 @@ beforeEach(async () => {
     ({ access_token: joan } = await connect('joan'));
 });
 
-describe('a new reader', () => {
+describe('a new user', () => {
     it('gets from nothing to a reading view of their own', async () => {
         const adas = await readingView('ada');
         await expect(readingView('joan')).resolves.toMatchObject({ setup: 'sources', items: [], leftOut: [] });
@@ -99,7 +99,7 @@ describe('a new reader', () => {
             expect.arrayContaining([...adas.items.map(({ title }) => title), 'A bridge']),
         );
         expect(after.items).toHaveLength(adas.items.length + 1);
-        const changes = await callAsReader('/api/settings/changes', {}, 'ada');
+        const changes = await callAsUser('/api/settings/changes', {}, 'ada');
         expect(valibot.parse(SETTINGS_CHANGES, await changes.json()).changes).toStrictEqual([]);
     });
 });
@@ -115,7 +115,7 @@ describe('checking now', () => {
 
     it('scores everything again only when asked, and only for the one who asked', async () => {
         await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
-        await item('aaaaaaaaa3', 1, 20, { title: 'Low for both', readers: ['ada', 'joan'] });
+        await item('aaaaaaaaa3', 1, 20, { title: 'Low for both', users: ['ada', 'joan'] });
         const scores = async (): Promise<unknown> => {
             const { itemId, username, score } = schema.score;
             const rows = await orm(env.DB).select({ itemId, username, score }).from(schema.score).all();

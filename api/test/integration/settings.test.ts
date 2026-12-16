@@ -3,15 +3,15 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { addFollows, addUser, call, callAsReader } from '../helpers';
+import { addFollows, addUser, call, callAsUser } from '../helpers';
 
 async function read(): Promise<Settings> {
-    const response = await callAsReader('/api/settings');
+    const response = await callAsUser('/api/settings');
     return valibot.parse(SETTINGS, await response.json());
 }
 
 describe('reading the settings', () => {
-    it('needs the reader', async () => {
+    it('needs the user', async () => {
         const response = await call('/api/settings');
 
         expect(response.status).toBe(401);
@@ -99,7 +99,7 @@ describe('reading the settings', () => {
     it('answers each list of preferences in its order', async () => {
         const database = orm(env.DB);
         await addUser();
-        await database.insert(schema.readerLike).values([
+        await database.insert(schema.userLike).values([
             {
                 username: 'ada',
                 name: 'Example place',
@@ -115,7 +115,7 @@ describe('reading the settings', () => {
             },
         ]);
         await database
-            .insert(schema.readerDislike)
+            .insert(schema.userDislike)
             .values({ username: 'ada', name: 'Sports', description: 'Scores and teams.', position: 0 });
 
         const settings = await read();
@@ -145,12 +145,12 @@ describe('reading the settings', () => {
 });
 
 async function changes(query = ''): Promise<SettingsChanges> {
-    const response = await callAsReader(`/api/settings/changes${query}`);
+    const response = await callAsUser(`/api/settings/changes${query}`);
     return valibot.parse(SETTINGS_CHANGES, await response.json());
 }
 
 describe('the record of changes', () => {
-    it('needs the reader', async () => {
+    it('needs the user', async () => {
         const response = await call('/api/settings/changes');
 
         expect(response.status).toBe(401);
@@ -183,10 +183,17 @@ describe('the record of changes', () => {
 
         expect(next).toBeNull();
         expect(listed).toMatchObject([
-            { id: 2, reader: 'ada', via: 'token', tokenName: 'scripts', operation: 'style_rule.remove', before: null },
+            {
+                id: 2,
+                username: 'ada',
+                via: 'token',
+                tokenName: 'scripts',
+                operation: 'style_rule.remove',
+                before: null,
+            },
             {
                 id: 1,
-                reader: 'ada',
+                username: 'ada',
                 via: 'session',
                 tokenName: null,
                 operation: 'source.turn_off',
@@ -216,7 +223,7 @@ describe('the record of changes', () => {
     });
 
     it('refuses a before that is not a place in the list', async () => {
-        const response = await callAsReader('/api/settings/changes?before=last');
+        const response = await callAsUser('/api/settings/changes?before=last');
 
         expect(response.status).toBe(400);
     });

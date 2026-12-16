@@ -47,7 +47,7 @@ export const findAffectedItems = tool({
             return words;
         });
         const change = { searches: asked, matched };
-        const { items, count } = await affectedBy(orm(env.DB), actor.reader, change, new Date(), NAMED);
+        const { items, count } = await affectedBy(orm(env.DB), actor.username, change, new Date(), NAMED);
         return { count, costInCents: centsFor(items.length), items };
     },
 });
@@ -72,7 +72,7 @@ export const rescoreItems = tool({
     }),
     run: async ({ ids, agreedCents }, { env, actor }) => {
         const items = [...new Set(ids)];
-        const rescore = { reader: actor.reader, items };
+        const rescore = { username: actor.username, items };
         const cents = centsFor(items.length);
         if (agreedCents < cents) {
             throw new Refused(409, `It would cost ${String(cents)} cents. Ask the person whether to go ahead at that.`);

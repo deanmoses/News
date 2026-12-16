@@ -25,9 +25,9 @@ async function sourceNames(database: Orm, ids: readonly number[]): Promise<strin
 
 /**
  * Starts a run as the cron trigger would. A plain one scores only what is new; one given `rescore` also scores again
- * what that names. No change to a setting does this on its own: the reader asks, having been told what it costs.
+ * what that names. No change to a setting does this on its own: the user asks, having been told what it costs.
  */
-export async function runNow(request: Request, env: RunsEnv, reader: string): Promise<Response> {
+export async function runNow(request: Request, env: RunsEnv, username: string): Promise<Response> {
     const body = await parsedBody(request, RUN_BODY);
     if ('response' in body) {
         return body.response;
@@ -38,7 +38,7 @@ export async function runNow(request: Request, env: RunsEnv, reader: string): Pr
         return failure(400, 'No such source');
     }
     try {
-        const wanted = { reader, sources: names, readingView: rescore === 'readingView' };
+        const wanted = { username, sources: names, readingView: rescore === 'readingView' };
         await startRun(env, 'reader', rescore === undefined ? {} : { rescore: wanted });
     } catch (error) {
         if (error instanceof AlreadyRunning) {
@@ -55,14 +55,14 @@ export async function runNow(request: Request, env: RunsEnv, reader: string): Pr
  */
 export async function rescoreCount(
     env: RunsEnv,
-    reader: string,
+    username: string,
     scope: string | undefined,
     sources: string | undefined,
 ): Promise<Response> {
     const database = orm(env.DB);
     if (scope === 'readingView' && sources === undefined) {
         return json({
-            items: await countRescored(database, { reader, readingView: true }, new Date()),
+            items: await countRescored(database, { username, readingView: true }, new Date()),
         } satisfies RescoreCount);
     }
     if (scope !== undefined || sources === undefined || !/^\d{1,15}(?:,\d{1,15})*$/v.test(sources)) {
@@ -73,6 +73,6 @@ export async function rescoreCount(
         return failure(400, 'No such source');
     }
     return json({
-        items: await countRescored(database, { reader, sources: names }, new Date()),
+        items: await countRescored(database, { username, sources: names }, new Date()),
     } satisfies RescoreCount);
 }

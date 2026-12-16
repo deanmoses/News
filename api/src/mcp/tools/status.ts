@@ -19,10 +19,10 @@ export const getStatus = tool({
         const now = new Date();
         const [{ runs, missed }, { cents, everythingAgainCents }] = await Promise.all([
             readRuns(env, now),
-            checkCost(orm(env.DB), actor.reader, now),
+            checkCost(orm(env.DB), actor.username, now),
         ]);
         return {
-            signedInAs: actor.reader,
+            signedInAs: actor.username,
             checkNow: { costInCents: cents, everythingAgainCostInCents: everythingAgainCents },
             missedRunDueAt: missed,
             latestRuns: runs.slice(0, RUNS).map((run) => ({ ...run, state: markOf(run) })),

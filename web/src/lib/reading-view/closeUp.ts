@@ -3,8 +3,8 @@ const CLOSE_MS = 180;
 
 /**
  * Makes what is left in `node` slide into place when one of its children goes or comes, where it would otherwise
- * jump: the rows under an item the reader swiped away close the gap it left. Only up and down, and only `node`'s own
- * children; a child that has just arrived is simply there. Nothing moves for a reader who has asked their device for
+ * jump: the rows under an item the user swiped away close the gap it left. Only up and down, and only `node`'s own
+ * children; a child that has just arrived is simply there. Nothing moves for a user who has asked their device for
  * less motion.
  *
  * The slide is added to whatever else moves the child, so one that is being swiped, or is still sliding from the last

@@ -3,7 +3,7 @@
 
   The status page: the pipeline's latest runs, newest first, each a mark, when it started and a line saying how it
   went, which opens to show what went wrong. Above them, what a run does and when, and a button that starts one
-  now. The reader is told of a run as a check for new articles
+  now. The user is told of a run as a check for new articles
 -->
 <script lang="ts">
     import { markOf } from '@news/shared';
@@ -25,7 +25,7 @@
     /** How often the list is read again while a run is going. */
     const REREAD_MS = 3000;
     /** Said after a run's time when the schedule did not start it. */
-    const STARTED_BY = { schedule: null, reader: 'started by a reader', hand: 'started by command' } as const;
+    const STARTED_BY = { schedule: null, reader: 'started by a user', hand: 'started by command' } as const;
 
     let { data }: PageProps = $props();
     let isStarting = $state(false);
@@ -33,7 +33,7 @@
     let isRunning = $derived(data.runs.some((run) => run.state === 'running'));
     let isChecking = $derived(isStarting || isRunning);
     /**
-     * When the daily run is, as the reader's clock has it. The schedule is in UTC, so by that clock it moves an hour when
+     * When the daily run is, as the user's clock has it. The schedule is in UTC, so by that clock it moves an hour when
      * the clocks change.
      */
     let schedule = $derived(

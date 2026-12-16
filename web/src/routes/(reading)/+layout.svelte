@@ -21,7 +21,7 @@
 
     let { data, params, children }: LayoutProps = $props();
 
-    /** Whether the trial has been accepted or rejected here, so that the reading view is again the reader's own. */
+    /** Whether the trial has been accepted or rejected here, so that the reading view is again the user's own. */
     let isDecided = $state(false);
     /** Whether the trial's bar has done its work. */
     let isBarDone = $state(false);
@@ -59,7 +59,7 @@
 
     /**
      * Accepts the trial. What is showing is already what the trial's scores make of it, so it stays as it is, and is
-     * only brought up to date behind the reader's back.
+     * only brought up to date behind the user's back.
      */
     async function accept(): Promise<void> {
         await acceptTrial();
@@ -75,7 +75,7 @@
         isDecided = true;
         const refreshed = await reading.refresh();
         if (refreshed === 'failed') {
-            // The trial's reading view is still showing, and must not pass for the reader's own.
+            // The trial's reading view is still showing, and must not pass for the user's own.
             location.assign('/');
             return;
         }
@@ -87,7 +87,7 @@
 
     $effect(() => onReturn(() => void comeBack()));
 
-    /** Shows the reading view as it is now, from the top if its list changed while the reader was away. */
+    /** Shows the reading view as it is now, from the top if its list changed while the user was away. */
     async function comeBack(): Promise<void> {
         if ((await reading.refresh()) === 'changed') {
             window.scrollTo(0, 0);

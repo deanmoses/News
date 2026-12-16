@@ -96,7 +96,7 @@ describe('PUT and DELETE /api/item-state', () => {
         expect(response.status).toBe(400);
     });
 
-    it('refuses anyone but the reader', async () => {
+    it('refuses anyone but the user', async () => {
         const response = await call('/api/item-state', {
             method: 'PUT',
             headers: { origin: ORIGIN, 'content-type': 'application/json' },

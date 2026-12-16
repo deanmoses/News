@@ -15,7 +15,7 @@
         icon?: SourceKind | 'like' | 'dislike' | undefined;
         /** The button at the right of the heading. */
         action?: Snippet | undefined;
-        /** Whether a section that the reader folds and unfolds starts unfolded. One without it does not fold. */
+        /** Whether a section that the user folds and unfolds starts unfolded. One without it does not fold. */
         open?: boolean | undefined;
         children: Snippet;
     }

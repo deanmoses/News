@@ -6,7 +6,7 @@ import { Refused } from '../settings/changes';
 import { readSettings } from '../settings/read';
 import { type Scorable, scoringPreferences } from '../settings/scoring';
 
-// What a trial proposes: the text about the reader, and either list of preferences, each as the whole list it
+// What a trial proposes: the text about the user, and either list of preferences, each as the whole list it
 // would be. A row that names an
 // id is that row of the live list, one that names none is new, and a live row the list leaves out is removed.
 
@@ -100,14 +100,14 @@ function listChanges<Row extends { id?: number | undefined }>(
     return isSame ? null : changes;
 }
 
-/** What a proposal would change of the preferences: the text about the reader, and each list it changes. */
+/** What a proposal would change of the preferences: the text about the user, and each list it changes. */
 export interface ProposalChanges {
     about?: 'added' | 'changed' | 'removed';
     likes?: ListChanges;
     dislikes?: ListChanges;
 }
 
-/** What a proposed text about the reader does to the live one; undefined is a proposal that says nothing of it. */
+/** What a proposed text about the user does to the live one; undefined is a proposal that says nothing of it. */
 function aboutChange(live: string | null, about: string | null | undefined): Pick<ProposalChanges, 'about'> {
     if (about === undefined || about === live) {
         return {};
@@ -144,10 +144,10 @@ function proposed(live: Settings, proposal: TrialProposal): Scorable {
 export async function underTrial(
     database: Orm,
     trialId: number,
-): Promise<{ reader: string; settings: Scorable } | null> {
+): Promise<{ username: string; settings: Scorable } | null> {
     const { trial } = schema;
     const row = await database
-        .select({ reader: trial.username, proposal: trial.proposal })
+        .select({ username: trial.username, proposal: trial.proposal })
         .from(trial)
         .where(eq(trial.id, trialId))
         .get();
@@ -155,11 +155,11 @@ export async function underTrial(
         return null;
     }
     const proposal = valibot.parse(valibot.pipe(valibot.string(), valibot.parseJson(), TRIAL_PROPOSAL), row.proposal);
-    return { reader: row.reader, settings: proposed(await readSettings(database, row.reader), proposal) };
+    return { username: row.username, settings: proposed(await readSettings(database, row.username), proposal) };
 }
 
 /**
- * What a trial holds the preferences to have been when it started: the text about the reader, the two lists, and each stance the scorer is told.
+ * What a trial holds the preferences to have been when it started: the text about the user, the two lists, and each stance the scorer is told.
  * A trial whose preferences have since changed is one whose scores are no longer those of its proposal.
  */
 export function basis(live: Settings): string {

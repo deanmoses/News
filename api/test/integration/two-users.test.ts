@@ -15,10 +15,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { removal } from '../../src/auth/removal';
 import { collect } from '../../src/pipeline/run';
-import { ORIGIN, addFollows, callAsReader } from '../helpers';
+import { ORIGIN, addFollows, callAsUser } from '../helpers';
 import { item, readingView, sources, write } from '../reading-view';
 
-// What one reader does is theirs alone: ada and grace use the site at once, and neither sees or changes the other's.
+// What one user does is theirs alone: ada and grace use the site at once, and neither sees or changes the other's.
 
 const FIRST = 'aaaaaaaaa1';
 const SECOND = 'aaaaaaaaa2';
@@ -26,10 +26,10 @@ const THIRD = 'aaaaaaaaa3';
 
 beforeEach(async () => {
     await sources([]);
-    const readers = ['ada', 'grace'];
-    await item(FIRST, 1, 90, { readers });
-    await item(SECOND, 1, 80, { readers });
-    await item(THIRD, 2, 70, { readers });
+    const users = ['ada', 'grace'];
+    await item(FIRST, 1, 90, { users });
+    await item(SECOND, 1, 80, { users });
+    await item(THIRD, 2, 70, { users });
 });
 
 async function shown(username: string): Promise<string[]> {
@@ -38,19 +38,19 @@ async function shown(username: string): Promise<string[]> {
 }
 
 async function closed(username: string, state: ItemState): Promise<Closed['items']> {
-    const response = await callAsReader(`/api/closed?state=${state}`, {}, username);
+    const response = await callAsUser(`/api/closed?state=${state}`, {}, username);
     return valibot.parse(CLOSED, await response.json()).items;
 }
 
 async function found(username: string): Promise<Found> {
-    const response = await callAsReader('/api/search?q=title', {}, username);
+    const response = await callAsUser('/api/search?q=title', {}, username);
     return valibot.parse(FOUND, await response.json());
 }
 
-describe('what one reader closes', () => {
+describe('what one user closes', () => {
     beforeEach(async () => {
-        for (const reader of ['ada', 'grace']) {
-            await addFollows(reader, { sourceId: 1 }, { sourceId: 2 }, { sourceId: 3 });
+        for (const username of ['ada', 'grace']) {
+            await addFollows(username, { sourceId: 1 }, { sourceId: 2 }, { sourceId: 3 });
         }
     });
 
@@ -111,7 +111,7 @@ describe('what one reader closes', () => {
     it("is left out of a rescore of their reading view and not of the other's", async () => {
         await write('PUT', { ids: [FIRST], state: 'read' }, 'ada');
         const count = async (username: string): Promise<unknown> =>
-            (await callAsReader('/api/runs/rescore?scope=readingView', {}, username)).json();
+            (await callAsUser('/api/runs/rescore?scope=readingView', {}, username)).json();
 
         await expect(count('ada')).resolves.toStrictEqual({ items: 2 });
         await expect(count('grace')).resolves.toStrictEqual({ items: 3 });
@@ -119,7 +119,7 @@ describe('what one reader closes', () => {
 });
 
 async function change(method: string, path: string, body: unknown, username: string): Promise<Response> {
-    return callAsReader(
+    return callAsUser(
         `/api/settings/${path}`,
         { method, headers: { origin: ORIGIN }, body: JSON.stringify(body) },
         username,
@@ -127,16 +127,16 @@ async function change(method: string, path: string, body: unknown, username: str
 }
 
 async function settingsOf(username: string): Promise<Settings> {
-    const response = await callAsReader('/api/settings', {}, username);
+    const response = await callAsUser('/api/settings', {}, username);
     return valibot.parse(SETTINGS, await response.json());
 }
 
 async function changesOf(username: string): Promise<string[]> {
-    const response = await callAsReader('/api/settings/changes', {}, username);
+    const response = await callAsUser('/api/settings/changes', {}, username);
     return valibot.parse(SETTINGS_CHANGES, await response.json()).changes.map(({ operation }) => operation);
 }
 
-describe('what one reader follows', () => {
+describe('what one user follows', () => {
     const FEED = 'https://paper.example/feed';
 
     it('is nothing to the other: following, the reason for stopping, the stance and the record of it', async () => {
@@ -188,16 +188,16 @@ describe('what one reader follows', () => {
     });
 });
 
-describe('what is scored for one reader', () => {
+describe('what is scored for one user', () => {
     const FOURTH = 'aaaaaaaaa4';
     const FIFTH = 'aaaaaaaaa5';
 
     beforeEach(async () => {
-        for (const reader of ['ada', 'grace']) {
-            await addFollows(reader, { sourceId: 1 }, { sourceId: 2 });
+        for (const username of ['ada', 'grace']) {
+            await addFollows(username, { sourceId: 1 }, { sourceId: 2 });
         }
-        await item(FOURTH, 1, 60, { title: 'Only of ada', readers: ['ada'] });
-        await item(FIFTH, 1, 60, { title: 'Scored for both', readers: ['ada', 'grace'] });
+        await item(FOURTH, 1, 60, { title: 'Only of ada', users: ['ada'] });
+        await item(FIFTH, 1, 60, { title: 'Scored for both', users: ['ada', 'grace'] });
         await orm(env.DB)
             .update(schema.score)
             .set({ score: 10, category: 'Columns', reason: 'Dull to grace.' })
@@ -215,7 +215,7 @@ describe('what is scored for one reader', () => {
 
     it('is what their search finds', async () => {
         const look = async (username: string, words: string): Promise<string> =>
-            (await callAsReader(`/api/search?q=${encodeURIComponent(words)}`, {}, username)).text();
+            (await callAsUser(`/api/search?q=${encodeURIComponent(words)}`, {}, username)).text();
 
         await expect(look('ada', 'only of ada')).resolves.toContain(FOURTH);
         await expect(look('grace', 'only of ada')).resolves.not.toContain(FOURTH);
@@ -234,7 +234,7 @@ describe('what is scored for one reader', () => {
 });
 
 describe('setting up', () => {
-    it('is for each reader: one with no source is shown nothing, and one who has said nothing of themselves all', async () => {
+    it('is for each user: one with no source is shown nothing, and one who has said nothing of themselves all', async () => {
         await addFollows('ada', { sourceId: 1 });
 
         await expect(readingView('joan')).resolves.toMatchObject({ setup: 'sources', items: [], leftOut: [] });
@@ -247,7 +247,7 @@ describe('setting up', () => {
         { path: 'about', method: 'PUT', body: { about: 'Reads slowly.' } },
         { path: 'likes', method: 'POST', body: { name: 'Canals', description: 'Any.' } },
         { path: 'dislikes', method: 'POST', body: { name: 'Canals', description: 'Any.' } },
-    ])('is done once a reader with a source has said anything: $path', async ({ path, method, body }) => {
+    ])('is done once a user with a source has said anything: $path', async ({ path, method, body }) => {
         await addFollows('ada', { sourceId: 1 });
 
         await change(method, path, body, 'ada');
@@ -256,7 +256,7 @@ describe('setting up', () => {
     });
 });
 
-describe('what one reader prefers', () => {
+describe('what one user prefers', () => {
     const CANALS = { name: 'Canals', description: 'Any canal.' };
 
     it('is nothing to the other: the lists, the text about them and the record of it', async () => {
@@ -288,7 +288,7 @@ describe('what one reader prefers', () => {
                 await change('PATCH', `${list}/1`, edit, 'grace'),
                 await change('DELETE', `${list}/1`, {}, 'grace'),
                 await change('PUT', `${list}/order`, { ids: [1] }, 'grace'),
-                await callAsReader(
+                await callAsUser(
                     '/api/trial',
                     { method: 'POST', headers: { origin: ORIGIN }, body: JSON.stringify(proposal) },
                     'grace',

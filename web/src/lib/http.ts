@@ -56,7 +56,7 @@ export async function okJson(response: Response): Promise<unknown> {
     return response.json();
 }
 
-/** An error as text to show the reader. */
+/** An error as text to show the user. */
 export function errorText(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }

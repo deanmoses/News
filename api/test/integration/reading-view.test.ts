@@ -7,7 +7,7 @@ import { APPLE_SHOW, daysAgo, item, readingView, sources, write } from '../readi
 describe('GET /api/reading-view', () => {
     beforeEach(async () => sources());
 
-    it('refuses anyone but the reader', async () => {
+    it('refuses anyone but the user', async () => {
         const response = await call('/api/reading-view');
 
         expect(response.status).toBe(401);
@@ -198,7 +198,7 @@ describe('GET /api/reading-view', () => {
         expect(leftOut).toStrictEqual([]);
     });
 
-    it('lists no left-out item the reader has closed, until it is restored', async () => {
+    it('lists no left-out item the user has closed, until it is restored', async () => {
         await item('aaaaaaaaa1', 1, 10);
         await item('aaaaaaaaa2', 1, 30);
         await write('PUT', { ids: ['aaaaaaaaa1'], state: 'read' });

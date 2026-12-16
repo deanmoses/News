@@ -546,7 +546,7 @@ export default defineConfig(
     },
     {
         // Rules that hold one way of writing something and catch no mistake. Moses turned them off on 2026-12-13 to
-        // make iteration faster: each cost a round of fixes per feature and changed nothing a reader would notice.
+        // make iteration faster: each cost a round of fixes per feature and changed nothing a user would notice.
         // What catches bugs stays on: the typed rules, unused code, import boundaries, the test-correctness rules.
         name: 'taste, off for speed',
         files: CODE,

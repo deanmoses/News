@@ -6,7 +6,7 @@ import { readBody } from './http';
 import { pooled } from './pool';
 import { bestScores } from './scores';
 
-// Pictures for the items that made the cut for any reader, as the Python prototype found them: an article's own image
+// Pictures for the items that made the cut for any user, as the Python prototype found them: an article's own image
 // from its page when its feed gave none, and each site's icon. Every page and site is asked once, whatever it answers,
 // and always under the pipeline's own name: a site that refuses automated requests gets a plain tile.
 

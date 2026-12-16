@@ -6,11 +6,11 @@ import * as schema from '../src/db/schema.ts';
 import { withScratch, wrangler } from './d1.ts';
 
 // Makes the local database a copy of production's: the sources, the preferences, the items with their scores and
-// stories, what the reader has closed, the icons and the runs. It replaces what the local database held in those
+// stories, what the user has closed, the icons and the runs. It replaces what the local database held in those
 // tables. Nothing is written to production, and no model is asked anything.
 //
 // The login tables are left as they are on both sides. A passkey is bound to the site's address, so production's
-// would not work here. A reader whose rows are copied becomes a user here if they are
+// would not work here. A user whose rows are copied becomes a user here if they are
 // not one, with no login: `npm run session:local` or `npm run invite -- <name> --local` is the way in.
 //
 // Wrangler reaches production as whoever it is logged in as, or with CLOUDFLARE_API_TOKEN where there is no login.
@@ -29,7 +29,7 @@ const copied = Object.values(schema)
     .filter((value) => is(value, SQLiteTable))
     .filter((table) => !LOGIN.has(getTableName(table)));
 const tables = copied.map((table) => getTableName(table));
-/** The tables whose rows belong to a reader, each of whom has to be a user here too for the rows to be let in. */
+/** The tables whose rows belong to a user, each of whom has to be a user here too for the rows to be let in. */
 const owned = copied.filter((table) => 'username' in getTableColumns(table)).map((table) => getTableName(table));
 
 // The dev server applies migrations as it starts, and a checkout that has never run it has no tables yet.

@@ -12,7 +12,7 @@ import { bestScores } from './scores';
 const ROWS_PER_INSERT = 10;
 /**
  * The most new stories one answer may start after a run that scored `scored` items. A day brings one or two; the first
- * run, over some 450 items never grouped, found eight, and a new reader's first is as that was. An answer with more is
+ * run, over some 450 items never grouped, found eight, and a new user's first is as that was. An answer with more is
  * the model gone wrong, and none of it is applied.
  */
 function mostNewStories(scored: number): number {
@@ -43,7 +43,7 @@ export const NOT_GROUPED: GroupingOutcome = {
 };
 
 /**
- * Finds the items that repeat one another among everything that makes the cut at `now` for any reader, read or not, and
+ * Finds the items that repeat one another among everything that makes the cut at `now` for any user, read or not, and
  * stores them as stories, which are everyone's. The model is asked about the whole list each time, which found more
  * than asking about the day's items alone and gives a repeat it missed another chance.
  *

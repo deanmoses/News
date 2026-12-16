@@ -12,8 +12,8 @@ npx wrangler workflows instances describe news-pipeline # what the latest run di
 
 `trigger` takes parameters as JSON, and `--local`:
 
-- `'{"rescore":{"reader":"<a reader>","sources":["A Source"]}}'` scores that source's items again, and
-  `'{"rescore":{"reader":"<a reader>","readingView":true}}'` what their reading view could show. `.claude/rules/pipeline.md` says what scoring costs; say it first.
+- `'{"rescore":{"username":"<a user>","sources":["A Source"]}}'` scores that source's items again, and
+  `'{"rescore":{"username":"<a user>","readingView":true}}'` what their reading view could show. `.claude/rules/pipeline.md` says what scoring costs; say it first.
 - `'{"group":true}'` asks for grouping though nothing was scored.
 
 To undo a wrong story, delete its row. Its items stand alone again, and the model may group them again:
@@ -23,19 +23,19 @@ To undo a wrong story, delete its row. Its items stand alone again, and the mode
 
 The whole database, to any minute of the last 30 days: `npx wrangler d1 time-travel restore news --timestamp=<RFC 3339 time>`.
 
-One reader's sources and preferences, from the backup the daily run keeps:
+One user's sources and preferences, from the backup the daily run keeps:
 
 ```bash
-npx wrangler r2 object get news-backup/latest/<reader>/settings.json --remote --file ../private/settings.json
-npm run db:restore -- <reader> ../private/settings.json  # or db:restore:local
+npx wrangler r2 object get news-backup/latest/<user>/settings.json --remote --file ../private/settings.json
+npm run db:restore -- <user> ../private/settings.json  # or db:restore:local
 ```
 
-- The reader has to be a user there already. Their preferences are replaced, and they no longer follow a source the file does not list.
+- They have to be a user there already. Their preferences are replaced, and they no longer follow a source the file does not list.
 - Sources are matched by feed, so items stay. The file also sets each feed's name, kind, cadence and Apple Podcasts id, for everyone,
-  and adds a feed that is missing. What other readers follow and prefer stays.
+  and adds a feed that is missing. What other users follow and prefer stays.
 - For an older copy, put `history/<time>/` in place of `latest/`. Wrangler cannot list a bucket: the times are in the dashboard's view
   of it, and in each run's log line, as `settingsBackedUp`.
-- Entries from before 15 December 2026 have no reader in the path. Earlier ones still are two files, `feeds.json` and `preferences.json`, which only a script in the repository's history loads.
+- Entries from before 15 December 2026 have no user in the path. Earlier ones still are two files, `feeds.json` and `preferences.json`, which only a script in the repository's history loads.
 
 ## Worktrees
 
@@ -50,7 +50,7 @@ own, written in `LOCAL_ORIGINS` in its `api/.dev.vars`. The main checkout keeps 
 - **A browser shares cookies between all ports of localhost:** logging in at one checkout replaces the session at the others.
 - `scripts/clean-worktrees.sh` removes worktrees and branches whose work has reached main. A hook runs it as a new session starts.
 
-## Adding a reader
+## Adding a user
 
 Only when Moses says so. `npm run invite --workspace api -- <name> --remote` answers a link that creates their passkey. The name is for
 good, since everything of theirs is kept by it. They start with nothing: once logged in they connect Claude, as below, and ask it to
@@ -62,7 +62,7 @@ what it costs them, up to about 25 cents for someone who follows most sources.
 In Claude's settings on the web, under Connectors, add a custom connector with the address `https://news.deanmoses.com/mcp` and nothing
 else. The approval page wants the site's passkey and asks whether Claude may make changes or only read. It is then in the phone's app
 too. In Claude Code: `claude mcp add --transport http news https://news.deanmoses.com/mcp`, then `/mcp` to sign in. `/assistant` lists
-the apps a reader has connected and disconnects them.
+the apps a user has connected and disconnects them.
 
 The connector's icon in Claude is the one Google has for `deanmoses.com`, where the Worker serves a page for it
 (`api/src/routes/root-domain.ts`). `https://www.google.com/s2/favicons?domain=deanmoses.com&sz=64` shows what that is. Once it is

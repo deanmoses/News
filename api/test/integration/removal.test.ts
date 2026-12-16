@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { removal } from '../../src/auth/removal';
 import { orm, schema } from '../../src/db';
 import { call } from '../helpers';
-import { readerCookie } from '../session';
+import { userCookie } from '../session';
 
 const DAY_MS = 86_400_000;
 
@@ -30,8 +30,8 @@ beforeEach(async () => {
 
 describe('removing a user', () => {
     it('ends the session they have, and nobody else’s', async () => {
-        const ada = await readerCookie('ada');
-        const grace = await readerCookie('grace');
+        const ada = await userCookie('ada');
+        const grace = await userCookie('grace');
         const before = await readingViewStatus(ada);
 
         await remove('ada');
@@ -42,12 +42,12 @@ describe('removing a user', () => {
     });
 
     it('stops a session due for renewal from being renewed', async () => {
-        const cookie = await readerCookie('ada', Date.now() - 2 * DAY_MS);
+        const cookie = await userCookie('ada', Date.now() - 2 * DAY_MS);
 
         await remove('ada');
         const response = await call('/api/auth/status', { headers: { cookie } });
 
-        await expect(response.json()).resolves.toStrictEqual({ reader: null });
+        await expect(response.json()).resolves.toStrictEqual({ username: null });
         expect(response.headers.get('set-cookie')).toBeNull();
     });
 

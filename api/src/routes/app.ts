@@ -6,7 +6,7 @@ import {
     loginOptions,
     loginVerify,
     logout,
-    readerSession,
+    userSession,
     registerOptions,
     registerVerify,
     requestSite,
@@ -19,7 +19,7 @@ import { connections, disconnect, mcpRoutes } from './mcp';
 import { closed, icon, markItems, readingView, searchItems, unmarkItems } from './reading-view';
 import { ROOT_DOMAIN, rootDomain } from './root-domain';
 import { rescoreCount, runNow, runs } from './runs';
-import type { ReaderActor } from '../settings/changes';
+import type { UserActor } from '../settings/changes';
 import { settings, settingsChanges, settingsRoutes } from './settings';
 import { accept, reject, start, trial, trialReadingView } from './trial';
 
@@ -29,7 +29,7 @@ import { accept, reject, start, trial, trialReadingView } from './trial';
  */
 interface App {
     Bindings: Env;
-    Variables: { session: Awaited<ReturnType<typeof readerSession>>; site: URL; actor: ReaderActor };
+    Variables: { session: Awaited<ReturnType<typeof userSession>>; site: URL; actor: UserActor };
 }
 
 /**
@@ -64,11 +64,11 @@ export function createApp(): Hono<App> {
     app.use(async (context, next) =>
         new URL(context.req.url).hostname === ROOT_DOMAIN ? rootDomain(context.req.raw, context.env) : next(),
     );
-    // An answer under /api/ is one reader's, and a 401 changes once they log in. Renewing the session here, where
-    // every API request passes, keeps the reader logged in on each device they keep using. The session is read once,
-    // here, for everything after it: reading it asks the database whether its reader is still a user.
+    // An answer under /api/ is one user's, and a 401 changes once they log in. Renewing the session here, where
+    // every API request passes, keeps the user logged in on each device they keep using. The session is read once,
+    // here, for everything after it: reading it asks the database whether it is still a user's.
     app.use('/api/*', async (context, next) => {
-        const session = await readerSession(context.req.raw, context.env);
+        const session = await userSession(context.req.raw, context.env);
         context.set('session', session);
         await next();
         if (!context.res.headers.has('cache-control')) {
@@ -97,7 +97,7 @@ export function createApp(): Hono<App> {
 
     // Login and invites, open to anyone. The endpoints take a passkey bound to the site's own origin, so each needs
     // the request to come from it.
-    app.get(API.authStatus, (context) => json({ reader: context.get('session')?.name ?? null } satisfies AuthStatus));
+    app.get(API.authStatus, (context) => json({ username: context.get('session')?.name ?? null } satisfies AuthStatus));
     app.post(`${AUTH_PREFIX}/*`, async (context, next) => {
         const site = requestSite(context.req.raw, context.env);
         if (site === null) {
@@ -115,7 +115,7 @@ export function createApp(): Hono<App> {
     app.post(API.loginVerify, async (context) => loginVerify(context.req.raw, context.env, context.get('site')));
     app.post(API.logout, () => logout());
 
-    // Everything else under /api/ is the reader's alone, reads included, whether they come as a browser with a session
+    // Everything else under /api/ is the user's alone, reads included, whether they come as a browser with a session
     // or as something else with an access token (api/src/auth/tokens.ts). A browser's write also has to come from the
     // site's own pages: a browser names the page in Origin, and a page on another host of the domain sends the session
     // cookie whatever the cookie's SameSite says. A request with no Origin is a script's, whose cookie no page could
@@ -132,7 +132,7 @@ export function createApp(): Hono<App> {
         }
         const session = context.get('session');
         if (session !== null) {
-            context.set('actor', { reader: session.name, via: 'session' });
+            context.set('actor', { username: session.name, via: 'session' });
             return next();
         }
         // Anything that is not a browser comes with an access token in place of a session.
@@ -140,35 +140,35 @@ export function createApp(): Hono<App> {
         if (token === null) {
             return failure(401, 'Unauthorized');
         }
-        context.set('actor', { reader: token.name, via: 'token', tokenName: token.tokenName });
+        context.set('actor', { username: token.name, via: 'token', tokenName: token.tokenName });
         return isWrite && token.scope !== 'full' ? failure(403, 'This token only reads') : next();
     });
 
-    app.get(API.readingView, async (context) => readingView(context.env, context.get('actor').reader));
+    app.get(API.readingView, async (context) => readingView(context.env, context.get('actor').username));
     app.get(API.closed, async (context) =>
-        closed(context.env, context.get('actor').reader, context.req.query('state'), context.req.query('before')),
+        closed(context.env, context.get('actor').username, context.req.query('state'), context.req.query('before')),
     );
     app.get(API.search, async (context) =>
-        searchItems(context.env, context.get('actor').reader, context.req.query('q')),
+        searchItems(context.env, context.get('actor').username, context.req.query('q')),
     );
-    app.put(API.itemState, async (context) => markItems(context.req.raw, context.env, context.get('actor').reader));
+    app.put(API.itemState, async (context) => markItems(context.req.raw, context.env, context.get('actor').username));
     app.delete(API.itemState, async (context) =>
-        unmarkItems(context.req.raw, context.env, context.get('actor').reader),
+        unmarkItems(context.req.raw, context.env, context.get('actor').username),
     );
     app.get(`${API.icon}/:host`, async (context) => icon(context.env, context.req.param('host')));
     app.get(API.runs, async (context) => runs(context.env));
-    app.post(API.runs, async (context) => runNow(context.req.raw, context.env, context.get('actor').reader));
+    app.post(API.runs, async (context) => runNow(context.req.raw, context.env, context.get('actor').username));
     app.get(API.rescore, async (context) =>
         rescoreCount(
             context.env,
-            context.get('actor').reader,
+            context.get('actor').username,
             context.req.query('scope'),
             context.req.query('sources'),
         ),
     );
-    app.get(API.settings, async (context) => settings(context.env, context.get('actor').reader));
+    app.get(API.settings, async (context) => settings(context.env, context.get('actor').username));
     app.get(API.settingsChanges, async (context) =>
-        settingsChanges(context.env, context.get('actor').reader, context.req.query('before')),
+        settingsChanges(context.env, context.get('actor').username, context.req.query('before')),
     );
     for (const { method, path, handle } of settingsRoutes()) {
         app.on(method, path, async (context) =>
@@ -176,21 +176,23 @@ export function createApp(): Hono<App> {
         );
     }
 
-    app.post(API.trial, async (context) => start(context.req.raw, context.env, context.get('actor').reader));
-    app.get(API.trial, async (context) => trial(context.env, context.get('actor').reader));
-    app.get(API.trialReadingView, async (context) => trialReadingView(context.env, context.get('actor').reader));
+    app.post(API.trial, async (context) => start(context.req.raw, context.env, context.get('actor').username));
+    app.get(API.trial, async (context) => trial(context.env, context.get('actor').username));
+    app.get(API.trialReadingView, async (context) => trialReadingView(context.env, context.get('actor').username));
     app.post(API.trialAccept, async (context) => accept(context.env, context.get('actor')));
-    app.delete(API.trial, async (context) => reject(context.env, context.get('actor').reader));
+    app.delete(API.trial, async (context) => reject(context.env, context.get('actor').username));
 
-    app.get(API.connections, async (context) => connections(context.req.raw, context.env, context.get('actor').reader));
+    app.get(API.connections, async (context) =>
+        connections(context.req.raw, context.env, context.get('actor').username),
+    );
     app.delete(`${API.connections}/:id`, async (context) =>
-        disconnect(context.req.raw, context.env, context.get('actor').reader, context.req.param('id')),
+        disconnect(context.req.raw, context.env, context.get('actor').username, context.req.param('id')),
     );
 
     app.all('/api/*', () => failure(404, 'Not Found'));
     // Apps such as Claude, which sign in on a page of their own (.claude/rules/mcp.md).
     app.route('/', mcpRoutes());
-    // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the reader's:
+    // The app's files, and its index.html for a path the app routes in the browser. They hold nothing of the user's:
     // the app loads everything it shows from the API. A response from a binding has headers that cannot be changed,
     // so it is copied for the site's headers to go on.
     app.all('*', async (context) => {

@@ -1,7 +1,7 @@
 <!--
   @component
 
-  Asks a reader who has sources but has said nothing of what they like to do so, set off from the items so that it is
+  Asks a user who has sources but has said nothing of what they like to do so, set off from the items so that it is
   not passed over
 -->
 <script lang="ts">

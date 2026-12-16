@@ -5,11 +5,11 @@ import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { ORIGIN, call, callAsReader } from '../helpers';
+import { ORIGIN, call, callAsUser } from '../helpers';
 import { close, item, readingView, sources } from '../reading-view';
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
-    return callAsReader(path, {
+    return callAsUser(path, {
         method,
         headers: { 'content-type': 'application/json', origin: ORIGIN },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -23,12 +23,12 @@ async function refused(method: string, path: string, body?: unknown): Promise<nu
 }
 
 async function trial(): Promise<Trial> {
-    const response = await callAsReader('/api/trial');
+    const response = await callAsUser('/api/trial');
     return valibot.parse(TRIAL, await response.json());
 }
 
 async function trialReadingView(): Promise<ReadingView> {
-    const response = await callAsReader('/api/trial/reading-view');
+    const response = await callAsUser('/api/trial/reading-view');
     return valibot.parse(READING_VIEW, await response.json());
 }
 
@@ -94,12 +94,12 @@ beforeEach(async () => {
     await database.insert(schema.user).values({ username: 'ada' });
     await sources();
     await database
-        .insert(schema.readerDislike)
+        .insert(schema.userDislike)
         .values({ username: 'ada', id: 1, name: 'Sport', description: 'Any of it.', position: 0 });
 });
 
 describe('starting a trial', () => {
-    it('needs the reader', async () => {
+    it('needs the user', async () => {
         const response = await call('/api/trial', { method: 'POST', body: '{}' });
 
         expect(response.status).toBe(401);
@@ -162,7 +162,7 @@ describe('starting a trial', () => {
             note: 'Since the trip.',
             kinds: ['read'],
         } as const;
-        await database.insert(schema.readerLike).values({
+        await database.insert(schema.userLike).values({
             ...said,
             ...held,
             kinds: [...held.kinds],
@@ -172,9 +172,9 @@ describe('starting a trial', () => {
             position: 0,
         });
         await database
-            .update(schema.readerDislike)
+            .update(schema.userDislike)
             .set({ kinds: ['watch'] })
-            .where(eq(schema.readerDislike.id, 1));
+            .where(eq(schema.userDislike.id, 1));
 
         const response = await send('POST', '/api/trial', {
             note: NOTE,
@@ -208,9 +208,9 @@ describe('starting a trial', () => {
         await item(STAYS, 1, 80);
         await using scorings = await introspectWorkflow(env.TRIAL);
         await orm(env.DB)
-            .update(schema.readerDislike)
+            .update(schema.userDislike)
             .set({ kinds: ['watch'] })
-            .where(eq(schema.readerDislike.id, 1));
+            .where(eq(schema.userDislike.id, 1));
 
         const response = await send('POST', '/api/trial', {
             note: NOTE,
@@ -310,7 +310,7 @@ describe('a trial that has been scored', () => {
         expect(asked.prompts[0]).toContain('**Columns**: One writer on the week.');
         await expect(readingView()).resolves.toStrictEqual(before);
         const database = orm(env.DB);
-        await expect(database.select().from(schema.readerDislike).all()).resolves.toHaveLength(1);
+        await expect(database.select().from(schema.userDislike).all()).resolves.toHaveLength(1);
         await expect(database.select().from(schema.settingsChange).all()).resolves.toStrictEqual([]);
         await expect(database.select().from(schema.preferencesVersion).all()).resolves.toHaveLength(1);
         const scored = await database.select({ id: schema.trialScore.itemId }).from(schema.trialScore).all();
@@ -331,7 +331,7 @@ describe('a trial that has been scored', () => {
         expect(comparison?.leaves.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[LEAVES, 20]]);
     });
 
-    it('scores by the text about the reader and their own likes and dislikes once it proposes one', async () => {
+    it('scores by the text about the user and their own likes and dislikes once it proposes one', async () => {
         const asked = model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 49, [RISES]: 95 });
         const weather = { name: 'Weather', description: 'Forecasts.', kinds: ['read'] };
         // For videos alone, and every item here is an article.
@@ -477,11 +477,7 @@ describe('accepting a trial', () => {
         await expect(readingView()).resolves.toStrictEqual(shown);
         await expect(refused('GET', '/api/trial')).resolves.toBe(404);
         const database = orm(env.DB);
-        const dislikes = await database
-            .select()
-            .from(schema.readerDislike)
-            .orderBy(schema.readerDislike.position)
-            .all();
+        const dislikes = await database.select().from(schema.userDislike).orderBy(schema.userDislike.position).all();
         expect(dislikes).toMatchObject([
             { name: 'Columns', description: 'One writer on the week.', position: 0 },
             { id: 1, name: 'Sport', description: 'All of it.', position: 1 },
@@ -504,8 +500,8 @@ describe('accepting a trial', () => {
         await expect(database.select().from(schema.trialScore).all()).resolves.toStrictEqual([]);
     });
 
-    it("changes no score of another reader's, nor scores what is theirs alone", async () => {
-        await item(JOINS, 2, 30, { readers: ['grace'] });
+    it("changes no score of another user's, nor scores what is theirs alone", async () => {
+        await item(JOINS, 2, 30, { users: ['grace'] });
         const database = orm(env.DB);
         const { score } = schema;
         await database.run(sql`
@@ -527,11 +523,11 @@ describe('accepting a trial', () => {
         expect(before).toHaveLength(2);
     });
 
-    it('is for the one whose trial it is: no other reader can see, accept or reject it', async () => {
+    it('is for the one whose trial it is: no other user can see, accept or reject it', async () => {
         model();
         await tried({ dislikes: [DULL] });
         const asGrace = async (method: string, path: string): Promise<number> => {
-            const response = await callAsReader(path, { method, headers: { origin: ORIGIN } }, 'grace');
+            const response = await callAsUser(path, { method, headers: { origin: ORIGIN } }, 'grace');
             await response.body?.cancel();
             return response.status;
         };
@@ -544,21 +540,21 @@ describe('accepting a trial', () => {
         await expect(trial()).resolves.toMatchObject({ state: 'ready', proposal: { dislikes: [DULL] } });
     });
 
-    it('makes the text about the reader the one it proposed, and leaves the lists alone', async () => {
+    it('makes the text about the user the one it proposed, and leaves the lists alone', async () => {
         model();
         await tried({ about: 'Reads slowly.', note: 'Their own words.' });
-        await expect(orm(env.DB).select().from(schema.aboutReader).all()).resolves.toStrictEqual([]);
+        await expect(orm(env.DB).select().from(schema.aboutUser).all()).resolves.toStrictEqual([]);
 
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
 
         const database = orm(env.DB);
-        await expect(database.select().from(schema.aboutReader).all()).resolves.toMatchObject([
+        await expect(database.select().from(schema.aboutUser).all()).resolves.toMatchObject([
             { username: 'ada', body: 'Reads slowly.' },
         ]);
         await expect(database.select().from(schema.settingsChange).all()).resolves.toMatchObject([
             { operation: 'about.set', why: 'Their own words.' },
         ]);
-        await expect(database.select().from(schema.readerDislike).all()).resolves.toHaveLength(1);
+        await expect(database.select().from(schema.userDislike).all()).resolves.toHaveLength(1);
     });
 
     it('removes a row the proposal leaves out', async () => {
@@ -568,7 +564,7 @@ describe('accepting a trial', () => {
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
 
         const database = orm(env.DB);
-        await expect(database.select().from(schema.readerDislike).all()).resolves.toStrictEqual([]);
+        await expect(database.select().from(schema.userDislike).all()).resolves.toStrictEqual([]);
         await expect(database.select().from(schema.settingsChange).all()).resolves.toMatchObject([
             { operation: 'dislike.remove', subjectId: 1 },
         ]);
@@ -587,12 +583,12 @@ describe('accepting a trial', () => {
         await tried({ dislikes: [DULL] });
         const database = orm(env.DB);
         await database
-            .insert(schema.readerDislike)
+            .insert(schema.userDislike)
             .values({ username: 'ada', name: 'Weather', description: 'Forecasts.', position: 1 });
 
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(409);
 
-        await expect(database.select().from(schema.readerDislike).all()).resolves.toHaveLength(2);
+        await expect(database.select().from(schema.userDislike).all()).resolves.toHaveLength(2);
         await expect(trial()).resolves.toMatchObject({ state: 'ready' });
         await expect(database.select({ score: schema.score.score }).from(schema.score).all()).resolves.toStrictEqual([
             { score: 70 },

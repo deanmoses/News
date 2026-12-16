@@ -22,7 +22,7 @@
          * of them start unfolded.
          */
         unfolded?: Set<string> | undefined;
-        /** Called once an item has slid away, with what the reader meant. It answers whether the item was closed. */
+        /** Called once an item has slid away, with what the user meant. It answers whether the item was closed. */
         onclear: (item: Closable, state: ItemState) => Promise<boolean>;
     }
 

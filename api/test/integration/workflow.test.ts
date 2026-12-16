@@ -14,7 +14,7 @@ describe('the daily run', () => {
         await database
             .insert(schema.source)
             .values({ id: 1, name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' });
-        // Two readers of one feed: each is scored for, in steps of their own.
+        // Two users of one feed: each is scored for, in steps of their own.
         await addFollows('ada', { sourceId: 1 });
         await addFollows('grace', { sourceId: 1 });
         await database

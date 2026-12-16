@@ -20,7 +20,7 @@ export const API = {
     /** PUT marks items read or skipped; DELETE undoes it. */
     itemState: '/api/item-state',
     /**
-     * GET, with `state`: what the reader read, or would not, latest first, a hundred at a time; `before` asks for the
+     * GET, with `state`: what the user read, or would not, latest first, a hundred at a time; `before` asks for the
      * next hundred.
      */
     closed: '/api/closed',
@@ -44,9 +44,9 @@ export const API = {
     trialAccept: '/api/trial/accept',
     /** GET: what `readingView` answers, under the trial's scores. */
     trialReadingView: '/api/trial/reading-view',
-    /** GET: the apps the reader has connected through MCP. DELETE, with one's id after it, disconnects it. */
+    /** GET: the apps the user has connected through MCP. DELETE, with one's id after it, disconnects it. */
     connections: '/api/connections',
-    /** GET: every source and preference the reader has set. */
+    /** GET: every source and preference the user has set. */
     settings: '/api/settings',
     /**
      * GET: the record of changes to the settings, latest first, a hundred at a time; `before` asks for the next
@@ -55,10 +55,10 @@ export const API = {
     settingsChanges: '/api/settings/changes',
     /**
      * POST adds a source. Under a source's id: PUT `name`, `kind` or `cadence` changes that one thing for everyone, as
-     * PUT and DELETE `apple-podcasts-id` set and clear it; PUT and DELETE `inactive` and `stance` are the reader's own.
+     * PUT and DELETE `apple-podcasts-id` set and clear it; PUT and DELETE `inactive` and `stance` are the user's own.
      */
     settingsSources: '/api/settings/sources',
-    /** PUT sets the text about the reader that the scorer is told; DELETE takes it away. */
+    /** PUT sets the text about the user that the scorer is told; DELETE takes it away. */
     settingsAbout: '/api/settings/about',
     /**
      * The two lists of preferences, each with the same operations: POST adds a row at the end, PATCH under a row's id
@@ -68,8 +68,8 @@ export const API = {
     settingsDislikes: '/api/settings/dislikes',
 } as const;
 
-/** Who is logged in: the reader's name, or null for anyone else. */
-export const AUTH_STATUS = valibot.object({ reader: valibot.nullable(valibot.string()) });
+/** Who is logged in: the user's name, or null for anyone else. */
+export const AUTH_STATUS = valibot.object({ username: valibot.nullable(valibot.string()) });
 export type AuthStatus = valibot.InferOutput<typeof AUTH_STATUS>;
 
 /** The secret an invite link carries. */

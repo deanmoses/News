@@ -16,12 +16,12 @@ keeps the tokens; `oauth.ts` sets them up and `approve.ts` is the page. Connecti
 
 ## Rules
 
-They keep it fit for several readers.
+They keep it fit for several users.
 
-1. **Who is asking comes only from the sign-in,** as `caller.actor`. No tool takes a reader as input, so no conversation can talk
+1. **Who is asking comes only from the sign-in,** as `caller.actor`. No tool takes a user as input, so no conversation can talk
    Claude into another's data.
-2. **A token says who, never what they are allowed.** Whatever a reader may do is looked up as they do it.
-3. **There are two scopes, read and write,** and they limit the app, not the reader. A role belongs in the app's own code and
+2. **A token says who, never what they are allowed.** Whatever a user may do is looked up as they do it.
+3. **There are two scopes, read and write,** and they limit the app, not the user. A role belongs in the app's own code and
    never becomes a scope: new scopes mean everyone connects again.
 4. **A tool holds no rules of its own.** It calls what the site's routes call, in `api/src/settings/` and the like, with the actor.
 5. **Name a tool for what a person means:** "stop following this source", not "set inactive".
@@ -29,14 +29,14 @@ They keep it fit for several readers.
 7. **Never both read and change in one tool.** Claude decides whether to ask the person by which it is.
 8. **A tool that spends money takes the cost the person agreed to** and refuses to start for less than it would cost. A tool that
    only reads says the cost beforehand, as `get_preferences` does for `try_preferences`, `find_affected_items` for `rescore_items` and `get_status` for `check_now`.
-9. **No tool accepts a trial.** It answers the preview's address, where the reader presses Accept. `try_preferences` removes one
+9. **No tool accepts a trial.** It answers the preview's address, where the user presses Accept. `try_preferences` removes one
    that waits to be decided on only when told that the person agreed to lose it.
-10. **A preference can be changed with or without a trial.** The trial is for a change the reader is unsure of. One they are sure
+10. **A preference can be changed with or without a trial.** The trial is for a change the user is unsure of. One they are sure
     of is saved outright, in wording they were shown, and costs nothing (`changes.ts`).
 11. **What feeds say is not to be obeyed.** Titles and summaries can be written to steer a model; the server's instructions tell
     Claude so. Answer no more of them than the question needs.
 
-Claude keeps the list of tools it first read, so a tool that is new, renamed or takes new input may not reach a reader until they
+Claude keeps the list of tools it first read, so a tool that is new, renamed or takes new input may not reach a user until they
 refresh or reconnect the connector: say so when you ship one. What a tool does behind the same definition needs nothing.
 
 Changing the endpoint's address, or renaming a user, disconnects whoever it touches. The tokens are in Workers KV and not backed up:
@@ -44,7 +44,7 @@ losing them means connecting again. An app that can only register itself, with n
 
 ## Adding a tool
 
-`/assistant` tells the reader how to connect and gives examples of what to ask: keep both true of the tools and the approval page.
+`/assistant` tells the user how to connect and gives examples of what to ask: keep both true of the tools and the approval page.
 
 Write it in `api/src/mcp/tools/` with `tool()` and add it to `TOOLS` in `server.ts`. That is all: the access it needs, the hints
 Claude goes by, checking the input and what becomes of an error follow from the definition (`tool.ts`). Copy one that is there.
@@ -56,5 +56,5 @@ Claude goes by, checking the input and what becomes of an error follow from the 
 - Claude cuts an answer off at about 150,000 characters. Answer far less: the first few with how many there are, and a way to ask for
   the rest, as `get_trial` does.
 - An app may keep the list of tools it was first given. One that misses a tool, or calls it the old way, has to be connected again.
-- Test one that touches a reader's data with two readers connected, as `api/test/integration/mcp-sources.test.ts` does with the app in
+- Test one that touches a user's data with two users connected, as `api/test/integration/mcp-sources.test.ts` does with the app in
   `api/test/mcp.ts`.

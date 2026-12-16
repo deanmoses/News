@@ -3,19 +3,19 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { call, callAsReader } from '../helpers';
+import { call, callAsUser } from '../helpers';
 import { APPLE_SHOW, close, item, sources } from '../reading-view';
 
 async function closed(state: ItemState = 'read', before?: string): Promise<Closed> {
     const query = new URLSearchParams(before === undefined ? { state } : { state, before });
-    const response = await callAsReader(`/api/closed?${query.toString()}`);
+    const response = await callAsUser(`/api/closed?${query.toString()}`);
     return valibot.parse(CLOSED, await response.json());
 }
 
 describe('GET /api/closed', () => {
     beforeEach(async () => sources());
 
-    it('refuses anyone but the reader', async () => {
+    it('refuses anyone but the user', async () => {
         const response = await call('/api/closed');
 
         expect(response.status).toBe(401);
@@ -109,13 +109,13 @@ describe('GET /api/closed', () => {
     });
 
     it('refuses a place in the list that is not one', async () => {
-        const response = await callAsReader('/api/closed?state=read&before=yesterday');
+        const response = await callAsUser('/api/closed?state=read&before=yesterday');
 
         expect(response.status).toBe(400);
     });
 
     it.each(['', '?state=closed'])('refuses %j, which names neither list', async (query) => {
-        const response = await callAsReader(`/api/closed${query}`);
+        const response = await callAsUser(`/api/closed${query}`);
 
         expect(response.status).toBe(400);
     });

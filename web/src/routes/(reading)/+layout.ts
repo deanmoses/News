@@ -4,11 +4,11 @@ import { loadReadingView, loadTrial, loadTrialReadingView } from '#lib/reading-v
 import { trialOf } from '#lib/reading-view/place.ts';
 import type { LayoutLoad } from './$types';
 
-/** The trial the reading view is shown under: `gone` when the address names one that is no longer the reader's. */
+/** The trial the reading view is shown under: `gone` when the address names one that is no longer the user's. */
 export type Preview = { id: number; note: string | null; state: 'scoring' | 'ready' | 'failed' } | 'gone' | null;
 
 /**
- * The reading view is the reader's alone, so anyone else is sent to log in. An address that names a trial of the
+ * The reading view is the user's alone, so anyone else is sent to log in. An address that names a trial of the
  * preferences loads the reading view as it would be under it. The address is read without depending on it, so going
  * from tab to tab, or to the search, does not load the reading view again.
  */

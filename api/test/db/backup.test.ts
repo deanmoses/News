@@ -115,7 +115,7 @@ describe('the settings backup', () => {
         });
     });
 
-    it('keeps a file for each reader, and writes only the one that changed', async () => {
+    it('keeps a file for each user, and writes only the one that changed', async () => {
         await run(restoreStatements('ada', SAVED));
         await addUser('grace');
         await backUpSettings(env, NOW);
@@ -132,7 +132,7 @@ describe('the settings backup', () => {
         expect(written).toStrictEqual([`history/${later.toISOString()}/grace/settings.json`]);
     });
 
-    it('goes on from the one shared copy there was before settings had readers', async () => {
+    it('goes on from the one shared copy there was before settings had users', async () => {
         await run(restoreStatements('ada', SAVED));
         await env.BACKUP.put('latest/settings.json', '{}', { customMetadata: { lastChange: '1' } });
 

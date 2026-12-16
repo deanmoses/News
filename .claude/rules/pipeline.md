@@ -13,12 +13,12 @@ paths:
 A cron trigger, `triggers` in `api/wrangler.jsonc`, starts the Workflow `news-pipeline` each day at 13:00 UTC. `run.ts` holds the stages, `workflow.ts` the steps
 that run them, `runs.ts` the record of each run. The stages, in order:
 
-1. **Fetch** every source that a reader follows: items from the last 60 days, at most 12 a source.
+1. **Fetch** every source that a user follows: items from the last 60 days, at most 12 a source.
 2. **Store** new items only. One already seen keeps its scores and state.
-3. **Score** new items for each reader whose feeds carry them. See Scoring.
+3. **Score** new items for each user whose feeds carry them. See Scoring.
 4. **Group** items that repeat one another into stories. See Grouping.
 5. **Apple Podcasts**: find each new episode's page there, the only place the reading view links one.
-6. **Images**, only for items some reader's score puts at 50 or more.
+6. **Images**, only for items some user's score puts at 50 or more.
 7. **Back up** the settings. See Backups.
 
 Each stage works from what the database holds, so a run picks up what an earlier one left undone, and a run with nothing new
@@ -36,7 +36,7 @@ answer could be used, and Apple answered for every podcast. The header's warning
 part missing, red when it did not finish, scored none of what it had to, as when Anthropic's spending limit is reached, or a
 scheduled run is 10 minutes overdue.
 
-- **A run may go on for an hour,** since it scores for one reader after another. Its row cannot tell one that died without a word
+- **A run may go on for an hour,** since it scores for one user after another. Its row cannot tell one that died without a word
   from one still going, so the status page and `startRun` ask Cloudflare about one silent for 10 minutes; the header does not, and
   shows it as going until the hour is up.
 - The schedule is written nowhere else: each firing hands the Worker its cron expression, kept on the run's row.
@@ -45,29 +45,29 @@ scheduled run is 10 minutes overdue.
 
 Four things make the order of the reading view, each in a place of its own:
 
-1. **The reader's settings** say who they are.
-2. **The prompt** (`prompt.ts`) says how to judge, for any reader. It names no reader, and no subject but the fixed list of
-   topics. Change it only with evidence, and never to suit one reader: that is what their settings are for.
+1. **The user's settings** say who they are.
+2. **The prompt** (`prompt.ts`) says how to judge, for any user. It names no user, and no subject but the fixed list of
+   topics. Change it only with evidence, and never to suit one user: that is what their settings are for.
 3. **The model** reads one item at a time and answers its form, the dislikes it is an instance of, the likes it is about, its
    topic, a line on what it is about, and then a score. The score comes last so that it rests on the rest.
 4. **Code** does what needs no judgment: an item that matches a dislike does not make the cut, and one from an `always shown` source
    always does (`judgeFor` in `score.ts`). Age and the mix of topics are the layout's, so neither needs a rescore. What is
    stored is the score after this step, not the model's own.
 
-Each item is asked about once. A reader who has said nothing of themselves is scored by the same prompt, which
+Each item is asked about once. A user who has said nothing of themselves is scored by the same prompt, which
 then goes by how good a piece is.
 
 **Cost: about 3 cents per hundred items.** A day's items are a cent or less; everything the reading
 view can show, some 900 items, about 25 cents. `CENTS_PER_ITEM` in `api/src/pipeline/scoring.ts` is the
 figure the code goes by. This is the one place the docs give it.
 
-- Each item is a Workflow step of its own for each reader, from the question to the stored score (`scoreAll`). It is named by both,
+- Each item is a Workflow step of its own for each user, from the question to the stored score (`scoreAll`). It is named by both,
   since a Workflow that resumes, or meets a name again, gives the answer it kept for that name. One step for everything was ended by Cloudflare twice at about a
   thousand seconds, and paid for all its items again when it was retried.
-- **A score is one reader's of one item, and having one is what makes the item theirs** (`scores.ts`). A run scores for a reader what
+- **A score is one user's of one item, and having one is what makes the item theirs** (`scores.ts`). A run scores for a user what
   the feeds they follow carry that has no score of theirs and is young enough to make the cut, so one who comes to follow a feed is
-  not charged for its archive. The score stays when they stop following it. Every list joins by `scoreOf(reader)`.
-- What is done once for everyone, the grouping and the pictures, goes by the best score any reader gives (`bestScores`).
+  not charged for its archive. The score stays when they stop following it. Every list joins by `scoreOf(username)`.
+- What is done once for everyone, the grouping and the pictures, goes by the best score any user gives (`bestScores`).
 - An item the model stops at is stored as left out, under "Could not be scored". If it stops at all of them, nothing is
   stored and the next run tries again. A request that throws is tried twice more, unless the API refused it outright, then leaves its item for the next run.
 - A dislike that is a bare list of nouns gets pieces left out because a word comes up in them. Say what kind of coverage is meant.
@@ -78,20 +78,20 @@ No change to a setting recomputes a stored score, accepting a trial aside. `POST
 `GET /api/runs/rescore` counts the items first, so that the cost can be said:
 
 - `{"rescore": {"sources": [3, 12]}}`, after a change to a source's stance. It covers every feed that shares those sources' names.
-- `{"rescore": "readingView"}`, after a change to the text about the reader, a like or a dislike: every item young enough
-  to make the cut that the reader has not closed, the ones left out included. It goes by each item's own closing, not its
+- `{"rescore": "readingView"}`, after a change to the text about the user, a like or a dislike: every item young enough
+  to make the cut that the user has not closed, the ones left out included. It goes by each item's own closing, not its
   story's.
 
 - The items a change to one like or dislike bears on, over MCP alone: `find_affected_items` lists them and their cost, and
   `rescore_items` takes their ids. `affected.ts` chooses them: those that matched the like or dislike when they were scored, which
   is exact, and those that hold words of the new wording, which can miss some. Choosing is kept apart from scoring so that another
   way of looking, such as by meaning, can take the place of the words. Each item is scored by itself, so scoring a few again leaves
-  the rest as they should be. A change to the text about the reader bears on everything: use `readingView` or a trial.
+  the rest as they should be. A change to the text about the user bears on everything: use `readingView` or a trial.
 
 ## Grouping
 
 `group.ts` is the request, `grouping.ts` what is done with its answer. One request holds everything that makes the cut for any
-reader, for under a cent. Stories are everyone's. Two kinds of repeat count: one piece published twice, and several outlets on one event.
+user, for under a cent. Stories are everyone's. Two kinds of repeat count: one piece published twice, and several outlets on one event.
 
 - **The answer only adds.** An item never leaves a story or moves to another, and two stories are never joined, so the reading
   view holds still when the model's answers differ from day to day.
@@ -118,7 +118,7 @@ What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle i
 
 ## Backups
 
-`backup.ts` writes each reader's settings to the R2 bucket `news-backup` when they differ from the copy there, under `latest/` and,
+`backup.ts` writes each user's settings to the R2 bucket `news-backup` when they differ from the copy there, under `latest/` and,
 for good, `history/<time>/`, with the changes made since beside them. D1 itself can be restored to any minute of the last 30 days.
 Past that only the settings are kept: items come back from the feeds and scores from the model, but what was closed, stories and
 older scores do not. `docs/operations.md` has both restores.

@@ -2,14 +2,14 @@ import type { Source } from '@news/shared';
 import { type SQL, and, asc, eq, exists, isNull, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
-// The feeds are everyone's; whether one is followed, and its stance, are each reader's own. A `Source` is the two
-// together: a feed as one reader has it.
+// The feeds are everyone's; whether one is followed, and its stance, are each user's own. A `Source` is the two
+// together: a feed as one user has it.
 
 /**
- * The feeds `where` picks, every one without it, as `reader` has them, in the order they were added. One the reader has
+ * The feeds `where` picks, every one without it, as `username` has them, in the order they were added. One the user has
  * no row for is one they do not follow and have said nothing of, as every feed is to nobody in particular (null).
  */
-export async function feedsOf(database: Orm, reader: string | null, where?: SQL): Promise<Source[]> {
+export async function feedsOf(database: Orm, username: string | null, where?: SQL): Promise<Source[]> {
     const { follow, source } = schema;
     const rows = await database
         .select({
@@ -26,7 +26,7 @@ export async function feedsOf(database: Orm, reader: string | null, where?: SQL)
         .from(source)
         .leftJoin(
             follow,
-            and(eq(follow.sourceId, source.id), reader === null ? sql`FALSE` : eq(follow.username, reader)),
+            and(eq(follow.sourceId, source.id), username === null ? sql`FALSE` : eq(follow.username, username)),
         )
         .where(where)
         .orderBy(asc(source.id))
@@ -34,7 +34,7 @@ export async function feedsOf(database: Orm, reader: string | null, where?: SQL)
     return rows.map((row) => ({ ...row, active: row.active ?? false, stance: row.stance ?? 'normal' }));
 }
 
-/** Where the reader stands on a feed: they follow it, have stopped it or turned it down, or have said nothing of it. */
+/** Where the user stands on a feed: they follow it, have stopped it or turned it down, or have said nothing of it. */
 export function standingOn({ active, inactiveReason }: Source): 'followed' | 'stopped' | 'not followed' {
     if (active) {
         return 'followed';
@@ -55,7 +55,7 @@ export function isFollowed(database: Orm): SQL {
 }
 
 /** Everyone who may log in, the first user first. */
-export async function readers(database: Orm): Promise<string[]> {
+export async function users(database: Orm): Promise<string[]> {
     const { user } = schema;
     const rows = await database
         .select({ username: user.username })

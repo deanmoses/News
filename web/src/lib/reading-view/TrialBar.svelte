@@ -17,7 +17,7 @@
         onaccept: () => Promise<void>;
         /** Rejects the trial, or throws why it was not. */
         onreject: () => Promise<void>;
-        /** Called when the reader has read that the trial is gone. */
+        /** Called when the user has read that the trial is gone. */
         onclose: () => void;
     }
 
@@ -25,7 +25,7 @@
 
     const STATES = { scoring: 'Still scoring', ready: null, failed: 'The scoring failed' } as const;
 
-    /** What the bar says while the server does what the reader chose. */
+    /** What the bar says while the server does what the user chose. */
     const DOING = { accept: 'Saving your new preferences…', reject: 'Discarding the trial…' } as const;
     /** How long the bar takes to slide away: as long as an item does. */
     const LEAVE_MS = 180;
@@ -81,7 +81,7 @@
 </aside>
 
 <style>
-    /* It stays in reach however far the reader scrolls, since the way out of a trial is here alone. */
+    /* It stays in reach however far the user scrolls, since the way out of a trial is here alone. */
     aside {
         position: sticky;
         top: 0;

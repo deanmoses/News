@@ -6,7 +6,7 @@ import { setApplePodcastsId } from '../settings/sources';
 import { seenSince } from './cut';
 import { readBody } from './http';
 
-// Each podcast episode's page in Apple Podcasts, which the reader's iPad and iPhone open in the Podcasts app. Apple's
+// Each podcast episode's page in Apple Podcasts, which the user's iPad and iPhone open in the Podcasts app. Apple's
 // public lookup lists a show's latest episodes; an episode is matched to an item by its audio file or its title. An
 // item Apple does not list yet is asked about again next run, for as long as it could make the cut. A podcast's id
 // there is found the same way: Apple's public search finds shows by its name, and the show is the one that lists its
@@ -218,7 +218,7 @@ export interface AppleOutcome {
 /**
  * Gives each followed podcast that has no Apple id the id of the show that lists its latest episodes, and answers the
  * shows found with their episodes. An id that is set is never replaced, so one set by hand stands. The id is set by
- * the operation the reader's own change goes through, so it is recorded as a change the pipeline made. A podcast with
+ * the operation the user's own change goes through, so it is recorded as a change the pipeline made. A podcast with
  * no episodes yet waits for a run after its feed answers.
  */
 async function findAppleIds(database: Orm, agent: string, outcome: AppleOutcome): Promise<Map<number, AppleEpisode[]>> {
@@ -246,7 +246,7 @@ async function findAppleIds(database: Orm, agent: string, outcome: AppleOutcome)
             outcome.appleFailed.push({ source: name, error: show });
             continue;
         }
-        await setApplePodcastsId(database, { reader: null, via: 'pipeline' }, id, show.appleId);
+        await setApplePodcastsId(database, { username: null, via: 'pipeline' }, id, show.appleId);
         found.set(show.appleId, show.episodes);
         outcome.appleIdsFound += 1;
     }

@@ -2,11 +2,11 @@ import type { ChangeSubject, Dislike, Like } from '@news/shared';
 import { type SQL, asc, eq, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { type Orm, schema } from '../db';
-import { type ReaderActor, Refused, changeRow } from './changes';
+import { type UserActor, Refused, changeRow } from './changes';
 
 // The operations on the two lists of preferences: likes and dislikes. Every list has the
 // same four (add a row at the end, edit a row, remove one, put the list in a new order), so they are written once, over
-// what each list says of its own table. A list is one reader's: no operation sees a row of another's. Each stores the change with the row that records it in one batch.
+// what each list says of its own table. A list is one user's: no operation sees a row of another's. Each stores the change with the row that records it in one batch.
 
 type Statement = BatchItem<'sqlite'>;
 
@@ -18,9 +18,9 @@ interface List<Entry extends { id: number }> {
     subject: ChangeSubject;
     /** The id of the row added last, for the statement that records an addition in the same batch. */
     newestId: SQL;
-    /** The reader's rows in their order, each with where it sits. */
-    rows: (database: Orm, reader: string) => Promise<{ entry: Entry; position: number }[]>;
-    add: (database: Orm, reader: string, fields: Fields<Entry>, position: number) => Statement;
+    /** The user's rows in their order, each with where it sits. */
+    rows: (database: Orm, username: string) => Promise<{ entry: Entry; position: number }[]>;
+    add: (database: Orm, username: string, fields: Fields<Entry>, position: number) => Statement;
     set: (database: Orm, id: number, fields: Partial<Fields<Entry>>) => Statement;
     place: (database: Orm, id: number, position: number) => Statement;
     remove: (database: Orm, id: number) => Statement;
@@ -31,10 +31,10 @@ interface List<Entry extends { id: number }> {
 async function found<Entry extends { id: number }>(
     list: List<Entry>,
     database: Orm,
-    reader: string,
+    username: string,
     id: number,
 ): Promise<{ entry: Entry; others: Entry[] }> {
-    const rows = await list.rows(database, reader);
+    const rows = await list.rows(database, username);
     const row = rows.find(({ entry }) => entry.id === id);
     if (row === undefined) {
         throw new Refused(404, `No such ${list.subject}`);
@@ -57,11 +57,11 @@ function refuseClash<Entry extends { id: number }>(
 export async function addRow<Entry extends { id: number }>(
     list: List<Entry>,
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     fields: Fields<Entry>,
     why?: string,
 ): Promise<Entry> {
-    const rows = await list.rows(database, actor.reader);
+    const rows = await list.rows(database, actor.username);
     refuseClash(
         list,
         rows.map(({ entry }) => entry),
@@ -69,7 +69,7 @@ export async function addRow<Entry extends { id: number }>(
     );
     const position = Math.max(-1, ...rows.map((row) => row.position)) + 1;
     await database.batch([
-        list.add(database, actor.reader, fields, position),
+        list.add(database, actor.username, fields, position),
         database.insert(schema.settingsChange).values({
             ...changeRow(actor, {
                 operation: `${list.subject}.add`,
@@ -82,7 +82,7 @@ export async function addRow<Entry extends { id: number }>(
             subjectId: list.newestId,
         }),
     ]);
-    const added = (await list.rows(database, actor.reader)).at(-1);
+    const added = (await list.rows(database, actor.username)).at(-1);
     if (added === undefined) {
         throw new Error('The new row was not stored');
     }
@@ -96,12 +96,12 @@ export async function addRow<Entry extends { id: number }>(
 export async function editRow<Entry extends { id: number }>(
     list: List<Entry>,
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     id: number,
     fields: Partial<Fields<Entry>>,
     why?: string,
 ): Promise<Entry> {
-    const { entry, others } = await found(list, database, actor.reader, id);
+    const { entry, others } = await found(list, database, actor.username, id);
     const edited: Entry = { ...entry, ...fields };
     if (JSON.stringify(edited) === JSON.stringify(entry)) {
         return entry;
@@ -127,11 +127,11 @@ export async function editRow<Entry extends { id: number }>(
 export async function removeRow<Entry extends { id: number }>(
     list: List<Entry>,
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     id: number,
     why?: string,
 ): Promise<void> {
-    const { entry } = await found(list, database, actor.reader, id);
+    const { entry } = await found(list, database, actor.username, id);
     await database.batch([
         list.remove(database, id),
         database.insert(schema.settingsChange).values(
@@ -154,11 +154,11 @@ export async function removeRow<Entry extends { id: number }>(
 export async function reorderRows<Entry extends { id: number }>(
     list: List<Entry>,
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     ids: readonly number[],
     why?: string,
 ): Promise<Entry[]> {
-    const rows = await list.rows(database, actor.reader);
+    const rows = await list.rows(database, actor.username);
     const before = rows.map(({ entry }) => entry.id);
     if (ids.length !== before.length || new Set(ids).size !== ids.length || ids.some((id) => !before.includes(id))) {
         throw new Refused(409, 'ids must be every row of the list, each once');
@@ -190,11 +190,11 @@ export async function reorderRows<Entry extends { id: number }>(
 export async function saveRow<Entry extends { id: number }>(
     list: List<Entry>,
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     row: { id: number; fields: Partial<Fields<Entry>> } | { id?: undefined; fields: Fields<Entry> },
     { above, why }: { above?: number | undefined; why?: string | undefined },
 ): Promise<{ was: Entry | null; now: Entry }> {
-    const before = (await list.rows(database, actor.reader)).map(({ entry }) => entry);
+    const before = (await list.rows(database, actor.username)).map(({ entry }) => entry);
     // Looked for first, so that a place that is not there leaves nothing half done.
     if (above !== undefined && (above === row.id || before.every(({ id }) => id !== above))) {
         throw new Refused(404, `No other ${list.subject} has the id ${String(above)}`);
@@ -220,12 +220,12 @@ export async function saveRow<Entry extends { id: number }>(
 export async function matchRows<Entry extends { id: number }>(
     list: List<Entry>,
     database: Orm,
-    actor: ReaderActor,
+    actor: UserActor,
     rows: readonly { id?: number | undefined; fields: Fields<Entry> }[],
     why?: string,
 ): Promise<void> {
     const kept = new Set(rows.map(({ id }) => id));
-    for (const { entry } of await list.rows(database, actor.reader)) {
+    for (const { entry } of await list.rows(database, actor.username)) {
         if (!kept.has(entry.id)) {
             await removeRow(list, database, actor, entry.id, why);
         }
@@ -246,7 +246,7 @@ function nameTaken(others: readonly { name: string }[], fields: { name?: string 
     return others.some(({ name }) => name === fields.name) ? `Another ${kind} has that name` : null;
 }
 
-const { readerDislike, readerLike } = schema;
+const { userDislike, userLike } = schema;
 
 /** A stored row as the list has it: what is its own, and where it sits. */
 function placed<Row extends { position: number; username: string; createdAt: string; updatedAt: string }>({
@@ -261,40 +261,39 @@ function placed<Row extends { position: number; username: string; createdAt: str
 
 export const LIKES: List<Like> = {
     subject: 'like',
-    newestId: sql`(SELECT max(id) FROM ${readerLike})`,
-    rows: async (database, reader) => {
+    newestId: sql`(SELECT max(id) FROM ${userLike})`,
+    rows: async (database, username) => {
         const rows = await database
             .select()
-            .from(readerLike)
-            .where(eq(readerLike.username, reader))
-            .orderBy(asc(readerLike.position), asc(readerLike.id))
+            .from(userLike)
+            .where(eq(userLike.username, username))
+            .orderBy(asc(userLike.position), asc(userLike.id))
             .all();
         return rows.map((row) => placed(row));
     },
-    add: (database, username, fields, position) =>
-        database.insert(readerLike).values({ ...fields, username, position }),
-    set: (database, id, fields) => database.update(readerLike).set(fields).where(eq(readerLike.id, id)),
-    place: (database, id, position) => database.update(readerLike).set({ position }).where(eq(readerLike.id, id)),
-    remove: (database, id) => database.delete(readerLike).where(eq(readerLike.id, id)),
+    add: (database, username, fields, position) => database.insert(userLike).values({ ...fields, username, position }),
+    set: (database, id, fields) => database.update(userLike).set(fields).where(eq(userLike.id, id)),
+    place: (database, id, position) => database.update(userLike).set({ position }).where(eq(userLike.id, id)),
+    remove: (database, id) => database.delete(userLike).where(eq(userLike.id, id)),
     clash: (others, fields) => nameTaken(others, fields, 'like'),
 };
 
 export const DISLIKES: List<Dislike> = {
     subject: 'dislike',
-    newestId: sql`(SELECT max(id) FROM ${readerDislike})`,
-    rows: async (database, reader) => {
+    newestId: sql`(SELECT max(id) FROM ${userDislike})`,
+    rows: async (database, username) => {
         const rows = await database
             .select()
-            .from(readerDislike)
-            .where(eq(readerDislike.username, reader))
-            .orderBy(asc(readerDislike.position), asc(readerDislike.id))
+            .from(userDislike)
+            .where(eq(userDislike.username, username))
+            .orderBy(asc(userDislike.position), asc(userDislike.id))
             .all();
         return rows.map((row) => placed(row));
     },
     add: (database, username, fields, position) =>
-        database.insert(readerDislike).values({ ...fields, username, position }),
-    set: (database, id, fields) => database.update(readerDislike).set(fields).where(eq(readerDislike.id, id)),
-    place: (database, id, position) => database.update(readerDislike).set({ position }).where(eq(readerDislike.id, id)),
-    remove: (database, id) => database.delete(readerDislike).where(eq(readerDislike.id, id)),
+        database.insert(userDislike).values({ ...fields, username, position }),
+    set: (database, id, fields) => database.update(userDislike).set(fields).where(eq(userDislike.id, id)),
+    place: (database, id, position) => database.update(userDislike).set({ position }).where(eq(userDislike.id, id)),
+    remove: (database, id) => database.delete(userDislike).where(eq(userDislike.id, id)),
     clash: (others, fields) => nameTaken(others, fields, 'dislike'),
 };

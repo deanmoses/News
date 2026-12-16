@@ -23,7 +23,7 @@
         trial: number | null;
         /** The pipeline's latest run, or null before there has been one. */
         run: RunHealth | null;
-        /** Called when the reader presses the search button, which opens the search or leaves it. */
+        /** Called when the user presses the search button, which opens the search or leaves it. */
         onsearch: () => void;
     }
 
@@ -32,7 +32,7 @@
     let isHome = $derived(tab !== null && tab === (tabs[0] ?? 'read'));
     let isUnwell = $derived(run !== null && run.health !== 'good');
 
-    /** Takes the reader to the top, when the M leads to where they are: followed, it would fetch everything again. */
+    /** Takes the user to the top, when the M leads to where they are: followed, it would fetch everything again. */
     function goHome(event: MouseEvent): void {
         if (!isHome) {
             return;
@@ -66,7 +66,7 @@
                             aria-label={label}
                             href={tabHref(kind, trial)}
                             onclick={(event) => {
-                                // SvelteKit takes a link to where the reader is for a reload, which would fetch
+                                // SvelteKit takes a link to where the user is for a reload, which would fetch
                                 // everything again, and fail offline.
                                 if (kind === tab) {
                                     event.preventDefault();

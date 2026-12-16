@@ -19,7 +19,7 @@ const PREFERENCES: ScoringPreferences = {
 };
 
 describe(scoringPrompt, () => {
-    it('slots in who the reader is, what they like and dislike in order, and their sources', () => {
+    it('slots in who the user is, what they like and dislike in order, and their sources', () => {
         const prompt = scoringPrompt(PREFERENCES, '2001-06-01');
 
         expect(prompt).toContain('<reader>\nReads slowly and dislikes alarm.\n</reader>');
@@ -34,7 +34,7 @@ describe(scoringPrompt, () => {
         expect(prompt).toContain("Today's date is 2001-06-01.");
     });
 
-    it('says nothing of any reader in its own words', () => {
+    it('says nothing of any user in its own words', () => {
         const nobody = { sourceStances: [], likes: [], dislikes: [] };
 
         const prompt = scoringPrompt(nobody, '2001-06-01');

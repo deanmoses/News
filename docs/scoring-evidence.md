@@ -1,23 +1,23 @@
 # What was measured
 
 The evidence behind the scoring and grouping in `.claude/rules/pipeline.md`, all from December 2026. Read it before changing a prompt, a
-model, its effort or how many items go in a request, and add what a new test finds. The real test is the reader's own reaction to
+model, its effort or how many items go in a request, and add what a new test finds. The real test is the user's own reaction to
 the reading view.
 
 ## The scoring prompt
 
-One reader put 30 items in their own order, the prompt was written from what they said of them, and they then corrected its order of 30
+One user put 30 items in their own order, the prompt was written from what they said of them, and they then corrected its order of 30
 others.
 
 - On the 30 new items its order agreed with theirs at 0.58 (a rank correlation) against the former prompt's 0.29, and it was wrong
   about whether to show three of them against five. They were correcting its own list, which favours it.
 - Telling it what they thought of the first 30, as examples, gained nothing on the others: 0.62, with four wrong.
-- A long portrait of the reader with shorter lists, and scores adjusted in code for form and source, was worse than the former
-  prompt. The reader's own wording of their likes and dislikes carries more than it seems to.
+- A long portrait of the user with shorter lists, and scores adjusted in code for form and source, was worse than the former
+  prompt. The user's own wording of their likes and dislikes carries more than it seems to.
 - Form is recorded and does not bear on the score. Whether it should is open, and can be tried without scoring again.
 - One asking is not steady: the same piece could score 66, 28 and 68. The middle of three cost three times as much and moved
   about as many items across the cut, so each is asked about once.
-- For a reader who has said nothing, it put 35 of 50 recent items over the cut, the best at 66, and round-ups, digests and
+- For a user who has said nothing, it put 35 of 50 recent items over the cut, the best at 66, and round-ups, digests and
   short notices under it.
 
 ## Scoring with the former prompt

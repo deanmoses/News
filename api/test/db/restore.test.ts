@@ -46,7 +46,7 @@ const SAVED: Settings = {
             inactiveReason: 'Shorter versions of the magazine.',
         },
     ],
-    about: 'Reads slowly. "Less" is the reader\'s word for enough.',
+    about: 'Reads slowly. "Less" is the user\'s word for enough.',
     likes: [
         {
             id: 7,
@@ -95,9 +95,7 @@ describe('restoring the settings', () => {
         const favorite = { stance: 'favorite' } as const;
         await addFollows('ada', { sourceId: 10, ...favorite }, { sourceId: 11, ...favorite });
         await addFollows('grace', { sourceId: 11, ...favorite });
-        await database
-            .insert(schema.readerLike)
-            .values({ username: 'ada', name: 'Gone', description: 'x', position: 0 });
+        await database.insert(schema.userLike).values({ username: 'ada', name: 'Gone', description: 'x', position: 0 });
 
         await run(restoreStatements('ada', SAVED));
 
@@ -114,12 +112,12 @@ describe('restoring the settings', () => {
             },
         ]);
         expect(likes).toStrictEqual(SAVED.likes);
-        // What another reader follows is not this restore's to change.
+        // What another user follows is not this restore's to change.
         const { sources: graces } = await readSettings(database, 'grace');
         expect(graces.filter(({ active }) => active)).toMatchObject([{ id: 11, stance: 'favorite' }]);
     });
 
-    it("leaves another reader's preferences alone, and gives a row whose id one of theirs has another", async () => {
+    it("leaves another user's preferences alone, and gives a row whose id one of theirs has another", async () => {
         await run(restoreStatements('ada', SAVED));
         const before = await readSettings(orm(env.DB), 'ada');
         await addUser('grace');
@@ -133,7 +131,7 @@ describe('restoring the settings', () => {
         expect(graces.likes.map(({ id }) => id)).toStrictEqual([8, 9]);
     });
 
-    it('takes a file from before there was a text about the reader', () => {
+    it('takes a file from before there was a text about the user', () => {
         const older = Object.fromEntries(Object.entries(example).filter(([key]) => key !== 'about'));
 
         expect(valibot.parse(BACKUP, older).about).toBeNull();

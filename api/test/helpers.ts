@@ -2,7 +2,7 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { env } from 'cloudflare:workers';
 import { orm, schema } from '../src/db';
 import worker from '../src/index';
-import { readerCookie } from './session';
+import { userCookie } from './session';
 
 export const ORIGIN = 'http://localhost:8787';
 
@@ -26,7 +26,7 @@ export async function addUser(username = 'ada'): Promise<void> {
     await orm(env.DB).insert(schema.user).values({ username }).onConflictDoNothing();
 }
 
-/** What a test says of one reader's side of a feed: that they follow it, unless it says otherwise. */
+/** What a test says of one user's side of a feed: that they follow it, unless it says otherwise. */
 export type Said = Omit<schema.NewFollow, 'username' | 'active'> & { active?: boolean };
 
 /** Has `username` follow or turn down sources that are there, without going through an operation. */
@@ -37,10 +37,10 @@ export async function addFollows(username: string, ...said: Said[]): Promise<voi
         .values(said.map((own) => ({ username, active: true, ...own })));
 }
 
-/** Sends a request with the session of the reader `username`, making them a user first if the test has not. */
-export async function callAsReader(path: string, init: Init = {}, username = 'ada'): Promise<Response> {
+/** Sends a request with the session of the user `username`, making them a user first if the test has not. */
+export async function callAsUser(path: string, init: Init = {}, username = 'ada'): Promise<Response> {
     await addUser(username);
     const headers = new Headers(init.headers);
-    headers.set('cookie', await readerCookie(username));
+    headers.set('cookie', await userCookie(username));
     return call(path, { ...init, headers });
 }

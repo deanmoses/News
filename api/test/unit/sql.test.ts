@@ -8,7 +8,7 @@ describe(literal, () => {
         { value: false, sql: '0' },
         { value: 42, sql: '42' },
         { value: 'plain', sql: "'plain'" },
-        { value: "the reader's", sql: "'the reader''s'" },
+        { value: "the user's", sql: "'the user''s'" },
         { value: "'; DROP TABLE item; --", sql: "'''; DROP TABLE item; --'" },
         { value: { raw: '(SELECT 1)' }, sql: '(SELECT 1)' },
     ])('writes $value as $sql', ({ value, sql }) => {

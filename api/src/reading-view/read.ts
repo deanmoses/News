@@ -34,7 +34,7 @@ function either<Value>(ofTrial: AnyColumn, live: AnyColumn): SQL<Value> {
  *
  * @param trialId - The trial to read the scores of; null for the live scores alone.
  */
-export async function scoredRows(database: Orm, reader: string, now: Date, trialId: number | null) {
+export async function scoredRows(database: Orm, username: string, now: Date, trialId: number | null) {
     const { item, itemState, score, source, storyItem, trialScore } = schema;
     const found = await database
         .select({
@@ -61,10 +61,10 @@ export async function scoredRows(database: Orm, reader: string, now: Date, trial
             live: { score: score.score, category: score.category, reason: score.reason },
         })
         .from(item)
-        .innerJoin(score, scoreOf(reader))
+        .innerJoin(score, scoreOf(username))
         .innerJoin(source, eq(source.id, item.sourceId))
         .leftJoin(storyItem, eq(storyItem.itemId, item.id))
-        .leftJoin(itemState, closedBy(reader))
+        .leftJoin(itemState, closedBy(username))
         // No trial has the id 0, so without one every judgment is the live score's.
         .leftJoin(trialScore, and(eq(trialScore.itemId, item.id), eq(trialScore.trialId, trialId ?? 0)))
         .where(gte(item.createdAt, seenSince(now)))
@@ -78,7 +78,7 @@ export async function scoredRows(database: Orm, reader: string, now: Date, trial
 
 /**
  * The reading view: what made the cut, in the order the tabs show it, and what was left out or has aged out and was not
- * closed since. The order is worked out over everything that made the cut and what the reader has cleared is dropped
+ * closed since. The order is worked out over everything that made the cut and what the user has cleared is dropped
  * afterwards, so clearing an item never reshuffles the ones that remain. Only items young enough to make the cut are
  * read, so the left-out list covers the same days.
  *
@@ -86,29 +86,29 @@ export async function scoredRows(database: Orm, reader: string, now: Date, trial
  */
 export async function buildReadingView(
     database: Orm,
-    reader: string,
+    username: string,
     trialId: number | null = null,
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
     const [setup, read, skipped] = await Promise.all([
-        setupOf(database, reader),
-        hasClosed(database, reader, 'read'),
-        hasClosed(database, reader, 'skipped'),
+        setupOf(database, username),
+        hasClosed(database, username, 'read'),
+        hasClosed(database, username, 'skipped'),
     ]);
     const closed = { read, skipped };
     const [rows, icons, dislikes] = await Promise.all([
-        scoredRows(database, reader, now, trialId),
+        scoredRows(database, username, now, trialId),
         database
             .select({ host: schema.siteIcon.host })
             .from(schema.siteIcon)
             .where(isNotNull(schema.siteIcon.dataUrl))
             .all(),
-        dislikesOf(database, reader, trialId),
+        dislikesOf(database, username, trialId),
     ]);
     const withIcon = new Set(icons.map((icon) => icon.host));
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
-    // Every version counts towards where its story stands, but only one the reader can open is shown.
+    // Every version counts towards where its story stands, but only one the user can open is shown.
     const shown = rows.filter((row) => row.canOpen);
     const scored = shown.map((row): Scored => ({
         ...row,
@@ -126,8 +126,8 @@ export async function buildReadingView(
         items,
         leftOut: low,
         hasClosed: closed,
-        blank: isBare && !read && !skipped ? await blankOf(database, reader, now) : null,
-        // A trial is the reader saying something of their preferences.
+        blank: isBare && !read && !skipped ? await blankOf(database, username, now) : null,
+        // A trial is the user saying something of their preferences.
         setup: trialId === null ? setup : null,
     };
 }
@@ -152,7 +152,7 @@ function byScore(first: Candidate, second: Candidate): number {
 }
 
 /**
- * What was left out and the reader has not closed, grouped by reason, each best scored first: what never made
+ * What was left out and the user has not closed, grouped by reason, each best scored first: what never made
  * the cut, under the reason the scorer gave, and what aged out. A duplicate links to the item that covers its story
  * better, when that item is still among those read, closed or not.
  */
@@ -217,9 +217,9 @@ function agedOut(rows: readonly Candidate[], isAt: (id: string, where: Standing)
 }
 
 /**
- * Records that the reader has read these items, or won't, replacing what was recorded before. Unknown ids are ignored.
+ * Records that the user has read these items, or won't, replacing what was recorded before. Unknown ids are ignored.
  */
-export async function mark(database: Orm, reader: string, ids: readonly string[], state: ItemState): Promise<void> {
+export async function mark(database: Orm, username: string, ids: readonly string[], state: ItemState): Promise<void> {
     const { item, itemState } = schema;
     const known = await database
         .select({ itemId: item.id })
@@ -231,17 +231,17 @@ export async function mark(database: Orm, reader: string, ids: readonly string[]
     }
     await database
         .insert(itemState)
-        .values(known.map(({ itemId }) => ({ username: reader, itemId, state })))
+        .values(known.map(({ itemId }) => ({ username, itemId, state })))
         .onConflictDoUpdate({
             target: [itemState.username, itemState.itemId],
             set: { state: sql`excluded.state`, updatedAt: schema.NOW },
         });
 }
 
-/** Forgets that the reader cleared these items, so they show again. */
-export async function unmark(database: Orm, reader: string, ids: readonly string[]): Promise<void> {
+/** Forgets that the user cleared these items, so they show again. */
+export async function unmark(database: Orm, username: string, ids: readonly string[]): Promise<void> {
     const { itemState } = schema;
-    await database.delete(itemState).where(and(eq(itemState.username, reader), inArray(itemState.itemId, [...ids])));
+    await database.delete(itemState).where(and(eq(itemState.username, username), inArray(itemState.itemId, [...ids])));
 }
 
 /** A site's icon as the image it is, or null when the site has none. */

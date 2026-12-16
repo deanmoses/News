@@ -3,10 +3,10 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { call, callAsReader } from '../helpers';
+import { call, callAsUser } from '../helpers';
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
-    return callAsReader(`/api/settings/${path}`, {
+    return callAsUser(`/api/settings/${path}`, {
         method,
         headers: { 'content-type': 'application/json', origin: 'http://localhost:8787' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -27,12 +27,12 @@ async function refused(method: string, path: string, body?: unknown): Promise<nu
 }
 
 async function settings(): Promise<Settings> {
-    const response = await callAsReader('/api/settings');
+    const response = await callAsUser('/api/settings');
     return valibot.parse(SETTINGS, await response.json());
 }
 
 async function changes(): Promise<SettingsChange[]> {
-    const response = await callAsReader('/api/settings/changes');
+    const response = await callAsUser('/api/settings/changes');
     return valibot.parse(SETTINGS_CHANGES, await response.json()).changes;
 }
 
@@ -44,7 +44,7 @@ beforeEach(async () => {
 });
 
 describe('the likes', () => {
-    it('need the reader', async () => {
+    it('need the user', async () => {
         const response = await call('/api/settings/likes', { method: 'POST', body: JSON.stringify(PROGRESS) });
 
         expect(response.status).toBe(401);
@@ -78,7 +78,7 @@ describe('the likes', () => {
         await expect(settings()).resolves.toMatchObject({ likes: [{ id: 1, ...PROGRESS, ...DEFAULTS }, place] });
         await expect(changes()).resolves.toMatchObject([
             {
-                reader: 'ada',
+                username: 'ada',
                 operation: 'like.add',
                 subject: 'like',
                 subjectId: 2,
@@ -254,7 +254,7 @@ describe('the dislikes', () => {
     });
 });
 
-describe('the text about the reader', () => {
+describe('the text about the user', () => {
     it('is set, changed and taken away, each recorded with what it was', async () => {
         await expect(done('PUT', 'about', { about: ' Reads slowly. ' })).resolves.toStrictEqual({
             about: 'Reads slowly.',

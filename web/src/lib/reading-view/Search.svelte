@@ -3,7 +3,7 @@
 
   Search over every item there has been, whatever became of it: a box with a Cancel beside it that leaves the search,
   as on an iPhone, and under them what was found, laid out as the reading view is: what made the cut, then the same
-  sections, what was left out, what the reader read and what they would not, each drawn and answering as it does there.
+  sections, what was left out, what the user read and what they would not, each drawn and answering as it does there.
   A section with nothing found is not shown, and the others start open, whatever was folded in the search before.
 -->
 <script lang="ts">
@@ -19,9 +19,9 @@
     interface Props {
         /** What searches, holds what was found, and closes or restores an item of it. */
         reading: Reading;
-        /** Called with what the box holds each time the reader changes it. */
+        /** Called with what the box holds each time the user changes it. */
         ontype: (query: string) => void;
-        /** Called when the reader leaves the search, with Cancel or Escape. */
+        /** Called when the user leaves the search, with Cancel or Escape. */
         onclose: () => void;
     }
 
@@ -61,7 +61,7 @@
         <p>Nothing found.</p>
     {/if}
     <!-- Drawn afresh for each search, so that every section starts open; a close or a restore searches for the same
-         words again, and leaves what the reader folded as it is. -->
+         words again, and leaves what the user folded as it is. -->
     {#key found.words}
         {#if found.items.length > 0}
             <ul {@attach closeUp}>

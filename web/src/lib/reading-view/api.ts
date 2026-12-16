@@ -32,7 +32,7 @@ export async function loadReadingView(): Promise<ReadingView | null> {
 }
 
 /**
- * What the reader read, or would not, as `state` says, latest first: the hundred before `before`, or the latest hundred
+ * What the user read, or would not, as `state` says, latest first: the hundred before `before`, or the latest hundred
  * when it is null. Null when nobody is logged in.
  */
 export async function loadClosed(state: ItemState, before: string | null): Promise<Closed | null> {
@@ -45,7 +45,7 @@ export async function findItems(query: string): Promise<Found | null> {
     return getJson(`${API.search}?${new URLSearchParams({ q: query }).toString()}`, FOUND);
 }
 
-/** Records that the reader has read these items, or won't, so they are gone on every device. */
+/** Records that the user has read these items, or won't, so they are gone on every device. */
 export async function markItems(ids: readonly string[], state: ItemState): Promise<void> {
     await made(await send('PUT', API.itemState, { ids, state }));
 }
@@ -69,7 +69,7 @@ export async function startRun(): Promise<void> {
 const NOT_FOUND = 404;
 
 /**
- * The reader's trial of the preferences, when it is the one with `id`: undefined when they have none or have another
+ * The user's trial of the preferences, when it is the one with `id`: undefined when they have none or have another
  * since, and null when nobody is logged in.
  */
 export async function loadTrial(id: number): Promise<Trial | null | undefined> {
@@ -84,7 +84,7 @@ export async function loadTrial(id: number): Promise<Trial | null | undefined> {
     return trial.id === id ? trial : undefined;
 }
 
-/** The reading view as it would be under the reader's trial, or null when nobody is logged in. */
+/** The reading view as it would be under the user's trial, or null when nobody is logged in. */
 export async function loadTrialReadingView(): Promise<ReadingView | null> {
     return getJson(API.trialReadingView, READING_VIEW);
 }

@@ -78,7 +78,7 @@ export const removeLikeOrDislike = tool({
     }),
     run: async ({ list, id, why }, { env, actor }) => {
         const database = orm(env.DB);
-        const live = await readSettings(database, actor.reader);
+        const live = await readSettings(database, actor.username);
         const removed = live[list].find((row) => row.id === id);
         if (removed === undefined) {
             throw new Refused(404, `None of their ${list} has the id ${String(id)}`);
@@ -93,7 +93,7 @@ export const removeLikeOrDislike = tool({
 export const saveAbout = tool({
     name: 'save_about',
     title: 'Save the text about you',
-    description: `Replaces the text about the person as a reader, at once and without a trial. ${FIRST} Give the whole text as it would be, and change no word that they did not ask to have changed. It bears on how everything is judged, so for more than a small change suggest try_preferences instead, which also scores again what is already collected. It costs nothing, and items already collected keep their scores.`,
+    description: `Replaces the text about who the person is and how they read, at once and without a trial. ${FIRST} Give the whole text as it would be, and change no word that they did not ask to have changed. It bears on how everything is judged, so for more than a small change suggest try_preferences instead, which also scores again what is already collected. It costs nothing, and items already collected keep their scores.`,
     access: 'full',
     input: valibot.strictObject({
         about: valibot.pipe(

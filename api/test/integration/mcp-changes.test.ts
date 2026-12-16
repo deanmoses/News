@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { addUsers, connect, publishApp, useTool } from '../mcp';
 import { close, item, sources } from '../reading-view';
-import { callAsReader } from '../helpers';
+import { callAsUser } from '../helpers';
 
 const WHY = { why: 'They said so.' };
 const POTTERY = { name: 'Pottery', description: 'How it is made.', endsOn: '2001-06-15' };
@@ -17,8 +17,8 @@ async function ask(token: string, name: string, input: Record<string, unknown> =
     return valibot.parse(valibot.pipe(valibot.string(), valibot.parseJson()), text);
 }
 
-async function settings(reader = 'ada'): Promise<Settings> {
-    const response = await callAsReader(API.settings, {}, reader);
+async function settings(username = 'ada'): Promise<Settings> {
+    const response = await callAsUser(API.settings, {}, username);
     return valibot.parse(SETTINGS, await response.json());
 }
 
@@ -72,7 +72,7 @@ describe('saving a like', () => {
     });
 
     it('keeps the reason, and the app it came through', async () => {
-        const response = await callAsReader(API.settingsChanges);
+        const response = await callAsUser(API.settingsChanges);
         const { changes } = valibot.parse(SETTINGS_CHANGES, await response.json());
 
         expect(changes[0]).toMatchObject({ operation: 'like.add', via: 'token', ...WHY });
@@ -90,7 +90,7 @@ describe('saving a like', () => {
         await expect(settings()).resolves.toStrictEqual(before);
     });
 
-    it("cannot reach another reader's", async () => {
+    it("cannot reach another user's", async () => {
         const input = { id: 1, name: 'Mine', description: 'x', ...WHY };
 
         await expect(useTool(grace, 'save_like', input)).resolves.toMatchObject({ isError: true });
@@ -179,9 +179,9 @@ describe('scoring again what a change bears on', () => {
         await expect(orm(env.DB).select().from(schema.run).all()).resolves.toStrictEqual([]);
     });
 
-    it('neither finds nor scores what is only another reader’s', async () => {
+    it('neither finds nor scores what is only another user’s', async () => {
         await orm(env.DB).update(schema.follow).set({ active: false }).where(eq(schema.follow.sourceId, 2));
-        await item('aaaaaaaaa6', 2, 40, { title: 'A kiln elsewhere', readers: ['grace'] });
+        await item('aaaaaaaaa6', 2, 40, { title: 'A kiln elsewhere', users: ['grace'] });
 
         await expect(ask(ada, 'find_affected_items', { searches: ['elsewhere'] })).resolves.toMatchObject({ count: 0 });
         await expect(ask(grace, 'find_affected_items', { searches: ['kiln'] })).resolves.toMatchObject({
@@ -209,7 +209,7 @@ describe('scoring again what a change bears on', () => {
 
         const [run] = await runs.get();
         await expect(run?.waitForStepResult({ name: 'choose what to score' })).resolves.toMatchObject([
-            { reader: 'ada', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] },
+            { username: 'ada', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] },
         ]);
     });
 });

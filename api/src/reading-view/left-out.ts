@@ -10,7 +10,7 @@ export const AGED_OUT = 'Aged out';
 export type LeftOutItem = LeftOut['items'][number] & { reason: string };
 
 /**
- * Where a reason goes: "Lower ranked" first, then "Aged out", the reader's dislikes in their order, any reason that is
+ * Where a reason goes: "Lower ranked" first, then "Aged out", the user's dislikes in their order, any reason that is
  * none of these, and "Other" last.
  */
 function placeOf(reason: string, dislikes: readonly string[]): number {
@@ -18,10 +18,10 @@ function placeOf(reason: string, dislikes: readonly string[]): number {
     return place === -1 ? dislikes.length + (reason === 'Other' ? 3 : 2) : place;
 }
 
-/** The names of the reader's dislikes in their order, or as `trialId` proposes them. */
-export async function dislikesOf(database: Orm, reader: string, trialId: number | null = null): Promise<string[]> {
+/** The names of the user's dislikes in their order, or as `trialId` proposes them. */
+export async function dislikesOf(database: Orm, username: string, trialId: number | null = null): Promise<string[]> {
     const under = trialId === null ? null : await underTrial(database, trialId);
-    const { dislikes } = under?.settings ?? (await readSettings(database, reader));
+    const { dislikes } = under?.settings ?? (await readSettings(database, username));
     return dislikes.map(({ name }) => name);
 }
 

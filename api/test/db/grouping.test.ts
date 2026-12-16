@@ -142,7 +142,7 @@ describe(groupItems, () => {
         });
         await expect(stories()).resolves.toStrictEqual({});
 
-        // As many are likely when the run scored a new reader's first items.
+        // As many are likely when the run scored a new user's first items.
         await expect(groupItems(orm(env.DB), model(pairs).client, NOW, 40)).resolves.toMatchObject({
             storiesAdded: 13,
             groupingStopped: null,

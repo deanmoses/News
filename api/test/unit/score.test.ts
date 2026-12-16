@@ -65,7 +65,7 @@ async function judged(said: object, item = ITEM): Promise<unknown> {
 }
 
 describe(scoreItem, () => {
-    it('shows the model what the reader sees of the item, once', async () => {
+    it('shows the model what the user sees of the item, once', async () => {
         const { create, client: api } = client(replied(JSON.stringify(answer(72))));
 
         const { usage } = await scoreItem(api, JUDGE, ITEM);
@@ -125,13 +125,13 @@ describe(judgeFor, () => {
         await expect(judged(answer(12, { exclusions: ['Sport'] }))).resolves.toMatchObject({ score: 12 });
     });
 
-    it('holds a score to the scale and drops a name the reader does not have', async () => {
+    it('holds a score to the scale and drops a name the user does not have', async () => {
         await expect(
             judged(answer(140, { interests: ['Lighthouses', 'Canals'], exclusions: ['Canals'] })),
         ).resolves.toMatchObject({ score: 100, category: 'keep', likes: [], dislikes: [] });
     });
 
-    it('always shows what comes from a source the reader is always shown', async () => {
+    it('always shows what comes from a source the user is always shown', async () => {
         const comic = { ...ITEM, source: 'A Comic' };
 
         await expect(judged(answer(8, { exclusions: ['Sport'] }), comic)).resolves.toMatchObject({
@@ -142,7 +142,7 @@ describe(judgeFor, () => {
         await expect(judged(answer(77), comic)).resolves.toMatchObject({ score: 77 });
     });
 
-    it('offers the model the names the reader has, and no empty list of them', () => {
+    it('offers the model the names the user has, and no empty list of them', () => {
         expect(JUDGE.schema).toMatchObject({
             properties: {
                 exclusions: { items: { enum: ['Sport', 'Weather'] } },

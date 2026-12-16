@@ -29,17 +29,17 @@ export const checkNow = tool({
     }),
     run: async ({ everythingAgain, agreedCents }, { env, actor }) => {
         const database = orm(env.DB);
-        const feeds = await feedsOf(database, actor.reader);
+        const feeds = await feedsOf(database, actor.username);
         if (feeds.every(({ active }) => !active)) {
             throw new Refused(409, 'They follow no source yet, so there is nothing to collect.');
         }
-        const { cents, everythingAgainCents } = await checkCost(database, actor.reader, new Date());
+        const { cents, everythingAgainCents } = await checkCost(database, actor.username, new Date());
         const cost = everythingAgain ? everythingAgainCents : cents;
         if (agreedCents < cost) {
             throw new Refused(409, `It would cost ${String(cost)} cents. Ask the person whether to go ahead at that.`);
         }
         try {
-            const rescore = { reader: actor.reader, readingView: true };
+            const rescore = { username: actor.username, readingView: true };
             await startRun(env, 'reader', everythingAgain ? { rescore } : {});
         } catch (error) {
             if (error instanceof AlreadyRunning) {

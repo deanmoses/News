@@ -3,11 +3,11 @@ import { AUTHORIZE_PATH, MCP_PATH, type TokenScope } from '@news/shared';
 import { isUser } from '../auth/users';
 import { answerMcp } from './server';
 
-// Who may use the MCP endpoint. An app such as Claude is let in by OAuth: it sends the reader to the approval page
+// Who may use the MCP endpoint. An app such as Claude is let in by OAuth: it sends the user to the approval page
 // (approve.ts), where they sign in with their passkey, and is given tokens that work at the endpoint and nowhere else.
 // The library owns the protocol, the tokens and their storage; here is only how it is set up.
 
-/** What a token may do, as OAuth names it. What a reader may do is the app's to say, and never a scope. */
+/** What a token may do, as OAuth names it. What a user may do is the app's to say, and never a scope. */
 const SCOPES = { read: 'news:read', write: 'news:write' } as const;
 
 /** A connection ends when it has gone unused this long. Claude asks for a new token each time it has been an hour. */
@@ -50,11 +50,11 @@ function rolesAt(origin: string): Roles {
         refreshTokenIdleTTL: UNUSED_SECONDS,
     });
     const resource = new OAuthResourceServer<Env, ConnectionProps>({
-        // No scopes are named as required: the reader picks them on the approval page, whatever the app asked for.
+        // No scopes are named as required: the user picks them on the approval page, whatever the app asked for.
         resourceMetadata: { resource: address, authorization_servers: [origin], resource_name: 'Mo News' },
         validateToken: (env) => async (audience, token) => {
             const valid = await authorization.validateToken(audience, token, env);
-            // Whether the reader is still one is asked every time, so removing them ends their connections at once.
+            // Whether they are still a user is asked every time, so removing them ends their connections at once.
             return valid?.userId !== undefined && (await isUser(env, valid.userId)) ? valid : null;
         },
         handler: {
@@ -64,7 +64,7 @@ function rolesAt(origin: string): Roles {
                 }
                 return answerMcp(request, {
                     env,
-                    actor: { reader: auth.userId, via: 'token', tokenName: props.app },
+                    actor: { username: auth.userId, via: 'token', tokenName: props.app },
                     access: accessOf(auth.scope),
                 });
             },

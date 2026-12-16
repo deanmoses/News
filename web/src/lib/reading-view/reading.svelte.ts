@@ -19,7 +19,7 @@ import { type Section, sections } from './sections.ts';
 
 /** How long a note shows. */
 const NOTE_MS = 6000;
-/** How long the reader has to stop typing before the search runs. */
+/** How long the user has to stop typing before the search runs. */
 const PAUSE_MS = 250;
 /** The fewest characters the server will search for. */
 const QUERY_MIN = 2;
@@ -45,7 +45,7 @@ export interface Note {
     undo: (() => void) | null;
 }
 
-/** One of the two lists of what the reader closed, as the server answered it. */
+/** One of the two lists of what the user closed, as the server answered it. */
 export interface ClosedList {
     /** The items fetched so far, the latest first; null until the list is first opened. */
     items: ClosedItem[] | null;
@@ -56,7 +56,7 @@ export interface ClosedList {
     problem: string | null;
 }
 
-/** What a search found and the reader has not since moved, in the reading view's sections. */
+/** What a search found and the user has not since moved, in the reading view's sections. */
 export interface Search {
     /** The words it was for. */
     words: string;
@@ -83,14 +83,14 @@ function emptyList(): ClosedList {
 }
 
 /**
- * Everything the reader has in front of them and does to it: the reading view, the two lists of what they closed and
+ * Everything the user has in front of them and does to it: the reading view, the two lists of what they closed and
  * what a search found, with closing an item, undoing that and restoring a closed one. It alone holds what the server
- * answered, and every list is that with what the reader has done since laid over it. So an item closed or restored
+ * answered, and every list is that with what the user has done since laid over it. So an item closed or restored
  * anywhere moves at once everywhere, and is then saved; one that could not be saved is put back, with a note saying
  * why.
  *
  * Saves reach the server in the order they were made. Nothing the server answers replaces what is showing unless it was
- * asked for after every save had finished, so an answer never undoes what the reader has just done.
+ * asked for after every save had finished, so an answer never undoes what the user has just done.
  */
 export class Reading {
     /** The two closed lists as the server answered them. */
@@ -99,7 +99,7 @@ export class Reading {
     query = $state('');
     /** Why the latest search failed; null when it did not. */
     searchProblem = $state<string | null>(null);
-    /** The folded sections the reader has opened, by label, so that each is as they left it when they come back to it. */
+    /** The folded sections the user has opened, by label, so that each is as they left it when they come back to it. */
     readonly unfolded = new SvelteSet<string>();
     /** The note showing now. */
     note = $state<Note | null>(null);
@@ -109,7 +109,7 @@ export class Reading {
     readonly #server: Server;
     /** The reading view as fetched again on coming back to it, which replaces what it loaded with. */
     #fresh = $state.raw<ReadingView | null>(null);
-    /** What the reader has done, which every list is shown with. */
+    /** What the user has done, which every list is shown with. */
     readonly #acts = new Acts();
     /** The last act the reading view was fetched after, which its answer holds, as it does all before it. */
     #viewAsOf = $state(0);
@@ -166,7 +166,7 @@ export class Reading {
         read: this.#hasClosed('read'),
         skipped: this.#hasClosed('skipped'),
     });
-    /** What the search found, without what the reader has moved since; null when there is nothing to show for it. */
+    /** What the search found, without what the user has moved since; null when there is nothing to show for it. */
     readonly found: Search | null = $derived.by(() => {
         const found = this.#found;
         if (found === null) {
@@ -267,7 +267,7 @@ export class Reading {
         }
     };
 
-    /** Takes what the search box now holds, and searches for it once the reader has stopped typing. */
+    /** Takes what the search box now holds, and searches for it once the user has stopped typing. */
     readonly seek = (query: string): void => {
         this.query = query;
         clearTimeout(this.#searchTimer);
@@ -317,7 +317,7 @@ export class Reading {
     /**
      * Shows the items as closed, as `closed` has them, or as restored when it is null, and makes the request that saves
      * that after those made before it, answering whether it worked. The search looks again once the server has
-     * answered. A failure puts the items back and says so in a note, or sends the reader to log in.
+     * answered. A failure puts the items back and says so in a note, or sends the user to log in.
      */
     async #save(
         ids: readonly string[],
@@ -365,7 +365,7 @@ export class Reading {
 
     /**
      * Fetches the reading view again, `all` of it or the reading view alone. Callers that overlap share one fetch,
-     * which is made again if the reader closed or restored anything while it was going on.
+     * which is made again if the user closed or restored anything while it was going on.
      */
     async #reload(all: boolean): Promise<Refreshed> {
         this.#reloadsAll ||= all;
@@ -385,7 +385,7 @@ export class Reading {
         }
     }
 
-    /** One fetch of the reading view, and another if this one may not hold all that the reader has done. */
+    /** One fetch of the reading view, and another if this one may not hold all that the user has done. */
     async #attempt(): Promise<Refreshed> {
         await this.#settled();
         const stamp = `${String(this.#acts.latest)} ${String(this.#asks)}`;
@@ -406,7 +406,7 @@ export class Reading {
             return this.#attempt();
         }
         const idsOf = (items: readonly TabItem[]): string => items.map((item) => item.id).join(' ');
-        // Against what is showing, so that what the reader closed here is no change.
+        // Against what is showing, so that what the user closed here is no change.
         const isChanged = idsOf(view.items) !== idsOf(this.live);
         this.#fresh = view;
         this.#viewAsOf = this.#acts.latest;
@@ -416,7 +416,7 @@ export class Reading {
         return isChanged ? 'changed' : 'same';
     }
 
-    /** Replaces the closed lists with what the server now answers, which already holds all the reader has done. */
+    /** Replaces the closed lists with what the server now answers, which already holds all the user has done. */
     #startAfresh(states: readonly ItemState[], lists: readonly (Closed | null)[]): void {
         for (const [index, state] of states.entries()) {
             const answer = lists[index];
@@ -457,7 +457,7 @@ export class Reading {
         list.next = answer.next;
     }
 
-    /** Searches for what the box holds, and shows the answer unless the reader has typed or acted since. */
+    /** Searches for what the box holds, and shows the answer unless the user has typed or acted since. */
     async #search(): Promise<void> {
         const words = this.query.trim();
         if (words.length < QUERY_MIN) {

@@ -1,7 +1,7 @@
 <!--
   @component
 
-  A tab of the reading view: what is most worth the reader's time of its kind, best first, showing only the top of the
+  A tab of the reading view: what is most worth the user's time of its kind, best first, showing only the top of the
   list. The first tab there is has the folded sections under it
 -->
 <script lang="ts">
@@ -23,7 +23,7 @@
     let tab = $derived(tabShown(reading.tabs, params.tab));
     let section = $derived(reading.shown[tab]);
     let closed = $derived(CLOSED.filter(({ state }) => reading.hasClosed[state]));
-    /** Whether anything is to be folded away under the items. Nothing is for a reader whose first news is yet to come. */
+    /** Whether anything is to be folded away under the items. Nothing is for a user whose first news is yet to come. */
     let hasFolds = $derived(reading.leftOut.length > 0 || closed.length > 0);
 </script>
 

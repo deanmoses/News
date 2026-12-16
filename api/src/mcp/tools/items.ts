@@ -36,7 +36,7 @@ export const findItems = tool({
         if (asked === undefined) {
             throw new Refused(400, 'Give from 2 to 100 characters to look for');
         }
-        const { items, more } = await explain(orm(env.DB), actor.reader, asked, new Date(), FOUND);
+        const { items, more } = await explain(orm(env.DB), actor.username, asked, new Date(), FOUND);
         return {
             items: items.map(({ is, category, likes, dislikes, repeats, ...item }) => ({
                 ...item,

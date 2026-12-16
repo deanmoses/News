@@ -1,7 +1,7 @@
 <!--
   @component
 
-  Items the reader closed, as the reading view's two lists of them and the search both show them: under a quiet heading
+  Items the user closed, as the reading view's two lists of them and the search both show them: under a quiet heading
   for the day each was closed, in the order given. Swiping one either way restores it, as does the button a mouse's
   hover shows.
 -->

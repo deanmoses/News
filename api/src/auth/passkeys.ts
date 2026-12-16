@@ -62,16 +62,16 @@ export function requestSite(request: Request, env: AuthEnv): URL | null {
 
 /** Ends the session by expiring its cookie. */
 export function logout(): Response {
-    return json({ reader: null } satisfies AuthStatus, 200, {
+    return json({ username: null } satisfies AuthStatus, 200, {
         'set-cookie': cookie(SESSION_COOKIE, '', { maxAge: 0, path: '/' }),
     });
 }
 
 /**
- * The logged-in reader's name, and once their session is a day old, a fresh one to set in its place, so a reader who
+ * The logged-in user's name, and once their session is a day old, a fresh one to set in its place, so a user who
  * keeps visiting stays logged in. Null for anyone else, one whose session is good but who is no longer a user included.
  */
-export async function readerSession(
+export async function userSession(
     request: Request,
     env: AuthEnv,
 ): Promise<{ name: string; renewal: string | null } | null> {
@@ -112,12 +112,13 @@ export async function registerOptions(request: Request, env: AuthEnv, site: URL)
         .from(schema.passkey)
         .where(eq(schema.passkey.username, invite.username))
         .all();
+    // The word is part of the id that passkeys already made are kept under, so it stays.
     const userId = await sha256(`reader:${invite.username}`);
     const options = await generateRegistrationOptions({
         rpName: 'Mo News',
         rpID: site.hostname,
         userName: invite.username,
-        // Stable per reader, so a new passkey from the same password manager replaces the old one there.
+        // Stable per user, so a new passkey from the same password manager replaces the old one there.
         userID: userId.slice(0, 16),
         attestationType: 'none',
         excludeCredentials: existing.map((credential) => ({
@@ -177,7 +178,7 @@ export async function registerVerify(request: Request, env: AuthEnv, site: URL):
             counter: credential.counter,
             transports: credential.transports ?? null,
         });
-    console.info({ event: 'passkey_registered', reader: invite.username });
+    console.info({ event: 'passkey_registered', username: invite.username });
     return loggedIn(env, invite.username);
 }
 
@@ -227,14 +228,14 @@ export async function loginVerify(request: Request, env: AuthEnv, site: URL): Pr
     // Only after verifying, so a request without a valid signature writes nothing.
     const spent = await spendChallenge(database, expectedChallenge);
     if (spent.meta.changes !== 1) {
-        console.warn({ event: 'passkey_replayed', reader: passkey.username });
+        console.warn({ event: 'passkey_replayed', username: passkey.username });
         return failure(401, 'Passkey could not be verified.');
     }
     await database
         .update(schema.passkey)
         .set({ counter: result.authenticationInfo.newCounter, lastUsedAt: schema.NOW })
         .where(eq(schema.passkey.credentialId, response.id));
-    console.info({ event: 'reader_logged_in', reader: passkey.username });
+    console.info({ event: 'user_logged_in', username: passkey.username });
     return loggedIn(env, passkey.username);
 }
 
@@ -275,7 +276,7 @@ async function loggedIn(env: AuthEnv, name: string): Promise<Response> {
     const headers = new Headers();
     headers.append('set-cookie', await sessionCookie(env, name));
     headers.append('set-cookie', cookie(CHALLENGE_COOKIE, '', { maxAge: 0, path: `${AUTH_PREFIX}/` }));
-    return Response.json({ reader: name } satisfies AuthStatus, { headers });
+    return Response.json({ username: name } satisfies AuthStatus, { headers });
 }
 
 async function sessionCookie(env: AuthEnv, name: string): Promise<string> {

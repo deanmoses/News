@@ -6,7 +6,7 @@ import { underTrial } from './proposal';
 
 /**
  * What a trial scores, under its proposal: what the reading view could show, which is every item young enough to make
- * the cut that the reader has not closed, as a rescore of the reading view scores.
+ * the cut that the user has not closed, as a rescore of the reading view scores.
  *
  * @param now - The moment of the scoring.
  */
@@ -15,10 +15,10 @@ export async function planTrial(database: Orm, trialId: number, now: Date): Prom
     if (under === null) {
         throw new Error('The trial is no longer there');
     }
-    const { reader } = under;
+    const { username } = under;
     return {
-        reader,
-        ids: await idsOf(database, reader, rescored(database, { reader, readingView: true }, now)),
+        username,
+        ids: await idsOf(database, username, rescored(database, { username, readingView: true }, now)),
         preferences: scoringPreferences(under.settings),
         now: now.toISOString(),
     };

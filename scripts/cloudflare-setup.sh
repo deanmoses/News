@@ -56,7 +56,7 @@ if [ -z "$id" ]; then
 fi
 echo "  id of OAUTH_KV for api/wrangler.jsonc: $id"
 
-# Signs the session cookie. Made here and sent straight to Cloudflare, so no copy is kept: to log the reader out
+# Signs the session cookie. Made here and sent straight to Cloudflare, so no copy is kept: to log the user out
 # everywhere, replace it with `openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET` from api/.
 echo "Worker secret SESSION_SECRET"
 if wrangler secret list | grep -q '"SESSION_SECRET"'; then

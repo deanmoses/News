@@ -7,7 +7,7 @@ const TO_BASE64URL = { alphabet: 'base64url', omitPadding: true } as const;
  * A session cookie signed the way the Worker signs one, built independently of src/auth/session.ts so a change to the
  * cookie format fails a test. By default a session just logged in, which the Worker has no reason to renew.
  */
-export async function readerCookie(
+export async function userCookie(
     name = 'ada',
     signedAt = Date.now(),
     expiresAt = signedAt + 30 * 86_400_000,

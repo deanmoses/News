@@ -14,7 +14,7 @@ import {
 
 // Rewrites the newest migration in place when drizzle-kit rebuilt a table that other tables point at, such as `source`,
 // into the order D1 can run, and when it rebuilt one to add a `username`, so that the rows there go to the first user.
-// It also fills a new table of the readers' that takes over columns of another, from that one: see src/db/rebuild.ts. Run it right after `npm run db:generate`, with the reason the
+// It also fills a new table of the users' that takes over columns of another, from that one: see src/db/rebuild.ts. Run it right after `npm run db:generate`, with the reason the
 // migration's `-- non-additive:` line gives; it leaves any other migration as it is.
 //
 // What cannot be seen from the schema is asked for: `--copy` fills a table that takes the place of another, and `--respell`

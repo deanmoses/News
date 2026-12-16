@@ -3,18 +3,18 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { call, callAsReader } from '../helpers';
+import { call, callAsUser } from '../helpers';
 import { APPLE_SHOW, close, item, sources } from '../reading-view';
 
 async function find(query: string): Promise<Found> {
-    const response = await callAsReader(`/api/search?${new URLSearchParams({ q: query }).toString()}`);
+    const response = await callAsUser(`/api/search?${new URLSearchParams({ q: query }).toString()}`);
     return valibot.parse(FOUND, await response.json());
 }
 
 describe('GET /api/search', () => {
     beforeEach(async () => sources());
 
-    it('refuses anyone but the reader', async () => {
+    it('refuses anyone but the user', async () => {
         const response = await call('/api/search?q=bridge');
 
         expect(response.status).toBe(401);
@@ -123,7 +123,7 @@ describe('GET /api/search', () => {
         ]);
     });
 
-    it('answers an open version of a story the reader closed with that story, not as one that made the cut', async () => {
+    it('answers an open version of a story the user closed with that story, not as one that made the cut', async () => {
         await item('aaaaaaaaa1', 1, 90, { title: 'Viaduct, the first telling' });
         await item('aaaaaaaaa2', 2, 80, { title: 'Viaduct, told again later' });
         const database = orm(env.DB);
@@ -152,7 +152,7 @@ describe('GET /api/search', () => {
     });
 
     it.each(['', 'a', ' a ', 'x'.repeat(101)])('refuses %j, which is no search', async (query) => {
-        const response = await callAsReader(`/api/search?${new URLSearchParams({ q: query }).toString()}`);
+        const response = await callAsUser(`/api/search?${new URLSearchParams({ q: query }).toString()}`);
 
         expect(response.status).toBe(400);
     });

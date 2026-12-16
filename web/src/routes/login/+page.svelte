@@ -1,7 +1,7 @@
 <!--
   @component
 
-  Logs the reader in with a passkey, or out. One sent here by the page that connects an app goes back to it once logged
+  Logs the user in with a passkey, or out. One sent here by the page that connects an app goes back to it once logged
   in, at once if they already were
 -->
 <script lang="ts">
@@ -11,23 +11,23 @@
     import { page } from '$app/state';
     import { errorText } from '#lib/http.ts';
     import { approvalAfterLogin } from '#lib/auth/next.ts';
-    import { currentReader, logIn, logOut } from '#lib/auth/passkeys.ts';
+    import { currentUser, logIn, logOut } from '#lib/auth/passkeys.ts';
 
     const next = approvalAfterLogin(page.url);
-    const reader = whoIsHere();
+    const username = whoIsHere();
     let working = $state(false);
     let message = $state('');
 
-    /** The reader's name, or null; one who is only passing through to connect an app is sent on, and never answered. */
+    /** The user's name, or null; one who is only passing through to connect an app is sent on, and never answered. */
     async function whoIsHere(): Promise<string | null> {
-        const name = await currentReader();
+        const name = await currentUser();
         if (name === null || next === null) return name;
         location.replace(next);
         return Promise.withResolvers<null>().promise;
     }
 
     /**
-     * Loads the reading view afresh once the session has changed, or the page the reader was on the way to; stays, saying
+     * Loads the reading view afresh once the session has changed, or the page the user was on the way to; stays, saying
      * why, when it could not.
      */
     async function changeSession(change: () => Promise<void>): Promise<void> {
@@ -44,7 +44,7 @@
 </script>
 
 <AuthPage>
-    {#await reader then name}
+    {#await username then name}
         {#if name === null}
             <p class="motto">Only the news <em>you</em> care about</p>
             <p>
