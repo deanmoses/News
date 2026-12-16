@@ -9,9 +9,9 @@ import type {
     SourceKind,
     TabItem,
 } from '@news/shared';
-import { SvelteSet } from 'svelte/reactivity';
 import { errorText } from '#lib/http.ts';
 import { KINDS } from '#lib/kinds.ts';
+import { Acts } from './acts.svelte.ts';
 import { LoggedOut, findItems, loadClosed, loadReadingView, markItems, unmarkItems } from './api.ts';
 import { CLOSED, type Closable, type ClosedDay, closedDays, justClosed } from './closed.ts';
 import { type Section, sections } from './sections.ts';
@@ -86,11 +86,6 @@ function emptyList(): ClosedList {
  * asked for after every save had finished, so an answer never undoes what the reader has just done.
  */
 export class Reading {
-    /**
-     * The items closed since the reading view was last fetched in full, as the closed lists show them, the latest
-     * first.
-     */
-    closed = $state.raw<ClosedItem[]>([]);
     /** The two closed lists as the server answered them. */
     readonly lists = $state<Record<ItemState, ClosedList>>({ read: emptyList(), skipped: emptyList() });
     /** What is in the search box. */
@@ -105,22 +100,20 @@ export class Reading {
     readonly #server: Server;
     /** The reading view as fetched again on coming back to it, which replaces what it loaded with. */
     #fresh = $state.raw<ReadingView | null>(null);
-    /** What the latest search found, with the words it was for; null while the box holds too little to search. */
-    #found = $state.raw<(Found & { words: string }) | null>(null);
-    /** The items closed since the reading view was last fetched in full, by id. */
-    readonly #gone = new SvelteSet<string>();
+    /** What the reader has done, which every list is shown with. */
+    readonly #acts = new Acts();
+    /** The last act the reading view was fetched after, which its answer holds, as it does all before it. */
+    #viewAsOf = $state(0);
+    /** The same for the closed lists. */
+    #listsAsOf = $state(0);
     /**
-     * The items restored, or closed and then undone, since the closed lists were last fetched: a list the server
-     * answered before then may still hold them, and must not show them.
+     * What the latest search found, with the words it was for and the last act it holds; null while the box holds too
+     * little to search.
      */
-    readonly #reopened = new SvelteSet<string>();
-    /** The items closed or restored since the search last answered: what it found of them is no longer where it was. */
-    readonly #moved = new SvelteSet<string>();
+    #found = $state.raw<(Found & { words: string; asOf: number }) | null>(null);
 
     /** The saves still to finish, one after another. It never rejects. */
     #saves: Promise<unknown> = Promise.resolve();
-    /** How many times the reader has closed or restored something. */
-    #acts = 0;
     /** How many times the reading view has been asked for again. */
     #asks = 0;
     /** The fetch of the reading view going on now, which every caller waits on. */
@@ -135,7 +128,9 @@ export class Reading {
     #noteTimer: ReturnType<typeof setTimeout> | undefined;
 
     /** The reading view's items still to be read, best first. */
-    readonly live: TabItem[] = $derived(this.view.items.filter((item) => item.ids.every((id) => !this.#gone.has(id))));
+    readonly live: TabItem[] = $derived(
+        this.view.items.filter((item) => item.ids.every((id) => !this.#acts.isClosed(id, this.#viewAsOf))),
+    );
     /** What each tab shows of them. */
     readonly shown: Record<TabItem['tab'], Section> = $derived(sections(this.live));
     /** The tabs with anything in them, in their order. */
@@ -145,7 +140,10 @@ export class Reading {
     /** What was left out or aged out and is not closed, without the reasons that have nothing left under them. */
     readonly leftOut: LeftOut[] = $derived(
         this.view.leftOut
-            .map((group) => ({ ...group, items: group.items.filter((item) => !this.#gone.has(item.id)) }))
+            .map((group) => ({
+                ...group,
+                items: group.items.filter((item) => !this.#acts.isClosed(item.id, this.#viewAsOf)),
+            }))
             .filter((group) => group.items.length > 0),
     );
     /** Each closed list as it shows: what was just closed, then what the server answered, under the day of each. */
@@ -159,7 +157,8 @@ export class Reading {
         if (found === null) {
             return null;
         }
-        const stays = (item: { ids: readonly string[] }): boolean => item.ids.every((id) => !this.#moved.has(id));
+        const stays = (item: { ids: readonly string[] }): boolean =>
+            item.ids.every((id) => !this.#acts.hasMoved(id, found.asOf));
         return {
             words: found.words,
             items: found.items.filter(stays),
@@ -184,6 +183,11 @@ export class Reading {
         return this.#fresh ?? this.#loaded();
     }
 
+    /** The items closed since the closed lists were last fetched with the reading view, the latest first. */
+    get closed(): ClosedItem[] {
+        return this.#acts.closed(this.#listsAsOf);
+    }
+
     /**
      * Fetches the reading view again, and with it the closed lists that have been opened, so that all of it is as the
      * server now has it. Answers whether the reading view's list of items changed. A failure keeps what is showing,
@@ -199,16 +203,16 @@ export class Reading {
     readonly clear = async (item: Closable, state: ItemState): Promise<boolean> => {
         const { ids } = item;
         // Already on its way out, as when its button is clicked twice.
-        if (ids.every((id) => this.#gone.has(id))) {
+        if (ids.every((id) => this.#acts.isClosed(id, this.#viewAsOf))) {
             return true;
         }
-        this.#close(ids, justClosed(item, state));
         this.#show('Removed', () => void this.#undo(ids));
-        const isSaved = await this.#save(ids, async () => this.#server.markItems(ids, state), "Couldn't save that");
-        if (!isSaved) {
-            this.#unclose(ids);
-        }
-        return isSaved;
+        return this.#save(
+            ids,
+            justClosed(item, state),
+            async () => this.#server.markItems(ids, state),
+            "Couldn't save that",
+        );
     };
 
     /**
@@ -219,23 +223,8 @@ export class Reading {
      */
     readonly restore = async (item: ClosedItem): Promise<boolean> => {
         const { ids } = item;
-        const before = {
-            closed: this.closed.filter((other) => ids.includes(other.id)),
-            gone: ids.filter((id) => this.#gone.has(id)),
-            reopened: ids.filter((id) => this.#reopened.has(id)),
-        };
-        this.#reopen(ids);
         this.#show('Restored', () => void this.#closeAgain(item));
-        if (!(await this.#save(ids, async () => this.#server.unmarkItems(ids), "Couldn't restore that"))) {
-            for (const id of before.gone) {
-                this.#gone.add(id);
-            }
-            for (const id of ids.filter((each) => !before.reopened.includes(each))) {
-                this.#reopened.delete(id);
-            }
-            this.closed = [...this.closed, ...before.closed].toSorted((one, other) =>
-                other.closedAt.localeCompare(one.closedAt),
-            );
+        if (!(await this.#save(ids, null, async () => this.#server.unmarkItems(ids), "Couldn't restore that"))) {
             return false;
         }
         await this.#bring(ids);
@@ -279,9 +268,8 @@ export class Reading {
 
     /** Undoes a close. */
     async #undo(ids: readonly string[]): Promise<void> {
-        this.#reopen(ids);
         this.#dismiss();
-        if (await this.#save(ids, async () => this.#server.unmarkItems(ids), "Couldn't undo that")) {
+        if (await this.#save(ids, null, async () => this.#server.unmarkItems(ids), "Couldn't undo that")) {
             await this.#bring(ids);
         }
     }
@@ -289,35 +277,13 @@ export class Reading {
     /** Undoes a restore: the item is closed again as it was, now. */
     async #closeAgain(item: ClosedItem): Promise<void> {
         const { ids, state } = item;
-        this.#close(ids, justClosed(item, state));
         this.#dismiss();
-        if (!(await this.#save(ids, async () => this.#server.markItems(ids, state), "Couldn't undo that"))) {
-            this.#unclose(ids);
-        }
-    }
-
-    /** Shows the items as closed. */
-    #close(ids: readonly string[], item: ClosedItem): void {
-        for (const id of ids) {
-            this.#gone.add(id);
-        }
-        this.closed = [item, ...this.closed];
-    }
-
-    /** Takes back a close that was not saved. */
-    #unclose(ids: readonly string[]): void {
-        for (const id of ids) {
-            this.#gone.delete(id);
-        }
-        this.closed = this.closed.filter((item) => !ids.includes(item.id));
-    }
-
-    /** Shows the items as no longer closed, wherever they were listed as closed. */
-    #reopen(ids: readonly string[]): void {
-        this.#unclose(ids);
-        for (const id of ids) {
-            this.#reopened.add(id);
-        }
+        await this.#save(
+            ids,
+            justClosed(item, state),
+            async () => this.#server.markItems(ids, state),
+            "Couldn't undo that",
+        );
     }
 
     /**
@@ -334,15 +300,17 @@ export class Reading {
     }
 
     /**
-     * Makes a request that changes what is closed, after those made before it, answering whether it worked. The search
-     * is told the items have moved, and looks again once the server has answered. A failure says so in a note, or
-     * sends the reader to log in.
+     * Shows the items as closed, as `closed` has them, or as restored when it is null, and makes the request that saves
+     * that after those made before it, answering whether it worked. The search looks again once the server has
+     * answered. A failure puts the items back and says so in a note, or sends the reader to log in.
      */
-    async #save(ids: readonly string[], request: () => Promise<void>, failure: string): Promise<boolean> {
-        this.#acts += 1;
-        for (const id of ids) {
-            this.#moved.add(id);
-        }
+    async #save(
+        ids: readonly string[],
+        closed: ClosedItem | null,
+        request: () => Promise<void>,
+        failure: string,
+    ): Promise<boolean> {
+        const act = this.#acts.add(ids, closed);
         const earlier = this.#saves;
         const attempt = (async (): Promise<{ error: unknown } | null> => {
             await earlier;
@@ -356,10 +324,7 @@ export class Reading {
         this.#saves = attempt;
         const failed = await attempt;
         if (failed !== null) {
-            // What the search found of them is as it was.
-            for (const id of ids) {
-                this.#moved.delete(id);
-            }
+            this.#acts.drop(act);
             if (failed.error instanceof LoggedOut) {
                 this.#dismiss();
                 this.#onloggedout();
@@ -409,7 +374,7 @@ export class Reading {
     /** One fetch of the reading view, and another if this one may not hold all that the reader has done. */
     async #attempt(): Promise<boolean> {
         await this.#settled();
-        const stamp = `${String(this.#acts)} ${String(this.#asks)}`;
+        const stamp = `${String(this.#acts.latest)} ${String(this.#asks)}`;
         const all = this.#reloadsAll;
         // A list that is being fetched for the first time is fetched here instead.
         const states = CLOSED.map(({ state }) => state).filter(
@@ -423,13 +388,14 @@ export class Reading {
             this.#onloggedout();
             return false;
         }
-        if (stamp !== `${String(this.#acts)} ${String(this.#asks)}`) {
+        if (stamp !== `${String(this.#acts.latest)} ${String(this.#asks)}`) {
             return this.#attempt();
         }
         const idsOf = (items: readonly TabItem[]): string => items.map((item) => item.id).join(' ');
         // Against what is showing, so that what the reader closed here is no change.
         const isChanged = idsOf(view.items) !== idsOf(this.live);
         this.#fresh = view;
+        this.#viewAsOf = this.#acts.latest;
         if (all) {
             this.#startAfresh(states, lists);
         }
@@ -445,9 +411,7 @@ export class Reading {
                 this.lists[state] = { items: answer.items, next: answer.next, loading: false, problem: null };
             }
         }
-        this.#gone.clear();
-        this.#reopened.clear();
-        this.closed = [];
+        this.#listsAsOf = this.#acts.latest;
     }
 
     /** Fetches the items of a closed list closed before `before`, or the latest ones, which replace what it holds. */
@@ -488,7 +452,7 @@ export class Reading {
         this.#searches += 1;
         const turn = this.#searches;
         await this.#settled();
-        const acts = this.#acts;
+        const asOf = this.#acts.latest;
         let answer: Found | null;
         try {
             answer = await this.#server.findItems(words);
@@ -499,23 +463,22 @@ export class Reading {
             return;
         }
         // A close or a restore made meanwhile searches again when it is saved.
-        if (turn !== this.#searches || acts !== this.#acts) {
+        if (turn !== this.#searches || asOf !== this.#acts.latest) {
             return;
         }
         if (answer === null) {
             this.#onloggedout();
             return;
         }
-        this.#found = { ...answer, words };
+        this.#found = { ...answer, words, asOf };
         this.searchProblem = null;
-        this.#moved.clear();
     }
 
     #daysOf(state: ItemState): ClosedDay[] {
         return closedDays(
             this.closed.filter((item) => item.state === state),
             this.lists[state].items ?? [],
-            this.#reopened,
+            (id) => this.#acts.hasMoved(id, this.#listsAsOf),
         );
     }
 

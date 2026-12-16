@@ -283,6 +283,20 @@ describe(Reading, () => {
         expect(reading.note).toStrictEqual({ message: "Couldn't restore that: offline", undo: null });
     });
 
+    it('closes an item again when undoing its close could not be saved', async () => {
+        const { reading } = start(viewOf('a', 'b'), { unmarkItems: OFFLINE });
+        await reading.clear(item('a'), 'read');
+
+        reading.note?.undo?.();
+
+        expect(idsOf(reading.live)).toStrictEqual(['a', 'b']);
+        await vi.waitFor(() => {
+            expect(reading.note).toStrictEqual({ message: "Couldn't undo that: offline", undo: null });
+        });
+        expect(idsOf(reading.live)).toStrictEqual(['b']);
+        expect(listed(reading)).toStrictEqual(['a']);
+    });
+
     it('closes an item again, as it was, when a restore is undone', async () => {
         const markItems = vi.fn<Server['markItems']>().mockResolvedValue();
         const { reading } = start(viewOf('a', 'b'), { markItems });

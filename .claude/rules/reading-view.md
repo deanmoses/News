@@ -53,6 +53,9 @@ The reader likes how it behaves; change it only when he asks.
 
 - **`web/src/lib/reading-view/reading.svelte.ts` alone holds what the server answered,** with what the reader has done since laid over
   it. The route and the components only draw it: give none a copy to keep in step.
+- **What the reader has done is one list,** `acts.svelte.ts`. Each answer is kept with the number of the last act it holds, and only
+  later acts are laid over it; one that fails to save is dropped. Never record a close or a restore anywhere else, or clear
+  the list when an answer comes.
 - **Every row that is not a card is drawn by `Line.svelte`,** in the tabs' compact list, the folded sections and the search, so that each
   swipes, hovers and opens the same way. Keep it so.
 - **Every link and click on an item goes through `opening.ts`,** which opens an episode in the Podcasts app on a computer.
