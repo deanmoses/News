@@ -571,11 +571,14 @@ describe('the reading view', () => {
     });
 
     it('has a reader with no sources connect an AI, and shows no tab to be empty', async () => {
-        answering({ [API.readingView]: { ...EMPTY, setup: 'sources' } });
+        answering({ [API.readingView]: { ...EMPTY, setup: 'sources' }, [API.authStatus]: { reader: 'ada' } });
 
         await drawReading();
 
-        await expect.poll(missing('Connect an AI to choose your sources.')).toStrictEqual([]);
+        await expect
+            .poll(missing('You have no news yet.', 'Connect an AI to choose your news sources.'))
+            .toStrictEqual([]);
+        expect(document.querySelector('h1')?.getAttribute('aria-label')).toBe('Welcome, ada!');
         expect(document.querySelector('main a[href="/assistant"]')?.textContent).toBe('Connect an AI');
         expect(said()).not.toContain("That's everything.");
     });

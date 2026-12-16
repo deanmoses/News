@@ -13,6 +13,7 @@
     import Entry from '#lib/reading-view/Entry.svelte';
     import LeftOut from '#lib/reading-view/LeftOut.svelte';
     import { tabShown } from '#lib/reading-view/place.ts';
+    import Welcome from '#lib/reading-view/Welcome.svelte';
     import type { PageProps } from './$types';
 
     let { params }: PageProps = $props();
@@ -28,7 +29,7 @@
 {/snippet}
 
 {#if reading.view.setup === 'sources'}
-    <div class="empty"><a href="/assistant">Connect an AI</a> to choose your sources.</div>
+    <Welcome />
 {:else}
     {#if reading.view.setup === 'preferences'}
         <p class="setup">
@@ -87,8 +88,7 @@
         font-size: var(--fs-text);
     }
 
-    .setup a,
-    .empty a {
+    .setup a {
         color: var(--fg);
         text-decoration: underline;
     }
