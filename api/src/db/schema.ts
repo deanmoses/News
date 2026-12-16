@@ -311,7 +311,10 @@ export const settingsChange = sqliteTable(
     'settings_change',
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
-        /** The user whose settings changed. Null for the pipeline's change to a feed and for a restore. */
+        /**
+         * The user whose settings changed. Null for the pipeline's change to a feed, and for a restore from before 16
+         * December 2026.
+         */
         username: text('username').references(() => user.username),
         via: text('via', { enum: CHANGE_VIA.options }).notNull(),
         /** The name of the access token the change came in with. */
@@ -335,8 +338,11 @@ export const settingsChange = sqliteTable(
     },
     () => [
         check('settings_change_via_check', sql.raw(`via IN (${sqlList(CHANGE_VIA.options)})`)),
-        // Somebody is behind every change but the pipeline's and a restore's, which run with nobody logged in.
-        check('settings_change_username_by_via', sql.raw(`(username IS NOT NULL) = (via IN ('session', 'token'))`)),
+        // Every change is some user's but the pipeline's. A restore is too, but the first ones did not say whose.
+        check(
+            'settings_change_username_by_via',
+            sql.raw(`via = 'restore' OR (username IS NOT NULL) = (via IN ('session', 'token'))`),
+        ),
         check('settings_change_token_name_check', sql.raw(filledOrNullSql('token_name'))),
         check('settings_change_token_name_by_via', sql.raw(`(token_name IS NOT NULL) = (via = 'token')`)),
         check('settings_change_operation_check', sql.raw(filledSql('operation'))),
@@ -569,7 +575,7 @@ export const follow = sqliteTable(
         /**
          * Why the user does not follow it, in their words: what was wrong with it when it was tried or considered, so
          * that it is not suggested again. Null for a feed they follow, and for one turned off before reasons were kept
-         * or by a restore whose file did not list it.
+         * or, before 16 December 2026, by a restore whose file did not list it.
          */
         inactiveReason: text('inactive_reason'),
         /** How much the user favors the source. */

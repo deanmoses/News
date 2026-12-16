@@ -115,14 +115,12 @@ describe('the settings backup', () => {
         });
     });
 
-    it('keeps a file for each user, and writes only the one that changed', async () => {
+    it('keeps a file for each user who has set something, and writes only the one that changed', async () => {
         await run(restoreStatements('ada', SAVED));
         await addUser('grace');
         await backUpSettings(env, NOW);
-        const copy = valibot.parse(SETTINGS, JSON.parse((await stored('latest/grace/settings.json')) ?? ''));
-        expect(copy.sources.map(({ feedUrl, active, priority }) => ({ feedUrl, active, priority }))).toStrictEqual(
-            SAVED.sources.map(({ feedUrl }) => ({ feedUrl, active: false, priority: 'normal' })),
-        );
+        await expect(stored('latest/ada/settings.json')).resolves.toBeDefined();
+        await expect(stored('latest/grace/settings.json')).resolves.toBeUndefined();
 
         await addFollows('grace', { sourceId: 1 });
         const later = new Date('2026-12-15T13:00:00.000Z');
@@ -130,6 +128,61 @@ describe('the settings backup', () => {
 
         const written = (await keys()).filter((key) => key.startsWith(`history/${later.toISOString()}/`));
         expect(written).toStrictEqual([`history/${later.toISOString()}/grace/settings.json`]);
+        const copy = valibot.parse(SETTINGS, JSON.parse((await stored('latest/grace/settings.json')) ?? ''));
+        expect(copy.sources.map(({ feedUrl, active }) => ({ feedUrl, active }))).toStrictEqual(
+            SAVED.sources.map(({ feedUrl }, index) => ({ feedUrl, active: index === 0 })),
+        );
+    });
+
+    it.for([
+        {
+            name: 'a feed turned down',
+            statement:
+                "INSERT INTO follow (username, source_id, active, inactive_reason) VALUES ('grace', 1, 0, 'Dull.')",
+        },
+        {
+            name: 'a priority',
+            statement: "INSERT INTO follow (username, source_id, active, priority) VALUES ('grace', 1, 0, 'favorite')",
+        },
+        { name: 'the text about them', statement: "INSERT INTO about_user (username, body) VALUES ('grace', 'Calm.')" },
+        {
+            name: 'a like',
+            statement:
+                "INSERT INTO user_like (username, name, description, position) VALUES ('grace', 'Canals', 'x', 0)",
+        },
+        {
+            name: 'a dislike',
+            statement:
+                "INSERT INTO user_dislike (username, name, description, position) VALUES ('grace', 'Noise', 'x', 0)",
+        },
+    ])('keeps a file for a user who has set only $name', async ({ statement }) => {
+        await run(restoreStatements('ada', SAVED));
+        await addUser('grace');
+        await run([statement]);
+
+        await backUpSettings(env, NOW);
+
+        await expect(stored('latest/grace/settings.json')).resolves.toBeDefined();
+    });
+
+    it('writes one new file for a user who cleared everything they had set, and no more as feeds change', async () => {
+        await run(restoreStatements('ada', SAVED));
+        await addFollows('grace', { sourceId: 1 });
+        await backUpSettings(env, NOW);
+
+        await run(["UPDATE follow SET active = 0 WHERE username = 'grace'"]);
+        const cleared = '2026-12-15T13:00:00.000Z';
+        await backUpSettings(env, new Date(cleared));
+        await run(["UPDATE source SET name = 'Renamed' WHERE id = 1"]);
+        await backUpSettings(env, new Date('2026-12-16T13:00:00.000Z'));
+
+        const graces = (await keys()).filter((key) => key.includes('/grace/'));
+        expect(graces).toStrictEqual([
+            `history/${NOW.toISOString()}/grace/settings.json`,
+            `history/${cleared}/grace/settings.json`,
+            'latest/grace/settings.json',
+        ]);
+        await expect(stored('latest/grace/settings.json')).resolves.not.toContain('"active": true');
     });
 
     it('goes on from the one shared copy there was before settings had users', async () => {

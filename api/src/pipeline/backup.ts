@@ -4,13 +4,14 @@ import { orm } from '../db';
 import { changesAfter } from '../settings/changes';
 import { users } from '../settings/feeds';
 import { readSettings } from '../settings/read';
+import { BACKUP, isUnset } from '../settings/restore';
 
 // The sources and preferences are the one part of the database nothing can rebuild, and D1 keeps its history only 30
 // days. So the daily run copies them to the BACKUP bucket, one file a user, what `GET /api/settings` answers them, where
 // they are kept for good and load back with `npm run db:restore`. Every user's file holds every feed, so any one of
-// them brings the feeds back. Only a change is written, so history/ holds one entry per day on which something changed,
-// not one per day. The record of who changed what is kept with it: each entry holds the changes everyone made since the
-// entry before.
+// them brings the feeds back, and a user who has set nothing has none. Only a change is written, so history/ holds one
+// entry per day on which something changed, not one per day. The record of who changed what is kept with it: each entry
+// holds the changes everyone made since the entry before.
 //
 //   latest/<user>/settings.json           what the user's settings are now
 //   latest/changes.json                     the changes of the newest entry, and which change the backup is up to
@@ -38,7 +39,10 @@ export interface BackupOutcome {
     settingsBackedUp: string | null;
 }
 
-/** The text of each user's file that differs from their latest copy; a user with nothing to keep has none. */
+/**
+ * The text of each user's file that differs from their latest copy. One who has set nothing has none, unless their latest
+ * copy says otherwise: they have cleared what they had set.
+ */
 async function changedFiles(env: Pick<Env, 'DB' | 'BACKUP'>): Promise<{ username: string; text: string }[]> {
     const database = orm(env.DB);
     const files = await Promise.all(
@@ -46,9 +50,11 @@ async function changedFiles(env: Pick<Env, 'DB' | 'BACKUP'>): Promise<{ username
             // Parsed, so a backup that restore would refuse fails the run instead of being kept.
             const settings: Settings = valibot.parse(SETTINGS, await readSettings(database, username));
             const text = fileText(settings);
-            const latest = await env.BACKUP.get(`latest/${username}/${FILE}`);
-            const empty = Object.values(settings).every((rows) => rows === null || rows.length === 0);
-            return empty || (await latest?.text()) === text ? [] : [{ username, text }];
+            const object = await env.BACKUP.get(`latest/${username}/${FILE}`);
+            const latest = object === null ? null : await object.text();
+            const isBlank =
+                isUnset(settings) && (latest === null || isUnset(valibot.parse(BACKUP, JSON.parse(latest))));
+            return isBlank || latest === text ? [] : [{ username, text }];
         }),
     );
     return files.flat();

@@ -1,5 +1,5 @@
 import type { ChangeSubject, SettingsChange, SettingsChanges } from '@news/shared';
-import { type SQL, and, asc, desc, eq, gt, isNull, lt, or } from 'drizzle-orm';
+import { type SQL, and, asc, desc, eq, gt, lt, or } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 
 /** How many changes one request answers. */
@@ -27,10 +27,13 @@ function changeOf(row: Row): SettingsChange {
     };
 }
 
-/** The changes that are the user's to see: their own, and those nobody logged in made, the pipeline's and restores. */
+/**
+ * The changes that are the user's to see: their own, and the pipeline's, which are to everyone's feeds. A restore from
+ * before they said whose settings were restored is nobody's to see.
+ */
 export function changesFor(username: string): SQL | undefined {
-    const { username: owner } = schema.settingsChange;
-    return or(eq(owner, username), isNull(owner));
+    const { username: owner, via } = schema.settingsChange;
+    return or(eq(owner, username), eq(via, 'pipeline'));
 }
 
 /**

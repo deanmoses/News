@@ -215,7 +215,7 @@ describe(changeSettings, () => {
             async () =>
                 orm(env.DB)
                     .insert(schema.settingsChange)
-                    .values({ via: 'restore', operation: 'settings.restore', subject: 'settings' }),
+                    .values({ username: 'ada', via: 'restore', operation: 'settings.restore', subject: 'settings' }),
             Infinity,
         );
 

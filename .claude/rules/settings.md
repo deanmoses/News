@@ -24,7 +24,8 @@ through the operations here; add one rather than write to these tables anywhere 
 - **Test an operation against another at the same moment** with `interrupted()` in `api/test/collide.ts`, as
   `api/test/integration/collisions.test.ts` does.
 - **No operation rescores.** A change bears on what is scored after it; see "Scoring again" in `.claude/rules/pipeline.md`.
-- **Restore is the way back from a loss,** never the way to make a change (`docs/operations.md`).
+- **Restore is the way back from a loss,** never the way to make a change (`docs/operations.md`). It is one user's: it adds the
+  feeds that are missing, and never changes one that is there, since that is everyone's.
 - **`preferences_version`** is written only by `versionStatement()`, as a run scores and as a trial is accepted, when
   what the scorer is told differs from the latest version. So a sitting's edits are one version.
 

@@ -34,8 +34,11 @@ npm run db:restore -- <user> ../private/settings.json  # or db:restore:local
 ```
 
 - They have to be a user there already. Their preferences are replaced, and they no longer follow a source the file does not list.
-- Sources are matched by feed, so items stay. The file also sets each feed's name, kind, cadence and Apple Podcasts id, for everyone,
-  and adds a feed that is missing. What other users follow and prefer stays.
+  Nothing of another user's changes, and only they see the restore in their record of changes.
+- Feeds are matched by address. One that is missing is added with the details in the file; one that is there stays as it is, so its name,
+  kind, cadence and Apple Podcasts id are not put back.
+- Into an empty database, restore the newest file first, since its feeds' details are the ones that stay.
+- A user who has set nothing has no file.
 - For an older copy, put `history/<time>/` in place of `latest/`. Wrangler cannot list a bucket: the times are in the dashboard's view
   of it, and in each run's log line, as `settingsBackedUp`.
 - Entries from before 15 December 2026 have no user in the path. Earlier ones still are two files, `feeds.json` and `preferences.json`, which only a script in the repository's history loads.

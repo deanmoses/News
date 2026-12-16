@@ -210,7 +210,7 @@ describe('the record of changes', () => {
         // One statement, since D1 takes only a hundred bound values in one.
         await env.DB.prepare(
             `WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < 101)
-             INSERT INTO settings_change (via, operation, subject) SELECT 'restore', 'settings.restore', 'settings' FROM numbers`,
+             INSERT INTO settings_change (via, operation, subject) SELECT 'pipeline', 'source.set_cadence', 'source' FROM numbers`,
         ).run();
 
         const first = await changes();

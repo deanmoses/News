@@ -239,6 +239,13 @@
       "when": 1797415303404,
       "tag": "20261216100143_yellow_serpent_society",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1797417389355,
+      "tag": "20261216103629_motionless_maginty",
+      "breakpoints": true
     }
   ]
 }

@@ -6,8 +6,9 @@ import { literal } from '../src/seed/sql.ts';
 import { execute, query } from './d1.ts';
 
 // Makes a user's sources and preferences match a settings backup: one the daily run wrote to the BACKUP bucket
-// (docs/operations.md says how to fetch it), or api/settings.example.json for a checkout with nothing of its own. The
-// app changes settings one at a time through /api/settings; this is only for putting a whole state back.
+// (docs/operations.md says how to fetch it), or api/settings.example.json for a checkout with nothing of its own. It
+// adds the feeds that are missing, and leaves those that are there, and every other user's settings, as they are. The app
+// changes settings one at a time through /api/settings; this is only for putting a whole state back.
 //
 // Usage, from api/: node scripts/restore.ts --local | --remote <user> <file>
 

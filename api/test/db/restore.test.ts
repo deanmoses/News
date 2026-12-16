@@ -4,8 +4,11 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import example from '../../settings.example.json';
 import { orm, schema } from '../../src/db';
+import { setAbout } from '../../src/settings/about';
+import { readChanges } from '../../src/settings/changes';
 import { readSettings } from '../../src/settings/read';
 import { BACKUP, restoreStatements } from '../../src/settings/restore';
+import { interrupted } from '../collide';
 import { addFollows, addUser } from '../helpers';
 import { rows, run } from './run';
 
@@ -89,12 +92,12 @@ describe('restoring the settings', () => {
         await run(restoreStatements('ada', SAVED));
 
         await expect(rows('SELECT username, via, operation, subject FROM settings_change')).resolves.toStrictEqual([
-            { username: null, via: 'restore', operation: 'settings.restore', subject: 'settings' },
+            { username: 'ada', via: 'restore', operation: 'settings.restore', subject: 'settings' },
         ]);
         await expect(rows('SELECT id FROM preferences_version')).resolves.toStrictEqual([]);
     });
 
-    it('run on a database with settings, keeps each source its id and unfollows one the file lacks', async () => {
+    it('run on a database with settings, leaves each feed as it is and unfollows one the file lacks', async () => {
         const database = orm(env.DB);
         await database.insert(schema.source).values([
             { id: 10, name: 'Old name', feedUrl: 'https://example.com/feed', kind: 'watch' },
@@ -109,7 +112,7 @@ describe('restoring the settings', () => {
 
         const { sources, likes } = await readSettings(database, 'ada');
         expect(sources.slice(0, 2)).toStrictEqual([
-            { ...SAVED.sources[0], id: 10 },
+            { ...SAVED.sources[0], id: 10, name: 'Old name', kind: 'watch' },
             {
                 ...SOURCE,
                 id: 11,
@@ -123,6 +126,61 @@ describe('restoring the settings', () => {
         // What another user follows is not this restore's to change.
         const { sources: graces } = await readSettings(database, 'grace');
         expect(graces.filter(({ active }) => active)).toMatchObject([{ id: 11, priority: 'favorite' }]);
+    });
+
+    it('from an older file, undoes nothing anyone has corrected of a feed since', async () => {
+        await run(restoreStatements('ada', SAVED));
+        await run([
+            "UPDATE source SET name = 'Magazine', cadence = 'daily' WHERE id = 1",
+            'UPDATE source SET apple_podcasts_id = 1000000002 WHERE id = 3',
+        ]);
+        const feeds = await rows('SELECT * FROM source');
+
+        await run(restoreStatements('ada', SAVED));
+
+        await expect(rows('SELECT * FROM source')).resolves.toStrictEqual(feeds);
+    });
+
+    it('keeps when the user began to follow a feed, and forgets one the file says nothing of', async () => {
+        await run(restoreStatements('ada', SAVED));
+        await run([
+            "UPDATE follow SET created_at = '2001-06-15T12:00:00.000Z' WHERE source_id = 1",
+            `INSERT INTO source (name, feed_url, kind) VALUES ('Added since', 'https://since.example/feed', 'read')`,
+            "INSERT INTO follow (username, source_id, active) SELECT 'ada', id, 1 FROM source WHERE name = 'Added since'",
+        ]);
+
+        await run(restoreStatements('ada', SAVED));
+
+        const follows = await rows<{ id: number; at: string }>(
+            'SELECT source_id AS id, created_at AS at FROM follow ORDER BY source_id',
+        );
+        expect(follows.map(({ id }) => id)).toStrictEqual([1, 2, 3, 4]);
+        expect(follows[0]?.at).toBe('2001-06-15T12:00:00.000Z');
+    });
+
+    it("is in the user's record of changes and nobody else's, and an old one that names nobody is in none", async () => {
+        await addUser('grace');
+        await run([
+            "INSERT INTO settings_change (via, operation, subject) VALUES ('restore', 'settings.restore', 'settings')",
+            ...restoreStatements('ada', SAVED),
+        ]);
+
+        const adas = await readChanges(orm(env.DB), 'ada', null);
+        const graces = await readChanges(orm(env.DB), 'grace', null);
+
+        expect(adas.changes).toMatchObject([{ id: 2, username: 'ada', operation: 'settings.restore' }]);
+        expect(graces.changes).toStrictEqual([]);
+    });
+
+    it('makes a change that was being decided as it ran start again, from what it restored', async () => {
+        const DB = interrupted(async () => run(restoreStatements('ada', SAVED)));
+
+        await setAbout(orm(DB), { username: 'ada', via: 'session' }, 'Reads fast.');
+
+        await expect(rows('SELECT operation, before FROM settings_change ORDER BY id')).resolves.toStrictEqual([
+            { operation: 'settings.restore', before: null },
+            { operation: 'about.set', before: JSON.stringify({ about: SAVED.about }) },
+        ]);
     });
 
     it("leaves another user's preferences alone, and gives a row whose id one of theirs has another", async () => {

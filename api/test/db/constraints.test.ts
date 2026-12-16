@@ -436,15 +436,17 @@ describe('a settings change row', () => {
         await expect(insert).rejects.toMatchObject(refusedBy(constraint));
     });
 
-    it('is kept for the pipeline and a restore with nobody behind them', async () => {
+    it('is kept for the pipeline with nobody behind it, and for a restore with its user or, as the first were, without', async () => {
         const db = database();
+        await addUser();
 
         await db.insert(schema.settingsChange).values([
             { via: 'pipeline', operation: 'source.set_apple_podcasts_id', subject: 'source', subjectId: 1 },
             { via: 'restore', operation: 'settings.restore', subject: 'settings' },
+            { username: 'ada', via: 'restore', operation: 'settings.restore', subject: 'settings' },
         ]);
 
-        await expect(db.select().from(schema.settingsChange).all()).resolves.toHaveLength(2);
+        await expect(db.select().from(schema.settingsChange).all()).resolves.toHaveLength(3);
     });
 });
 

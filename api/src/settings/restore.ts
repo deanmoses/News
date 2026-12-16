@@ -34,11 +34,16 @@ export const BACKUP = valibot.pipe(
     SETTINGS,
 );
 
+/** Whether these are the settings of a user who has set nothing, whatever feeds there are. */
+export function isUnset({ sources, about, likes, dislikes }: Settings): boolean {
+    return about === null && likes.length === 0 && dislikes.length === 0 && sources.every((source) => !isSaid(source));
+}
+
 /**
- * The statements that make the database's feeds, and `username`'s settings, match `settings`, in the order to run them.
- * Feeds are matched by address, so their ids and items stay, and one the file does not list is one the user no longer
- * follows; what other users follow is left alone. The user's preference rows are replaced, with the ids the file
- * gives where no other user's row has taken one. The restore is recorded as one change.
+ * The statements that make `username`'s settings match `settings`, in the order to run them, and change nobody else's.
+ * Feeds are everyone's and matched by address: one that is missing is added, and one that is there stays as it is. The
+ * user has said nothing of a feed the file does not list. Their preference rows are replaced, with the ids the file
+ * gives where no other user's row has taken one. The restore is recorded as one change of theirs.
  *
  * Throws when the file lists a feed twice. `username` has to be a user already.
  */
@@ -49,6 +54,7 @@ export function restoreStatements(username: string, settings: Settings): string[
     }
 
     const owner = literal(username);
+    const said = sources.filter((source) => isSaid(source));
     return [
         ...sources.map((row) =>
             insert(
@@ -60,11 +66,14 @@ export function restoreStatements(username: string, settings: Settings): string[
                     cadence: row.cadence,
                     apple_podcasts_id: row.applePodcastsId,
                 },
-                replacing('feed_url', ['name', 'kind', 'cadence', 'apple_podcasts_id']),
+                'ON CONFLICT (feed_url) DO NOTHING',
             ),
         ),
-        `UPDATE follow SET active = 0, inactive_reason = NULL, priority = 'normal', updated_at = ${NOW_SQL.raw} WHERE username = ${owner}`,
-        ...sources.filter(isSaid).map((row) =>
+        // The rows that stay keep when the user first said something of the feed, which new items are told by.
+        `DELETE FROM follow WHERE username = ${owner} AND source_id NOT IN (
+            SELECT id FROM source WHERE feed_url IN (${said.map(({ feedUrl }) => literal(feedUrl)).join(', ')})
+        )`,
+        ...said.map((row) =>
             insert(
                 'follow',
                 {
@@ -74,7 +83,8 @@ export function restoreStatements(username: string, settings: Settings): string[
                     inactive_reason: row.inactiveReason,
                     priority: row.priority,
                 },
-                replacing('username, source_id', ['active', 'inactive_reason', 'priority']),
+                `ON CONFLICT (username, source_id) DO UPDATE SET active = excluded.active,
+                 inactive_reason = excluded.inactive_reason, priority = excluded.priority, updated_at = ${NOW_SQL.raw}`,
             ),
         ),
         `DELETE FROM about_user WHERE username = ${owner}`,
@@ -83,7 +93,7 @@ export function restoreStatements(username: string, settings: Settings): string[
         ...likes.map((row, index) => preferenceRow(schema.userLike, username, row, index)),
         `DELETE FROM user_dislike WHERE username = ${owner}`,
         ...dislikes.map((row, index) => preferenceRow(schema.userDislike, username, row, index)),
-        insert('settings_change', { via: 'restore', operation: 'settings.restore', subject: 'settings' }),
+        insert('settings_change', { username, via: 'restore', operation: 'settings.restore', subject: 'settings' }),
     ];
 }
 
@@ -117,10 +127,4 @@ function preferenceRow(
 /** Whether the file says anything of the user's about a feed, and does not only list it as one there is. */
 function isSaid({ active, inactiveReason, priority }: Source): boolean {
     return active || inactiveReason !== null || priority !== 'normal';
-}
-
-/** The conflict clause that has a row already there, by `key`, take the new values of `columns`. */
-function replacing(key: string, columns: readonly string[]): string {
-    const set = columns.map((column) => `${column} = excluded.${column}`).join(', ');
-    return `ON CONFLICT (${key}) DO UPDATE SET ${set}, updated_at = ${NOW_SQL.raw}`;
 }

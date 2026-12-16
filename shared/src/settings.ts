@@ -197,7 +197,7 @@ export const ORDER_BODY = valibot.strictObject({ ids: valibot.array(ID), why: WH
 export const SETTINGS_CHANGE = valibot.object({
     id: ID,
     at: MOMENT,
-    /** The user whose settings changed; null for a change the pipeline or a restore made. */
+    /** The user whose settings changed; null for a change the pipeline made, and for an old restore. */
     username: valibot.nullable(valibot.string()),
     via: CHANGE_VIA,
     /** The name of the access token it came in with, when it came in with one. */

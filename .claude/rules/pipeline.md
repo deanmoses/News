@@ -142,6 +142,6 @@ What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle i
 ## Backups
 
 `backup.ts` writes each user's settings to the R2 bucket `news-backup` when they differ from the copy there, under `latest/` and,
-for good, `history/<time>/`, with the changes made since beside them. D1 itself can be restored to any minute of the last 30 days.
-Past that only the settings are kept: items come back from the feeds and scores from the model, but what was closed, stories and
+for good, `history/<time>/`, with the changes made since beside them. A user who has set nothing has no file.
+D1 itself can be restored to any minute of the last 30 days. Past that only the settings are kept: items come back from the feeds and scores from the model, but what was closed, stories and
 older scores do not. `docs/operations.md` has both restores.

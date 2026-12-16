@@ -115,9 +115,9 @@ describe(scoringVersion, () => {
             'DELETE FROM user_dislike',
         ]);
         await database.insert(schema.settingsChange).values([
-            { via: 'restore', operation: 'like.edit', subject: 'like', subjectId: 1 },
-            { via: 'restore', operation: 'dislike.remove', subject: 'dislike', subjectId: 1 },
-            { via: 'restore', operation: 'like.edit', subject: 'like', subjectId: 1 },
+            { username: 'ada', via: 'restore', operation: 'like.edit', subject: 'like', subjectId: 1 },
+            { username: 'ada', via: 'restore', operation: 'dislike.remove', subject: 'dislike', subjectId: 1 },
+            { username: 'ada', via: 'restore', operation: 'like.edit', subject: 'like', subjectId: 1 },
         ]);
 
         await expect(scoringVersion(database, 'ada')).resolves.toMatchObject({
