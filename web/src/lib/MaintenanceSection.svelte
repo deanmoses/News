@@ -20,7 +20,7 @@
         children: Snippet;
     }
 
-    let { label, icon, action, open, children }: Props = $props();
+    let { label, icon, action, open = $bindable(), children }: Props = $props();
 </script>
 
 {#snippet heading()}

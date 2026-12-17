@@ -7,7 +7,7 @@
   so that the change can be seen and undone
 -->
 <script lang="ts">
-    import type { FoundSource, SharedSource } from '@news/shared';
+    import type { FoundSource, SharedSource, SourceKind } from '@news/shared';
     import AddByUrl from '#lib/AddByUrl.svelte';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
@@ -37,6 +37,8 @@
     /** What is at the URL the user pasted. */
     let found = $state.raw<FoundSource[]>([]);
     let query = $state('');
+    /** Which kinds of what the user follows are unfolded. */
+    const isOpen = $state<Record<SourceKind, boolean>>({ read: true, watch: true, listen: true });
 
     let listed = $derived(sources.filter((source) => source.following === following));
     let isSearch = $derived(query.trim() !== '');
@@ -49,6 +51,13 @@
     let own = $derived(sources.map((source) => changes.asNow(source)).filter((source) => source.following));
 
     let wayBack = $derived(hasOwn ? back : undefined);
+
+    /** A search unfolds what it finds, and what was folded before it is again after. */
+    function setOpen(kind: SourceKind, open: boolean | undefined): void {
+        if (!isSearch && open !== undefined) {
+            isOpen[kind] = open;
+        }
+    }
 
     function notesOf({ latest, stoppedId }: FoundSource): string[] {
         return [
@@ -114,7 +123,16 @@
         {/if}
     {/if}
     {#each kinds as { kind, label, groups } (kind)}
-        <MaintenanceSection icon={kind} {label}>
+        <MaintenanceSection
+            icon={kind}
+            {label}
+            bind:open={
+                () => (following ? isSearch || isOpen[kind] : undefined),
+                (open) => {
+                    setOpen(kind, open);
+                }
+            }
+        >
             {#each groups as group (group.label)}
                 {#if group.label !== null}<h3>{group.label}</h3>{/if}
                 <ul>

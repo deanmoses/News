@@ -97,7 +97,7 @@ Moses likes how it behaves; change it only when asked to.
   over what is listed under 'Excluded from "Follow All"': what the user stopped, has had nothing new for a year, or has an address that may be private.
   Of 150 feeds in published files, a third no longer answered, and a third of the rest had been silent for a year.
   "Follow All" is the one green button there: a green "Follow" on every row made the page noisy.
-- What the user follows is by kind, then always shown, favorites and others. "Others here follow" is by kind, the most followed first, and never with
+- What the user follows is by kind, each of which folds, so that the next is in reach, then always shown, favorites and others. "Others here follow" is by kind, the most followed first, and never with
   a number but the "+7" of names that do not fit. A source that is changed stays where it is until the list is next opened. What
   may be said of other users is in `.claude/rules/settings.md`.
 
