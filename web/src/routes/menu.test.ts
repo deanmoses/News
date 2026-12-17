@@ -25,6 +25,7 @@ describe('the menu', () => {
             ['Preferences', '/prefs'],
             ['Assistant', '/assistant'],
             ['Status', '/status'],
+            ['Help', '/help'],
         ]);
         expect(menu()?.querySelector('[aria-current="page"]')?.textContent.trim()).toBe('People');
         expect(document.querySelector('h1')?.textContent).toBe('People');

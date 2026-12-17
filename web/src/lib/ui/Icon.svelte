@@ -53,6 +53,11 @@
             class="fill"
             d="M12 20.5C7 16.6 3 13.2 3 9.2A4.7 4.7 0 0 1 7.7 4.5c1.8 0 3.4 1 4.3 2.6.9-1.6 2.5-2.6 4.3-2.6A4.7 4.7 0 0 1 21 9.2c0 4-4 7.4-9 11.3z"
         />
+    {:else if name === 'star'}
+        <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />
+    {:else if name === 'eye'}
+        <path d="M2.5 12S6 5.5 12 5.5s9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+        <circle cx="12" cy="12" r="3" />
     {:else if name === 'follow'}
         <path d="M12 5v14M5 12h14" />
     {:else if name === 'unfollow'}
@@ -74,6 +79,9 @@
         <path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" />
     {:else if name === 'down'}
         <path d="m6 9.5 6 6 6-6" />
+    {:else if name === 'help'}
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M9.3 9.4a2.75 2.75 0 1 1 4.3 2.3c-1 .7-1.6 1.2-1.6 2.3M12 17.1v.1" />
     {:else if name === 'logout'}
         <path d="M10 4H6.5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2H10M15 7.5l4.5 4.5-4.5 4.5M19.5 12H10" />
     {:else if name === 'good'}

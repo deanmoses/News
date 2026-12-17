@@ -63,7 +63,7 @@ p {
     margin: 0;
 }
 
-/* No list in the app is bulleted or numbered. */
+/* A list is bulleted only where its component says so, as in the help page's text. */
 ul,
 ol {
     margin: 0;

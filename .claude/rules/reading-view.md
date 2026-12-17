@@ -59,8 +59,10 @@ Moses likes how it behaves; change it only when asked to.
 - **Ready-made likes and dislikes** (`suggestions.ts`) are there because a new user did not know what to write until he was shown someone
   else's. Adding one opens it to be edited first. Their words are Moses's: change none without asking him. Add none that is of one
   person, place or trip, since the repo is public.
-- **What the site is, is said in full at `/about` alone,** which needs no login and is linked to from the login page and the
-  welcome. Its words are Moses's, the same as in `CLAUDE.md` and `README.md`: change none without asking him, and then all three.
+- **`/help` answers a few questions, each folded,** so that it opens as a short list. Each has an address, such as `/help#influence`, that
+  opens its answer alone: link there from where the question comes up, and keep the addresses.
+- **What the site is, is said in full in `AboutText.svelte` alone,** which `/help` and `/about` both draw. `/about` needs no login and is
+  linked to from the login page and the welcome. Its words are Moses's, the same as in `CLAUDE.md` and `README.md`: change none without asking him, and then all three.
 - **The invite page has one job,** creating the passkey: put nothing about the site on it.
 - **A user who follows nothing and has never had anything** is shown the welcome: follow someone, choose sources or connect an AI, the
   easiest first, since nobody needs an AI to start. Its sentence is Moses's. One who has closed everything sees "That's everything.", and
@@ -86,6 +88,8 @@ Moses likes how it behaves; change it only when asked to.
   `read` for the user too, and the item slides back with their name on it. There is no button for `skipped`, and a swipe left does nothing.
 - **`/sources` is where a user manages their sources.** Each row has one button, "Follow", or what the source is to them ("Following", "Favorite", "Always shown"), which opens a menu to
   change that or unfollow.
+- **The top of it says what "Favorite" and "Always shown" do,** with the icon that each has over its group (`PRIORITY_ICONS`). The words are
+  Moses's. `/help` leaves that to it.
 - **A source's icon there is the one its latest item has in the reading view** (`icons.ts`), so one whose site was never asked has
   none, and a podcast may have that of the host of its audio.
 - **It is the sources they follow, with an "Add" button that leads to a page of its own** (`/sources/add`), and not one list with the

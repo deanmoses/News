@@ -14,7 +14,7 @@
     import { saveFile, sourcesFile } from '#lib/opml.ts';
     import { SourceChanges } from '#lib/source-changes.svelte.ts';
     import SourceRow from '#lib/SourceRow.svelte';
-    import { followed, matching, notFollowed } from '#lib/sources.ts';
+    import { followed, matching, notFollowed, PRIORITY_ICONS } from '#lib/sources.ts';
     import StartReading from '#lib/StartReading.svelte';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
@@ -68,7 +68,16 @@
     }
 </script>
 
-{#snippet yours()}Your news comes from these sources.{/snippet}
+{#snippet yours()}
+    Your news comes from these sources.
+    <span class="priorities">
+        <span><Icon name={PRIORITY_ICONS.favorite} inline size={15} /> Favorite: ranks its stories higher.</span>
+        <span>
+            <Icon name={PRIORITY_ICONS['always shown']} inline size={15} /> Always shown: show all stories even if they match
+            dislikes.
+        </span>
+    </span>
+{/snippet}
 
 {#snippet back()}<InlineLink href="/sources">‹ Sources</InlineLink>{/snippet}
 
@@ -135,7 +144,10 @@
             }
         >
             {#each groups as group (group.label)}
-                {#if group.label !== null}<h3>{group.label}</h3>{/if}
+                {#if group.label !== null}<h3>
+                        {#if group.icon !== undefined}<Icon name={group.icon} inline size={15} />{/if}
+                        {group.label}
+                    </h3>{/if}
                 <ul>
                     {#each group.sources as source (source.feedUrl)}
                         {@render row(source, (wanted) => void changes.follow(source, wanted))}
@@ -153,6 +165,12 @@
         flex: none;
         gap: 8px;
         align-items: center;
+    }
+
+    /* In the paragraph the page's frame draws, a line each. */
+    .priorities {
+        display: grid;
+        margin-top: 10px;
     }
 
     .search {

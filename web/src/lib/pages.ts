@@ -6,6 +6,7 @@ export const PAGES = [
     { href: '/prefs', label: 'Preferences', icon: 'prefs' },
     { href: '/assistant', label: 'Assistant', icon: 'assistant' },
     { href: '/status', label: 'Status', icon: 'status' },
+    { href: '/help', label: 'Help', icon: 'help' },
 ] as const;
 
 /** The address of one of them. */

@@ -3,10 +3,12 @@ import { redirect } from '@sveltejs/kit';
 import { getJson } from '#lib/http.ts';
 import { KINDS } from '#lib/kinds.ts';
 import { displayName } from '#lib/people.ts';
+import type { IconName } from '#lib/ui/icons.ts';
 
 /** Some sources of one kind, under a heading when they have one of their own. */
 interface Group {
     label: string | null;
+    icon?: IconName | undefined;
     sources: SharedSource[];
 }
 
@@ -17,9 +19,14 @@ export interface KindGroups {
     groups: Group[];
 }
 
-const PRIORITIES: readonly { priority: SourcePriority; label: string }[] = [
-    { priority: 'always shown', label: 'Always shown' },
-    { priority: 'favorite', label: 'Favorites' },
+/** The icons of what a source can be to the user beyond one they follow. */
+export const PRIORITY_ICONS = { favorite: 'star', 'always shown': 'eye' } as const satisfies Partial<
+    Record<SourcePriority, IconName>
+>;
+
+const PRIORITIES: readonly { priority: SourcePriority; label: string; icon?: IconName }[] = [
+    { priority: 'always shown', label: 'Always shown', icon: PRIORITY_ICONS['always shown'] },
+    { priority: 'favorite', label: 'Favorites', icon: PRIORITY_ICONS.favorite },
     { priority: 'normal', label: 'Others' },
 ];
 
@@ -47,8 +54,9 @@ export function followed(sources: readonly SharedSource[]): KindGroups[] {
     return byKind(
         sources.filter(({ following }) => following),
         (its) => {
-            const groups = PRIORITIES.map(({ priority, label }) => ({
+            const groups = PRIORITIES.map(({ priority, label, icon }) => ({
                 label,
+                icon,
                 sources: its
                     .filter((source) => source.priority === priority)
                     .toSorted((one, other) => byTitle(one, other)),
