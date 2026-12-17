@@ -93,8 +93,9 @@ way. The approval page needs a session, which `npm run session:local` prints. Cl
 ## Crawlers
 
 `web/static/robots.txt` turns every crawler away but the search engines, which have to fetch to see the `noindex` that keeps the site out
-of their results. Cloudflare can put rules of its own above that file ("Enable Bot Preference Sync", under the zone's AI crawler
-policies). Leave it off: they allow everything to `User-agent: *`, and between that and our `Disallow: /` a crawler takes the `Allow`.
+of their results. Cloudflare's "Enable Bot Preference Sync" is on for the zone, and adds nothing while its AI crawler policies (Search, Agent, Training)
+all allow. Leave them so: once one blocks, it puts rules of its own above ours that allow everything to `User-agent: *`, and between that
+and our `Disallow: /` a crawler takes the `Allow`.
 `deanmoses.com` has no file, so Cloudflare answers there with its default text, which turns nobody away: Google has to fetch the icon.
 
 ## A Cloudflare account of its own
