@@ -3,7 +3,7 @@ import { asc, eq, gte, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { CUT, faded, seenSince } from './cut';
 import { faultOf } from './fault';
-import { isShort } from './feed';
+import { isShort } from './clean';
 import { askGroups } from './group';
 import { chunks } from './pool';
 import { bestScores } from './scores';

@@ -15,7 +15,7 @@ describe('GET /api/reading-view', () => {
     });
 
     it('answers every item that made the cut, best first, as the tabs show it', async () => {
-        await item('aaaaaaaaa1', 1, 90, { summary: 'A summary. The post A title appeared first on Paper.' });
+        await item('aaaaaaaaa1', 1, 90, { summary: 'A summary.' });
         await item('aaaaaaaaa2', 2, 95);
         await item('aaaaaaaaa3', 3, 60);
         await item('aaaaaaaaa4', 1, 20);

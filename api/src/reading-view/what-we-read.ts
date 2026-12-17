@@ -1,7 +1,7 @@
 import type { SharedRead, WhatWeRead } from '@news/shared';
 import { eq, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { isShort } from '../pipeline/feed';
+import { isShort } from '../pipeline/clean';
 import { siteIcons } from './icons';
 import { canOpen, opensAt } from './link';
 import { readHere } from './people';

@@ -3,7 +3,7 @@ import { type SQL, and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { closedBy, shownItems } from './link';
 import { CUT, faded } from '../pipeline/cut';
-import { isShort } from '../pipeline/feed';
+import { isShort } from '../pipeline/clean';
 import { scoreOf } from '../pipeline/scores';
 import { titleSql } from '../settings/feeds';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';

@@ -2,7 +2,7 @@ import type { Day, ItemState, LeftOut, ReadingView } from '@news/shared';
 import { type AnyColumn, type SQL, and, eq, gte, inArray, max, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { seenSince } from '../pipeline/cut';
-import { isShort } from '../pipeline/feed';
+import { isShort } from '../pipeline/clean';
 import { scoreOf } from '../pipeline/scores';
 import { type Scored, layOut } from './layout';
 import { blankOf, isFirstComing, isNewsComing, latestRunQuery } from './blank';
@@ -14,16 +14,6 @@ import { isInRecentlyRead, readersWhere, recentlyRead } from './people';
 import { setupOf } from './setup';
 import { type Standing, standings } from './standing';
 import { versionIds } from './versions';
-
-/** What some feeds end a summary with: "The post … appeared first on …", at most this long. */
-const POST_FOOTER = 'The post ';
-const POST_FOOTER_MAX = 200 + POST_FOOTER.length;
-
-/** `summary` without the feed's "The post … appeared first on …" line at its end. */
-function withoutPostFooter(summary: string): string {
-    const start = summary.lastIndexOf(POST_FOOTER);
-    return start !== -1 && summary.length - start <= POST_FOOTER_MAX ? summary.slice(0, start).trimEnd() : summary;
-}
 
 /** What a trial made of an item where it judged it, and what the live score holds where it did not. */
 function either<Value>(ofTrial: AnyColumn, live: AnyColumn): SQL<Value> {
@@ -130,7 +120,6 @@ export async function buildReadingView(
     const shown = rows.filter((row) => row.canOpen);
     const scored = shown.map((row): Scored => ({
         ...row,
-        summary: withoutPostFooter(row.summary),
         icon: iconFor(row.ownLink),
         isGone: checkedAt !== null && (stands.get(row.id)?.closedAt ?? checkedAt) < checkedAt,
     }));
