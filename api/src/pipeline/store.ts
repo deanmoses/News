@@ -75,7 +75,7 @@ export async function storeItems(
     await putRight(database, sourceId, [...known, ...(await knownAmong(database, sourceId, await incoming(older)))]);
     await recordAlsoIn(database, sourceId, known);
     await keepGuids(database, sourceId, [
-        ...known.filter(({ isCalled }) => !isCalled),
+        ...known.filter((each) => !each.isCalled && isSure(each)),
         ...unknown.filter(({ id }) => stored.has(id)).map((row) => ({ row, id: row.id })),
     ]);
     return stored.size;
@@ -152,8 +152,21 @@ export function changedLinks(sourceId: number, known: readonly Known<FeedStory>[
         .map(({ id, row: { link } }) => ({ id, link }));
 }
 
-/** Gives those of `known` that `sourceId` brought what its feed says of them now. */
-async function putRight(database: Orm, sourceId: number, known: readonly Known[]): Promise<void> {
+/**
+ * Whether an item is known by the link or the guid it has. One known only by the first link it had may be another story, which its
+ * site has put there since, so nothing is changed by it.
+ */
+function isSure({ link, row, isCalled }: Known): boolean {
+    return link === row.link || isCalled;
+}
+
+/** Gives those of `all` that `sourceId` brought what its feed says of them now. */
+async function putRight(database: Orm, sourceId: number, all: readonly Known[]): Promise<void> {
+    // Of two of the feed's that are taken for one item, the one with its link counts.
+    const sure = all
+        .filter((each) => isSure(each))
+        .toSorted((a, b) => Number(a.link === a.row.link) - Number(b.link === b.row.link));
+    const known = [...new Map(sure.map((each) => [each.id, each])).values()];
     const links = changedLinks(sourceId, known);
     if (links.length > 0) {
         await relink(database, links);
@@ -169,12 +182,11 @@ async function putRight(database: Orm, sourceId: number, known: readonly Known[]
  * better than the one there was, so that one stays.
  */
 function changedWords(sourceId: number, known: readonly Known[]): Pick<Incoming, 'id' | 'title' | 'summary'>[] {
-    // An item known only by the link it once had may be another story there now. Of two taken for one item, the one with its link counts.
-    const own = known
-        .filter((each) => each.sourceId === sourceId && (each.link === each.row.link || each.isCalled))
-        .toSorted((a, b) => Number(a.link === a.row.link) - Number(b.link === b.row.link));
-    return [...new Map(own.map((each) => [each.id, each])).values()]
-        .filter(({ title, summary, row }) => row.title !== title || (row.summary !== '' && row.summary !== summary))
+    return known
+        .filter(
+            ({ sourceId: of, title, summary, row }) =>
+                of === sourceId && (row.title !== title || (row.summary !== '' && row.summary !== summary)),
+        )
         .map(({ id, summary, row }) => ({ id, title: row.title, summary: row.summary || summary }));
 }
 

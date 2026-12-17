@@ -316,9 +316,14 @@ describe('a story whose feed has other words for it now', () => {
         await storeItems(database, 1, [CANAL]);
         await storeItems(database, 1, [moved]);
 
-        await storeItems(database, 1, [moved, { ...CANAL, guid: 'story-2', title: 'A ford' }]);
+        // Run after run, since what one learns wrongly shows in the next.
+        for (let run = 0; run < 3; run += 1) {
+            await storeItems(database, 1, [moved, { ...CANAL, guid: 'story-2', title: 'A ford' }]);
 
-        await expect(words()).resolves.toStrictEqual([{ title: 'A canal', summary: 'It opens.' }]);
+            await expect(database.select().from(schema.item).all()).resolves.toMatchObject([
+                { title: 'A canal', link: moved.link },
+            ]);
+        }
     });
 });
 
