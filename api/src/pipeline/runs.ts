@@ -1,7 +1,7 @@
 import { type Moment, momentOf, type RunStarter } from '@news/shared';
 import { NonRetryableError } from 'cloudflare:workflows';
 import { type SQL, and, desc, eq, gt, gte, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
-import { type Orm, orm, schema } from '../db';
+import { type Orm, orm, isAmong, schema } from '../db';
 import { podcastsToAsk } from './apple';
 import { SILENT_MS, isGoing, silentEnd } from './going';
 import { isGroupingDue } from './grouping';
@@ -145,7 +145,7 @@ async function hasNews(database: Orm, username: string, ids: readonly number[], 
     const feeds = await database
         .select({ id, feedCollectedAt, feedParser })
         .from(schema.source)
-        .where(sql`${id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`)
+        .where(isAmong(id, ids))
         .all();
     const retries = await retriesOf(database, 'feed');
     return feeds.some((feed) => isDue(feed, retries.get(feed.id), now)) || (await hasWaiting(database, username, now));

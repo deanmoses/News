@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { asc, eq, gte, sql } from 'drizzle-orm';
-import { type Orm, schema } from '../db';
+import { asc, eq, gte } from 'drizzle-orm';
+import { type Orm, isAmong, schema } from '../db';
 import { CUT, faded, seenSince } from './cut';
 import { faultOf } from './fault';
 import { askGroups } from './group';
@@ -146,11 +146,8 @@ export async function groupItems(
         }
         outcome.clustersAdded += clusterId === null ? 1 : 0;
     }
-    // Last, so that a step that fails before here asks again. One value for them all: D1 takes a hundred in a statement.
-    const asked = JSON.stringify(madeCut.map(({ id }) => id));
-    await database
-        .update(item)
-        .set({ groupingAsked: true })
-        .where(sql`${item.id} IN (SELECT value FROM json_each(${asked}))`);
+    // Last, so that a step that fails before here asks again.
+    const asked = madeCut.map(({ id }) => id);
+    await database.update(item).set({ groupingAsked: true }).where(isAmong(item.id, asked));
     return outcome;
 }

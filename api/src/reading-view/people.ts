@@ -2,7 +2,7 @@ import { type Moment, type Person, momentOf } from '@news/shared';
 import { type AnyColumn, type SQL, and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import * as valibot from 'valibot';
-import { type Orm, schema } from '../db';
+import { type Orm, rowsOf, schema } from '../db';
 import { Refused } from '../settings/changes';
 
 // The other users, as one of them may know them. What a user closes is theirs alone but for one thing, and this file is
@@ -81,17 +81,16 @@ export async function readers(
     username: string,
     ids: readonly string[],
 ): Promise<(id: string) => string[]> {
-    // One value however many there are, since D1 takes a hundred in a statement.
-    const wanted = JSON.stringify(ids);
+    const wanted = rowsOf(ids);
     // CROSS JOIN has SQLite start from the versions and look each one up. Left to itself it goes through everything that
     // those followed have closed, once for each item.
     const byId = namesById(
         await database.all<ReadBy>(sql`
             SELECT DISTINCT version.id AS id, following.followed AS reader
             FROM (
-                SELECT value AS id, value AS item_id FROM json_each(${wanted})
+                SELECT value AS id, value AS item_id FROM ${wanted}
                 UNION
-                SELECT wanted.value, other.item_id FROM json_each(${wanted}) wanted
+                SELECT wanted.value, other.item_id FROM ${wanted} wanted
                 JOIN story_item own ON own.item_id = wanted.value
                 JOIN story_item other ON other.story_id = own.story_id
             ) version

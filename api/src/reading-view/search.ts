@@ -1,6 +1,6 @@
 import type { ClosedItem, Day, Found, ItemState, Moment } from '@news/shared';
-import { type SQL, and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { type Orm, schema } from '../db';
+import { type SQL, and, desc, eq, sql } from 'drizzle-orm';
+import { type Orm, isAmong, schema } from '../db';
 import { closedBy, shownItems } from './link';
 import { CUT, faded } from '../pipeline/cut';
 import { scoreOf } from '../pipeline/scores';
@@ -77,8 +77,7 @@ async function matching(database: Orm, username: string, words: readonly string[
                   .innerJoin(score, scoreOf(username))
                   .innerJoin(source, eq(source.id, item.sourceId))
                   .leftJoin(itemState, closedBy(username))
-                  // One value however many there are, since D1 takes a hundred in a statement.
-                  .where(sql`${clusterItem.clusterId} IN (SELECT value FROM json_each(${JSON.stringify(clusters)}))`)
+                  .where(isAmong(clusterItem.clusterId, clusters))
                   .all();
     const placed = [...matches.filter((row) => row.clusterId === null), ...versions];
     const stands = standings(
@@ -97,7 +96,7 @@ async function repeated(
     rows: readonly Match[],
 ): Promise<Map<string, { link: string; title: string; source: string }>> {
     const ids = [...new Set(rows.map((row) => row.duplicateOf).filter((id) => id !== null))];
-    const others = ids.length === 0 ? [] : await shownItems(database, username, inArray(schema.item.id, ids)).all();
+    const others = ids.length === 0 ? [] : await shownItems(database, username, isAmong(schema.item.id, ids)).all();
     return new Map(others.map((other) => [other.id, { link: other.link, title: other.title, source: other.source }]));
 }
 

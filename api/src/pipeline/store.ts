@@ -1,6 +1,6 @@
 import { momentOf } from '@news/shared';
 import { and, eq, or, sql } from 'drizzle-orm';
-import { type Orm, schema } from '../db';
+import { type Orm, rowsOf, schema } from '../db';
 import { type FeedItem, type FeedStory, PARSER_VERSION } from './feed';
 import type { Validators } from './fetch';
 import { chunks } from './pool';
@@ -89,8 +89,7 @@ export async function knownAmong<Story extends FeedStory>(
     rows: readonly Incoming<Story>[],
 ): Promise<Known<Story>[]> {
     const { item, itemGuid } = schema;
-    // One value however many there are, since D1 takes a hundred in a statement.
-    const asked = sql`json_each(${JSON.stringify(rows.map(({ id, link, guid }) => ({ id, link, guid })))})`;
+    const asked = rowsOf(rows.map(({ id, link, guid }) => ({ id, link, guid })));
     const found = await database
         .select({
             id: item.id,
@@ -180,8 +179,7 @@ async function keepGuids(
  */
 export function relink(database: Pick<Orm, 'update'>, items: readonly { id: string; link: string }[]) {
     const { item } = schema;
-    // One value however many there are, since D1 takes a hundred in a statement.
-    const links = sql`json_each(${JSON.stringify(items)})`;
+    const links = rowsOf(items);
     const link = sql<string>`(SELECT value ->> 'link' FROM ${links} WHERE value ->> 'id' = ${item.id})`;
     return database
         .update(item)

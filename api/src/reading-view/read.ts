@@ -1,6 +1,6 @@
 import type { Day, ItemState, LeftOut, ReadingView } from '@news/shared';
-import { type AnyColumn, type SQL, and, eq, gte, inArray, max, or, sql } from 'drizzle-orm';
-import { type Orm, schema } from '../db';
+import { type AnyColumn, type SQL, and, eq, gte, max, or, sql } from 'drizzle-orm';
+import { type Orm, isAmong, schema } from '../db';
 import { seenSince } from '../pipeline/cut';
 import { scoreOf } from '../pipeline/scores';
 import { type Scored, layOut } from './layout';
@@ -246,17 +246,21 @@ function agedOut(
  */
 export async function mark(database: Orm, username: string, ids: readonly string[], state: ItemState): Promise<void> {
     const { item, itemState } = schema;
-    const known = await database
-        .select({ itemId: item.id })
-        .from(item)
-        .where(inArray(item.id, [...ids]))
-        .all();
-    if (known.length === 0) {
-        return;
-    }
     await database
         .insert(itemState)
-        .values(known.map(({ itemId }) => ({ username, itemId, state })))
+        .select(
+            // Every column of the table, in its order, as Drizzle asks.
+            database
+                .select({
+                    username: sql<string>`${username}`.as('username'),
+                    itemId: item.id,
+                    state: sql<ItemState>`${state}`.as('state'),
+                    createdAt: schema.NOW.as('created_at'),
+                    updatedAt: schema.NOW.as('updated_at'),
+                })
+                .from(item)
+                .where(isAmong(item.id, ids)),
+        )
         .onConflictDoUpdate({
             target: [itemState.username, itemState.itemId],
             set: { state: sql`excluded.state`, updatedAt: schema.NOW },
@@ -266,5 +270,5 @@ export async function mark(database: Orm, username: string, ids: readonly string
 /** Forgets that the user cleared these items, so they show again. */
 export async function unmark(database: Orm, username: string, ids: readonly string[]): Promise<void> {
     const { itemState } = schema;
-    await database.delete(itemState).where(and(eq(itemState.username, username), inArray(itemState.itemId, [...ids])));
+    await database.delete(itemState).where(and(eq(itemState.username, username), isAmong(itemState.itemId, ids)));
 }

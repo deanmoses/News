@@ -9,4 +9,5 @@ export function orm(d1: D1Database): Orm {
     return drizzle(d1, { schema });
 }
 
+export { isAmong, rowsOf } from './lists';
 export * as schema from './schema';

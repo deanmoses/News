@@ -1,6 +1,5 @@
 import { RUN_BODY, type RescoreCount } from '@news/shared';
-import { inArray } from 'drizzle-orm';
-import { type Orm, orm, schema } from '../db';
+import { type Orm, orm, isAmong, schema } from '../db';
 import { parsedBody } from '../http/body';
 import { failure, json } from '../http/responses';
 import { readRuns } from '../pipeline/health';
@@ -15,7 +14,7 @@ export async function runs(env: RunsEnv, username: string): Promise<Response> {
 
 /** Whether each of `ids` is a source's. */
 async function areSources(database: Orm, ids: readonly number[]): Promise<boolean> {
-    return (await database.$count(schema.source, inArray(schema.source.id, [...ids]))) === new Set(ids).size;
+    return (await database.$count(schema.source, isAmong(schema.source.id, ids))) === new Set(ids).size;
 }
 
 /**

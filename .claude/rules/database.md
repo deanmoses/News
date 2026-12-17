@@ -13,6 +13,8 @@ paths:
 
 - **Migrations only add.** They reach production a moment before the Worker that uses them, so the old Worker runs against
   the new schema. A removal says why on a `-- non-additive: <reason>` line.
+- **A list goes to a statement as one value,** through `isAmong()` or `rowsOf()` of `api/src/db/lists.ts`, since D1 takes a hundred. Lint
+  refuses `inArray`, but cannot see an insert of many rows: do that in `chunks()`, or from a `select`.
 - **No personal row is in a migration,** nor any user.
 - **Every rule about a single row is a check constraint,** tested in `api/test/db/constraints.test.ts`. The exception is
   a column added to a table that cannot be rebuilt: the code that writes it holds its rule, and its comment says so.

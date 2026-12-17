@@ -192,6 +192,15 @@ const WEB_CODE: Forbidden = {
     message: 'Move what both sides need into shared/.',
 };
 
+/** What makes a value of each member of a list, of which D1 takes a hundred in a statement. */
+const LONG_LISTS = [
+    {
+        name: 'drizzle-orm',
+        importNames: ['inArray', 'notInArray'],
+        message: 'Use isAmong() of api/src/db/lists.ts, which takes a list of any length.',
+    },
+];
+
 /** The tables that hold the settings and the record of changes to them, as api/src/db/schema.ts exports them. */
 const SETTINGS_TABLES = '/^(?:aboutUser|follow|settingsChange|source|userDislike|userLike)$/';
 const SETTINGS_WRITE =
@@ -299,7 +308,7 @@ export default defineConfig(
     {
         name: 'worker imports no web code',
         files: ['api/**/*.ts'],
-        rules: { 'no-restricted-imports': ['error', { patterns: [WEB_CODE] }] },
+        rules: { 'no-restricted-imports': ['error', { paths: LONG_LISTS, patterns: [WEB_CODE] }] },
     },
     {
         name: 'settings change only through changeSettings()',

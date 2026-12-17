@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { type Day, dayOf, momentOf, titleOf } from '@news/shared';
-import { and, asc, sql } from 'drizzle-orm';
-import { orm, schema } from '../db';
+import { and, asc } from 'drizzle-orm';
+import { orm, isAmong, schema } from '../db';
 import { isFollowed } from '../settings/feeds';
 import { type AppleOutcome, lookUpAppleLinks } from './apple';
 import { PARSER_VERSION, parseFeed } from './feed';
@@ -130,13 +130,7 @@ export async function collect(
     const sources = await database
         .select({ id, name, section, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt })
         .from(schema.source)
-        .where(
-            and(
-                isFollowed(database, username),
-                // One value however many there are, since D1 takes a hundred in a statement.
-                only === undefined ? undefined : sql`${id} IN (SELECT value FROM json_each(${JSON.stringify(only)}))`,
-            ),
-        )
+        .where(and(isFollowed(database, username), only === undefined ? undefined : isAmong(id, only)))
         .orderBy(asc(id))
         .all();
     const retries = await retriesOf(database, 'feed');

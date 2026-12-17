@@ -1,7 +1,7 @@
 import { type Closed, type ItemState, MOMENT, type Moment } from '@news/shared';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
-import { type Orm, schema } from '../db';
+import { type Orm, isAmong, schema } from '../db';
 import { shownItems } from './link';
 import { readers } from './people';
 
@@ -82,7 +82,7 @@ export async function readClosed(
                   .select({ id: clusterItem.itemId, clusterId: clusterItem.clusterId })
                   .from(clusterItem)
                   .innerJoin(itemState, and(eq(itemState.itemId, clusterItem.itemId), eq(itemState.username, username)))
-                  .where(inArray(clusterItem.clusterId, clusters))
+                  .where(isAmong(clusterItem.clusterId, clusters))
                   .all();
     const byCluster = Map.groupBy(versions, (version) => version.clusterId);
     const readBy = await readers(

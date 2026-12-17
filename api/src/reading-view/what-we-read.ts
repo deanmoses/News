@@ -1,6 +1,6 @@
 import type { SharedRead, WhatWeRead } from '@news/shared';
-import { eq, sql } from 'drizzle-orm';
-import { type Orm, schema } from '../db';
+import { eq } from 'drizzle-orm';
+import { type Orm, isAmong, schema } from '../db';
 import { siteIcons } from './icons';
 import { canOpen, opensAt } from './link';
 import { readHere } from './people';
@@ -19,9 +19,6 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
     const { item, source, clusterItem } = schema;
     const found = await readHere(database, canOpen, from, PART + 1);
     const part = found.slice(0, PART);
-    // One value however many there are, since D1 takes a hundred in a statement.
-    const within = (values: readonly (string | number | null)[]) =>
-        sql`(SELECT value FROM json_each(${JSON.stringify(values)}))`;
     const [rows, versions, iconFor] = await Promise.all([
         database
             .select({
@@ -36,12 +33,22 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
             })
             .from(item)
             .innerJoin(source, eq(source.id, item.sourceId))
-            .where(sql`${item.id} IN ${within(part.flatMap(({ ids }) => ids))}`)
+            .where(
+                isAmong(
+                    item.id,
+                    part.flatMap(({ ids }) => ids),
+                ),
+            )
             .all(),
         database
             .select({ id: clusterItem.itemId, clusterId: clusterItem.clusterId })
             .from(clusterItem)
-            .where(sql`${clusterItem.clusterId} IN ${within(part.map(({ clusterId }) => clusterId))}`)
+            .where(
+                isAmong(
+                    clusterItem.clusterId,
+                    part.flatMap(({ clusterId }) => clusterId ?? []),
+                ),
+            )
             .all(),
         siteIcons(database),
     ]);

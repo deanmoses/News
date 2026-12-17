@@ -2,9 +2,9 @@ import type { WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SourceKind } from '@news/shared';
-import { type SQL, and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
+import { type SQL, and, asc, count, eq, or, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
-import { type Orm, schema } from '../db';
+import { type Orm, isAmong, rowsOf, schema } from '../db';
 import { titleSql } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
 import { faultOf, isRefusal } from './fault';
@@ -71,13 +71,12 @@ export function namedBy(
     )`;
     const isCarried = sql`EXISTS (
         SELECT 1 FROM item_also_in other
-        WHERE other.item_id = ${item.id} AND other.source_id IN (SELECT value FROM json_each(${JSON.stringify(sources)}))
+        WHERE other.item_id = ${item.id} AND other.source_id IN (SELECT value FROM ${rowsOf(sources)})
     )`;
     return or(
-        inArray(source.id, [...sources]),
+        isAmong(source.id, sources),
         sources.length === 0 ? undefined : isCarried,
-        // One value however many there are, since D1 takes a hundred in a statement.
-        items.length === 0 ? undefined : sql`${item.id} IN (SELECT value FROM json_each(${JSON.stringify(items)}))`,
+        items.length === 0 ? undefined : isAmong(item.id, items),
         readingView ? and(isYoung(now), isOpen) : undefined,
     );
 }
