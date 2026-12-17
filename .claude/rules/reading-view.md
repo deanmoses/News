@@ -120,6 +120,12 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   login is checked, and dropped unless that holds. `api/test/integration/trips.test.ts` fails on a second. Only six calls can be out at once and the rest
   queue, so it holds how many there are too: a batch is one. What several places ask of the same tables goes in one batch, as `readSaid()` and
   `latestFor()` do.
+- **The database is no longer the slow part.** On 2026-12-17, at 8 calls a load, the Worker took about 120 ms by its own account (89 to
+  243 over 15 loads), as long as a request that makes two calls one after another, so nothing was seen to queue. The whole request took
+  260 to 1,050 ms from a script, and one that reads nothing 60 to 630: the network. Going from 16 calls to 8 was not timed before, so what
+  it gained is not known. Take the figure before a change goes out: the old code cannot be reached afterwards.
+- **To time it signed in,** make a token with `--read --days=1` (`api/scripts/token.ts`), read `server-timing` on `GET /api/reading-view`,
+  and revoke the token.
 - **`app.html` asks for the stories as the page arrives,** and `loadReadingView()` takes the answer. Nothing else may come before that request.
 - **Folded rows are drawn after the rest has shown** (`LeftOut.svelte`). Sending them later as well gained nothing.
 
