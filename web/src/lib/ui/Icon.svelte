@@ -22,7 +22,8 @@
 
 <svg style:width="{size}px" style:height="{size}px" aria-hidden="true" viewBox="0 0 24 24">
     {#if name === 'read'}
-        <path d="M5 6h14M5 10h14M5 14h14M5 18h9" />
+        <rect class="fill" height="7.5" rx="1.2" width="7.5" x="3.5" y="5" />
+        <path d="M14.5 6h6M14.5 11.5h6M4 16h16.5M4 20h10" />
     {:else if name === 'watch'}
         <rect height="13" rx="4" width="19" x="2.5" y="5.5" />
         <path class="fill" d="M10 9.2v5.6l5-2.8z" />
