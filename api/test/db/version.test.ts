@@ -16,6 +16,7 @@ async function preferences(): Promise<void> {
         },
         {
             name: 'Paper',
+            section: 'Science',
             feedUrl: 'https://paper.example/science',
             kind: 'read',
         },
@@ -62,13 +63,16 @@ describe(scoringVersion, () => {
         await expect(versions()).resolves.toHaveLength(1);
     });
 
-    it('reads the rows in their order, each priority once, and writes the first version', async () => {
+    it('reads the rows in their order, and writes the first version', async () => {
         await preferences();
 
         await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toStrictEqual({
             versionId: 1,
             preferences: {
-                sourcePriorities: [{ source: 'Paper', kind: 'read', priority: 'favorite' }],
+                sourcePriorities: [
+                    { source: 'Paper', kind: 'read', priority: 'favorite' },
+                    { source: 'Paper: Science', kind: 'read', priority: 'favorite' },
+                ],
                 likes: [
                     {
                         name: 'Bridges',

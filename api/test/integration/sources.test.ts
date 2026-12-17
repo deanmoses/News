@@ -1,8 +1,17 @@
-import { type Moment, SETTINGS, SETTINGS_CHANGES, type SettingsChange, SOURCE, type Source } from '@news/shared';
+import {
+    type Day,
+    type Moment,
+    SETTINGS,
+    SETTINGS_CHANGES,
+    type SettingsChange,
+    SOURCE,
+    type Source,
+} from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
+import { storeItems } from '../../src/pipeline/store';
 import { addFollows, call, callAsUser } from '../helpers';
 
 const FEED = 'https://paper.example/feed';
@@ -161,18 +170,13 @@ describe('adding a source', () => {
         await expect(changes()).resolves.toMatchObject([{ operation: 'source.add', why: 'Mostly round-ups.' }]);
     });
 
-    it('gives a new feed of a name the priority the name has', async () => {
-        world('https://paper.example/science');
-        await stored(NEW);
-        await done('PUT', '/1/priority', { priority: 'favorite' });
-
-        const added = await done('POST', '', { ...NEW, feedUrl: 'https://paper.example/science' }, 201);
-
-        expect(added).toMatchObject({ priority: 'favorite' });
-    });
-
     it.for([
         { name: 'a feed the user has', body: NEW, status: 409 },
+        {
+            name: 'a title that another has, in any capitals',
+            body: { ...NEW, name: 'PAPER', feedUrl: 'https://other.example/feed' },
+            status: 409,
+        },
         {
             name: 'no cadence',
             body: { name: 'Paper', feedUrl: 'https://other.example/feed', kind: 'read' },
@@ -187,7 +191,7 @@ describe('adding a source', () => {
         },
         {
             name: 'an Apple Podcasts id on what is not a podcast',
-            body: { ...NEW, feedUrl: 'https://other.example/feed', applePodcastsId: 7 },
+            body: { ...NEW, name: 'Other', feedUrl: 'https://other.example/feed', applePodcastsId: 7 },
             status: 400,
         },
     ])('refuses $name', async ({ body, status }) => {
@@ -212,7 +216,7 @@ describe('changing a source', () => {
                 cadence: 'weekly',
                 applePodcastsId: 7,
             },
-            { name: 'Paper', feedUrl: 'https://paper.example/science', kind: 'read', cadence: 'weekly' },
+            { ...NEW, section: 'Science', feedUrl: 'https://paper.example/science' },
         );
     });
 
@@ -244,15 +248,9 @@ describe('changing a source', () => {
     it('records nothing when asked for what is already so', async () => {
         await done('PUT', '/1/name', { name: 'Paper' });
         await done('PUT', '/1/cadence', { cadence: 'weekly' });
-        await done('DELETE', '/1/inactive');
+        await done('PUT', '/1/following');
 
         await expect(changes()).resolves.toStrictEqual([]);
-    });
-
-    it('has no operation that changes its address', async () => {
-        const response = await send('PUT', '/1/feed-url', { feedUrl: 'https://paper.example/rss' });
-
-        expect(response.status).toBe(404);
     });
 
     it('changes its cadence and its kind, and a podcast that stops being one loses its Apple Podcasts id', async () => {
@@ -288,7 +286,7 @@ describe('changing a source', () => {
         await expect(done('PUT', '/1/inactive', { reason: 'Stopped publishing.' })).resolves.toMatchObject({
             inactiveReason: 'Stopped publishing.',
         });
-        await expect(done('DELETE', '/1/inactive', { why: 'It is back.' })).resolves.toMatchObject({
+        await expect(done('PUT', '/1/following', { why: 'It is back.' })).resolves.toMatchObject({
             active: true,
             inactiveReason: null,
         });
@@ -300,19 +298,16 @@ describe('changing a source', () => {
         ]);
     });
 
-    it('sets a priority on every feed of the name, and clears it from them all', async () => {
+    it("sets its priority and clears it, and no other source's", async () => {
         await done('PUT', '/1/priority', { priority: 'always shown' });
 
         const set = await sources();
-        expect(set.map(({ priority }) => priority)).toStrictEqual(['always shown', 'normal', 'always shown']);
+        expect(set.map(({ priority }) => priority)).toStrictEqual(['always shown', 'normal', 'normal']);
+        await expect(done('DELETE', '/1/priority')).resolves.toMatchObject({ priority: 'normal' });
         await expect(changes()).resolves.toMatchObject([
-            { operation: 'source.set_priority', subjectId: 3 },
+            { operation: 'source.clear_priority', subjectId: 1 },
             { operation: 'source.set_priority', subjectId: 1 },
         ]);
-
-        await expect(done('DELETE', '/3/priority')).resolves.toMatchObject({ priority: 'normal' });
-        const cleared = await sources();
-        expect(cleared.map(({ priority }) => priority)).toStrictEqual(['normal', 'normal', 'normal']);
     });
 
     it('refuses a priority of normal, which is what clearing one is for', async () => {
@@ -322,11 +317,18 @@ describe('changing a source', () => {
         ]);
     });
 
-    it('keeps the priority its user gave it when it is renamed, whatever other feeds of the name have', async () => {
-        await done('PUT', '/1/priority', { priority: 'favorite' });
+    it.for([
+        { name: 'a section its publication has', path: '/1/name', body: { name: 'Paper', section: 'science' } },
+        { name: 'a name that reads as that section', path: '/1/name', body: { name: 'Paper: Science' } },
+        { name: 'a kind in which another has its title', path: '/4/kind', body: { kind: 'read' } },
+    ])('refuses it $name', async ({ path, body }) => {
+        await stored({ ...NEW, kind: 'watch', feedUrl: 'https://paper.example/videos' });
 
-        await expect(done('PUT', '/2/name', { name: 'Paper' })).resolves.toMatchObject({ priority: 'normal' });
-        await expect(done('PUT', '/1/name', { name: 'Gazette' })).resolves.toMatchObject({ priority: 'favorite' });
+        await expect(refusal('PUT', path, body)).resolves.toStrictEqual([
+            409,
+            expect.stringContaining('There is already a source called Paper'),
+        ]);
+        await expect(changes()).resolves.toStrictEqual([]);
     });
 
     it.for(['/9/name', '/x/name', '/1/colour'])('answers 404 for %s', async (path) => {
@@ -349,5 +351,173 @@ describe('changing a source', () => {
 
         expect(response.status).toBe(200);
         await expect(changes()).resolves.toMatchObject([{ username: 'ada', via: 'token', tokenName: 'scripts' }]);
+    });
+});
+
+describe('moving a source to a new address', () => {
+    const MOVED = 'https://cast.example/paper.rss';
+    const DAY = 'Mon, 07 Dec 2026 09:00:00 GMT';
+
+    /** Has a feed of these stories at the new address: the title, link and time of each. */
+    function feedOf(...stories: [title: string, link: string, at?: string][]): void {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+            const items = stories.map(
+                ([title, link, at = DAY]) =>
+                    `<item><title>${title}</title><link>${link}</link><pubDate>${at}</pubDate></item>`,
+            );
+            return new Response(`<rss version="2.0"><channel><title>Paper</title>${items.join('')}</channel></rss>`);
+        });
+    }
+
+    async function links(): Promise<[id: string, link: string][]> {
+        const rows = await orm(env.DB).select().from(schema.item).orderBy(schema.item.id).all();
+        return rows.map(({ id, link }) => [id, link]);
+    }
+
+    beforeEach(async () => {
+        await stored({
+            ...NEW,
+            feedEtag: '"1"',
+            feedLastModified: 'x',
+            feedParser: 2,
+            feedCollectedAt: '2026-12-01T13:00:00.000Z' as Moment,
+        });
+        await addFollows('grace', { sourceId: 1, priority: 'favorite' });
+        const at = '2026-12-01T13:00:00.000Z' as Moment;
+        await orm(env.DB)
+            .insert(schema.sourceRetry)
+            .values({ sourceId: 1, subject: 'feed', askedAt: at, nextAt: at, error: 'HTTP 404', failingSince: at });
+        await orm(env.DB)
+            .insert(schema.item)
+            .values(
+                [
+                    { id: 'aaaaaaaaa1', title: 'Boats', link: 'https://paper.example/boats' },
+                    { id: 'aaaaaaaaa2', title: 'Tea', link: 'https://paper.example/tea' },
+                    { id: 'aaaaaaaaa3', title: 'Trains', link: 'https://paper.example/trains' },
+                ].map((item) => ({ ...item, sourceId: 1, publishedOn: '2026-12-07' as Day })),
+            );
+    });
+
+    it('keeps who follows it, what it is to them and its stories, and has the next check ask for it whole', async () => {
+        feedOf(['Boats', 'https://paper.example/boats'], ['Tea', 'https://paper.example/tea']);
+
+        await expect(done('PUT', '/1/address', { feedUrl: MOVED, why: 'It said so.' })).resolves.toMatchObject({
+            id: 1,
+            feedUrl: MOVED,
+            active: true,
+        });
+
+        await expect(orm(env.DB).select().from(schema.source).all()).resolves.toMatchObject([
+            { id: 1, feedUrl: MOVED, feedEtag: null, feedLastModified: null, feedParser: null },
+        ]);
+        await expect(orm(env.DB).select().from(schema.follow).all()).resolves.toMatchObject([
+            { username: 'ada', active: true, priority: 'normal' },
+            { username: 'grace', active: true, priority: 'favorite' },
+        ]);
+        await expect(orm(env.DB).select().from(schema.sourceRetry).all()).resolves.toStrictEqual([]);
+        await expect(changes()).resolves.toMatchObject([
+            { operation: 'source.move', before: { feedUrl: FEED }, after: { feedUrl: MOVED }, why: 'It said so.' },
+        ]);
+    });
+
+    it('gives its stories the links they have there, so that none comes in again', async () => {
+        const stories: Parameters<typeof feedOf> = [
+            // Told in a time zone where it is a day later.
+            ['Boats', 'https://cast.example/1', 'Tue, 08 Dec 2026 01:00:00 +1200'],
+            ['Tea', 'https://cast.example/2'],
+            // Another of a title it has had, and one that is new.
+            ['Trains', 'https://cast.example/3', 'Mon, 14 Dec 2026 09:00:00 GMT'],
+            ['Kilns', 'https://cast.example/4'],
+        ];
+        feedOf(...stories);
+
+        await done('PUT', '/1/address', { feedUrl: MOVED });
+
+        const now = [
+            ['aaaaaaaaa1', 'https://cast.example/1'],
+            ['aaaaaaaaa2', 'https://cast.example/2'],
+            ['aaaaaaaaa3', 'https://paper.example/trains'],
+        ];
+        await expect(links()).resolves.toStrictEqual(now);
+
+        const brought = stories.map(([title, link]) => ({
+            title,
+            link,
+            summary: '',
+            publishedOn: '2026-12-07' as Day,
+            imageUrl: null,
+        }));
+        await expect(storeItems(orm(env.DB), 1, brought)).resolves.toBe(2);
+        // Another source that carries one of them is seen to, though its id is of the link it had.
+        await stored({ ...NEW, name: 'Digest', feedUrl: 'https://digest.example/feed' });
+        await expect(storeItems(orm(env.DB), 2, brought.slice(0, 1))).resolves.toBe(0);
+        await expect(orm(env.DB).select().from(schema.itemAlsoIn).all()).resolves.toMatchObject([
+            { itemId: 'aaaaaaaaa1', sourceId: 2 },
+        ]);
+    });
+
+    it('knows a source by the Shorts it once brought, which are no longer collected', async () => {
+        const short = 'https://www.youtube.com/shorts/aaaaaaaaaaa';
+        await orm(env.DB).delete(schema.item);
+        await orm(env.DB)
+            .insert(schema.item)
+            .values({ id: 'aaaaaaaaa1', sourceId: 1, title: 'Boats', link: short, publishedOn: '2026-12-07' as Day });
+        feedOf(['Boats', short], ['Tea', 'https://www.youtube.com/watch?v=bbbbbbbbbbb']);
+
+        await expect(done('PUT', '/1/address', { feedUrl: MOVED })).resolves.toMatchObject({ feedUrl: MOVED });
+    });
+
+    it.for([
+        {
+            name: 'with none of its stories',
+            stories: [['Kilns', 'https://cast.example/1']],
+            says: 'does not have the stories',
+        },
+        {
+            name: 'with one title of several',
+            stories: [['Tea', 'https://cast.example/1']],
+            says: 'does not have the stories',
+        },
+        {
+            name: 'with its titles of other days',
+            stories: [
+                ['Tea', 'https://cast.example/1', 'Mon, 07 Dec 2020 09:00:00 GMT'],
+                ['Boats', 'https://cast.example/2', 'Mon, 07 Dec 2020 09:00:00 GMT'],
+            ],
+            says: 'does not have the stories',
+        },
+    ] as { name: string; stories: Parameters<typeof feedOf>; says: string }[])(
+        'refuses a feed $name, and changes nothing',
+        async ({ stories, says }) => {
+            feedOf(...stories);
+            const before = await links();
+
+            await expect(refusal('PUT', '/1/address', { feedUrl: MOVED })).resolves.toStrictEqual([
+                409,
+                expect.stringContaining(says),
+            ]);
+
+            await expect(sources()).resolves.toMatchObject([{ feedUrl: FEED }]);
+            await expect(links()).resolves.toStrictEqual(before);
+            await expect(changes()).resolves.toStrictEqual([]);
+        },
+    );
+
+    it('refuses a private address, one that is another source, and what is no feed', async () => {
+        await stored({ ...NEW, name: 'Digest', feedUrl: 'https://digest.example/feed' });
+        world();
+
+        const refusals = [];
+        for (const feedUrl of [`${MOVED}?token=hunter2`, 'https://digest.example/feed', MOVED]) {
+            refusals.push(await refusal('PUT', '/1/address', { feedUrl }));
+        }
+
+        expect(refusals).toStrictEqual([
+            [400, expect.stringContaining('looks private')],
+            [409, expect.stringContaining('already a source at that address: Digest (followed)')],
+            [400, expect.stringContaining('did not answer with a feed')],
+        ]);
+        expect(vi.mocked(fetch).mock.calls).toHaveLength(1);
+        await expect(changes()).resolves.toStrictEqual([]);
     });
 });

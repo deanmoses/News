@@ -91,14 +91,9 @@ describe('a source followed with its button', () => {
     it('is refused when the last to follow it stops at that moment', async () => {
         await orm(env.DB).insert(schema.source).values(FEED);
         await addFollows('grace', { sourceId: 1 });
-        const { name, kind } = FEED;
-        const DB = interrupted(async () =>
-            change('DELETE', 'sources/following', { name, section: null, kind }, { who: 'grace' }),
-        );
+        const DB = interrupted(async () => change('DELETE', 'sources/1/following', {}, { who: 'grace' }));
 
-        await expect(
-            change('PUT', 'sources/following', { name, section: null, kind }, { through: DB }),
-        ).resolves.toMatchObject({
+        await expect(change('PUT', 'sources/1/following', {}, { through: DB })).resolves.toMatchObject({
             status: 404,
         });
 
@@ -114,16 +109,16 @@ describe('two changes to one source at once', () => {
     });
 
     it('both hold when one gives it a priority and the other turns it off', async () => {
-        const DB = interrupted(async () => change('PUT', 'sources/1/inactive', { reason: 'Dull' }));
+        const DB = interrupted(async () => change('PUT', 'sources/1/priority', { priority: 'favorite' }));
 
-        const given = await change('PUT', 'sources/1/priority', { priority: 'favorite' }, { through: DB });
+        const stopped = await change('PUT', 'sources/1/inactive', { reason: 'Dull' }, { through: DB });
 
         const both = { active: false, inactiveReason: 'Dull', priority: 'favorite' };
-        expect(given).toMatchObject({ status: 200, answer: both });
+        expect(stopped).toMatchObject({ status: 200, answer: both });
         await expect(settings()).resolves.toMatchObject({ sources: [both] });
         await expect(changes()).resolves.toMatchObject([
-            { operation: 'source.turn_off', before: { active: true }, after: { active: false, priority: 'normal' } },
-            { operation: 'source.set_priority', before: { active: false, priority: 'normal' }, after: both },
+            { operation: 'source.set_priority', before: { priority: 'normal' }, after: { priority: 'favorite' } },
+            { operation: 'source.turn_off', before: { active: true, priority: 'favorite' }, after: both },
         ]);
     });
 

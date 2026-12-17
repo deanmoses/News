@@ -5,15 +5,16 @@
   that can be followed, as on the sources page, with a button that follows all but those worth a look first
 -->
 <script lang="ts">
-    import { API } from '@news/shared';
-    import { errorText, ok, post } from '#lib/http.ts';
-    import { type Offer, type Offered, atOnce, offerOf, requestsFor } from '#lib/importing.ts';
+    import { ADD_SOURCES_MAX, API, SOURCE } from '@news/shared';
+    import * as valibot from 'valibot';
+    import { errorText, okJson, post } from '#lib/http.ts';
+    import { type Offer, type Offered, offerOf } from '#lib/importing.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import { feedsIn } from '#lib/opml.ts';
     import { SourceChanges } from '#lib/source-changes.svelte.ts';
     import SourceRow from '#lib/SourceRow.svelte';
-    import { alphabetical, keyOf } from '#lib/sources.ts';
+    import { alphabetical } from '#lib/sources.ts';
     import StartReading from '#lib/StartReading.svelte';
     import Button from '#lib/ui/Button.svelte';
     import InlineLink from '#lib/ui/InlineLink.svelte';
@@ -24,13 +25,16 @@
     /** The heading of those that the button passes over. */
     const APART = 'Excluded from "Follow All"';
 
+    /** What following them all answers. */
+    const ADDED = valibot.object({ sources: valibot.array(SOURCE) });
+
     const changes = new SourceChanges();
     let input = $state<HTMLInputElement>();
     let offer = $state.raw<Offer | null>(null);
     let busy = $state<'checking' | 'following' | null>(null);
     let refusal = $state<string | null>(null);
 
-    let byKey = $derived(new Map(offer?.sources.map((each) => [keyOf(each.source), each])));
+    let byAddress = $derived(new Map(offer?.sources.map((each) => [each.source.feedUrl, each])));
     /** Those that "Follow All" takes, as the page lists them. */
     let main = $derived(kindsOf((each) => each.apart === null));
     let apart = $derived(kindsOf((each) => each.apart !== null));
@@ -44,7 +48,7 @@
     function offeredIn(kinds: ReturnType<typeof kindsOf>): Offered[] {
         return kinds
             .flatMap(({ groups }) => groups.flatMap(({ sources }) => sources))
-            .flatMap((source) => byKey.get(keyOf(source)) ?? []);
+            .flatMap((source) => byAddress.get(source.feedUrl) ?? []);
     }
 
     async function read(file: File | undefined): Promise<void> {
@@ -64,12 +68,11 @@
     async function followAll(): Promise<void> {
         busy = 'following';
         refusal = null;
-        const taken = atOnce(left);
         try {
-            const sources = taken.flatMap(({ feeds }) => feeds.map(({ add }) => add));
-            await ok(await post(`${API.settingsSources}/import`, { sources }));
-            for (const { source } of taken) {
-                changes.followed(source, true);
+            const wanted = left.slice(0, ADD_SOURCES_MAX).map((each) => each.add);
+            const answer = await okJson(await post(`${API.settingsSources}/import`, { sources: wanted }));
+            for (const source of valibot.parse(ADDED, answer).sources) {
+                changes.take(source);
             }
         } catch (error) {
             refusal = errorText(error);
@@ -84,12 +87,12 @@
     <Button disabled={busy !== null} look="primary" onclick={() => void followAll()}>Follow All</Button>
 {/snippet}
 
-{#snippet row({ source, feeds, apart: why }: Offered)}
+{#snippet row({ source, add, apart: why }: Offered)}
     <SourceRow
         {changes}
         followLook="secondary"
         notes={why === null ? [] : [`Excluded because: ${why}`]}
-        onfollow={(wanted: boolean) => void changes.followFound(source, wanted, requestsFor(feeds))}
+        onfollow={(wanted: boolean) => void changes.follow(source, wanted, add)}
         {source}
     />
 {/snippet}
@@ -126,14 +129,14 @@
         {#each main as { kind, label, groups } (kind)}
             <MaintenanceSection icon={kind} {label}>
                 <ul>
-                    {#each offeredIn([{ kind, label, groups }]) as each (keyOf(each.source))}{@render row(each)}{/each}
+                    {#each offeredIn([{ kind, label, groups }]) as each (each.source.feedUrl)}{@render row(each)}{/each}
                 </ul>
             </MaintenanceSection>
         {/each}
         {#if apart.length > 0}
             <MaintenanceSection label={APART} open>
                 <ul>
-                    {#each offeredIn(apart) as each (keyOf(each.source))}{@render row(each)}{/each}
+                    {#each offeredIn(apart) as each (each.source.feedUrl)}{@render row(each)}{/each}
                 </ul>
             </MaintenanceSection>
         {/if}

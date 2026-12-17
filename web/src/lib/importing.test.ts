@@ -1,16 +1,17 @@
-import { ADD_SOURCES_MAX, type FoundSource, type SharedSource, type Day } from '@news/shared';
+import type { FoundSource, SharedSource, Day } from '@news/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { atOnce, offerOf, requestsFor } from './importing.ts';
+import { offerOf } from './importing.ts';
 
 const NOW = new Date('2001-06-15T12:00:00Z');
 
 /** What the Worker finds at a feed's address. */
 function found(
     feedUrl: string,
-    { name = feedUrl, newest = '2001-06-01', stoppedId = null, ...source }: FoundChanges = {},
+    { name = feedUrl, newest = '2001-06-01', stopped = false, ...source }: FoundChanges = {},
 ): FoundSource {
     return {
         source: {
+            id: null,
             name,
             section: null,
             kind: 'read',
@@ -19,18 +20,18 @@ function found(
             icon: null,
             following: false,
             priority: 'normal',
-            feedUrls: [feedUrl],
+            feedUrl,
             followedBy: [],
             ...source,
         },
         latest: [],
         newest: newest as Day | null,
         add: { name, feedUrl, kind: 'read', cadence: 'weekly' },
-        stoppedId,
+        stopped,
     };
 }
 
-type FoundChanges = Partial<SharedSource> & { newest?: string | null; stoppedId?: number | null };
+type FoundChanges = Partial<SharedSource> & { newest?: string | null; stopped?: boolean };
 
 /** Has the Worker find these, and refuse any other address with what `refusals` has for it. Answers what it was asked. */
 function finding(feeds: FoundSource[], refusals: Record<string, string> = {}): string[] {
@@ -46,13 +47,13 @@ function finding(feeds: FoundSource[], refusals: Record<string, string> = {}): s
     return asked;
 }
 
-async function offerFor(feeds: FoundSource[]): Promise<{ name: string; feeds: number; apart: string | null }[]> {
+async function offerFor(feeds: FoundSource[]): Promise<{ name: string; apart: string | null }[]> {
     finding(feeds);
     const { sources } = await offerOf(
         feeds.map(({ add }) => ({ name: add.name, feedUrl: add.feedUrl })),
         NOW,
     );
-    return sources.map(({ source, feeds: its, apart }) => ({ name: source.name, feeds: its.length, apart }));
+    return sources.map(({ add, apart }) => ({ name: add.name, apart }));
 }
 
 describe(offerOf, () => {
@@ -63,40 +64,46 @@ describe(offerOf, () => {
                 found('https://b.example/', { name: 'Mine', following: true }),
                 found('https://c.example/', { name: 'Old', newest: '1999-12-31' }),
                 found('https://d.example/', { name: 'Empty', newest: null }),
-                found('https://e.example/', { name: 'Stopped', stoppedId: 5 }),
+                found('https://e.example/', { name: 'Stopped', id: 5, stopped: true }),
                 found('https://f.example/a1b2c3d4e5f6a7b8c9d0', { name: 'Secret' }),
-                found('https://g.example/a1b2c3d4e5f6a7b8c9d0', { name: 'Shared', followedBy: ['ada'] }),
+                found('https://g.example/a1b2c3d4e5f6a7b8c9d0', { name: 'Shared', id: 6, followedBy: ['ada'] }),
             ]),
         ).resolves.toStrictEqual([
-            { name: 'Canal', feeds: 1, apart: null },
-            { name: 'Old', feeds: 1, apart: 'nothing new since 1999' },
-            { name: 'Empty', feeds: 1, apart: 'there is nothing in it' },
-            { name: 'Stopped', feeds: 1, apart: 'you stopped following this' },
-            { name: 'Secret', feeds: 1, apart: 'its address may be private to you' },
-            { name: 'Shared', feeds: 1, apart: null },
+            { name: 'Canal', apart: null },
+            { name: 'Old', apart: 'nothing new since 1999' },
+            { name: 'Empty', apart: 'there is nothing in it' },
+            { name: 'Stopped', apart: 'you stopped following this' },
+            { name: 'Secret', apart: 'its address may be private to you' },
+            { name: 'Shared', apart: null },
         ]);
     });
 
-    it('makes one source of the sections of a site, and two of the sites that share a name', async () => {
+    it('tells apart the feeds that share a name, by their site or by where on it they are', async () => {
         await expect(
             offerFor([
                 found('https://canal.example/tea', { name: 'Canal' }),
                 found('https://canal.example/boats', { name: 'Canal' }),
-                found('https://www.lock.example/feed', { name: 'Canal' }),
+                found('https://www.lock.example/feed', { name: 'canal' }),
+                found('https://lock.example/audio', { name: 'Canal', kind: 'listen' }),
             ]),
         ).resolves.toStrictEqual([
-            { name: 'Canal', feeds: 2, apart: null },
-            { name: 'Canal (lock.example)', feeds: 1, apart: null },
+            { name: 'Canal', apart: null },
+            { name: 'Canal (canal.example/boats)', apart: null },
+            { name: 'canal (lock.example)', apart: null },
+            { name: 'Canal', apart: null },
         ]);
     });
 
-    it('leaves out a section the user stopped when it offers the others', async () => {
+    it('leaves the name of one that is here as it is', async () => {
         await expect(
             offerFor([
-                found('https://canal.example/tea', { name: 'Canal', stoppedId: 5 }),
-                found('https://canal.example/boats', { name: 'Canal' }),
+                found('https://canal.example/tea', { name: 'Canal' }),
+                found('https://lock.example/feed', { name: 'Canal', id: 5, stopped: true }),
             ]),
-        ).resolves.toStrictEqual([{ name: 'Canal', feeds: 1, apart: null }]);
+        ).resolves.toStrictEqual([
+            { name: 'Canal', apart: null },
+            { name: 'Canal', apart: 'you stopped following this' },
+        ]);
     });
 
     it('says why each of the rest cannot be followed, and sends a private address nowhere', async () => {
@@ -122,25 +129,5 @@ describe(offerOf, () => {
             "that isn't a URL",
         ]);
         expect(asked).not.toContain(secret);
-    });
-});
-
-describe(requestsFor, () => {
-    it('adds the new feeds together, and turns on again what the user stopped', () => {
-        const [one, two] = [found('https://a.example/'), found('https://b.example/')];
-
-        expect(requestsFor([one, found('https://c.example/', { stoppedId: 5 }), two])).toStrictEqual([
-            { method: 'POST', path: '/import', body: { sources: [one.add, two.add] } },
-            { method: 'DELETE', path: '/5/inactive', body: {} },
-        ]);
-    });
-});
-
-describe(atOnce, () => {
-    it('takes no more feeds than can be added at once', () => {
-        const feed = found('https://a.example/');
-        const offered = { source: feed.source, feeds: [feed, feed], apart: null };
-
-        expect(atOnce(Array.from({ length: ADD_SOURCES_MAX }, () => offered))).toHaveLength(ADD_SOURCES_MAX / 2);
     });
 });

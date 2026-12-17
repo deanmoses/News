@@ -10,6 +10,7 @@ import {
     type READING_VIEW,
     type RUNS,
     type SETTINGS,
+    type Source,
     type SourceKind,
     type TRIAL,
     type WHAT_WE_READ,
@@ -296,6 +297,7 @@ const NONE: Settings = { sources: [], about: null, likes: [], dislikes: [] };
 
 describe('the sources page', () => {
     const PAPER = {
+        id: 1,
         name: 'Canal Weekly',
         section: null,
         kind: 'read',
@@ -304,10 +306,11 @@ describe('the sources page', () => {
         icon: '/api/icon/canal.example',
         following: false,
         priority: 'normal',
-        feedUrls: ['https://canal.example/feed'],
+        feedUrl: 'https://canal.example/feed',
         followedBy: ['grace'],
     };
     const SHOW = {
+        id: 2,
         name: 'Lock Talk',
         section: 'Tea',
         kind: 'listen',
@@ -316,12 +319,28 @@ describe('the sources page', () => {
         icon: null,
         following: true,
         priority: 'favorite',
-        feedUrls: ['https://lock.example/tea/rss.xml'],
+        feedUrl: 'https://lock.example/tea/rss.xml',
         followedBy: ['hedy'],
     };
     const SOURCES = { sources: [PAPER, SHOW] } as InferInput<typeof ALL_SOURCES>;
-    const FOLLOWING = `${API.settingsSources}/following`;
-    const PRIORITY = `${API.settingsSources}/priority`;
+    const FOLLOWING = `${API.settingsSources}/1/following`;
+    const PRIORITY = `${API.settingsSources}/2/priority`;
+
+    /** A source as an operation on it answers it. */
+    function answered({ id, name, section, feedUrl }: typeof PAPER | typeof SHOW, own: Partial<Source>): object {
+        const shared = { kind: 'read', cadence: 'weekly', applePodcastsId: null, description: null };
+        return {
+            id,
+            name,
+            section,
+            feedUrl,
+            ...shared,
+            active: true,
+            inactiveReason: null,
+            priority: 'normal',
+            ...own,
+        };
+    }
 
     beforeEach(() => {
         // Choosing from a menu closes it, and happy-dom has no popovers.
@@ -347,7 +366,7 @@ describe('the sources page', () => {
     }
 
     it('shows what the user follows in its groups, and gives one another priority', async () => {
-        answering({ [API.sources]: SOURCES, [PRIORITY]: [] });
+        answering({ [API.sources]: SOURCES, [PRIORITY]: answered(SHOW, { priority: 'always shown' }) });
 
         await draw(SourcesPage, loadSourcesPage);
 
@@ -366,7 +385,7 @@ describe('the sources page', () => {
     it('exports what the user follows now, and podcasts apart only beside something else', async () => {
         answering({
             [API.sources]: { sources: [{ ...PAPER, following: true }, SHOW] },
-            [FOLLOWING]: { following: false },
+            [FOLLOWING]: answered(PAPER, { active: false }),
         });
 
         await draw(SourcesPage, loadSourcesPage);
@@ -380,7 +399,8 @@ describe('the sources page', () => {
     });
 
     it('lists the rest with who follows each, linked to where it is, and follows one and stops', async () => {
-        answering({ [API.sources]: SOURCES, [FOLLOWING]: { following: true } });
+        const answers: Record<string, unknown> = { [API.sources]: SOURCES, [FOLLOWING]: answered(PAPER, {}) };
+        answering(answers);
 
         await draw(AddPage, loadAddPage);
 
@@ -392,6 +412,7 @@ describe('the sources page', () => {
 
         press('Follow');
         await expect.poll(missing(`${row} You, Grace Following`)).toStrictEqual([]);
+        answers[FOLLOWING] = answered(PAPER, { active: false });
         press('Unfollow');
 
         await expect.poll(missing(`${row} Grace Follow`)).toStrictEqual([]);
@@ -402,7 +423,7 @@ describe('the sources page', () => {
         onTestFinished(() => {
             newcomer.arrive();
         });
-        answering({ [API.sources]: SOURCES, [FOLLOWING]: { following: true } });
+        answering({ [API.sources]: SOURCES, [FOLLOWING]: answered(PAPER, {}) });
 
         await draw(AddPage, loadAddPage);
         expect(said()).not.toContain('Start reading');
@@ -441,21 +462,28 @@ describe('the sources page', () => {
                 {
                     source: {
                         ...PAPER,
+                        id: null,
                         kind: 'read',
                         priority: 'normal',
                         name,
                         section: null,
-                        feedUrls: [feedUrl],
+                        feedUrl,
                         followedBy: [],
                     },
                     latest: ['The long span', 'Rivets'],
                     newest: '2001-06-15',
                     add: { name, feedUrl, kind: 'read', cadence: 'weekly' },
-                    stoppedId: null,
+                    stopped: false,
                 },
             ],
         };
-        answering({ [API.sources]: { sources: [] }, [API.findSources]: found, [API.settingsSources]: {} });
+        const added = answered({ ...PAPER, id: 7, name, feedUrl }, {});
+        answering({
+            [API.sources]: { sources: [] },
+            [API.findSources]: found,
+            [API.settingsSources]: added,
+            [`${API.settingsSources}/7/following`]: { ...added, active: false },
+        });
 
         await draw(AddPage, loadAddPage);
 
@@ -470,6 +498,11 @@ describe('the sources page', () => {
         press('Follow');
 
         await expect.poll(missing('Rivets Following', '‹ Sources')).toStrictEqual([]);
+
+        // By the id it was given.
+        press('Unfollow');
+
+        await expect.poll(missing('Rivets Follow')).toStrictEqual([]);
     });
 
     it('says why nothing was found at a URL', async () => {
@@ -502,24 +535,25 @@ describe('the sources page', () => {
                 {
                     source: {
                         ...PAPER,
+                        id: null,
                         kind: 'read',
                         priority: 'normal',
                         name,
                         section: null,
-                        feedUrls: [feedUrl],
+                        feedUrl,
                         followedBy: [],
                     },
                     latest: ['Rivets'],
                     newest: new Date().toISOString().slice(0, 10),
                     add: { name, feedUrl, kind: 'read', cadence: 'weekly' },
-                    stoppedId: null,
+                    stopped: false,
                 },
             ],
         };
         answering({
             [API.authStatus]: { username: 'ada' },
             [API.findSources]: found,
-            [`${API.settingsSources}/import`]: { sources: [] },
+            [`${API.settingsSources}/import`]: { sources: [answered({ ...PAPER, id: 7, name, feedUrl }, {})] },
         });
 
         await draw(ImportPage, loadImportPage);

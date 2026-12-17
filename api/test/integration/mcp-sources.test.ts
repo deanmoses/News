@@ -1,3 +1,4 @@
+import type { Day } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -81,7 +82,7 @@ describe('following a source', () => {
     it.each([
         { following: false, feed: 'https://journal.example.com/1', after: [false, true, false] },
         { following: true, feed: 'https://journal.example.com/3', after: [true, true, true] },
-    ])('changes nothing of a source with several feeds until told which ($following)', async (wanted) => {
+    ])('changes nothing when several sources go by the name until told which ($following)', async (wanted) => {
         await addSource('A journal', 'https://journal.example.com/1');
         await addSource('A journal', 'https://journal.example.com/2');
         await addSource('A journal', 'https://journal.example.com/3', 'Moved');
@@ -94,7 +95,7 @@ describe('following a source', () => {
         const after = await sources();
 
         expect(vague).toStrictEqual({
-            text: 'That source has several feeds. Say which one: A journal, https://journal.example.com/1 (followed); A journal, https://journal.example.com/2 (followed); A journal, https://journal.example.com/3 (stopped: Moved)',
+            text: 'Several sources go by that name. Say which one: A journal, https://journal.example.com/1 (followed); A journal, https://journal.example.com/2 (followed); A journal, https://journal.example.com/3 (stopped: Moved)',
             isError: true,
         });
         expect(untouched.map(({ active }) => active)).toStrictEqual([true, true, false]);
@@ -164,28 +165,6 @@ describe('setting a priority on a source', () => {
         ]);
     });
 
-    it('sets and clears it on every feed of the title, and on no other source', async () => {
-        await addSource('A journal', 'https://journal.example.com/1', 'Moved');
-        await addSource('A journal', 'https://journal.example.com/2');
-        await addSource('A journal', 'https://journal.example.com/3');
-        await addSource('A digest', 'https://digest.example.com/1');
-        const tokens = await connect('ada');
-        const input = { source: 'A journal', why: 'Said so' };
-
-        const set = await useTool(tokens.access_token, TOOL, { ...input, priority: 'favorite' });
-        const afterSetting = await priorities();
-        const cleared = await useTool(tokens.access_token, TOOL, { ...input, priority: 'normal' });
-
-        const said = { source: 'A journal', priority: 'favorite' };
-        expect(JSON.parse(set.text)).toMatchObject({
-            ...said,
-            feedUrl: 'https://journal.example.com/2',
-        });
-        expect(afterSetting).toStrictEqual(['favorite', 'favorite', 'favorite', 'normal']);
-        expect(cleared.isError).toBe(false);
-        await expect(priorities()).resolves.toStrictEqual(Array.from({ length: 4 }, () => 'normal'));
-    });
-
     it('is for one section of a publication, and asks which when given the publication alone', async () => {
         await addSource('A journal', 'https://journal.example.com/1');
         await addSource('A journal', 'https://journal.example.com/2');
@@ -201,6 +180,16 @@ describe('setting a priority on a source', () => {
         expect(vague.isError).toBe(true);
         expect(untouched).toStrictEqual(['normal', 'normal']);
         await expect(priorities()).resolves.toStrictEqual(['normal', 'favorite']);
+
+        // Of the two, they now follow one.
+        await useTool(tokens.access_token, 'set_source_following', {
+            source: 'A journal: Boats',
+            following: false,
+            why: 'Said so',
+        });
+        await useTool(tokens.access_token, TOOL, { ...input, source: 'A journal', priority: 'always shown' });
+
+        await expect(priorities()).resolves.toStrictEqual(['normal', 'always shown']);
     });
 
     it('refuses a source the user does not follow', async () => {
@@ -397,5 +386,41 @@ describe('adding a source', () => {
         await send(tokens.access_token, 'tools/call', { name: 'add_source', arguments: INPUT });
 
         await expect(sources()).resolves.toStrictEqual([]);
+    });
+});
+
+describe('changing the address of a source', () => {
+    it('is for everyone who follows it, and is recorded for who asked', async () => {
+        const moved = 'https://cast.example.com/journal';
+        await addSource('A journal', 'https://journal.example.com/1');
+        await addFollows('grace', { sourceId: 1 });
+        await orm(env.DB)
+            .insert(schema.item)
+            .values({
+                id: 'aaaaaaaaa1',
+                sourceId: 1,
+                title: 'A piece',
+                link: 'https://journal.example.com/a',
+                publishedOn: '2026-12-07' as Day,
+            });
+        publishApp('Test app', {
+            [moved]: () =>
+                new Response(`<rss version="2.0"><channel><item><title>A piece</title>
+                    <link>https://cast.example.com/a</link><pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>`),
+        });
+        const tokens = await connect('grace');
+
+        const { text, isError } = await useTool(tokens.access_token, 'change_source_address', {
+            source: 'a journal',
+            newFeedUrl: moved,
+            why: 'Its site says so',
+        });
+
+        expect(isError).toBe(false);
+        expect(JSON.parse(text)).toMatchObject({ source: 'A journal', feedUrl: moved });
+        await expect(sources('ada')).resolves.toMatchObject([{ feedUrl: moved, active: true }]);
+        await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
+            { username: 'grace', operation: 'source.move', why: 'Its site says so' },
+        ]);
     });
 });

@@ -31,20 +31,24 @@ through the operations here; add one rather than write to these tables anywhere 
 
 ## Sources
 
-A feed is everyone's (`source`: name, section, kind, cadence, Apple Podcasts id, description); whether a user follows it, why not, and its
+A source is one feed, told from the rest by its id. The feed is everyone's (`source`: name, section, kind, cadence, address, Apple Podcasts id, description); whether a user follows it, why not, and its
 priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The rest of the rules head `api/src/settings/sources.ts`.
 
-- A feed's address never changes: one that has moved is added as a new source. Nothing deletes a source, since a source turned
-  down is what keeps it from being suggested again.
+- Nothing deletes a source, since a source turned down is what keeps it from being suggested again.
+- **A feed that moves keeps its source** (`moveSource()`), and so its followers, priorities and stories. No screen has it, since it is rare: a user
+  asks Claude, `change_source_address`. Most sites forward the old address, which the fetch follows, so it is for one that dies.
+    - The new address has to carry stories the source has brought, as it is everyone's feed that changes. They are known by link or by title and
+      day, since a podcast that changes host gets new links, and those stories are given the new ones (`relink()`), or each would come in again.
+    - A feed that only others turned down gives up the address without the user being told: its own gets its id after a `#`.
 - **That a user follows a source is for every user to know; what they think of it is not:** its priority for them, that they
   stopped it or turned it down, and why. A feed nobody follows gives the last away by being there, so a user is answered from
   `feedsKnownTo()` or a snapshot's `settings`, which leave it out, and never from its `hidden`. The backup alone holds them
   all. One added again is added as if new. `api/test/integration/all-sources.test.ts` holds this.
-- The button on `/sources` follows or stops one source, by its title and kind (`all-sources.ts`). It asks for no reason, so one is
+- The button on `/sources` follows or stops one source, by its id. It asks for no reason, so one is
   kept that says so, `UNFOLLOWED`. A source stopped so stays on the page for that user alone, though nobody follows it, so that they can
   follow it again.
 - **A source's `description` is one short line** saying what it is, for a user who does not know it. Moses chose it over categories.
-  It is of the title and kind, not the feed: `describeSource()` sets it on them all. `add_source` asks the AI for one.
+  `add_source` asks the AI for one.
 - **What is at a URL a user pastes** is found by `find-sources.ts`: the feed itself, those a page names, or a show's in Apple Podcasts. It guesses
   no address. The name, section, kind, cadence and description are the feed's own or worked out from it, with no model, and the user is not asked
   for any. A feed that is here is told as it is here, by `feedsKnownTo()`, so one that only others turned down looks new.
@@ -57,7 +61,10 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
   `name` and, unless it is of the whole, a `section`, in the publisher's own word for it. Together they are its **title**, "The Daily: Europe"
   (`titleOf()`), which is what lists, the scorer and Claude are given. A story shows the publication alone, and the layout
   spaces stories out by it. Never put a section in the name, in brackets or otherwise.
-- Two feeds of one title and kind are one source: a feed that moved, and its old address. A priority, and a rescore, apply to both.
+- **A title is what people call a source, never what identifies it.** Adding, renaming or a new kind is refused when another source of the kind
+  that the user may know of has the title. One that only others turned down may have it, since refusing would tell of it, so no
+  constraint in the database can hold this and two may come to share one. Only the tools of an AI take a title, and `sourceNamed()` asks
+  which is meant. A feed found by URL or in a file whose name is taken is told apart by its site (`toldApart()`).
 - When in doubt about a cadence, and for evergreen writing, choose the slower: it decides how long an item stays.
 
 ## What the scorer is told

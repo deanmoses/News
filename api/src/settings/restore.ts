@@ -41,7 +41,7 @@ export function isUnset({ sources, about, likes, dislikes }: Settings): boolean 
 
 /**
  * The statements that make `username`'s settings match `settings`, in the order to run them, and change nobody else's.
- * Feeds are everyone's and matched by address: one that is missing is added, and one that is there stays as it is. The
+ * Feeds are everyone's and matched by address, the one they had in the file or have moved to since: one that is missing is added, and one that is there stays as it is. The
  * user has said nothing of a feed the file does not list. Their preference rows are replaced, with the ids the file
  * gives where no other user's row has taken one. The restore is recorded as one change of theirs.
  *
@@ -62,7 +62,7 @@ export function restoreStatements(username: string, settings: Settings): string[
                 {
                     name: row.name,
                     section: row.section,
-                    feed_url: row.feedUrl,
+                    feed_url: { raw: addressNow(row.feedUrl) },
                     kind: row.kind,
                     cadence: row.cadence,
                     apple_podcasts_id: row.applePodcastsId,
@@ -73,14 +73,14 @@ export function restoreStatements(username: string, settings: Settings): string[
         ),
         // The rows that stay keep when the user first said something of the feed, which new items are told by.
         `DELETE FROM follow WHERE username = ${owner} AND source_id NOT IN (
-            SELECT id FROM source WHERE feed_url IN (${said.map(({ feedUrl }) => literal(feedUrl)).join(', ')})
+            SELECT id FROM source WHERE feed_url IN (${said.map(({ feedUrl }) => addressNow(feedUrl)).join(', ')})
         )`,
         ...said.map((row) =>
             insert(
                 'follow',
                 {
                     username,
-                    source_id: { raw: `(SELECT id FROM source WHERE feed_url = ${literal(row.feedUrl)})` },
+                    source_id: { raw: `(SELECT id FROM source WHERE feed_url = ${addressNow(row.feedUrl)})` },
                     active: row.active,
                     inactive_reason: row.inactiveReason,
                     priority: row.priority,
@@ -97,6 +97,21 @@ export function restoreStatements(username: string, settings: Settings): string[
         ...dislikes.map((row, index) => preferenceRow(schema.userDislike, username, row, index)),
         insert('settings_change', { username, via: 'restore', operation: 'settings.restore', subject: 'settings' }),
     ];
+}
+
+/**
+ * Where the feed that a file has at `feedUrl` is now, as SQL: there still, where the record of changes says it moved to since, or
+ * there for want of any such feed.
+ */
+function addressNow(feedUrl: string): string {
+    const address = literal(feedUrl);
+    return `coalesce(
+        (SELECT feed_url FROM source WHERE feed_url = ${address}),
+        (SELECT source.feed_url FROM settings_change JOIN source ON source.id = settings_change.subject_id
+         WHERE operation = 'source.move' AND json_extract(before, '$.feedUrl') = ${address}
+         ORDER BY settings_change.id DESC LIMIT 1),
+        ${address}
+    )`;
 }
 
 /**

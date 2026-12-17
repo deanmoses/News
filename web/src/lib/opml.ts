@@ -13,7 +13,7 @@ export interface SourcesFile {
 }
 
 /**
- * The file of `sources`, an entry for each feed. With a `kind` it holds only those of that kind, in one list. Otherwise
+ * The file of `sources`, an entry for each. With a `kind` it holds only those of that kind, in one list. Otherwise
  * each kind has a folder, which feed readers keep and podcast apps look through.
  */
 export function sourcesFile(sources: readonly SharedSource[], kind: SourceKind | null, now = new Date()): SourcesFile {
@@ -45,15 +45,13 @@ export function sourcesFile(sources: readonly SharedSource[], kind: SourceKind |
 function entriesOf(sources: readonly SharedSource[], kind: SourceKind): string[] {
     return sources
         .filter((source) => source.kind === kind)
-        .flatMap((source) =>
-            source.feedUrls.map((feedUrl) => {
-                const name = titleOf(source);
-                // Some apps read a feed's name from `title` and others from `text`.
-                const site = source.site === null ? '' : ` htmlUrl="${escaped(source.site)}"`;
-                const named = `text="${escaped(name)}" title="${escaped(name)}"`;
-                return `<outline type="rss" ${named} xmlUrl="${escaped(feedUrl)}"${site}/>`;
-            }),
-        );
+        .map((source) => {
+            const name = titleOf(source);
+            // Some apps read a feed's name from `title` and others from `text`.
+            const site = source.site === null ? '' : ` htmlUrl="${escaped(source.site)}"`;
+            const named = `text="${escaped(name)}" title="${escaped(name)}"`;
+            return `<outline type="rss" ${named} xmlUrl="${escaped(source.feedUrl)}"${site}/>`;
+        });
 }
 
 function escaped(text: string): string {

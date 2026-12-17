@@ -131,6 +131,22 @@ describe('restoring the settings', () => {
         expect(graces.filter(({ active }) => active)).toMatchObject([{ id: 11, priority: 'favorite' }]);
     });
 
+    it('follows a feed that has moved since to where it is now', async () => {
+        await run(restoreStatements('ada', SAVED));
+        const moved = 'https://moved.example/feed';
+        await run([
+            `UPDATE source SET feed_url = '${moved}' WHERE id = 1`,
+            `INSERT INTO settings_change (username, via, operation, subject, subject_id, before, after)
+             VALUES ('ada', 'session', 'source.move', 'source', 1, '{"feedUrl":"https://example.com/feed"}', '{}')`,
+            'DELETE FROM follow',
+        ]);
+
+        await run(restoreStatements('ada', SAVED));
+
+        const { sources } = await readSettings(orm(env.DB), 'ada');
+        expect(sources).toStrictEqual([{ ...SAVED.sources[0], feedUrl: moved }, ...SAVED.sources.slice(1)]);
+    });
+
     it('from an older file, undoes nothing anyone has corrected of a feed since', async () => {
         await run(restoreStatements('ada', SAVED));
         await run([

@@ -9,6 +9,7 @@ import { getPreferences, getTrial, tryPreferences } from './tools/preferences';
 import { findAffectedStories, rescoreStories } from './tools/rescoring';
 import {
     addSource,
+    changeSourceAddress,
     describeSource,
     listSources,
     setSourceFollowing,
@@ -29,6 +30,7 @@ const TOOLS: readonly Tool[] = [
     setSourceFollowing,
     setSourcePriority,
     describeSource,
+    changeSourceAddress,
     listPeople,
     setPersonFollowing,
     getPreferences,

@@ -72,6 +72,7 @@ describe('finding what there is to follow at a URL', () => {
         expect(others).toStrictEqual([]);
         expect(found).toStrictEqual({
             source: {
+                id: null,
                 name: 'Canal Weekly',
                 section: null,
                 kind: 'read',
@@ -80,7 +81,7 @@ describe('finding what there is to follow at a URL', () => {
                 icon: null,
                 following: false,
                 priority: 'normal',
-                feedUrls: ['https://canal.example/feed'],
+                feedUrl: 'https://canal.example/feed',
                 followedBy: [],
             },
             latest: ['Canal Weekly one', 'Canal Weekly two', 'Canal Weekly three'],
@@ -92,7 +93,7 @@ describe('finding what there is to follow at a URL', () => {
                 cadence: 'weekly',
                 description: 'Slow boats',
             },
-            stoppedId: null,
+            stopped: false,
         });
 
         const added = await post('/api/settings/sources', found?.add ?? {});
@@ -230,7 +231,7 @@ describe('a feed that is already here', () => {
         expect(found).toMatchObject({
             source: { name: 'The Paper', description: 'As grace has it', following: false, followedBy: ['grace'] },
             add: { feedUrl: PAPER.feedUrl },
-            stoppedId: null,
+            stopped: false,
         });
         expect((await post('/api/settings/sources', found?.add ?? {})).status).toBe(201);
         await expect(find(PAPER.feedUrl)).resolves.toMatchObject([{ source: { following: true } }]);
@@ -250,7 +251,7 @@ describe('a feed that is already here', () => {
         // But for its address, it is what a feed nobody ever heard of is.
         expect(found).toStrictEqual({
             ...unknown,
-            source: { ...unknown?.source, feedUrls: [PAPER.feedUrl] },
+            source: { ...unknown?.source, feedUrl: PAPER.feedUrl },
             add: { ...unknown?.add, feedUrl: PAPER.feedUrl },
         });
     });
@@ -260,10 +261,10 @@ describe('a feed that is already here', () => {
 
         const [found] = await find(PAPER.feedUrl);
 
-        expect(found).toMatchObject({ source: { following: false }, stoppedId: 1 });
+        expect(found).toMatchObject({ source: { id: 1, following: false }, stopped: true });
 
-        const init = { method: 'DELETE', headers: { origin: ORIGIN }, body: '{}' };
-        const response = await callAsUser(`/api/settings/sources/${String(found?.stoppedId)}/inactive`, init);
+        const init = { method: 'PUT', headers: { origin: ORIGIN }, body: '{}' };
+        const response = await callAsUser(`/api/settings/sources/${String(found?.source.id)}/following`, init);
 
         await expect(response.json<Source>()).resolves.toMatchObject({ active: true });
     });
@@ -291,5 +292,15 @@ describe('a feed that is already here', () => {
         const [found] = await find('https://other.example/feed');
 
         expect(found?.add.name).toBe('The Paper (other.example)');
+    });
+
+    it('leaves a new one of its own site and name apart by where on the site it is', async () => {
+        await addFollows('grace', { sourceId: 1 });
+        world({ 'https://paper.example/blog/rss': rss('The Paper') });
+
+        const [found] = await find('https://paper.example/blog/rss');
+
+        expect(found?.add.name).toBe('The Paper (paper.example/blog/rss)');
+        expect((await post('/api/settings/sources', found?.add ?? {})).status).toBe(201);
     });
 });

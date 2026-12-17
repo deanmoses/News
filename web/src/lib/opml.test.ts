@@ -7,6 +7,7 @@ const NOW = new Date('2001-06-15T12:00:00Z');
 
 function source(changes: Partial<SharedSource>): SharedSource {
     return {
+        id: 1,
         name: 'Canal Weekly',
         section: null,
         kind: 'read',
@@ -15,13 +16,13 @@ function source(changes: Partial<SharedSource>): SharedSource {
         icon: null,
         following: true,
         priority: 'favorite',
-        feedUrls: ['https://canal.example/feed'],
+        feedUrl: 'https://canal.example/feed',
         followedBy: ['grace'],
         ...changes,
     };
 }
 
-const SHOW = source({ name: 'Lock Talk', kind: 'listen', site: null, feedUrls: ['https://lock.example/rss'] });
+const SHOW = source({ name: 'Lock Talk', kind: 'listen', site: null, feedUrl: 'https://lock.example/rss' });
 
 /** The outlines of a file, each with its attributes and the text of the folder it is in. */
 function outlines(text: string): { folder: string | null; [name: string]: string | null }[] {
@@ -67,10 +68,7 @@ describe(sourcesFile, () => {
     it('names each section of a publication apart', () => {
         const feedUrls = ['https://canal.example/tea/rss.xml', 'https://canal.example/boats/rss.xml'] as const;
         const { text } = sourcesFile(
-            [
-                source({ section: 'Tea', feedUrls: [feedUrls[0]] }),
-                source({ section: 'Boats', feedUrls: [feedUrls[1]] }),
-            ],
+            [source({ section: 'Tea', feedUrl: feedUrls[0] }), source({ section: 'Boats', feedUrl: feedUrls[1] })],
             null,
             NOW,
         );
@@ -83,7 +81,7 @@ describe(sourcesFile, () => {
 
     it('escapes what XML would misread', () => {
         const feedUrl = 'https://canal.example/feed?a=1&b=2';
-        const { text } = sourcesFile([source({ name: 'Locks & "Weirs" <now>', feedUrls: [feedUrl] })], null, NOW);
+        const { text } = sourcesFile([source({ name: 'Locks & "Weirs" <now>', feedUrl })], null, NOW);
 
         expect(text).toContain('text="Locks &amp; &quot;Weirs&quot; &lt;now&gt;"');
         expect(text).toContain('xmlUrl="https://canal.example/feed?a=1&amp;b=2"');
@@ -111,16 +109,15 @@ describe(feedsIn, () => {
     });
 
     it('reads back every feed of a file made here', () => {
-        const feedUrls = ['https://canal.example/tea/rss.xml', 'https://canal.example/boats/rss.xml?a=1&b=2'];
+        const feedUrl = 'https://canal.example/tea/rss.xml?a=1&b=2';
         const { text } = sourcesFile(
-            [source({ name: 'Locks & <Weirs>', section: 'Tea & Cake', feedUrls }), SHOW],
+            [source({ name: 'Locks & <Weirs>', section: 'Tea & Cake', feedUrl }), SHOW],
             null,
             NOW,
         );
 
         expect(feedsIn(text)).toStrictEqual([
-            { name: 'Locks & <Weirs>: Tea & Cake', feedUrl: feedUrls[0] },
-            { name: 'Locks & <Weirs>: Tea & Cake', feedUrl: feedUrls[1] },
+            { name: 'Locks & <Weirs>: Tea & Cake', feedUrl },
             { name: 'Lock Talk', feedUrl: 'https://lock.example/rss' },
         ]);
     });

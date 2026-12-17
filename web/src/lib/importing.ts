@@ -1,17 +1,7 @@
-import {
-    ADD_SOURCES_MAX,
-    API,
-    FOUND_SOURCES,
-    type FoundSource,
-    type SharedSource,
-    mayBePrivate,
-    privateBecause,
-} from '@news/shared';
+import { API, FOUND_SOURCES, type FoundSource, mayBePrivate, privateBecause, titleOf, toldApart } from '@news/shared';
 import * as valibot from 'valibot';
 import { errorText, okJson, post } from '#lib/http.ts';
 import type { FeedEntry } from '#lib/opml.ts';
-import { type Request, firstly } from '#lib/source-changes.svelte.ts';
-import { keyOf } from '#lib/sources.ts';
 
 // Works out what of an OPML file the user can follow. The file is read here, in the browser, and the Worker is asked
 // about its feeds one at a time, as "Add by URL" asks. So a slow one holds up no other, and no request is a long one.
@@ -20,10 +10,8 @@ import { keyOf } from '#lib/sources.ts';
 const AT_ONCE = 6;
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
-/** A source in the file that the user does not follow: one row, however many feeds of it the file has. */
-export interface Offered {
-    source: SharedSource;
-    feeds: readonly FoundSource[];
+/** A source in the file that the user does not follow. */
+export interface Offered extends Pick<FoundSource, 'source' | 'add'> {
     /** Why "Follow All" passes it over, to follow "because"; null when it does not. */
     apart: string | null;
 }
@@ -49,9 +37,9 @@ export async function offerOf(entries: readonly FeedEntry[], now = new Date()): 
 
     const found = answers.filter((answer) => 'add' in answer);
     const feeds = [...new Map(found.map((feed) => [feed.add.feedUrl, feed])).values()];
-    const fresh = toldApart(feeds.filter(({ source }) => !source.following));
+    const fresh = eachApart(feeds.filter(({ source }) => !source.following));
     return {
-        sources: [...Map.groupBy(fresh, ({ source }) => keyOf(source)).values()].flatMap((its) => offered(its, now)),
+        sources: fresh.map((feed) => ({ source: feed.source, add: feed.add, apart: whyApart(feed, now) })),
         refused: answers.filter((answer) => 'why' in answer),
     };
 }
@@ -82,79 +70,34 @@ function inWords(refusal: string): string {
 }
 
 /**
- * The feeds with a name of their own for each that is of another site than the first of its name, as two called "Blog" are.
- * The Worker does so for a name that a source here has, but it is asked about one feed at a time.
+ * The feeds with a title of its own for each, where several of the file go by one, as two called "Blog" do. The Worker tells each
+ * apart from the sources that are here, but it is asked about one feed at a time.
  */
-function toldApart(feeds: readonly FoundSource[]): FoundSource[] {
-    const sites = new Map<string, string>();
+function eachApart(feeds: readonly FoundSource[]): FoundSource[] {
+    const addresses = new Map<string, string[]>();
     return feeds.map((feed) => {
-        const { hostname } = new URL(feed.add.feedUrl);
-        const key = keyOf(feed.source);
-        const first = sites.get(key) ?? hostname;
-        sites.set(key, first);
-        if (first === hostname || isKnown(feed)) {
-            return feed;
-        }
-        const name = `${feed.add.name} (${hostname.replace(/^w{3}\./v, '')})`;
-        return { ...feed, source: { ...feed.source, name }, add: { ...feed.add, name } };
+        const { id, name, section, kind, feedUrl } = feed.source;
+        // The part of its title that is its own: a section's is the section.
+        const titled = (own: string) => (section === null ? { name: own } : { name, section: own });
+        const keyOf = (own: string): string => `${kind} ${titleOf({ section, ...titled(own) }).toLowerCase()}`;
+        const called = (own: string): string[] => addresses.get(keyOf(own)) ?? [];
+        // One that is here has the title that everyone knows it by.
+        const own = id === null ? toldApart(section ?? name, feedUrl, called) : (section ?? name);
+        addresses.set(keyOf(own), [...called(own), feedUrl]);
+        return { ...feed, source: { ...feed.source, ...titled(own) }, add: { ...feed.add, ...titled(own) } };
     });
 }
 
-/** Whether the feed is here already, so that its name is everyone's and its address no secret. */
-function isKnown({ source, stoppedId }: FoundSource): boolean {
-    return source.followedBy.length > 0 || stoppedId !== null;
-}
-
-/** The feeds of one title and kind as a source to follow: those "Follow All" takes, or when it takes none all of them. */
-function offered(its: readonly FoundSource[], now: Date): Offered[] {
-    const taken = its.filter((feed) => whyApart(feed, now) === null);
-    const feeds = taken.length > 0 ? taken : its;
-    const [first] = feeds;
-    if (first === undefined) {
-        return [];
-    }
-    return [
-        {
-            source: {
-                ...first.source,
-                feedUrls: feeds.map(({ add }) => add.feedUrl),
-                followedBy: [...new Set(feeds.flatMap(({ source }) => source.followedBy))].toSorted(),
-            },
-            feeds,
-            apart: whyApart(first, now),
-        },
-    ];
-}
-
 /** Why "Follow All" passes a feed over; null when it does not. */
-function whyApart(feed: FoundSource, now: Date): string | null {
-    const { add, newest, stoppedId } = feed;
-    if (stoppedId !== null) {
+function whyApart({ source, add, newest, stopped }: FoundSource, now: Date): string | null {
+    if (stopped) {
         return 'you stopped following this';
     }
-    if (!isKnown(feed) && mayBePrivate(add.feedUrl)) {
+    if (source.id === null && mayBePrivate(add.feedUrl)) {
         return 'its address may be private to you';
     }
     if (newest === null) {
         return 'there is nothing in it';
     }
     return now.getTime() - Date.parse(newest) > YEAR_MS ? `nothing new since ${newest.slice(0, 4)}` : null;
-}
-
-/** What follows the feeds of a source the first time: those that are new are added together, and the others turned on again. */
-export function requestsFor(feeds: readonly FoundSource[]): Request[] {
-    const fresh = feeds.filter(({ stoppedId }) => stoppedId === null).map(({ add }) => add);
-    return [
-        ...(fresh.length === 0 ? [] : [{ method: 'POST', path: '/import', body: { sources: fresh } } as const]),
-        ...feeds.filter(({ stoppedId }) => stoppedId !== null).map((feed) => firstly(feed)),
-    ];
-}
-
-/** As many of `sources`, from the first, as can be added at once. */
-export function atOnce(sources: readonly Offered[]): Offered[] {
-    let feeds = 0;
-    return sources.filter((source) => {
-        feeds += source.feeds.length;
-        return feeds <= ADD_SOURCES_MAX;
-    });
 }

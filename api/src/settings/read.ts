@@ -23,8 +23,6 @@ export interface Snapshot {
      * feedsKnownTo() says why.
      */
     hidden: readonly Source[];
-    /** The ids of the feeds that anyone follows. */
-    followed: ReadonlySet<number>;
     /** The ids of the feeds the user has said something of: that they follow it, or do not, or its priority. */
     said: ReadonlySet<number>;
     stored: { likes: Stored<Like>[]; dislikes: Stored<Dislike>[] };
@@ -101,7 +99,6 @@ export async function readSnapshot(database: Orm, username: string | null): Prom
             dislikes: dislikes.map(({ entry }) => entry),
         },
         hidden: feeds.filter((row) => isHidden(row)).map((row) => sourceOf(row)),
-        followed: new Set(feeds.filter(({ isFollowed }) => isFollowed !== 0).map(({ id }) => id)),
         said: new Set(feeds.filter(({ active }) => active !== null).map(({ id }) => id)),
         stored: { likes, dislikes },
         lastIds: ids,

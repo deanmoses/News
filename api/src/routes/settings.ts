@@ -14,12 +14,11 @@ import {
     SOURCE_APPLE_BODY,
     SOURCE_CADENCE_BODY,
     SOURCE_DESCRIPTION_BODY,
-    SOURCE_FOLLOWING_BODY,
+    SOURCE_ADDRESS_BODY,
     SOURCE_INACTIVE_BODY,
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
     SOURCE_PRIORITY_BODY,
-    SOURCE_PRIORITY_BY_TITLE_BODY,
     type Settings,
     type SettingsChanges,
     WHY_BODY,
@@ -31,7 +30,7 @@ import { failure, json } from '../http/responses';
 import { userAgent } from '../pipeline/http';
 import { bringIn } from '../pipeline/runs';
 import { setAbout } from '../settings/about';
-import { readAllSources, setFollowingAll } from '../settings/all-sources';
+import { readAllSources } from '../settings/all-sources';
 import { type UserActor, Refused, readChanges } from '../settings/changes';
 import { findSources } from '../settings/find-sources';
 import { DISLIKES, LIKES, addRow, editRow, removeRow, reorderRows } from '../settings/lists';
@@ -40,14 +39,14 @@ import {
     addSource,
     addSources,
     describeSource,
+    moveSource,
     renameSource,
     setApplePodcastsId,
     setCadence,
+    setFollowing,
     setKind,
     setPriority,
-    setPriorityByTitle,
     turnOffSource,
-    turnOnSource,
 } from '../settings/sources';
 
 type SettingsEnv = Pick<Env, 'DB' | 'PIPELINE' | 'SITE_ORIGIN'>;
@@ -173,24 +172,19 @@ function sourceRoutes(): Route[] {
             await bringIn(env, actor.username);
             return { sources: answer };
         }),
-        // The button on the sources page.
-        route('PUT', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body, env }) => {
-            const answer = await setFollowingAll(database, actor, body, true);
+        route('PUT', `${sources}/:id/following`, WHY_BODY, async ({ database, actor, id, body, env }) => {
+            const followed = await setFollowing(database, actor, id, true, body.why);
             await bringIn(env, actor.username);
-            return answer;
+            return followed;
         }),
-        route('DELETE', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body }) =>
-            setFollowingAll(database, actor, body, false),
+        route('DELETE', `${sources}/:id/following`, WHY_BODY, async ({ database, actor, id, body }) =>
+            setFollowing(database, actor, id, false, body.why),
         ),
-        route(
-            'PUT',
-            `${sources}/priority`,
-            SOURCE_PRIORITY_BY_TITLE_BODY,
-            async ({ database, actor, body: { priority, ...source } }) =>
-                setPriorityByTitle(database, actor, source, priority),
+        route('PUT', `${sources}/:id/address`, SOURCE_ADDRESS_BODY, async ({ database, actor, id, body, agent }) =>
+            moveSource(database, actor, id, body.feedUrl, agent, body.why),
         ),
-        route('PUT', `${sources}/description`, SOURCE_DESCRIPTION_BODY, async ({ database, actor, body }) =>
-            describeSource(database, actor, body),
+        route('PUT', `${sources}/:id/description`, SOURCE_DESCRIPTION_BODY, async ({ database, actor, id, body }) =>
+            describeSource(database, actor, id, body.description, body.why),
         ),
         route('PUT', `${sources}/:id/name`, SOURCE_NAME_BODY, async ({ database, actor, id, body }) =>
             renameSource(database, actor, id, body, body.why),
@@ -210,11 +204,6 @@ function sourceRoutes(): Route[] {
         route('PUT', `${sources}/:id/inactive`, SOURCE_INACTIVE_BODY, async ({ database, actor, id, body }) =>
             turnOffSource(database, actor, id, body.reason),
         ),
-        route('DELETE', `${sources}/:id/inactive`, WHY_BODY, async ({ database, actor, id, body, env }) => {
-            const turnedOn = await turnOnSource(database, actor, id, body.why);
-            await bringIn(env, actor.username);
-            return turnedOn;
-        }),
         route('PUT', `${sources}/:id/priority`, SOURCE_PRIORITY_BODY, async ({ database, actor, id, body }) =>
             setPriority(database, actor, id, body.priority, body.why),
         ),

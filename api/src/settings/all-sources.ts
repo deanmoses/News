@@ -1,22 +1,12 @@
-import { type SharedSource, type Source, type SourcePriority, titleOf } from '@news/shared';
+import { type SharedSource, type Source, titleOf } from '@news/shared';
 import { and, asc, eq, isNull, max } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { siteIcons } from '../reading-view/icons';
-import { type UserActor, Refused } from './changes';
-import { type Titled, feedsKnownTo, isSameSource } from './feeds';
-import { changeSettings } from './save';
-import { start, stop } from './sources';
+import { feedsKnownTo } from './feeds';
+import { UNFOLLOWED } from './sources';
 
 // What every user may know of the others' sources: that one is followed, and by whom. What they think of it stays
 // theirs, so nothing here reads another user's priority, nor says that someone stopped a source or turned it down.
-
-/** The reason kept for a source stopped with a button, which asks for none. An AI that reads it can ask. */
-const UNFOLLOWED = 'Unfollowed on the site, without saying why';
-
-/** A source's title and kind, which together are what a user takes for one source. */
-function keyOf(source: Titled): string {
-    return JSON.stringify([source.kind, source.name, source.section]);
-}
 
 /** Who follows each feed, by its id. One who was removed does not count. */
 export async function followers(database: Orm): Promise<Map<number, string[]>> {
@@ -62,16 +52,6 @@ export function siteOf({ kind, feedUrl, applePodcastsId }: Source, latest: strin
 }
 
 /**
- * What a source is to the user, by its feeds. Those they follow say, since the scorer goes by those alone; one they
- * follow none of says what it would be if they did.
- */
-function priorityIn(feeds: readonly Source[]): SourcePriority {
-    const followed = feeds.filter(({ active }) => active);
-    const telling = followed.length > 0 ? followed : feeds;
-    return telling.find(({ priority }) => priority !== 'normal')?.priority ?? 'normal';
-}
-
-/**
  * Every source that anyone follows, as `username` may know it: those that most follow first, and then by name. One that
  * `username` stopped with the button is there too, though nobody else follows it, so that they can follow it again. Only
  * they are told of it.
@@ -83,31 +63,26 @@ export async function readAllSources(database: Orm, username: string): Promise<S
         latestLinks(database),
         siteIcons(database),
     ]);
-    const offered = feeds.filter(({ id, inactiveReason }) => byFeed.has(id) || inactiveReason === UNFOLLOWED);
-    return [...Map.groupBy(offered, keyOf).values()]
-        .flatMap((its) => {
-            const [first] = its;
-            if (first === undefined) {
-                return [];
-            }
-            const own = its.filter(({ active }) => active);
+    return feeds
+        .filter(({ id, inactiveReason }) => byFeed.has(id) || inactiveReason === UNFOLLOWED)
+        .map((feed) => {
+            const { id, name, section, kind, description, priority, feedUrl } = feed;
             // A section that has brought nothing yet is on the site, and has the icon, of the publication's others.
-            const links = [
-                ...its,
-                ...feeds.filter(({ name, kind }) => name === first.name && kind === first.kind),
-            ].flatMap(({ id }) => latest.get(id) ?? []);
-            const names = new Set(its.flatMap(({ id }) => byFeed.get(id) ?? []));
+            const links = [feed, ...feeds.filter((other) => other.name === name && other.kind === kind)].flatMap(
+                (each) => latest.get(each.id) ?? [],
+            );
             return {
-                name: first.name,
-                section: first.section,
-                kind: first.kind,
-                description: its.find(({ description }) => description !== null)?.description ?? null,
-                site: its.map((feed) => siteOf(feed, links[0])).find((site) => site !== null) ?? null,
+                id,
+                name,
+                section,
+                kind,
+                description,
+                site: siteOf(feed, links[0]),
                 icon: links.map((link) => iconFor(link)).find((icon) => icon !== null) ?? null,
-                following: names.has(username),
-                priority: priorityIn(feeds.filter((feed) => isSameSource(feed, first))),
-                feedUrls: (own.length > 0 ? own : its).map(({ feedUrl }) => feedUrl),
-                followedBy: [...names].filter((name) => name !== username).toSorted(),
+                following: feed.active,
+                priority,
+                feedUrl,
+                followedBy: (byFeed.get(id) ?? []).filter((follower) => follower !== username),
             };
         })
         .toSorted(
@@ -123,38 +98,4 @@ function followerCount({ following, followedBy }: SharedSource): number {
 /** The title as the alphabet has it, in which "The Canal" is under C. */
 function filedAs(source: SharedSource): string {
     return titleOf(source).replace(/^the\s+/iv, '');
-}
-
-/**
- * Has the user follow a source or stop, as its button does, with every feed of its title and kind. Following takes
- * the feeds that anyone follows, and those the same button stopped, so that pressing it again undoes it. A feed the user
- * gave a reason for stopping is left stopped, unless the source has no other.
- */
-export async function setFollowingAll(
-    database: Orm,
-    actor: UserActor,
-    source: Titled,
-    following: boolean,
-): Promise<{ following: boolean }> {
-    return changeSettings(database, actor, (snapshot, write) => {
-        const named = snapshot.settings.sources.filter((feed) => isSameSource(feed, source));
-        const decided = following
-            ? toFollow(named, snapshot.followed).map((feed) => start(write, actor, feed, snapshot, undefined))
-            : named.filter(({ active }) => active).map((feed) => stop(write, actor, feed, UNFOLLOWED));
-        return {
-            changes: decided.flatMap(({ changes }) => changes),
-            statements: decided.flatMap(({ statements }) => statements),
-            answer: { following },
-        };
-    });
-}
-
-/** Which feeds of a source to follow with all of it. Refuses a source with none. */
-function toFollow(named: readonly Source[], followed: ReadonlySet<number>): readonly Source[] {
-    const offered = named.filter(({ id, inactiveReason }) => followed.has(id) || inactiveReason === UNFOLLOWED);
-    if (offered.length === 0) {
-        throw new Refused(404, 'Nobody here follows that source any more');
-    }
-    const welcome = offered.filter(({ inactiveReason }) => inactiveReason === null || inactiveReason === UNFOLLOWED);
-    return welcome.length === 0 ? offered : welcome;
 }

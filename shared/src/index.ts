@@ -8,8 +8,6 @@ export {
     type FoundSources,
     SHARED_SOURCE,
     type SharedSource,
-    SOURCE_FOLLOWING_BODY,
-    SOURCE_PRIORITY_BY_TITLE_BODY,
 } from './all-sources.ts';
 export {
     API,
@@ -88,6 +86,8 @@ export {
     type SettingsChanges,
     SOURCE,
     type Source,
+    siteName,
+    SOURCE_ADDRESS_BODY,
     SOURCE_APPLE_BODY,
     SOURCE_CADENCE_BODY,
     SOURCE_DESCRIPTION,
@@ -97,6 +97,7 @@ export {
     SOURCE_NAME_BODY,
     SOURCE_PRIORITY_BODY,
     titleOf,
+    toldApart,
     WHY_BODY,
 } from './settings.ts';
 export {

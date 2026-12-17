@@ -6,32 +6,31 @@ import {
     privateBecause,
     titleOf,
 } from '@news/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { desc, eq, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { parseFeed } from '../pipeline/feed';
+import { type FeedStory, storiesIn } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
+import { settle } from '../pipeline/retries';
+import { relink } from '../pipeline/store';
 import { type Actor, type UserActor, Refused } from './changes';
-import { type Titled, feedsKnownTo, isSameSource, standingOn } from './feeds';
-import type { Snapshot } from './read';
+import { feedsKnownTo, standingOn } from './feeds';
+import { type Snapshot, readSnapshot } from './read';
 import { type Decided, type Write, changeSettings, unchanged } from './save';
 
 // The operations on a source. Each does one thing, refuses what would break a rule by throwing Refused, and is
 // stored by changeSettings(). Nothing deletes a source: its items point at it, and a source that
 // was turned down is the record that keeps it from being suggested again.
 //
-// A feed's name, section, kind, cadence, Apple Podcasts id and description are everyone's, and any user may change them. Its address is
-// nobody's to change: a feed that has moved is added as a new one. Whether a user follows it, why not, and its
-// priority for them are theirs alone.
+// A feed's name, section, kind, cadence, Apple Podcasts id, description and address are everyone's, and any user may change them.
+// Whether a user follows it, why not, and its priority for them are theirs alone.
 //
-// A source is told by its title, the publication's name and the section where it has one, and its kind. Each section is a source of
-// its own. Two feeds can share a title and kind, as one that has moved and its old address do. The scorer is told a priority once
-// for them, so setting it sets it on each the user has, and one they come to follow takes it. Each feed keeps its own, though,
-// so one that someone renames keeps the priority its users gave it.
+// A source is one feed, and its id is what tells it from the rest. Its title, the publication's name and the section where it has
+// one, is what people call it, so one that another source of its kind has is refused (refuseTaken()).
 
-/** How many names are offered in place of one that no source has. */
-const NEAR_NAMES = 10;
+/** The reason kept for a source stopped with a button, which asks for none. An AI that reads it can ask. */
+export const UNFOLLOWED = 'Unfollowed on the site, without saying why';
 
-/** What is true of a feed for everyone, apart from its address, which never changes. */
+/** What is true of a feed for everyone, apart from its address, which moveSource() alone changes. */
 type Shared = Partial<Pick<Source, 'name' | 'section' | 'kind' | 'cadence' | 'applePodcastsId' | 'description'>>;
 /** What a user says of a feed for themselves. */
 type Own = Pick<Source, 'active' | 'inactiveReason' | 'priority'>;
@@ -75,31 +74,36 @@ export function refusePrivate(feedUrl: string): void {
     }
 }
 
-/** Refuses an address that does not answer with a feed the pipeline can read. A site that refuses is left alone. */
-async function checkFeed(feedUrl: string, agent: string): Promise<void> {
+/**
+ * The stories of the feed at an address. Refuses one that does not answer with a feed the pipeline can read. A site that
+ * refuses is left alone.
+ */
+async function storiesAt(feedUrl: string, agent: string): Promise<FeedStory[]> {
     try {
         const fetched = await fetchFeed(feedUrl, agent);
-        if (fetched.changed) {
-            parseFeed(fetched.xml, new Date());
-        }
+        return fetched.changed ? storiesIn(fetched.xml) : [];
     } catch (error) {
         const said = error instanceof Error ? error.message : String(error);
         throw new Refused(400, `The address did not answer with a feed: ${said}`);
     }
 }
 
-/** The priority the user's feeds of `source` carry, or `normal` when they have said none. */
-function priorityFor({ settings }: Snapshot, source: Titled): Source['priority'] {
-    return (
-        settings.sources.find((feed) => isSameSource(feed, source) && feed.priority !== 'normal')?.priority ?? 'normal'
+/**
+ * Refuses to call the feed `id` what another of its kind is called, in any capitals, since people tell sources by their
+ * titles. It goes by the sources the user may know of: one that only others turned down may share the title, or the refusal would
+ * tell of it. So two can, should that one be followed again, and nothing but a person may rely on titles to tell them apart.
+ */
+function refuseTaken({ settings }: Snapshot, called: Pick<Source, 'id' | 'name' | 'section' | 'kind'>): void {
+    const title = titleOf(called).toLowerCase();
+    const other = settings.sources.find(
+        (feed) => feed.id !== called.id && feed.kind === called.kind && titleOf(feed).toLowerCase() === title,
     );
-}
-
-/** What the source a feed belongs to is described as, by any of its feeds that says. */
-function descriptionOf({ settings }: Snapshot, source: Titled): string | null {
-    return (
-        settings.sources.find((feed) => isSameSource(feed, source) && feed.description !== null)?.description ?? null
-    );
+    if (other !== undefined) {
+        throw new Refused(
+            409,
+            `There is already a source called ${titleOf(other)}, at ${other.feedUrl}. If that feed has moved, change its address. If this is another part of the publication, say which as its section`,
+        );
+    }
 }
 
 /**
@@ -123,6 +127,9 @@ async function alterFeed(
             return unchanged(feed);
         }
         const changed = { ...feed, ...set };
+        if (titleOf(changed) !== titleOf(feed) || changed.kind !== feed.kind) {
+            refuseTaken(snapshot, changed);
+        }
         return {
             changes: [
                 {
@@ -178,27 +185,17 @@ function say(
 }
 
 /** The decision to have the user stop following the feed, or turn it down. */
-export function stop(write: Write, actor: UserActor, feed: Source, reason: string): Decided<Source> {
+function stop(write: Write, actor: UserActor, feed: Source, reason: string): Decided<Source> {
     return !feed.active && feed.inactiveReason === reason
         ? unchanged(feed)
         : say(write, actor, feed, 'source.turn_off', reason, { active: false, inactiveReason: reason });
 }
 
-/** The decision to have the user follow the feed. */
-export function start(
-    write: Write,
-    actor: UserActor,
-    feed: Source,
-    snapshot: Snapshot,
-    why: string | undefined,
-): Decided<Source> {
+/** The decision to have the user follow the feed, with the priority they gave it before, if any. */
+function start(write: Write, actor: UserActor, feed: Source, why: string | undefined): Decided<Source> {
     return feed.active
         ? unchanged(feed)
-        : say(write, actor, feed, 'source.turn_on', why, {
-              active: true,
-              inactiveReason: null,
-              priority: feed.priority === 'normal' ? priorityFor(snapshot, feed) : feed.priority,
-          });
+        : say(write, actor, feed, 'source.turn_on', why, { active: true, inactiveReason: null });
 }
 
 /**
@@ -222,7 +219,7 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
         inactiveReason === undefined &&
         (await feedsKnownTo(database, actor.username, eq(source.feedUrl, feedUrl))).length === 0
     ) {
-        await checkFeed(feedUrl, agent);
+        await storiesAt(feedUrl, agent);
     }
     return changeSettings(database, actor, (snapshot, write) => {
         const known = snapshot.settings.sources.find((feed) => feed.feedUrl === feedUrl);
@@ -231,10 +228,12 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
                 throw new Refused(409, `You already have that feed, as ${titleOf(known)} (${standingText(known)})`);
             }
             return inactiveReason === undefined
-                ? start(write, actor, known, snapshot, body.why)
+                ? start(write, actor, known, body.why)
                 : stop(write, actor, known, inactiveReason);
         }
-        return add(write, actor, body, snapshot, snapshot.lastIds.source + 1);
+        const id = snapshot.lastIds.source + 1;
+        refuseTaken(snapshot, { id, name: body.name, section: body.section ?? null, kind: body.kind });
+        return add(write, actor, body, snapshot, id);
     });
 }
 
@@ -243,7 +242,8 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
  * addSource() would, but one the user has already followed or turned down stays as they have it.
  *
  * Their feeds are not asked again, since findSources() has just read each, and the run that follows asks them anyway.
- * One that turns out to be no feed is told of as any source in trouble is.
+ * One that turns out to be no feed is told of as any source in trouble is. Nor are their titles looked at, since a title that
+ * was taken was told apart there, and one taken since is no reason to refuse all the rest.
  */
 export async function addSources(database: Orm, actor: UserActor, bodies: readonly AddSourceBody[]): Promise<Source[]> {
     for (const body of bodies) {
@@ -258,7 +258,7 @@ export async function addSources(database: Orm, actor: UserActor, bodies: readon
                 // A feed that is hidden keeps its own id, which leaves a gap here.
                 return add(write, actor, body, snapshot, snapshot.lastIds.source + 1 + index);
             }
-            return snapshot.said.has(known.id) ? unchanged(known) : start(write, actor, known, snapshot, body.why);
+            return snapshot.said.has(known.id) ? unchanged(known) : start(write, actor, known, body.why);
         });
         return {
             changes: decided.flatMap(({ changes }) => changes),
@@ -291,18 +291,19 @@ function add(
 ): Decided<Source> {
     const { follow, source } = schema;
     const { name, section = null, feedUrl, kind, cadence, inactiveReason } = body;
-    const titled = { name, section, kind };
     const hidden = snapshot.hidden.find((feed) => feed.feedUrl === feedUrl);
     const added: Source = {
         id: hidden?.id ?? id,
-        ...titled,
+        name,
+        section,
         feedUrl,
+        kind,
         cadence,
         applePodcastsId: body.applePodcastsId ?? null,
-        description: descriptionOf(snapshot, titled) ?? body.description ?? null,
+        description: body.description ?? null,
         active: inactiveReason === undefined,
         inactiveReason: inactiveReason ?? null,
-        priority: priorityFor(snapshot, titled),
+        priority: 'normal',
     };
     const { active, priority } = added;
     const own = { active, inactiveReason: added.inactiveReason, priority };
@@ -338,6 +339,158 @@ export async function renameSource(
     const { name, section = null } = called;
     return alterFeed(database, actor, id, 'source.rename', why, (feed) =>
         feed.name === name && feed.section === section ? null : { name, section },
+    );
+}
+
+/** How many of a source's latest stories are looked for in the feed at its new address. */
+const STORIES_COMPARED = 500;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Changes the address of a source whose feed has moved, for everyone, so that its followers, its priorities and its stories
+ * stay with it. Refuses an address whose feed does not carry stories the source has brought, since a wrong one would change what
+ * everybody follows.
+ *
+ * Those stories get the links the feed has for them now. A site or a podcast that moved often has new ones, by which each
+ * would come in again.
+ *
+ * @param agent - What the pipeline calls itself to the sites it asks, from userAgent().
+ */
+export async function moveSource(
+    database: Orm,
+    actor: UserActor,
+    id: number,
+    feedUrl: string,
+    agent: string,
+    why?: string,
+): Promise<Source> {
+    const { source } = schema;
+    refusePrivate(feedUrl);
+    const before = movable(await readSnapshot(database, actor.username), id, feedUrl);
+    if (before.feedUrl === feedUrl) {
+        return before;
+    }
+    const carried = await carriedBy(database, id, await storiesAt(feedUrl, agent));
+    if (carried === null) {
+        throw new Refused(
+            409,
+            `The feed at that address does not have the stories ${titleOf(before)} has brought, so it cannot be told to be the same one. If it is, it can be added as a new source`,
+        );
+    }
+    const moved = await changeSettings(database, actor, (snapshot, write) => {
+        const feed = movable(snapshot, id, feedUrl);
+        const changed = { ...feed, feedUrl };
+        // A feed that only others turned down gives up the address, and the user is not told. With its id after a #, which no
+        // site is sent, it is still the one they turned down.
+        const hidden = snapshot.hidden.find((each) => each.feedUrl === feedUrl);
+        return {
+            changes: [
+                {
+                    operation: 'source.move',
+                    subject: 'source',
+                    subjectId: id,
+                    before: sharedOf(feed),
+                    after: sharedOf(changed),
+                    why,
+                },
+            ],
+            statements: [
+                ...(hidden === undefined
+                    ? []
+                    : [
+                          write
+                              .update(source)
+                              .set({ feedUrl: `${feedUrl}#${String(hidden.id)}` })
+                              .where(eq(source.id, hidden.id)),
+                      ]),
+                write
+                    .update(source)
+                    // What the old address said of its copy is nothing to the new one, so the next run asks for it whole.
+                    .set({ feedUrl, feedEtag: null, feedLastModified: null, feedParser: null })
+                    .where(eq(source.id, id)),
+            ],
+            alongside: carried.length === 0 ? [] : [relink(database, carried)],
+            answer: changed,
+        };
+    });
+    await settle(database, id, 'feed');
+    return moved;
+}
+
+/** The source, or a refusal when another that the user knows of is at the address it is to have. */
+function movable(snapshot: Snapshot, id: number, feedUrl: string): Source {
+    const feed = feedIn(snapshot, id);
+    const there = snapshot.settings.sources.find((each) => each.id !== id && each.feedUrl === feedUrl);
+    if (there !== undefined) {
+        throw new Refused(
+            409,
+            `There is already a source at that address: ${titleOf(there)} (${standingText(there)}). Follow that one, and stop following this`,
+        );
+    }
+    return feed;
+}
+
+/**
+ * Those of the source's stories that a feed carries under another link, each with that link; null when the feed does not carry
+ * enough of them to be the same one: two, or the only one there is. A story is known by its link or, since a move can
+ * change that, by its title and day. A day more or less is the same, as the feed may tell it in another time zone.
+ *
+ * So another section of the publication that shares two would pass. Asking for most of them was tried: it took far more code, and refused a source whose
+ * stories had once come from several feeds.
+ */
+async function carriedBy(
+    database: Orm,
+    sourceId: number,
+    stories: readonly FeedStory[],
+): Promise<{ id: string; link: string }[] | null> {
+    const { item, itemAlsoIn } = schema;
+    const stored = await database
+        .select({ id: item.id, title: item.title, link: item.link, publishedOn: item.publishedOn })
+        .from(item)
+        .where(
+            or(
+                eq(item.sourceId, sourceId),
+                sql`EXISTS (
+                    SELECT 1 FROM ${itemAlsoIn}
+                    WHERE ${itemAlsoIn.itemId} = ${item.id} AND ${itemAlsoIn.sourceId} = ${sourceId}
+                )`,
+            ),
+        )
+        .orderBy(desc(item.publishedOn), item.id)
+        .limit(STORIES_COMPARED)
+        .all();
+    const links = new Set(stories.map(({ link }) => link));
+    const same = stored.filter(({ link }) => links.has(link));
+    const left = new Map(stored.filter(({ link }) => !links.has(link)).map((each) => [each.id, each]));
+    const known = new Set(same.map(({ link }) => link));
+    const changed: { id: string; link: string }[] = [];
+    for (const { title, link, publishedOn } of stories) {
+        const one = left
+            .values()
+            .find(
+                (each) =>
+                    each.title === title && Math.abs(Date.parse(each.publishedOn) - Date.parse(publishedOn)) <= DAY_MS,
+            );
+        if (one !== undefined && !known.has(link)) {
+            known.add(link);
+            left.delete(one.id);
+            changed.push({ id: one.id, link });
+        }
+    }
+    const count = same.length + changed.length;
+    return count === 0 || count < Math.min(2, stored.length) ? null : changed;
+}
+
+/** Says what a source is, for everyone. */
+export async function describeSource(
+    database: Orm,
+    actor: Actor,
+    id: number,
+    description: string,
+    why?: string,
+): Promise<Source> {
+    return alterFeed(database, actor, id, 'source.describe', why, (feed) =>
+        feed.description === description ? null : { description },
     );
 }
 
@@ -388,58 +541,6 @@ export async function setApplePodcastsId(
 }
 
 /**
- * Says what a source is, for everyone, on every feed of its title and kind. `name` is its title. It is recorded once, as a change to the first
- * of them the user may know of: one for each would give away that there are others (`hidden` of a snapshot).
- */
-export async function describeSource(
-    database: Orm,
-    actor: Actor,
-    wanted: { name: string; kind: SourceKind; description: string; why?: string | undefined },
-): Promise<Source> {
-    const { source } = schema;
-    const { name, kind, description, why } = wanted;
-    return changeSettings(database, actor, (snapshot, write) => {
-        const feeds = feedsNamed(snapshot, name).filter((feed) => feed.kind === kind);
-        const [feed] = feeds;
-        if (feed === undefined) {
-            throw new Refused(404, 'That source is of another kind');
-        }
-        if (feeds.some((each) => !isSameSource(each, feed))) {
-            throw new Refused(409, `That source has several sections. Say which one: ${choicesOf(feeds)}`);
-        }
-        if (feeds.every((each) => each.description === description)) {
-            return unchanged(feed);
-        }
-        const changed = { ...feed, description };
-        return {
-            changes: [
-                {
-                    operation: 'source.describe',
-                    subject: 'source',
-                    subjectId: feed.id,
-                    before: sharedOf(feed),
-                    after: sharedOf(changed),
-                    why,
-                },
-            ],
-            statements: [
-                write
-                    .update(source)
-                    .set({ description })
-                    .where(
-                        and(
-                            eq(source.name, feed.name),
-                            sql`${source.section} IS ${feed.section}`,
-                            eq(source.kind, kind),
-                        ),
-                    ),
-            ],
-            answer: changed,
-        };
-    });
-}
-
-/**
  * Gives a podcast the id of the show the pipeline found for it in Apple Podcasts, and answers whether it did. Apple
  * takes a while to ask, so an id that someone set meanwhile stands, and one that is no longer a podcast is given none.
  */
@@ -468,103 +569,34 @@ export async function turnOffSource(database: Orm, actor: UserActor, id: number,
 }
 
 /**
- * Has the user follow the source, and clears the reason they did not. It takes the priority they gave the other feeds
- * of its title, unless they gave it one.
- */
-export async function turnOnSource(database: Orm, actor: UserActor, id: number, why?: string): Promise<Source> {
-    return changeSettings(database, actor, (snapshot, write) =>
-        start(write, actor, feedIn(snapshot, id), snapshot, why),
-    );
-}
-
-/**
- * The feeds a person means by a name, however it is capitalised, as the user has them: those of that title or, when none has
- * it, every section of the publication. Refuses a name with none, saying which titles hold it.
- */
-function feedsNamed({ settings }: Snapshot, name: string): Source[] {
-    const asked = name.toLowerCase();
-    const titled = settings.sources.filter((feed) => titleOf(feed).toLowerCase() === asked);
-    const feeds = titled.length > 0 ? titled : settings.sources.filter((feed) => feed.name.toLowerCase() === asked);
-    if (feeds.length > 0) {
-        return feeds;
-    }
-    const near = new Set(
-        settings.sources.map((feed) => titleOf(feed)).filter((each) => each.toLowerCase().includes(asked)),
-    );
-    const hint = near.size === 0 ? '' : `. Did you mean: ${[...near].toSorted().slice(0, NEAR_NAMES).join('; ')}?`;
-    throw new Refused(404, `No source is called that${hint}`);
-}
-
-/** Feeds as a refusal lists them to choose from. */
-function choicesOf(feeds: readonly Source[]): string {
-    return feeds.map((feed) => `${titleOf(feed)}, ${feed.feedUrl} (${standingText(feed)})`).join('; ');
-}
-
-/** The one feed meant of `feeds`, which are those of a name. Refuses when it is not told which. */
-function oneOf(feeds: readonly Source[], feedUrl: string | undefined): Source {
-    const [feed, another] = feedUrl === undefined ? feeds : feeds.filter((row) => row.feedUrl === feedUrl);
-    if (feed === undefined) {
-        throw new Refused(404, `That source has no such feed. It has: ${choicesOf(feeds)}`);
-    }
-    if (another !== undefined) {
-        throw new Refused(409, `That source has several feeds. Say which one: ${choicesOf(feeds)}`);
-    }
-    return feed;
-}
-
-/**
- * Has the user follow one feed or stop following it, by its title because that is how a person says it. When several feeds
- * go by the name, as when it is a magazine's and not one of its sections', it has to be told which. A feed that is already
- * so is left as it is, its reason included; stopping one the user has said nothing of turns it down.
+ * Has the user follow a source or stop following it. One that is already so is left as it is, its reason included; stopping one the
+ * user has said nothing of turns it down.
  *
- * @param feedUrl - The feed meant, when the name has several.
+ * @param why - Why; a button asks for no reason, and the one kept for a source it stops says so.
  */
 export async function setFollowing(
     database: Orm,
     actor: UserActor,
-    wanted: { name: string; following: boolean; why: string; feedUrl?: string | undefined },
+    id: number,
+    following: boolean,
+    why?: string,
 ): Promise<Source> {
-    const { name, following, why, feedUrl } = wanted;
     return changeSettings(database, actor, (snapshot, write) => {
-        const feed = oneOf(feedsNamed(snapshot, name), feedUrl);
-        if (standingOn(feed) === (following ? 'followed' : 'stopped')) {
-            return unchanged(feed);
+        const feed = feedIn(snapshot, id);
+        if (following) {
+            return start(write, actor, feed, why);
         }
-        return following ? start(write, actor, feed, snapshot, why) : stop(write, actor, feed, why);
+        return standingOn(feed) === 'stopped' ? unchanged(feed) : stop(write, actor, feed, why ?? UNFOLLOWED);
     });
 }
 
 /** Where the user stands on the feed, with the reason they gave for stopping it. */
-function standingText(feed: Source): string {
+export function standingText(feed: Source): string {
     const standing = standingOn(feed);
     return standing === 'stopped' ? `${standing}: ${String(feed.inactiveReason)}` : standing;
 }
 
-/**
- * The decision to give `priority` to `feed`, and to every other of its title and kind that the user follows or has turned
- * down. Each is recorded as a change.
- */
-function prioritize(
-    snapshot: Snapshot,
-    write: Write,
-    actor: UserActor,
-    feed: Source,
-    priority: Source['priority'],
-    why: string | undefined,
-): Decided<Source> {
-    const operation = priority === 'normal' ? 'source.clear_priority' : 'source.set_priority';
-    const said = snapshot.settings.sources
-        .filter((each) => isSameSource(each, feed) && (each.id === feed.id || snapshot.said.has(each.id)))
-        .filter((each) => each.priority !== priority)
-        .map((each) => say(write, actor, each, operation, why, { priority }));
-    return {
-        changes: said.flatMap(({ changes }) => changes),
-        statements: said.flatMap(({ statements }) => statements),
-        answer: { ...feed, priority },
-    };
-}
-
-/** Sets the priority of the source for the user. */
+/** Sets the priority of a source for the user, who has to follow it. They keep it should they stop. */
 export async function setPriority(
     database: Orm,
     actor: UserActor,
@@ -572,50 +604,12 @@ export async function setPriority(
     priority: Source['priority'],
     why?: string,
 ): Promise<Source> {
-    return changeSettings(database, actor, (snapshot, write) =>
-        prioritize(snapshot, write, actor, feedIn(snapshot, id), priority, why),
-    );
-}
-
-/** Those of `feeds` the user follows. Refuses when there is none, since a priority is for a source they follow. */
-function followedOf(feeds: readonly Source[]): Source[] {
-    const followed = feeds.filter(({ active }) => active);
-    if (followed.length === 0) {
-        throw new Refused(409, 'The user does not follow that source, and a priority is for one they follow');
-    }
-    return followed;
-}
-
-/**
- * Sets the priority for the user of a source they follow, by its title because that is how a person says it. When they
- * follow several of the name it has to be told which, as setFollowing() has.
- */
-export async function setPriorityByName(
-    database: Orm,
-    actor: UserActor,
-    wanted: { name: string; priority: Source['priority']; why?: string; feedUrl?: string | undefined },
-): Promise<Source> {
-    const { name, priority, why, feedUrl } = wanted;
     return changeSettings(database, actor, (snapshot, write) => {
-        const feeds = followedOf(feedsNamed(snapshot, name));
-        // Those of one source take the priority together, so any of them will do.
-        const isOne =
-            feedUrl === undefined &&
-            feeds.every((feed) => feeds.slice(0, 1).some((first) => isSameSource(first, feed)));
-        return prioritize(snapshot, write, actor, oneOf(isOne ? feeds.slice(0, 1) : feeds, feedUrl), priority, why);
-    });
-}
-
-/** Sets the priority for the user of a source they follow, as the button on the sources page does. */
-export async function setPriorityByTitle(
-    database: Orm,
-    actor: UserActor,
-    source: Titled,
-    priority: Source['priority'],
-): Promise<Source> {
-    return changeSettings(database, actor, (snapshot, write) => {
-        const feeds = followedOf(snapshot.settings.sources.filter((feed) => isSameSource(feed, source)));
-        // Any one of them sets them all.
-        return prioritize(snapshot, write, actor, oneOf(feeds.slice(0, 1), undefined), priority, undefined);
+        const feed = feedIn(snapshot, id);
+        if (!feed.active) {
+            throw new Refused(409, 'The user does not follow that source, and a priority is for one they follow');
+        }
+        const operation = priority === 'normal' ? 'source.clear_priority' : 'source.set_priority';
+        return feed.priority === priority ? unchanged(feed) : say(write, actor, feed, operation, why, { priority });
     });
 }

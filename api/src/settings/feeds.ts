@@ -58,14 +58,6 @@ export async function feedsKnownTo(database: Orm, username: string, where?: SQL)
     return feedsOf(database, username, and(where, or(isNotNull(schema.follow.username), isFollowed(database))));
 }
 
-/** Whether two feeds go by one title and kind, and so are one source to a user, as one that has moved and its old address. */
-export function isSameSource(one: Titled, other: Titled): boolean {
-    return one.kind === other.kind && one.name === other.name && one.section === other.section;
-}
-
-/** What tells a user one source from another. */
-export type Titled = Pick<Source, 'name' | 'section' | 'kind'>;
-
 /** The title of a feed, as `titleOf()` has it, of the table a query calls `alias`. */
 export function titleSql(alias = 'source'): SQL<string> {
     const table = sql.identifier(alias);

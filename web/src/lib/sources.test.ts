@@ -4,6 +4,7 @@ import { followed, followersOf, loadSources, matching, notFollowed } from './sou
 
 function source(changes: Partial<SharedSource>): SharedSource {
     return {
+        id: 1,
         name: 'Canal Weekly',
         section: null,
         kind: 'read',
@@ -12,7 +13,7 @@ function source(changes: Partial<SharedSource>): SharedSource {
         icon: null,
         following: true,
         priority: 'normal',
-        feedUrls: ['https://canal.example/feed'],
+        feedUrl: 'https://canal.example/feed',
         followedBy: ['ada'],
         ...changes,
     };

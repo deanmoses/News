@@ -342,15 +342,15 @@ export function aboutFeed(xml: string): FeedAbout {
     };
 }
 
+/** An item with all that one must have. */
+type Readable = Draft & { published: NonNullable<Draft['published']> };
+
 /**
- * The feed's newest items from the last MAX_AGE_DAYS days, at most MAX_PER_FEED, newest first. An item without a title,
- * a web address or a date is left out, and so is a YouTube Short. Throws when `xml` is not an RSS or Atom feed, and when it has items but none
- * with all three, so a feed this cannot read is a failure the run reports and not a source that went quiet.
- *
- * @param xml - The feed as text. Space before the XML declaration, which some feeds have, is allowed.
- * @param now - The moment of the run.
+ * The feed's items that have a title, a web address and a date, the newest first. Throws when
+ * `xml` is not an RSS or Atom feed, and when it has items but none with all three, so a feed this cannot read is a failure
+ * the run reports and not a source that went quiet.
  */
-export function parseFeed(xml: string, now: Date): FeedItem[] {
+function readableItems(xml: string): Readable[] {
     const [rootName, root] = rootOf(xml);
     const all = drafts(rootName, root);
     const readable = all.flatMap((draft) =>
@@ -361,11 +361,28 @@ export function parseFeed(xml: string, now: Date): FeedItem[] {
     if (all.length > 0 && readable.length === 0) {
         throw new Error(`None of the feed's ${String(all.length)} stories has a title, a web address and a date`);
     }
+    return readable.toSorted((a, b) => b.published.at - a.published.at);
+}
 
+/** What tells one item of a feed from the rest, wherever the feed is. */
+export type FeedStory = Pick<FeedItem, 'title' | 'link' | 'publishedOn'>;
+
+/** Every item the feed has, the newest first, with those no run collects: old ones, and Shorts. Throws as parseFeed() does. */
+export function storiesIn(xml: string): FeedStory[] {
+    return readableItems(xml).map(({ title, link, published: { day } }) => ({ title, link, publishedOn: day }));
+}
+
+/**
+ * The feed's newest items from the last MAX_AGE_DAYS days, at most MAX_PER_FEED, newest first, of those readableItems()
+ * has but for YouTube's Shorts. Throws as it does.
+ *
+ * @param xml - The feed as text. Space before the XML declaration, which some feeds have, is allowed.
+ * @param now - The moment of the run.
+ */
+export function parseFeed(xml: string, now: Date): FeedItem[] {
     const cutoff = now.getTime() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
-    return readable
+    return readableItems(xml)
         .filter((draft) => draft.published.at >= cutoff && !isShort(draft.link))
-        .toSorted((a, b) => b.published.at - a.published.at)
         .slice(0, MAX_PER_FEED)
         .map((draft) => ({
             title: draft.title,

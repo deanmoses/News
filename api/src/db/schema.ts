@@ -125,7 +125,7 @@ function positionCheck(table: string): ReturnType<typeof check> {
 
 /**
  * A feed, as it is for everyone. Who follows it, and what each user thinks of it, is in `follow`; the pipeline
- * collects from a feed while anyone does. Its address never changes: a feed that has moved is a new row.
+ * collects from a feed while anyone does. It keeps its row when its address changes.
  */
 export const source = sqliteTable(
     'source',
@@ -172,7 +172,7 @@ export const source = sqliteTable(
          */
         applePodcastsId: integer('apple_podcasts_id'),
         /**
-         * What the source is, in a few words, for a user who does not know it. The same on each feed of one title and kind.
+         * What the source is, in a few words, for a user who does not know it.
          * Null until someone says.
          */
         description: text('description'),
@@ -258,13 +258,13 @@ export const siteIcon = sqliteTable(
 export const item = sqliteTable(
     'item',
     {
-        /** The first ten hex digits of the SHA-1 of `link`, as the prototype made them, so its scores carry over. */
+        /** The first ten hex digits of the SHA-1 of the `link` it came in with, as the prototype made them. */
         id: text('id').primaryKey(),
         sourceId: integer('source_id')
             .notNull()
             .references(() => source.id),
         title: text('title').notNull(),
-        /** Where the item is read, watched or heard. For a podcast with no page of its own, the audio file. */
+        /** Where the item is read, watched or heard. For a podcast with no page of its own, the audio file. A feed that moves may give it another. */
         link: text('link').notNull().unique(),
         /** Empty when the feed gave nothing worth showing. */
         summary: text('summary').notNull().default(''),

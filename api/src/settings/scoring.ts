@@ -9,23 +9,14 @@ export interface Scorable {
     dislikes: readonly Omit<Dislike, 'id'>[];
 }
 
-/**
- * The part of the settings the scorer is told, as the scoring prompt takes it. The prompt says a priority once for a
- * title and kind; should a rename have left two on one, the feed added first has it.
- */
+/** The part of the settings the scorer is told, as the scoring prompt takes it. */
 export function scoringPreferences(settings: Scorable): ScoringPreferences {
-    const priorities = new Map<string, ScoringPreferences['sourcePriorities'][number]>();
-    for (const { priority, ...feed } of settings.sources) {
-        const source = titleOf(feed);
-        const key = `${feed.kind} ${source}`;
-        if (priority !== 'normal' && !priorities.has(key)) {
-            priorities.set(key, { source, kind: feed.kind, priority });
-        }
-    }
     return {
         // Left out when there is none, so that what a user without one is told is what earlier versions hold.
         ...(settings.about === null ? {} : { about: settings.about }),
-        sourcePriorities: [...priorities.values()],
+        sourcePriorities: settings.sources.flatMap(({ kind, priority, ...feed }) =>
+            priority === 'normal' ? [] : [{ source: titleOf(feed), kind, priority }],
+        ),
         likes: settings.likes.map((row) => ({
             name: row.name,
             description: row.description,

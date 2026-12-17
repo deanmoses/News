@@ -1,27 +1,22 @@
-import { API, type FoundSource, type SharedSource, type SourcePriority } from '@news/shared';
-import { errorText, ok, send } from '#lib/http.ts';
+import { API, type AddSourceBody, SOURCE, type SharedSource, type Source, type SourcePriority } from '@news/shared';
+import * as valibot from 'valibot';
+import { errorText, okJson, send } from '#lib/http.ts';
 import { newcomer } from '#lib/newcomer.svelte.ts';
-import { keyOf } from '#lib/sources.ts';
-
-/** A change to a source, as the Worker is asked for it. */
-export interface Request {
-    method: 'POST' | 'PUT' | 'DELETE';
-    /** What comes after the address of the sources' operations. */
-    path: string;
-    body: object;
-}
 
 /**
  * What the user has done to the sources on a page since it was opened, laid over what the server answered then. A source
- * so stays where it is in its list, and the change can be seen and undone.
+ * so stays where it is in its list, and the change can be seen and undone. Each is kept by the address of its feed, since one that
+ * was found has no id until it is followed.
  */
 export class SourceChanges {
-    /** Whether the user follows each source they have followed or stopped since, by its key. */
+    /** The id of each that was new here, once the user has followed it. */
+    readonly #ids = $state<Record<string, number>>({});
+    /** Whether the user follows each source they have followed or stopped since. */
     readonly #follows = $state<Record<string, boolean>>({});
-    /** The priority of each they have given one since, by its key. */
+    /** The priority of each they have given one since. */
     readonly #priorities = $state<Record<string, SourcePriority>>({});
     #saving = $state<string | null>(null);
-    #refusal = $state<{ key: string; text: string } | null>(null);
+    #refusal = $state<{ feedUrl: string; text: string } | null>(null);
 
     /** Whether the user has followed something since, and follows it still. */
     get hasFollowed(): boolean {
@@ -30,87 +25,69 @@ export class SourceChanges {
 
     /** The source with what the user has done since. */
     asNow(source: SharedSource): SharedSource {
+        const { feedUrl } = source;
         return {
             ...source,
-            following: this.#follows[keyOf(source)] ?? source.following,
-            priority: this.#priorities[keyOf(source)] ?? source.priority,
+            id: source.id ?? this.#ids[feedUrl] ?? null,
+            following: this.#follows[feedUrl] ?? source.following,
+            priority: this.#priorities[feedUrl] ?? source.priority,
         };
     }
 
     /** Whether the user has followed or stopped the source since. */
-    isTouched(source: SharedSource): boolean {
-        return this.#follows[keyOf(source)] !== undefined;
+    isTouched({ feedUrl }: SharedSource): boolean {
+        return this.#follows[feedUrl] !== undefined;
     }
 
     /** Whether a change to the source is on its way to the server. */
-    isSaving(source: SharedSource): boolean {
-        return this.#saving === keyOf(source);
+    isSaving({ feedUrl }: SharedSource): boolean {
+        return this.#saving === feedUrl;
     }
 
     /** Why the last change to the source was not made; null when it was. */
-    refusalOf(source: SharedSource): string | null {
-        return this.#refusal?.key === keyOf(source) ? this.#refusal.text : null;
+    refusalOf({ feedUrl }: SharedSource): string | null {
+        return this.#refusal?.feedUrl === feedUrl ? this.#refusal.text : null;
     }
 
-    /** The user follows the source now, or has stopped. */
-    followed(source: SharedSource, wanted: boolean): void {
-        this.#follows[keyOf(source)] = wanted;
-        if (wanted) {
+    /** Takes in a source as the server has it now. */
+    take({ id, feedUrl, active, priority }: Source): void {
+        this.#ids[feedUrl] = id;
+        this.#follows[feedUrl] = active;
+        this.#priorities[feedUrl] = priority;
+        if (active) {
             newcomer.follow();
         }
     }
 
-    /** Follows a source or stops. */
-    async follow(source: SharedSource, wanted: boolean): Promise<void> {
-        const { name, section, kind } = source;
-        await this.#setFollows(source, wanted, [
-            { method: wanted ? 'PUT' : 'DELETE', path: '/following', body: { name, section, kind } },
-        ]);
-    }
-
     /**
-     * Follows or stops one that was found and may be new here.
+     * Follows a source or stops.
      *
-     * @param first - What follows it the first time, one request or more.
+     * @param add - What adds it, for one that was found and may be new here.
      */
-    async followFound(source: SharedSource, wanted: boolean, first: readonly Request[]): Promise<void> {
-        await (wanted && !this.isTouched(source) ? this.#setFollows(source, true, first) : this.follow(source, wanted));
+    async follow(source: SharedSource, wanted: boolean, add?: AddSourceBody): Promise<void> {
+        const { id } = this.asNow(source);
+        await (id === null
+            ? this.#change(source, 'POST', '', add)
+            : this.#change(source, wanted ? 'PUT' : 'DELETE', `/${String(id)}/following`, {}));
     }
 
     async prioritize(source: SharedSource, priority: SourcePriority): Promise<void> {
-        const { name, section, kind } = source;
-        const body = { name, section, kind, priority };
-        await this.#change(source, [{ method: 'PUT', path: '/priority', body }], () => {
-            this.#priorities[keyOf(source)] = priority;
-        });
+        const path = `/${String(this.asNow(source).id)}/priority`;
+        await (priority === 'normal'
+            ? this.#change(source, 'DELETE', path, {})
+            : this.#change(source, 'PUT', path, { priority }));
     }
 
-    async #setFollows(source: SharedSource, wanted: boolean, requests: readonly Request[]): Promise<void> {
-        await this.#change(source, requests, () => {
-            this.followed(source, wanted);
-        });
-    }
-
-    /** Sends a change to a source, and has `done` show it once it is made. */
-    async #change(source: SharedSource, requests: readonly Request[], done: () => void): Promise<void> {
-        const key = keyOf(source);
-        this.#saving = key;
+    /** Asks the server for a change to a source, which it answers with the source as it then is. */
+    async #change({ feedUrl }: SharedSource, method: 'POST' | 'PUT' | 'DELETE', path: string, body?: object) {
+        this.#saving = feedUrl;
         this.#refusal = null;
         try {
-            for (const { method, path, body } of requests) {
-                await ok(await send(method, `${API.settingsSources}${path}`, body));
-            }
-            done();
+            const answer = await okJson(await send(method, `${API.settingsSources}${path}`, body));
+            this.take(valibot.parse(SOURCE, answer));
         } catch (error) {
-            this.#refusal = { key, text: errorText(error) };
+            this.#refusal = { feedUrl, text: errorText(error) };
         }
         this.#saving = null;
     }
-}
-
-/** What follows a feed that was found, the first time: it is added, or turned on again when the user had stopped it. */
-export function firstly({ add, stoppedId }: Pick<FoundSource, 'add' | 'stoppedId'>): Request {
-    return stoppedId === null
-        ? { method: 'POST', path: '', body: add }
-        : { method: 'DELETE', path: `/${String(stoppedId)}/inactive`, body: {} };
 }

@@ -4,7 +4,9 @@ import {
     type SourceCadence,
     type SourceKind,
     privateBecause,
+    siteName,
     titleOf,
+    toldApart,
 } from '@news/shared';
 import * as valibot from 'valibot';
 import type { Orm } from '../db';
@@ -14,7 +16,7 @@ import { attributeOf, webAddress } from '../pipeline/images';
 import { siteIcons } from '../reading-view/icons';
 import { followers, latestLinks, siteOf } from './all-sources';
 import { Refused } from './changes';
-import { type Titled, feedsKnownTo, standingOn } from './feeds';
+import { feedsKnownTo, standingOn } from './feeds';
 import { refusePrivate } from './sources';
 
 // Finds what there is to follow at a URL a user pasted: a feed, or a site, channel or show that names its own. It changes
@@ -196,26 +198,34 @@ function lineOf({ title, description }: Pick<FeedAbout, 'title' | 'description'>
 
 /**
  * What to call a new source. One of a site whose feeds here are all sections of one publication is taken for another of
- * them, with its own title as the section. Two of one title and kind would be taken for one source, so a name that a feed of
- * another site has, as "Blog" may be, is told apart by its site.
+ * them, with its own title as the section. A title that another source of the kind has is told apart from it.
  */
-function calledAs({ feedUrl, about }: Answered, kind: SourceKind, known: readonly Source[]): Titled {
-    const { hostname } = new URL(feedUrl);
-    const host = hostname.replace(/^w{3}\./v, '');
-    const name = about.title.slice(0, NAME_LENGTH).trim() || host;
-    const beside = known.filter((feed) => feed.kind === kind && new URL(feed.feedUrl).hostname === hostname);
+function calledAs(
+    { feedUrl, about }: Answered,
+    kind: SourceKind,
+    known: readonly Source[],
+): Pick<Source, 'name' | 'section'> {
+    const site = siteName(feedUrl);
+    const name = about.title.slice(0, NAME_LENGTH).trim() || site;
+    const ofKind = known.filter((feed) => feed.kind === kind);
+    const called = (title: string): string[] =>
+        ofKind
+            .filter((feed) => titleOf(feed).toLowerCase() === title.toLowerCase())
+            .map(({ feedUrl: address }) => address);
+    const beside = ofKind.filter((feed) => siteName(feed.feedUrl) === site);
     const [first] = beside;
     if (
         first !== undefined &&
         first.name !== name &&
         beside.every((feed) => feed.name === first.name && feed.section !== null)
     ) {
-        return { name: first.name, section: name, kind };
+        const publication = first.name;
+        return {
+            name: publication,
+            section: toldApart(name, feedUrl, (section) => called(titleOf({ name: publication, section }))),
+        };
     }
-    const isTaken = known.some(
-        (feed) => feed.kind === kind && feed.name === name && new URL(feed.feedUrl).hostname !== hostname,
-    );
-    return { name: isTaken ? `${name} (${host})` : name, section: null, kind };
+    return { name: toldApart(name, feedUrl, called), section: null };
 }
 
 /**
@@ -259,6 +269,7 @@ export async function findSources(
             id: 0,
             ...calledAs(feed, kind, known),
             feedUrl: feed.feedUrl,
+            kind,
             cadence: cadenceOf(feed.about),
             applePodcastsId: kind === 'listen' ? show : null,
             description: lineOf(feed.about),
@@ -270,6 +281,7 @@ export async function findSources(
         const link = there === undefined ? undefined : latest.get(there.id);
         return {
             source: {
+                id: there?.id ?? null,
                 name,
                 section,
                 kind,
@@ -278,7 +290,7 @@ export async function findSources(
                 icon: iconFor(link ?? ''),
                 following: source.active,
                 priority: source.priority,
-                feedUrls: [feedUrl],
+                feedUrl,
                 followedBy: (there === undefined ? [] : (byFeed.get(there.id) ?? [])).filter(
                     (follower) => follower !== username,
                 ),
@@ -295,10 +307,10 @@ export async function findSources(
                 // One that was there before may have a longer description than one may now be given.
                 ...(description === null || there !== undefined ? {} : { description }),
             },
-            stoppedId: there !== undefined && standingOn(there) === 'stopped' ? there.id : null,
+            stopped: there !== undefined && standingOn(there) === 'stopped',
         };
     });
-    // Two of one title and kind would be one source to the app.
+    // Of two that a site calls the same, the user could not tell which is which, so they are given the first.
     return [...Map.groupBy(found, ({ source }) => `${source.kind} ${titleOf(source)}`).values()].flatMap(([first]) =>
         first === undefined ? [] : [first],
     );

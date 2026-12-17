@@ -45,7 +45,7 @@ export const SOURCE = valibot.pipe(
         active: valibot.boolean(),
         /** Why the user does not follow it; null for one they do, and for one they have said nothing of. */
         inactiveReason: valibot.nullable(FILLED),
-        /** Set on every feed the user has of a title and kind at once, since the scorer is told it once for them. */
+        /** How much the user favors it, which it keeps while they do not follow it. */
         priority: SOURCE_PRIORITY,
         /** A podcast's id in Apple Podcasts, the number after `id` in its address there; null for anything else. */
         applePodcastsId: valibot.nullable(COUNT),
@@ -69,6 +69,29 @@ export type Source = valibot.InferOutput<typeof SOURCE>;
  */
 export function titleOf({ name, section }: Pick<Source, 'name' | 'section'>): string {
     return section === null ? name : `${name}: ${section}`;
+}
+
+/**
+ * What to call a feed whose own name may be taken. One that a feed of another site has, as "Blog" may be, is told apart by its
+ * site, "Blog (canal.example)", and one that a feed of the same site has by where on it the feed is.
+ *
+ * @param called - The addresses of the feeds that go by a name already.
+ */
+export function toldApart(name: string, feedUrl: string, called: (name: string) => readonly string[]): string {
+    const taken = called(name);
+    if (taken.length === 0) {
+        return name;
+    }
+    const site = siteName(feedUrl);
+    const bySite = `${name} (${site})`;
+    return taken.some((other) => siteName(other) === site) || called(bySite).length > 0
+        ? `${name} (${site}${new URL(feedUrl).pathname.replace(/\/$/v, '')})`
+        : bySite;
+}
+
+/** The host of an address, without its `www`. */
+export function siteName(address: string): string {
+    return new URL(address).hostname.replace(/^w{3}\./v, '');
 }
 
 /**
@@ -205,13 +228,9 @@ export const SOURCE_NAME_BODY = valibot.strictObject({ name: FILLED, section: va
 export const SOURCE_KIND_BODY = valibot.strictObject({ kind: SOURCE_KIND, why: WHY });
 export const SOURCE_CADENCE_BODY = valibot.strictObject({ cadence: SOURCE_CADENCE, why: WHY });
 export const SOURCE_APPLE_BODY = valibot.strictObject({ applePodcastsId: COUNT, why: WHY });
-/** Says what a source is, by its title and kind. */
-export const SOURCE_DESCRIPTION_BODY = valibot.strictObject({
-    name: FILLED,
-    kind: SOURCE_KIND,
-    description: SOURCE_DESCRIPTION,
-    why: WHY,
-});
+export const SOURCE_DESCRIPTION_BODY = valibot.strictObject({ description: SOURCE_DESCRIPTION, why: WHY });
+/** Says where the feed of a source has moved to. */
+export const SOURCE_ADDRESS_BODY = valibot.strictObject({ feedUrl: FEED_URL, why: WHY });
 /** Stops following a source, or turns it down. The reason is kept on the source, so that it is not suggested again. */
 export const SOURCE_INACTIVE_BODY = valibot.strictObject({ reason: FILLED });
 /** Sets a priority that is not `normal`; deleting the priority is how a source goes back to normal. */
@@ -219,7 +238,7 @@ export const SOURCE_PRIORITY_BODY = valibot.strictObject({
     priority: valibot.picklist(['favorite', 'always shown']),
     why: WHY,
 });
-/** What an operation that only undoes takes: turning a source back on, or clearing a priority or an Apple Podcasts id. */
+/** What an operation that needs nothing more takes: following a source or stopping, or clearing a priority or an Apple Podcasts id. */
 export const WHY_BODY = valibot.strictObject({ why: WHY });
 
 /** Sets the text about the user; deleting it takes it away. */

@@ -65,12 +65,10 @@ function world(onscore?: () => Promise<void>): void {
 }
 
 async function press(name: string, username = 'ada'): Promise<void> {
-    const init = {
-        method: 'PUT',
-        headers: { origin: ORIGIN },
-        body: JSON.stringify({ name, section: null, kind: 'read' }),
-    };
-    expect((await callAsUser('/api/settings/sources/following', init, username)).status).toBe(200);
+    const row = await orm(env.DB).select().from(schema.source).where(eq(schema.source.name, name)).get();
+    const init = { method: 'PUT', headers: { origin: ORIGIN }, body: '{}' };
+    const path = `/api/settings/sources/${String(row?.id)}/following`;
+    expect((await callAsUser(path, init, username)).status).toBe(200);
 }
 
 /** Does `work`, and sees every run that comes of it to its end. Answers how many there were. */

@@ -12,7 +12,7 @@ import { connect, publishApp, useTool } from '../mcp';
 // is followed, and by whom, is for everyone to know; nothing else of what another user says of it is.
 
 const PAPER = { name: 'The Paper', section: null, kind: 'read' } as const;
-const MAGAZINE = { name: 'Magazine', section: null, kind: 'read' } as const;
+const MAGAZINE = { name: 'Magazine', kind: 'read' } as const;
 
 beforeEach(async () => {
     await orm(env.DB)
@@ -26,9 +26,9 @@ beforeEach(async () => {
                 kind: 'watch',
             },
             { id: 3, name: 'Show', feedUrl: 'https://audio.example/feed', kind: 'listen', applePodcastsId: 7 },
-            { id: 4, ...MAGAZINE, feedUrl: 'https://magazine.example/boats/rss.xml' },
-            { id: 5, ...MAGAZINE, feedUrl: 'https://magazine.example/tea/rss.xml' },
-            { id: 6, ...MAGAZINE, feedUrl: 'https://magazine.example/trains/rss.xml' },
+            { id: 4, ...MAGAZINE, section: 'Boats', feedUrl: 'https://magazine.example/boats/rss.xml' },
+            { id: 5, ...MAGAZINE, section: 'Tea', feedUrl: 'https://magazine.example/tea/rss.xml' },
+            { id: 6, ...MAGAZINE, section: 'Trains', feedUrl: 'https://magazine.example/trains/rss.xml' },
         ]);
     for (const username of ['ada', 'grace', 'hedy']) {
         await addUser(username);
@@ -39,9 +39,10 @@ async function all(username = 'ada'): Promise<SharedSource[]> {
     return valibot.parse(ALL_SOURCES, await (await callAsUser('/api/sources', {}, username)).json()).sources;
 }
 
-async function press(method: 'PUT' | 'DELETE', source: object, username = 'ada'): Promise<Response> {
-    const init = { method, headers: { origin: ORIGIN }, body: JSON.stringify(source) };
-    return callAsUser('/api/settings/sources/following', init, username);
+/** Follows the source with that id, or stops, as its button does. */
+async function press(method: 'PUT' | 'DELETE', id: number, username = 'ada'): Promise<Response> {
+    const init = { method, headers: { origin: ORIGIN }, body: '{}' };
+    return callAsUser(`/api/settings/sources/${String(id)}/following`, init, username);
 }
 
 /** The ids of the feeds the user follows. */
@@ -57,11 +58,11 @@ async function feeds(username = 'ada'): Promise<number[]> {
 describe('every source', () => {
     it('is one that somebody follows, with who does, the most followed first and then by name', async () => {
         await addFollows('grace', { sourceId: 1 }, { sourceId: 2 }, { sourceId: 4 });
-        await addFollows('hedy', { sourceId: 2 }, { sourceId: 5 });
+        await addFollows('hedy', { sourceId: 2 }, { sourceId: 4 });
         await addFollows('ada', { sourceId: 2 }, { sourceId: 3 });
 
         await expect(all()).resolves.toMatchObject([
-            { name: 'Channel', following: true, followedBy: ['grace', 'hedy'] },
+            { id: 2, name: 'Channel', following: true, followedBy: ['grace', 'hedy'] },
             { name: 'Magazine', following: false, followedBy: ['grace', 'hedy'] },
             { name: 'The Paper', following: false, followedBy: ['grace'] },
             { name: 'Show', following: true, followedBy: [] },
@@ -129,15 +130,15 @@ describe('every source', () => {
 });
 
 describe('following a source from there', () => {
-    it('takes every feed of it that anyone follows, for the user alone, and stops them all', async () => {
+    it('is for the user alone, and so is stopping it', async () => {
         await addFollows('grace', { sourceId: 4 }, { sourceId: 5 });
 
-        expect((await press('PUT', MAGAZINE)).status).toBe(200);
+        expect((await press('PUT', 4)).status).toBe(200);
 
-        await expect(feeds()).resolves.toStrictEqual([4, 5]);
+        await expect(feeds()).resolves.toStrictEqual([4]);
         await expect(feeds('hedy')).resolves.toStrictEqual([]);
 
-        expect((await press('DELETE', MAGAZINE)).status).toBe(200);
+        expect((await press('DELETE', 4)).status).toBe(200);
 
         await expect(feeds()).resolves.toStrictEqual([]);
         await expect(feeds('grace')).resolves.toStrictEqual([4, 5]);
@@ -151,7 +152,7 @@ describe('following a source from there', () => {
             return rows.map(({ username }) => username);
         };
         await addFollows('grace', { sourceId: 1 }, { sourceId: 2 }, { sourceId: 4 });
-        await press('PUT', MAGAZINE);
+        await press('PUT', 4);
         await expect(runs()).resolves.toStrictEqual([]);
 
         await orm(env.DB)
@@ -163,44 +164,39 @@ describe('following a source from there', () => {
                 link: 'https://paper.example/a',
                 publishedOn: '2026-12-07' as Day,
             });
-        await press('PUT', PAPER);
+        await press('PUT', 1);
         await expect(runs()).resolves.toStrictEqual(['ada']);
 
         // One is going already, which does not stop them from following.
-        expect((await press('PUT', { name: 'Channel', section: null, kind: 'watch' })).status).toBe(200);
-        expect((await press('DELETE', PAPER)).status).toBe(200);
+        expect((await press('PUT', 2)).status).toBe(200);
+        expect((await press('DELETE', 1)).status).toBe(200);
         await expect(runs()).resolves.toStrictEqual(['ada']);
     });
 
     it('can be undone by the last to follow it', async () => {
-        await addFollows('ada', { sourceId: 4 }, { sourceId: 5 });
+        await addFollows('ada', { sourceId: 4, priority: 'favorite' });
 
-        await press('DELETE', MAGAZINE);
-        await expect(all()).resolves.toMatchObject([{ ...MAGAZINE, following: false, followedBy: [] }]);
+        await press('DELETE', 4);
+        await expect(all()).resolves.toMatchObject([{ id: 4, following: false, priority: 'favorite', followedBy: [] }]);
         await expect(all('grace')).resolves.toStrictEqual([]);
-        await press('PUT', MAGAZINE);
+        await press('PUT', 4);
 
-        await expect(feeds()).resolves.toStrictEqual([4, 5]);
+        await expect(all()).resolves.toMatchObject([{ id: 4, following: true, priority: 'favorite' }]);
     });
 
-    it('leaves a feed the user gave a reason for stopping, unless there is no other', async () => {
-        await addFollows('grace', { sourceId: 1 }, { sourceId: 4 }, { sourceId: 5 });
-        await addFollows(
-            'ada',
-            { sourceId: 1, active: false, inactiveReason: 'Dull' },
-            { sourceId: 5, active: false, inactiveReason: 'No tea' },
-        );
+    it('keeps the reason the user gave for stopping it before', async () => {
+        await addFollows('ada', { sourceId: 1, active: false, inactiveReason: 'Dull' });
 
-        await press('PUT', MAGAZINE);
-        await press('PUT', PAPER);
+        await press('DELETE', 1);
 
-        await expect(feeds()).resolves.toStrictEqual([1, 4]);
+        const { follow } = schema;
+        await expect(orm(env.DB).select().from(follow).all()).resolves.toMatchObject([{ inactiveReason: 'Dull' }]);
     });
 
     it('refuses a source that nobody follows, as one that is not there', async () => {
         await addFollows('grace', { sourceId: 1, active: false, inactiveReason: 'Dull' });
 
-        const [turnedDown, unknown] = [await press('PUT', PAPER), await press('PUT', { ...PAPER, name: 'Nothing' })];
+        const [turnedDown, unknown] = [await press('PUT', 1), await press('PUT', 99)];
 
         expect([turnedDown.status, unknown.status]).toStrictEqual([404, 404]);
         await expect(turnedDown.text()).resolves.toBe(await unknown.text());
@@ -209,14 +205,6 @@ describe('following a source from there', () => {
 
 describe('the sections of a publication', () => {
     beforeEach(async () => {
-        const { source } = schema;
-        for (const [id, section] of [
-            [4, 'Boats'],
-            [5, 'Tea'],
-            [6, 'Trains'],
-        ] as const) {
-            await orm(env.DB).update(source).set({ section }).where(eq(source.id, id));
-        }
         await addFollows('grace', { sourceId: 4 }, { sourceId: 5 });
         await addFollows('ada', { sourceId: 5 });
     });
@@ -227,8 +215,8 @@ describe('the sections of a publication', () => {
             { name: 'Magazine', section: 'Boats', following: false, followedBy: ['grace'] },
         ]);
 
-        await press('PUT', { ...MAGAZINE, section: 'Boats' });
-        await press('DELETE', { ...MAGAZINE, section: 'Tea' });
+        await press('PUT', 4);
+        await press('DELETE', 5);
 
         await expect(feeds()).resolves.toStrictEqual([4]);
         await expect(feeds('grace')).resolves.toStrictEqual([4, 5]);
@@ -252,65 +240,37 @@ describe('the sections of a publication', () => {
             ['Boats', 'https://www.magazine.example'],
         ]);
     });
-
-    it('have a priority each, for the user alone, and so has a source of another kind with the same title', async () => {
-        await orm(env.DB)
-            .update(schema.source)
-            .set({ name: 'Magazine', section: 'Tea' })
-            .where(eq(schema.source.id, 2));
-        await addFollows('ada', { sourceId: 2 }, { sourceId: 4 });
-        const init = {
-            method: 'PUT',
-            headers: { origin: ORIGIN },
-            body: JSON.stringify({ ...MAGAZINE, section: 'Tea', priority: 'favorite' }),
-        };
-
-        expect((await callAsUser('/api/settings/sources/priority', init)).status).toBe(200);
-
-        const favorites = (its: SharedSource[]): string[] =>
-            its
-                .filter(({ priority }) => priority === 'favorite')
-                .map(({ kind, section }) => `${kind} ${String(section)}`);
-        expect(favorites(await all())).toStrictEqual(['read Tea']);
-        expect(favorites(await all('grace'))).toStrictEqual([]);
-    });
 });
 
 describe('the priority of a source', () => {
-    async function prioritize(body: object, username = 'ada'): Promise<Response> {
-        const init = { method: 'PUT', headers: { origin: ORIGIN }, body: JSON.stringify(body) };
-        return callAsUser('/api/settings/sources/priority', init, username);
+    async function prioritize(id: number, priority: string, username = 'ada'): Promise<Response> {
+        const init = { method: 'PUT', headers: { origin: ORIGIN }, body: JSON.stringify({ priority }) };
+        return callAsUser(`/api/settings/sources/${String(id)}/priority`, init, username);
     }
 
-    it('is set on all the user follows of it, for them alone, and outlasts their stopping it', async () => {
+    it('is of one section, for the user alone', async () => {
         await addFollows('ada', { sourceId: 4 }, { sourceId: 5 });
-        await addFollows('grace', { sourceId: 4 }, { sourceId: 6 });
+        await addFollows('grace', { sourceId: 4 });
 
-        expect((await prioritize({ ...MAGAZINE, priority: 'favorite' })).status).toBe(200);
+        expect((await prioritize(4, 'favorite')).status).toBe(200);
 
-        await expect(all()).resolves.toMatchObject([
-            {
-                priority: 'favorite',
-                feedUrls: ['https://magazine.example/boats/rss.xml', 'https://magazine.example/tea/rss.xml'],
-            },
+        const prioritiesOf = (its: SharedSource[]): [number | null, string][] =>
+            its.map(({ id, priority }) => [id, priority]);
+        expect(prioritiesOf(await all())).toStrictEqual([
+            [4, 'favorite'],
+            [5, 'normal'],
         ]);
-        await expect(all('grace')).resolves.toMatchObject([{ priority: 'normal' }]);
-
-        await press('DELETE', MAGAZINE);
-
-        await expect(all()).resolves.toMatchObject([{ following: false, priority: 'favorite' }]);
-
-        await press('PUT', MAGAZINE);
-        await prioritize({ ...MAGAZINE, priority: 'normal' });
-
-        await expect(all()).resolves.toMatchObject([{ following: true, priority: 'normal' }]);
+        expect(prioritiesOf(await all('grace'))).toStrictEqual([
+            [4, 'normal'],
+            [5, 'normal'],
+        ]);
     });
 
     it('is refused for a source the user does not follow, and when there is no such priority', async () => {
         await addFollows('grace', { sourceId: 1 });
 
-        const unfollowed = await prioritize({ ...PAPER, priority: 'favorite' });
-        const unknown = await prioritize({ ...PAPER, priority: 'best' }, 'grace');
+        const unfollowed = await prioritize(1, 'favorite');
+        const unknown = await prioritize(1, 'best', 'grace');
 
         expect([unfollowed.status, unknown.status]).toStrictEqual([409, 400]);
         await expect(all('grace')).resolves.toMatchObject([{ priority: 'normal' }]);
@@ -318,23 +278,21 @@ describe('the priority of a source', () => {
 });
 
 describe('describing a source', () => {
-    async function describeIt(body: object, username = 'ada'): Promise<Response> {
+    async function describeIt(id: number, body: object): Promise<Response> {
         const init = { method: 'PUT', headers: { origin: ORIGIN }, body: JSON.stringify(body) };
-        return callAsUser('/api/settings/sources/description', init, username);
+        return callAsUser(`/api/settings/sources/${String(id)}/description`, init);
     }
 
-    it('says it of every feed of that title and kind, for everyone, and records it once', async () => {
+    it('says it of that one, for everyone, and records it', async () => {
         await addFollows('grace', { sourceId: 4 }, { sourceId: 5 });
-        await addFollows('hedy', { sourceId: 6, active: false, inactiveReason: 'Dull' });
-        const description = 'Boats, tea and trains';
+        const description = 'Boats and those who live on them';
 
-        expect((await describeIt({ name: 'Magazine', kind: 'read', description, why: 'It had none' })).status).toBe(
-            200,
-        );
+        expect((await describeIt(4, { description, why: 'It had none' })).status).toBe(200);
 
-        await expect(all('hedy')).resolves.toMatchObject([{ name: 'Magazine', description }]);
-        const rows = await orm(env.DB).select().from(schema.source).where(eq(schema.source.name, 'Magazine')).all();
-        expect(rows.map((row) => row.description)).toStrictEqual([description, description, description]);
+        await expect(all('hedy')).resolves.toMatchObject([
+            { id: 4, description },
+            { id: 5, description: null },
+        ]);
         await expect(orm(env.DB).select().from(schema.settingsChange).all()).resolves.toMatchObject([
             { username: 'ada', operation: 'source.describe', subjectId: 4, why: 'It had none' },
         ]);
@@ -343,16 +301,15 @@ describe('describing a source', () => {
     it('refuses one that only others turned down as one that is not there, and what is no short line', async () => {
         await addFollows('grace', { sourceId: 1, active: false, inactiveReason: 'Dull' }, { sourceId: 4 });
 
-        const magazine = { name: 'Magazine', kind: 'read' };
         const statuses = [];
-        for (const body of [
-            { name: 'The Paper', kind: 'read', description: 'News' },
-            { ...magazine, kind: 'watch', description: 'News' },
-            { ...magazine, description: ' ' },
-            { ...magazine, description: 'Two\nlines' },
-            { ...magazine, description: 'x'.repeat(81) },
-        ]) {
-            statuses.push((await describeIt(body)).status);
+        for (const [id, description] of [
+            [1, 'News'],
+            [99, 'News'],
+            [4, ' '],
+            [4, 'Two\nlines'],
+            [4, 'x'.repeat(81)],
+        ] as const) {
+            statuses.push((await describeIt(id, { description })).status);
         }
 
         expect(statuses).toStrictEqual([404, 404, 400, 400, 400]);
@@ -363,7 +320,11 @@ describe('describing a source', () => {
         await addFollows('grace', { sourceId: 4 });
         const { access_token: token } = await connect('ada');
 
-        await useTool(token, 'describe_source', { source: 'magazine', kind: 'read', description: 'Boats and tea' });
+        await useTool(token, 'describe_source', {
+            source: 'magazine: boats',
+            kind: 'read',
+            description: 'Boats and tea',
+        });
 
         await expect(all()).resolves.toMatchObject([{ name: 'Magazine', description: 'Boats and tea' }]);
         const { text } = await useTool(token, 'list_sources');
@@ -443,5 +404,42 @@ describe('what is nobody else’s to know of a source', () => {
         await expect(response.json()).resolves.toMatchObject({ ...body, active: true, inactiveReason: null });
         expect(asked.mock.calls).toHaveLength(1);
         await expect(all()).resolves.toMatchObject([{ name: 'A paper', followedBy: [] }, { name: 'Channel' }]);
+    });
+
+    it('is that one they turned down has the title or the address another is given', async () => {
+        await addFollows('ada', { sourceId: 4 });
+        await addFollows('grace', { sourceId: 1, active: false, inactiveReason: 'Dull' });
+        const moved = { title: 'A boat', publishedOn: '2026-12-07' as Day };
+        await orm(env.DB)
+            .insert(schema.item)
+            .values({ id: 'aaaaaaaaa1', sourceId: 4, link: 'https://magazine.example/boats/a', ...moved });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(
+            async () =>
+                new Response(`<rss version="2.0"><channel><item><title>A boat</title>
+                    <link>https://paper.example/boat</link><pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>`),
+        );
+        const send = async (path: string, body: object): Promise<number> => {
+            const init = { method: 'PUT', headers: { origin: ORIGIN }, body: JSON.stringify(body) };
+            return (await callAsUser(`/api/settings/sources/4/${path}`, init)).status;
+        };
+
+        await expect(send('name', { name: PAPER.name })).resolves.toBe(200);
+        await expect(send('address', { feedUrl: 'https://paper.example/feed' })).resolves.toBe(200);
+
+        await expect(all()).resolves.toMatchObject([
+            { name: 'Channel' },
+            { id: 4, name: PAPER.name, feedUrl: 'https://paper.example/feed' },
+        ]);
+        // Grace's own record stands, of a source apart.
+        const settings = await callAsUser('/api/settings', {}, 'grace');
+        const { sources } = await settings.json<{ sources: { id: number; feedUrl: string }[] }>();
+        expect(sources).toMatchObject([
+            { id: 1, inactiveReason: 'Dull', feedUrl: 'https://paper.example/feed#1' },
+            { id: 2 },
+            { id: 4, active: false, inactiveReason: null },
+        ]);
+        await expect(
+            orm(env.DB).select().from(schema.settingsChange).where(eq(schema.settingsChange.subjectId, 1)).all(),
+        ).resolves.toStrictEqual([]);
     });
 });

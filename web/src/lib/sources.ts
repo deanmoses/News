@@ -111,11 +111,6 @@ export function followersOf({ following, followedBy }: SharedSource): string {
     return `${everyone.slice(0, NAMED).join(', ')}${rest > 0 ? ` +${String(rest)}` : ''}`;
 }
 
-/** What tells one source from another: a magazine and its podcast may share a name. */
-export function keyOf(source: SharedSource): string {
-    return `${source.kind} ${titleOf(source)}`;
-}
-
 /** Alphabetical order, in which "The Canal" is under C. */
 function byTitle(one: SharedSource, other: SharedSource): number {
     return filedAs(titleOf(one)).localeCompare(filedAs(titleOf(other)), 'en');

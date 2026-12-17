@@ -12,9 +12,9 @@
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
     import { saveFile, sourcesFile } from '#lib/opml.ts';
-    import { SourceChanges, firstly } from '#lib/source-changes.svelte.ts';
+    import { SourceChanges } from '#lib/source-changes.svelte.ts';
     import SourceRow from '#lib/SourceRow.svelte';
-    import { followed, keyOf, matching, notFollowed } from '#lib/sources.ts';
+    import { followed, matching, notFollowed } from '#lib/sources.ts';
     import StartReading from '#lib/StartReading.svelte';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
@@ -60,10 +60,10 @@
         }
     }
 
-    function notesOf({ latest, stoppedId }: FoundSource): string[] {
+    function notesOf({ latest, stopped }: FoundSource): string[] {
         return [
             ...(latest.length === 0 ? [] : [`Latest: ${latest.join(' • ')}`]),
-            ...(stoppedId === null ? [] : ['You stopped following this']),
+            ...(stopped ? ['You stopped following this'] : []),
         ];
     }
 </script>
@@ -104,10 +104,10 @@
             }}
         >
             <ul>
-                {#each found as each (keyOf(each.source))}
+                {#each found as each (each.source.feedUrl)}
                     {@render row(
                         each.source,
-                        (wanted) => void changes.followFound(each.source, wanted, [firstly(each)]),
+                        (wanted) => void changes.follow(each.source, wanted, each.add),
                         notesOf(each),
                     )}
                 {/each}
@@ -137,7 +137,7 @@
             {#each groups as group (group.label)}
                 {#if group.label !== null}<h3>{group.label}</h3>{/if}
                 <ul>
-                    {#each group.sources as source (keyOf(source))}
+                    {#each group.sources as source (source.feedUrl)}
                         {@render row(source, (wanted) => void changes.follow(source, wanted))}
                     {/each}
                 </ul>
