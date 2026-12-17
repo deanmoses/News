@@ -133,8 +133,8 @@ describe('passkey endpoints', () => {
     });
 });
 
-// No route under /api/ but health and login exists yet, so these ask for one that does not: the guard answers before
-// the Worker would say so.
+// These ask for a route that does not exist: the guard covers everything under /api/, and answers before the Worker would
+// say so.
 describe('everything else under /api/', () => {
     it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])('refuses a %s without a session', async (method) => {
         const response = await call('/api/anything', { method });

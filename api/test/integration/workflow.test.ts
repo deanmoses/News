@@ -4,9 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import worker from '../../src/index';
 import { addFollows } from '../helpers';
-
-const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title><item><title>A bridge</title>
-<link>https://paper.example/bridge</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
+import { MODEL, modelAnswer } from '../model';
+import { feedAnswer } from '../rss';
 
 describe('the daily run', () => {
     it('is a Workflow the cron trigger starts, which fetches, backs up and has a run of their own score for each user', async () => {
@@ -25,25 +24,10 @@ describe('the daily run', () => {
             const request = new Request(input, init);
             asked.push(request.url);
             if (request.url === 'https://paper.example/feed') {
-                return new Response(FEED, { headers: { 'Content-Type': 'application/rss+xml' } });
+                return feedAnswer('Paper', [{ title: 'A bridge', link: 'https://paper.example/bridge' }]);
             }
-            if (request.url === 'https://api.anthropic.com/v1/messages') {
-                const judgment = {
-                    form: 'article',
-                    exclusions: [],
-                    interests: [],
-                    topic: 'Science',
-                    reason: 'A reason.',
-                    score: 80,
-                };
-                return Response.json({
-                    type: 'message',
-                    role: 'assistant',
-                    stop_reason: 'end_turn',
-                    // The run asks about each item alone, and is answered with one judgment.
-                    content: [{ type: 'text', text: JSON.stringify(judgment) }],
-                    usage: { input_tokens: 100, output_tokens: 20 },
-                });
+            if (request.url === MODEL) {
+                return modelAnswer(request);
             }
             return new Response('', { status: 404 });
         });

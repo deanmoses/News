@@ -7,6 +7,7 @@ import { type Change, Refused } from '../../src/settings/changes';
 import { type Decided, changeSettings } from '../../src/settings/save';
 import { interrupted } from '../collide';
 import { ORIGIN, addFollows, addUser, callAsUser } from '../helpers';
+import { feedAnswer } from '../rss';
 
 // Two changes to the settings at once. `interrupted()` has the second stored between the first's read and its write.
 
@@ -49,13 +50,8 @@ beforeEach(async () => {
 
 describe('a feed two users add at once', () => {
     beforeEach(() => {
-        vi.spyOn(globalThis, 'fetch').mockImplementation(
-            async () =>
-                new Response(
-                    `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title><item><title>A piece</title>
-<link>https://paper.example/a</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`,
-                    { headers: { 'Content-Type': 'application/rss+xml' } },
-                ),
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+            feedAnswer('Paper', [{ title: 'A piece', link: 'https://paper.example/a' }]),
         );
     });
 

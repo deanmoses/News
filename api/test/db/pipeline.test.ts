@@ -1,5 +1,4 @@
 import type { Day, Moment } from '@news/shared';
-import type Anthropic from '@anthropic-ai/sdk';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +7,8 @@ import { picture, runPipeline } from '../../src/pipeline/run';
 import type { FeedItem } from '../../src/pipeline/feed';
 import { itemId, storeItems } from '../../src/pipeline/store';
 import { addFollows, addUser } from '../helpers';
+import { contentOf, isGrouping, judgment, message, modelClient, silence } from '../model';
+import { rss } from '../rss';
 
 const NOW = new Date('2001-07-01T12:00:00Z');
 /** When a feed that answered at NOW may be asked again. */
@@ -16,14 +17,17 @@ const LATER_STILL = new Date('2001-07-01T14:00:00Z');
 const AGENT = 'NewsReader/1.0 (a personal feed reader; +https://news.deanmoses.com)';
 const PNG = new Uint8Array([137, 80, 78, 71]);
 
-function rss(items: readonly { path: string; title: string; image?: string }[]): string {
-    const entries = items.map(
-        ({ path, title, image }) =>
-            `<item><title>${title}</title><link>https://paper.example/${path}</link>` +
-            `<pubDate>Fri, 15 Jun 2001 10:00:00 GMT</pubDate><description>About ${title}.</description>` +
-            `${image === undefined ? '' : `<enclosure url="${image}" type="image/jpeg"/>`}</item>`,
+/** The paper's feed of these pieces, all of one day. */
+function paper(items: readonly { path: string; title: string; image?: string }[]): string {
+    return rss(
+        'Paper',
+        items.map(({ path, title, image }) => ({
+            title,
+            link: `https://paper.example/${path}`,
+            at: 'Fri, 15 Jun 2001 10:00:00 GMT',
+            rest: `<description>About ${title}.</description>${image === undefined ? '' : `<enclosure url="${image}" type="image/jpeg"/>`}`,
+        })),
     );
-    return `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title>${entries.join('')}</channel></rss>`;
 }
 
 /** Answers each request from `pages` by address, a 404 for any other, and records what was asked. */
@@ -45,34 +49,17 @@ function site(pages: Record<string, { body: string | Uint8Array; type: string }>
  * repeat one another, it says the ones whose headlines `repeats` lists do.
  */
 function model(scores: Record<string, number>, repeats: readonly string[] = []) {
-    const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async (body) => {
-        const said = body.messages[0]?.content;
-        const content = typeof said === 'string' ? said : '';
+    return modelClient((body) => {
+        const content = contentOf(body);
         const listings = [...content.matchAll(/^id: (?<id>.+)\n(?:.+\n)*?headline: (?<title>.+)$/gmv)];
-        if (content.startsWith('Here are')) {
+        if (isGrouping(content)) {
             const ids = listings
                 .filter(({ groups }) => repeats.includes(groups?.['title'] ?? ''))
                 .map((found) => found.groups?.['id']);
-            return {
-                stop_reason: 'end_turn',
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({ groups: ids.length > 1 ? [{ story: 'One story', ids }] : [] }),
-                    },
-                ],
-                usage: { input_tokens: 300, output_tokens: 10 },
-            };
+            return message({ groups: ids.length > 1 ? [{ story: 'One story', ids }] : [] }, { input: 300, output: 10 });
         }
-        const score = scores[listings[0]?.groups?.['title'] ?? ''] ?? 0;
-        const answer = { form: 'article', exclusions: [], interests: [], topic: 'Science', reason: 'A reason.', score };
-        return {
-            stop_reason: 'end_turn',
-            content: [{ type: 'text', text: JSON.stringify(answer) }],
-            usage: { input_tokens: 100, output_tokens: 20 },
-        };
+        return message(judgment({ score: scores[listings[0]?.groups?.['title'] ?? ''] ?? 0 }));
     });
-    return { create, client: { messages: { create } } as unknown as Pick<Anthropic, 'messages'> };
 }
 
 const FEED = { name: 'Paper', feedUrl: 'https://paper.example/feed', kind: 'read' } as const;
@@ -264,7 +251,7 @@ describe(runPipeline, () => {
     const PAGES = {
         'https://paper.example/feed': {
             type: 'application/rss+xml',
-            body: rss([
+            body: paper([
                 { path: 'bridge', title: 'A bridge' },
                 { path: 'canal', title: 'A canal', image: 'https://cdn.example/canal.jpg' },
                 { path: 'match', title: 'A match' },
@@ -653,7 +640,7 @@ describe(runPipeline, () => {
     });
 
     it('asks only the feeds its user follows, and none that answered within the hour, whoever asked', async () => {
-        const feed = { type: 'application/rss+xml', body: rss([{ path: 'bridge', title: 'A bridge' }]) };
+        const feed = { type: 'application/rss+xml', body: paper([{ path: 'bridge', title: 'A bridge' }]) };
         const asked = site({ 'https://paper.example/feed': feed });
         await addFollows('grace', { sourceId: 1 }, { sourceId: 3 });
         const { client } = model({});
@@ -695,11 +682,11 @@ describe(runPipeline, () => {
         site({
             'https://first.example/feed': {
                 type: 'application/rss+xml',
-                body: rss([{ path: 'a', title: 'A bridge' }]),
+                body: paper([{ path: 'a', title: 'A bridge' }]),
             },
             'https://second.example/feed': {
                 type: 'application/rss+xml',
-                body: rss([{ path: 'a', title: 'A bridge' }]),
+                body: paper([{ path: 'a', title: 'A bridge' }]),
             },
         });
         const database = orm(env.DB);
@@ -752,15 +739,11 @@ describe(runPipeline, () => {
     it('leaves out only the item the model stops at', async () => {
         site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
         const { create: scoring } = model({ 'A bridge': 90 });
-        const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async (body) => {
-            const said = body.messages[0]?.content;
-            return typeof said === 'string' && said.includes('headline: A canal')
-                ? { stop_reason: 'refusal', content: [], usage: { input_tokens: 100, output_tokens: 0 } }
-                : scoring(body);
-        });
-        const wary = { messages: { create } } as unknown as Pick<Anthropic, 'messages'>;
+        const { create, client } = modelClient(async (body) =>
+            contentOf(body).includes('headline: A canal') ? silence('refusal') : scoring(body),
+        );
 
-        const outcome = await runPipeline(env, 'ada', { now: NOW, client: wary });
+        const outcome = await runPipeline(env, 'ada', { now: NOW, client });
 
         expect(outcome).toMatchObject({ scored: 3, unscored: 0, stopped: ['refusal: left out "A canal"'] });
         expect(create.mock.calls).toHaveLength(3);
@@ -779,14 +762,9 @@ describe(runPipeline, () => {
 
     it('leaves everything for the next run when the model stops at every item', async () => {
         site({ 'https://paper.example/feed': PAGES['https://paper.example/feed'] });
-        const create = vi.fn<() => Promise<unknown>>(async () => ({
-            stop_reason: 'max_tokens',
-            content: [],
-            usage: { input_tokens: 100, output_tokens: 0 },
-        }));
-        const cut = { messages: { create } } as unknown as Pick<Anthropic, 'messages'>;
+        const { client } = modelClient(() => silence('max_tokens'));
 
-        await expect(runPipeline(env, 'ada', { now: NOW, client: cut })).resolves.toMatchObject({
+        await expect(runPipeline(env, 'ada', { now: NOW, client })).resolves.toMatchObject({
             scored: 0,
             unscored: 3,
             stopped: ['max_tokens'],

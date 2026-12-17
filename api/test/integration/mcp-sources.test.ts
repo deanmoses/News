@@ -6,6 +6,7 @@ import { orm, schema } from '../../src/db';
 import { feedsOf } from '../../src/settings/feeds';
 import { addFollows } from '../helpers';
 import { addSource, addUsers, connect, publishApp, send, sources, useTool } from '../mcp';
+import { feedAnswer } from '../rss';
 
 beforeEach(async () => {
     await addUsers('ada', 'grace');
@@ -291,10 +292,9 @@ describe('adding a source', () => {
         description: 'Essays on anything slow',
         why: 'Slow',
     };
-    const XML = '<rss version="2.0"><channel><title>A journal</title></channel></rss>';
 
     it('has whoever signed in follow it, and nobody else, and records it', async () => {
-        publishApp('Test app', { [FEED]: () => new Response(XML) });
+        publishApp('Test app', { [FEED]: () => feedAnswer('A journal', []) });
         const tokens = await connect('grace');
 
         const { text, isError } = await useTool(tokens.access_token, 'add_source', INPUT);
@@ -406,8 +406,14 @@ describe('changing the address of a source', () => {
         await orm(env.DB).insert(schema.itemGuid).values({ sourceId: 1, guid: 'a', itemId: 'aaaaaaaaa1' });
         publishApp('Test app', {
             [moved]: () =>
-                new Response(`<rss version="2.0"><channel><item><title>A piece</title>
-                    <link>https://cast.example.com/a</link><guid>a</guid><pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>`),
+                feedAnswer('A journal', [
+                    {
+                        title: 'A piece',
+                        link: 'https://cast.example.com/a',
+                        guid: 'a',
+                        at: 'Mon, 07 Dec 2026 09:00:00 GMT',
+                    },
+                ]),
         });
         const tokens = await connect('grace');
 

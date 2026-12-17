@@ -8,6 +8,8 @@ import { orm, schema } from '../../src/db';
 import worker from '../../src/index';
 import { keepFailure, retriesOf, settle } from '../../src/pipeline/retries';
 import { addFollows, callAsUser } from '../helpers';
+import { MODEL, modelAnswer } from '../model';
+import { siteFeed } from '../rss';
 
 // What becomes of a feed that fails: it is asked again by itself, and its users are told once it has gone on for days. Ada
 // follows the paper and the channel, grace the channel alone.
@@ -29,27 +31,14 @@ function world(failing: Readonly<Record<string, number>> = {}): void {
     asked = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
         const request = new Request(input, init);
-        if (request.url === 'https://api.anthropic.com/v1/messages') {
-            const said = { form: 'article', exclusions: [], interests: [], topic: 'Science', reason: 'So.', score: 80 };
-            const isGrouping = (await request.text()).includes('Here are');
-            return Response.json({
-                type: 'message',
-                role: 'assistant',
-                stop_reason: 'end_turn',
-                content: [{ type: 'text', text: JSON.stringify(isGrouping ? { groups: [] } : said) }],
-                usage: { input_tokens: 100, output_tokens: 20 },
-            });
+        if (request.url === MODEL) {
+            return modelAnswer(request);
         }
         if (![PAPER, CHANNEL].includes(request.url)) {
             return new Response('', { status: 404 });
         }
         asked.push(request.url);
-        const { host } = new URL(request.url);
-        return new Response(
-            `<?xml version="1.0"?><rss version="2.0"><channel><title>${host}</title><item><title>From ${host}</title>
-            <link>https://${host}/piece</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`,
-            { status: failing[request.url] ?? 200, headers: { 'Content-Type': 'application/rss+xml' } },
-        );
+        return siteFeed(request.url, failing[request.url]);
     });
 }
 

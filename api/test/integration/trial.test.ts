@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { interrupted } from '../collide';
 import { ORIGIN, call, callAsUser } from '../helpers';
+import { MODEL, judgment, message } from '../model';
 import { close, item, readingView, sources } from '../reading-view';
 
 async function send(method: string, path: string, body?: unknown, database = env.DB): Promise<Response> {
@@ -42,7 +43,7 @@ function model(scores: Record<string, number> = {}): { prompts: string[]; messag
     const asked = { prompts: [] as string[], messages: [] as string[] };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
         const request = new Request(input, init);
-        if (request.url !== 'https://api.anthropic.com/v1/messages') {
+        if (request.url !== MODEL) {
             return new Response('', { status: 404 });
         }
         const sent = valibot.parse(
@@ -56,15 +57,8 @@ function model(scores: Record<string, number> = {}): { prompts: string[]; messag
         asked.messages.push(sent.messages[0]?.content ?? '');
         const id = /^id: (?<id>.+)$/mv.exec(sent.messages[0]?.content ?? '')?.groups?.['id'] ?? '';
         const score = scores[id] ?? 80;
-        const said = { topic: 'Science', reason: `Tried ${id}.`, score };
-        const answer = { form: 'article', exclusions: score >= 50 ? [] : [DULL.name], interests: [], ...said };
-        return Response.json({
-            type: 'message',
-            role: 'assistant',
-            stop_reason: 'end_turn',
-            content: [{ type: 'text', text: JSON.stringify(answer) }],
-            usage: { input_tokens: 100, output_tokens: 20 },
-        });
+        const exclusions = score >= 50 ? [] : [DULL.name];
+        return Response.json(message(judgment({ exclusions, reason: `Tried ${id}.`, score })));
     });
     return asked;
 }
@@ -351,7 +345,7 @@ describe('a trial that has been scored', () => {
         await tried({});
 
         expect(asked.messages).toHaveLength(4);
-        expect(asked.messages.every((message) => /^Score this item\.\n{2}id: \d+\n/v.test(message))).toBe(true);
+        expect(asked.messages.every((content) => /^Score this item\.\n{2}id: \d+\n/v.test(content))).toBe(true);
         expect(asked.prompts.every((prompt) => prompt.includes('You will be given one item'))).toBe(true);
         const { comparison, ...rest } = await trial();
         expect(rest).toMatchObject({ state: 'ready', scored: 4, unscored: 0, stopped: [] });

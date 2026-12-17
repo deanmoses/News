@@ -12,7 +12,8 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { storeItems } from '../../src/pipeline/store';
-import { addFollows, call, callAsUser } from '../helpers';
+import { ORIGIN, addFollows, call, callAsUser } from '../helpers';
+import { feedAnswer } from '../rss';
 
 const FEED = 'https://paper.example/feed';
 const NEW = { name: 'Paper', feedUrl: FEED, kind: 'read', cadence: 'weekly' } as const;
@@ -24,18 +25,14 @@ function world(...feeds: string[]): void {
         if (!feeds.includes(url)) {
             return new Response('<html><body>Not here</body></html>', { status: url.includes('blocked') ? 403 : 200 });
         }
-        return new Response(
-            `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title><item><title>A piece</title>
-<link>${url}/a</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`,
-            { headers: { 'Content-Type': 'application/rss+xml', etag: '"1"' } },
-        );
+        return feedAnswer('Paper', [{ title: 'A piece', link: `${url}/a` }], { headers: { etag: '"1"' } });
     });
 }
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
     return callAsUser(`/api/settings/sources${path}`, {
         method,
-        headers: { 'content-type': 'application/json', origin: 'http://localhost:8787' },
+        headers: { 'content-type': 'application/json', origin: ORIGIN },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
 }
@@ -360,13 +357,12 @@ describe('moving a source to a new address', () => {
 
     /** Has a feed of these stories at the new address: the title, link, guid and time of each. */
     function feedOf(...stories: [title: string, link: string, guid?: string, at?: string][]): void {
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
-            const items = stories.map(
-                ([title, link, guid = '', at = DAY]) =>
-                    `<item><title>${title}</title><link>${link}</link><guid>${guid}</guid><pubDate>${at}</pubDate></item>`,
-            );
-            return new Response(`<rss version="2.0"><channel><title>Paper</title>${items.join('')}</channel></rss>`);
-        });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+            feedAnswer(
+                'Paper',
+                stories.map(([title, link, guid, at = DAY]) => ({ title, link, guid, at })),
+            ),
+        );
     }
 
     async function links(): Promise<[id: string, link: string][]> {

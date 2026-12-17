@@ -7,7 +7,9 @@ import { orm, schema } from '../../src/db';
 import { PARSER_VERSION } from '../../src/pipeline/feed';
 import { ORIGIN, addFollows, addUser, callAsUser } from '../helpers';
 import { connect, publishApp, useTool } from '../mcp';
+import { MODEL, judgment, message, modelAnswer } from '../model';
 import { readingView } from '../reading-view';
+import { siteFeed } from '../rss';
 
 // What following a source sets off: its feed is asked and its items are scored, for the user who followed it alone. Ada
 // follows the paper, which was collected two hours ago; grace follows the others.
@@ -16,32 +18,9 @@ const PAPER = 'https://paper.example/feed';
 const CHANNEL = 'https://channel.example/feed';
 const KILNS = 'https://kilns.example/feed';
 const NEW = 'https://new.example/feed';
-const MODEL = 'https://api.anthropic.com/v1/messages';
 
 function minutesAgo(minutes: number): Moment {
     return momentOf(new Date(Date.now() - minutes * 60_000));
-}
-
-/** A feed of one item, published today. */
-function feed(url: string): Response {
-    const { host } = new URL(url);
-    return new Response(
-        `<?xml version="1.0"?><rss version="2.0"><channel><title>${host}</title><item><title>From ${host}</title>
-        <link>https://${host}/piece</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`,
-        { headers: { 'Content-Type': 'application/rss+xml' } },
-    );
-}
-
-/** What the model says of every item or, asked which repeat one another, that none do. */
-function judgment(isGrouping = false): Response {
-    const said = { form: 'article', exclusions: [], interests: [], topic: 'Science', reason: 'A reason.', score: 80 };
-    return Response.json({
-        type: 'message',
-        role: 'assistant',
-        stop_reason: 'end_turn',
-        content: [{ type: 'text', text: JSON.stringify(isGrouping ? { groups: [] } : said) }],
-        usage: { input_tokens: 100, output_tokens: 20 },
-    });
 }
 
 /** The feeds asked for, in order. */
@@ -54,11 +33,11 @@ function world(onscore?: () => Promise<void>): void {
         const request = new Request(input, init);
         if (request.url === MODEL) {
             await onscore?.();
-            return judgment((await request.text()).includes('Here are'));
+            return modelAnswer(request);
         }
         if ([PAPER, CHANNEL, KILNS].includes(request.url)) {
             asked.push(request.url);
-            return feed(request.url);
+            return siteFeed(request.url);
         }
         return new Response('', { status: 404 });
     });
@@ -162,10 +141,10 @@ describe('following a source', () => {
 
     it('does the same through an AI, for a source added as for one that is here', async () => {
         publishApp('Test app', {
-            [PAPER]: () => feed(PAPER),
-            [CHANNEL]: () => feed(CHANNEL),
-            [NEW]: () => feed(NEW),
-            [MODEL]: () => judgment(),
+            [PAPER]: () => siteFeed(PAPER),
+            [CHANNEL]: () => siteFeed(CHANNEL),
+            [NEW]: () => siteFeed(NEW),
+            [MODEL]: () => Response.json(message(judgment())),
         });
         const { access_token: token } = await connect('ada');
 

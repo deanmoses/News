@@ -4,18 +4,21 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { ORIGIN, addFollows, addUser, callAsUser } from '../helpers';
+import { rss } from '../rss';
 
 // What ada is told there is to follow at a URL she pastes, while grace follows sources and turns some down.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A feed whose latest items are so many days apart. */
-function rss(title: string, { about = '', days = 7, inItem = '' } = {}): string {
-    const items = ['one', 'two', 'three', 'four'].map((name, index) => {
-        const at = new Date(Date.now() - index * days * DAY_MS).toUTCString();
-        return `<item><title>${title} ${name}</title><link>https://any.example/${name}</link><pubDate>${at}</pubDate>${inItem}</item>`;
-    });
-    return `<?xml version="1.0"?><rss version="2.0"><channel><title>${title}</title><description>${about}</description>${items.join('')}</channel></rss>`;
+function feedOf(title: string, { about = '', days = 7, inItem = '' } = {}): string {
+    const stories = ['one', 'two', 'three', 'four'].map((name, index) => ({
+        title: `${title} ${name}`,
+        link: `https://any.example/${name}`,
+        at: new Date(Date.now() - index * days * DAY_MS).toUTCString(),
+        rest: inItem,
+    }));
+    return rss(title, stories, about);
 }
 
 function link(href: string, title = 'Feed'): string {
@@ -64,7 +67,7 @@ describe('finding what there is to follow at a URL', () => {
     it('finds the feed that a site names, and what it is, and adds it as found', async () => {
         world({
             'https://canal.example/': page(link('/comments/feed', 'Comments'), link('/feed')),
-            'https://canal.example/feed': rss('Canal Weekly', { about: 'Slow boats' }),
+            'https://canal.example/feed': feedOf('Canal Weekly', { about: 'Slow boats' }),
         });
 
         const [found, ...others] = await find('canal.example');
@@ -103,7 +106,7 @@ describe('finding what there is to follow at a URL', () => {
     });
 
     it('takes a feed of a site whose others are sections of one publication for another of them', async () => {
-        world({ 'https://canal.example/tea/rss': rss('Tea') });
+        world({ 'https://canal.example/tea/rss': feedOf('Tea') });
         const section = { name: 'Canal Weekly', section: 'Boats', kind: 'read' } as const;
         await orm(env.DB)
             .insert(schema.source)
@@ -119,7 +122,7 @@ describe('finding what there is to follow at a URL', () => {
     });
 
     it('passes over the description of a site whose owner wrote none', async () => {
-        world({ 'https://blog.example/rss': rss('Blog', { about: 'Recent content on Blog' }) });
+        world({ 'https://blog.example/rss': feedOf('Blog', { about: 'Recent content on Blog' }) });
 
         const [found] = await find('https://blog.example/rss');
 
@@ -142,7 +145,7 @@ describe('finding what there is to follow at a URL', () => {
         },
         { what: 'a blog', url: 'https://blog.example/rss', days: 10, is: ['read', 'weekly'] },
     ])('tells the kind and the cadence of $what', async ({ url, is, ...feed }) => {
-        world({ [url]: rss('It', feed) });
+        world({ [url]: feedOf('It', feed) });
 
         const [found] = await find(url);
 
@@ -154,7 +157,7 @@ describe('finding what there is to follow at a URL', () => {
             'https://itunes.apple.com/lookup?id=77&entity=podcast': JSON.stringify({
                 results: [{ feedUrl: 'https://audio.example/rss' }],
             }),
-            'https://audio.example/rss': rss('Lock Talk', {
+            'https://audio.example/rss': feedOf('Lock Talk', {
                 inItem: '<enclosure url="https://audio.example/1.mp3" type="audio/mpeg"/>',
             }),
         });
@@ -172,9 +175,9 @@ describe('finding what there is to follow at a URL', () => {
     it('lists each feed a site names, but one given in two formats once', async () => {
         world({
             'https://paper.example/': page(link('/rss'), link('/rss2'), link('/boats'), link('/gone')),
-            'https://paper.example/rss': rss('Paper'),
-            'https://paper.example/rss2': rss('Paper'),
-            'https://paper.example/boats': rss('Paper: Boats'),
+            'https://paper.example/rss': feedOf('Paper'),
+            'https://paper.example/rss2': feedOf('Paper'),
+            'https://paper.example/boats': feedOf('Paper: Boats'),
         });
 
         const found = await find('https://paper.example');
@@ -218,8 +221,8 @@ describe('a feed that is already here', () => {
             .values({ id: 1, ...PAPER, description: 'As grace has it' });
         // Without the https and the www, as someone may paste it.
         world({
-            'http://paper.example/feed': rss('Paper RSS'),
-            [PAPER.feedUrl]: rss('Paper RSS'),
+            'http://paper.example/feed': feedOf('Paper RSS'),
+            [PAPER.feedUrl]: feedOf('Paper RSS'),
         });
     });
 
@@ -240,8 +243,8 @@ describe('a feed that is already here', () => {
     it('is told as if it were new when only someone else turned it down', async () => {
         const elsewhere = 'https://www.paper.example/other';
         world({
-            [PAPER.feedUrl]: rss('Paper RSS'),
-            [elsewhere]: rss('Paper RSS'),
+            [PAPER.feedUrl]: feedOf('Paper RSS'),
+            [elsewhere]: feedOf('Paper RSS'),
         });
         const [unknown] = await find(elsewhere);
         await addFollows('grace', { sourceId: 1, active: false, inactiveReason: 'Too loud' });
@@ -271,7 +274,7 @@ describe('a feed that is already here', () => {
 
     it('is told, and not the same feed in another format with another name and an item behind', async () => {
         await addFollows('ada', { sourceId: 1 });
-        const feed = rss('Paper');
+        const feed = feedOf('Paper');
         world({
             'https://paper.example/': page(link('/atom'), link('https://www.paper.example/feed')),
             'https://paper.example/atom': feed
@@ -287,7 +290,7 @@ describe('a feed that is already here', () => {
 
     it("leaves a new source of the same name apart by its site's name", async () => {
         await addFollows('grace', { sourceId: 1 });
-        world({ 'https://other.example/feed': rss('The Paper') });
+        world({ 'https://other.example/feed': feedOf('The Paper') });
 
         const [found] = await find('https://other.example/feed');
 
@@ -296,7 +299,7 @@ describe('a feed that is already here', () => {
 
     it('leaves a new one of its own site and name apart by where on the site it is', async () => {
         await addFollows('grace', { sourceId: 1 });
-        world({ 'https://paper.example/blog/rss': rss('The Paper') });
+        world({ 'https://paper.example/blog/rss': feedOf('The Paper') });
 
         const [found] = await find('https://paper.example/blog/rss');
 

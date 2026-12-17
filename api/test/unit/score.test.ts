@@ -1,7 +1,7 @@
-import type Anthropic from '@anthropic-ai/sdk';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { ScoringPreferences } from '../../src/pipeline/prompt';
 import { type ScorableItem, judgeFor, scoreItem } from '../../src/pipeline/score';
+import { judgment, message, modelClient } from '../model';
 
 const ITEM: ScorableItem = {
     id: 'a',
@@ -27,46 +27,33 @@ const PREFERENCES: ScoringPreferences = {
 const JUDGE = judgeFor(PREFERENCES, '2001-06-01');
 
 function answer(score: number, fields: object = {}): object {
-    return {
-        form: 'article',
-        exclusions: [],
-        interests: ['Bridges'],
-        topic: 'Science',
-        reason: `Scored ${String(score)}.`,
-        score,
-        ...fields,
-    };
+    return judgment({ interests: ['Bridges'], reason: `Scored ${String(score)}.`, score, ...fields });
 }
 
-function replied(text: string, stopReason = 'end_turn'): object {
-    return {
-        stop_reason: stopReason,
-        content: [{ type: 'text', text }],
-        usage: { input_tokens: 120, output_tokens: 30 },
-    };
+function replied(said: unknown, stopReason = 'end_turn'): object {
+    return message(said, { stopReason, input: 120, output: 30 });
 }
 
 /** A client that answers each request with the next of `replies`, throwing one that is an error. */
 function client(...replies: readonly (object | Error)[]) {
     const left = [...replies];
-    const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async () => {
+    return modelClient(() => {
         const next = left.shift();
         if (next === undefined || next instanceof Error) {
             throw next ?? new Error('asked too often');
         }
         return next;
     });
-    return { create, client: { messages: { create } } as unknown as Pick<Anthropic, 'messages'> };
 }
 
 /** What an answer makes of `item`. */
 async function judged(said: object, item = ITEM): Promise<unknown> {
-    return (await scoreItem(client(replied(JSON.stringify(said))).client, JUDGE, item)).judged;
+    return (await scoreItem(client(replied(said)).client, JUDGE, item)).judged;
 }
 
 describe(scoreItem, () => {
     it('shows the model what the user sees of the item, once', async () => {
-        const { create, client: api } = client(replied(JSON.stringify(answer(72))));
+        const { create, client: api } = client(replied(answer(72)));
 
         const { usage } = await scoreItem(api, JUDGE, ITEM);
 
@@ -104,7 +91,7 @@ describe(scoreItem, () => {
         { name: 'not JSON', reply: replied('Sorry.'), stopped: 'an answer that does not fit the schema' },
         {
             name: 'a form it was not offered',
-            reply: replied(JSON.stringify(answer(60, { form: 'sonnet' }))),
+            reply: replied(answer(60, { form: 'sonnet' })),
             stopped: 'an answer that does not fit the schema',
         },
     ])('judges nothing when the answer is $name', async ({ reply, stopped }) => {

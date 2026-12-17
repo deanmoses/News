@@ -1,5 +1,4 @@
 import { type Moment, momentOf, type ReadingView } from '@news/shared';
-import type Anthropic from '@anthropic-ai/sdk';
 import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +7,7 @@ import { PARSER_VERSION } from '../../src/pipeline/feed';
 import { runPipeline } from '../../src/pipeline/run';
 import { ORIGIN, addFollows, addUser, callAsUser } from '../helpers';
 import { connect, publishApp, useTool } from '../mcp';
+import { contentOf, isGrouping, judgment, message, modelClient } from '../model';
 import { item, readingView, sources, write } from '../reading-view';
 
 // What someone a user follows has read, coming into that user's own reading view. ada follows grace, whose source she
@@ -26,26 +26,14 @@ const JUDGED: Record<string, number | string> = {
     [`Title of ${PRIVATE}`]: 90,
 };
 
-const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async (body) => {
-    const said = body.messages[0]?.content;
-    const content = typeof said === 'string' ? said : '';
+const { create, client } = modelClient((body) => {
+    const content = contentOf(body);
+    if (isGrouping(content)) {
+        return message({ groups: [] });
+    }
     const title = /^headline: (?<title>.+)$/mv.exec(content)?.groups?.['title'] ?? '';
     const judged = JUDGED[title] ?? 0;
-    const answer = content.startsWith('Here are')
-        ? { groups: [] }
-        : {
-              form: 'article',
-              exclusions: typeof judged === 'string' ? [judged] : [],
-              interests: [],
-              topic: 'Science',
-              reason: 'A reason.',
-              score: typeof judged === 'string' ? 30 : judged,
-          };
-    return {
-        stop_reason: 'end_turn',
-        content: [{ type: 'text', text: JSON.stringify(answer) }],
-        usage: { input_tokens: 100, output_tokens: 20 },
-    };
+    return message(judgment(typeof judged === 'string' ? { exclusions: [judged], score: 30 } : { score: judged }));
 });
 
 /** How many items the model was asked to score. */
@@ -54,7 +42,7 @@ function scorings(): number {
 }
 
 async function check(username = 'ada'): Promise<void> {
-    await runPipeline(env, username, { client: { messages: { create } } as unknown as Pick<Anthropic, 'messages'> });
+    await runPipeline(env, username, { client });
 }
 
 async function follow(username: string, name: string, method: 'PUT' | 'DELETE' = 'PUT'): Promise<void> {

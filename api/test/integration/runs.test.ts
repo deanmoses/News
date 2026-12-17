@@ -8,12 +8,14 @@ import { orm, schema } from '../../src/db';
 import worker from '../../src/index';
 import { takeGroupingTurn } from '../../src/pipeline/runs';
 import { addFollows, call, callAsUser } from '../helpers';
+import { MODEL, modelAnswer } from '../model';
+import { feedAnswer } from '../rss';
 
 const CRON = '0 13 * * *';
 
-function rss(title: string): string {
-    return `<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title><item><title>${title}</title>
-<link>https://paper.example/${title}</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
+/** The feed of `site`, of one story. */
+function feedOf(site: string, title: string, status = 200): Response {
+    return feedAnswer(site, [{ title, link: `https://${site}/${title}` }], { status });
 }
 
 /** The sites a run asks: one feed, answering as given, and a model that scores every item 80, or refuses the key. */
@@ -21,31 +23,14 @@ function world({ feed = 200, key = true }: { feed?: number; key?: boolean } = {}
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
         const request = new Request(input, init);
         if (request.url === 'https://paper.example/feed') {
-            return new Response(rss('bridge'), { status: feed, headers: { 'Content-Type': 'application/rss+xml' } });
+            return feedOf('paper.example', 'bridge', feed);
         }
-        if (request.url === 'https://api.anthropic.com/v1/messages') {
+        if (request.url === MODEL) {
             if (!key) {
                 const error = { type: 'authentication_error', message: 'invalid x-api-key' };
                 return Response.json({ type: 'error', error }, { status: 401 });
             }
-            // Asked which of several items repeat one another, it says none do.
-            const isGrouping = (await request.text()).includes('Here are');
-            const judgment = {
-                form: 'article',
-                exclusions: [],
-                interests: [],
-                topic: 'Science',
-                reason: 'A reason.',
-                score: 80,
-            };
-            return Response.json({
-                type: 'message',
-                role: 'assistant',
-                stop_reason: 'end_turn',
-                // The run asks about each item alone, and is answered with one judgment.
-                content: [{ type: 'text', text: JSON.stringify(isGrouping ? { groups: [] } : judgment) }],
-                usage: { input_tokens: 100, output_tokens: 20 },
-            });
+            return modelAnswer(request);
         }
         return new Response('', { status: 404 });
     });
@@ -363,9 +348,7 @@ describe('two users with a run each', () => {
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
             await released;
             const { url } = new Request(input, init);
-            return url === 'https://channel.example/feed'
-                ? new Response(rss('lock').replaceAll('paper.example', 'channel.example'))
-                : answer(input, init);
+            return url === 'https://channel.example/feed' ? feedOf('channel.example', 'lock') : answer(input, init);
         });
         await using runs = await introspectWorkflow(env.PIPELINE);
         await runs.modifyAll(async (modifier) => {

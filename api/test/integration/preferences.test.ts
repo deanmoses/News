@@ -3,12 +3,12 @@ import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { call, callAsUser } from '../helpers';
+import { ORIGIN, call, callAsUser } from '../helpers';
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
     return callAsUser(`/api/settings/${path}`, {
         method,
-        headers: { 'content-type': 'application/json', origin: 'http://localhost:8787' },
+        headers: { 'content-type': 'application/json', origin: ORIGIN },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
 }

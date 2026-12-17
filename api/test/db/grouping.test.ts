@@ -1,10 +1,10 @@
 import type { Day } from '@news/shared';
-import type Anthropic from '@anthropic-ai/sdk';
 import { env } from 'cloudflare:workers';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { NOT_GROUPED, groupItems, isGroupingDue } from '../../src/pipeline/grouping';
 import { addUser } from '../helpers';
+import { message, modelClient } from '../model';
 
 const NOW = new Date();
 /** The id of the item whose headline ends in `letter`. */
@@ -15,12 +15,7 @@ const letterOf = (itemId: string): string => String.fromCodePoint(Number.parseIn
 /** A model that says the items in each of `groups`, given by letter, repeat one another, and records each request. */
 function model(groups: readonly string[], stopReason = 'end_turn') {
     const answer = { groups: groups.map((letters) => ({ story: `Story ${letters}`, ids: letters.split('').map(id) })) };
-    const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async () => ({
-        stop_reason: stopReason,
-        content: [{ type: 'text', text: JSON.stringify(answer) }],
-        usage: { input_tokens: 300, output_tokens: 10 },
-    }));
-    return { create, client: { messages: { create } } as unknown as Pick<Anthropic, 'messages'> };
+    return modelClient(() => message(answer, { stopReason, input: 300, output: 10 }));
 }
 
 /** Stores an item for each letter, scored `score`. */
@@ -174,12 +169,12 @@ describe(groupItems, () => {
 
     it('says why and stores nothing when the model stops early or the request fails', async () => {
         await items('ab');
-        const failing = {
-            messages: { create: vi.fn<() => Promise<never>>().mockRejectedValue(new Error('overloaded')) },
-        };
+        const { client: failing } = modelClient(() => {
+            throw new Error('overloaded');
+        });
 
         const cut = await groupItems(orm(env.DB), model(['ab'], 'max_tokens').client, NOW);
-        const failed = await groupItems(orm(env.DB), failing as unknown as Pick<Anthropic, 'messages'>, NOW);
+        const failed = await groupItems(orm(env.DB), failing, NOW);
 
         expect(cut).toMatchObject({ groupingAsked: 2, groupingStopped: 'max_tokens', groupingInputTokens: 300 });
         expect(failed).toMatchObject({ groupingAsked: 2, groupingStopped: 'overloaded' });

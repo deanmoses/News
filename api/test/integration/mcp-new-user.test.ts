@@ -6,33 +6,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { addFollows, callAsUser } from '../helpers';
 import { addUsers, connect, publishApp, useTool } from '../mcp';
+import { MODEL, judgment, message } from '../model';
 import { item, readingView, sources } from '../reading-view';
+import { feedAnswer } from '../rss';
 
 // A user who starts with nothing, beside ada, who has been here a while. Everything they do is through MCP.
 
 const FEED = 'https://kilns.example/feed';
 const PAPER = 'https://paper.example/feed';
-
-/** A feed of one item, published today. */
-function feed(title: string, link: string): Response {
-    return new Response(
-        `<?xml version="1.0"?><rss version="2.0"><channel><title>${title}</title><item><title>${title}</title>
-        <link>${link}</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`,
-        { headers: { 'Content-Type': 'application/rss+xml' } },
-    );
-}
-
-/** What the model is made to say of every item, whoever it is asked for. */
-function judgment(): Response {
-    const said = { form: 'article', exclusions: [], interests: [], topic: 'Science', reason: 'A reason.', score: 80 };
-    return Response.json({
-        type: 'message',
-        role: 'assistant',
-        stop_reason: 'end_turn',
-        content: [{ type: 'text', text: JSON.stringify(said) }],
-        usage: { input_tokens: 100, output_tokens: 20 },
-    });
-}
 
 let joan = '';
 
@@ -56,9 +37,9 @@ beforeEach(async () => {
     await item('aaaaaaaaa2', 2, 90, { title: 'Only for ada' });
     await addUsers('joan');
     publishApp('Test app', {
-        [FEED]: () => feed('A wood kiln', 'https://kilns.example/wood'),
-        [PAPER]: () => feed('A bridge', 'https://paper.example/bridge'),
-        'https://api.anthropic.com/v1/messages': judgment,
+        [FEED]: () => feedAnswer('Kilns', [{ title: 'A wood kiln', link: 'https://kilns.example/wood' }]),
+        [PAPER]: () => feedAnswer('Paper', [{ title: 'A bridge', link: 'https://paper.example/bridge' }]),
+        [MODEL]: () => Response.json(message(judgment())),
     });
     ({ access_token: joan } = await connect('joan'));
 });

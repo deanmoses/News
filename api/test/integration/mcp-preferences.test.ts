@@ -4,6 +4,7 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { addUsers, connect, listTools, publishApp, useTool } from '../mcp';
+import { MODEL, judgment, message } from '../model';
 import { close, item, sources } from '../reading-view';
 
 const DULL = { name: 'Columns', description: 'One writer on the week.' };
@@ -11,21 +12,7 @@ const PROPOSAL = { about: 'Reads slowly.', dislikes: [DULL], note: 'Fewer column
 
 /** The scoring model, which scores every item 20 and finds it the dislike the proposals here add. */
 function model(): Response {
-    const said = {
-        form: 'article',
-        exclusions: [DULL.name],
-        interests: [],
-        topic: 'Science',
-        reason: 'Dull.',
-        score: 20,
-    };
-    return Response.json({
-        type: 'message',
-        role: 'assistant',
-        stop_reason: 'end_turn',
-        content: [{ type: 'text', text: JSON.stringify(said) }],
-        usage: { input_tokens: 100, output_tokens: 20 },
-    });
+    return Response.json(message(judgment({ exclusions: [DULL.name], reason: 'Dull.', score: 20 })));
 }
 
 async function ask(token: string, name: string, input: Record<string, unknown> = {}): Promise<unknown> {
@@ -39,7 +26,7 @@ let grace = '';
 beforeEach(async () => {
     await sources();
     await addUsers('grace');
-    publishApp('Test app', { 'https://api.anthropic.com/v1/messages': model });
+    publishApp('Test app', { [MODEL]: model });
     await item('0000000001', 1, 70);
     await item('0000000002', 1, 80);
     await item('0000000003', 1, 90);

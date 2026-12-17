@@ -7,6 +7,7 @@ import { orm, schema } from '../../src/db';
 import { PARSER_VERSION } from '../../src/pipeline/feed';
 import { ORIGIN, addFollows, addUser, call, callAsUser } from '../helpers';
 import { connect, publishApp, useTool } from '../mcp';
+import { feedAnswer } from '../rss';
 
 // Every source that anyone follows, as ada is told of it while grace and hedy follow, stop and turn down. That a source
 // is followed, and by whom, is for everyone to know; nothing else of what another user says of it is.
@@ -388,9 +389,11 @@ describe('what is nobody else’s to know of a source', () => {
 
     it('is that one being added was turned down: it is added as if it were new', async () => {
         await addFollows('grace', { sourceId: 1, active: false, inactiveReason: 'Dull' });
-        const feed = `<rss version="2.0"><channel><item><title>A piece</title><link>https://paper.example/a</link>
-            <pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
-        const asked = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(feed));
+        const asked = vi
+            .spyOn(globalThis, 'fetch')
+            .mockImplementation(async () =>
+                feedAnswer('Paper', [{ title: 'A piece', link: 'https://paper.example/a' }]),
+            );
         asked.mockClear();
         const body = { name: 'A paper', feedUrl: 'https://paper.example/feed', kind: 'read', cadence: 'daily' };
 
@@ -414,11 +417,13 @@ describe('what is nobody else’s to know of a source', () => {
             .insert(schema.item)
             .values({ id: 'aaaaaaaaa1', sourceId: 4, link: 'https://magazine.example/boats/a', ...moved });
         await orm(env.DB).insert(schema.itemGuid).values({ sourceId: 4, guid: 'boat', itemId: 'aaaaaaaaa1' });
-        vi.spyOn(globalThis, 'fetch').mockImplementation(
-            async () =>
-                new Response(`<rss version="2.0"><channel><item><title>A boat</title>
-                    <link>https://paper.example/boat</link><guid>boat</guid><pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>`),
-        );
+        const story = {
+            title: 'A boat',
+            link: 'https://paper.example/boat',
+            guid: 'boat',
+            at: 'Mon, 07 Dec 2026 09:00:00 GMT',
+        };
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async () => feedAnswer('Paper', [story]));
         const send = async (path: string, body: object): Promise<number> => {
             const init = { method: 'PUT', headers: { origin: ORIGIN }, body: JSON.stringify(body) };
             return (await callAsUser(`/api/settings/sources/4/${path}`, init)).status;

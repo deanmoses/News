@@ -5,6 +5,7 @@ paths:
     - 'api/test/db/{apple,backup,grouping,pipeline}.test.ts'
     - 'api/test/integration/{retries,runs}.test.ts'
     - 'api/test/unit/{feed,schedule,score}.test.ts'
+    - 'api/test/{model,rss}.ts'
     - 'shared/src/{health,runs}.ts'
 ---
 
@@ -50,6 +51,8 @@ changes nothing. A failed step is tried again; scoring and grouping only once, s
 
 To run one by hand, see `docs/operations.md`. Read `docs/scoring-evidence.md` before changing a prompt, a model, its effort or
 how many items go in a request.
+
+**In a test the model and the feeds answer through `api/test/model.ts` and `api/test/rss.ts`.** Never write out a reply of either again.
 
 ## Telling items apart
 

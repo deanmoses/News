@@ -1,7 +1,7 @@
-import type Anthropic from '@anthropic-ai/sdk';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GROUPING_PROMPT, askGroups } from '../../src/pipeline/group';
 import type { ScorableItem } from '../../src/pipeline/score';
+import { message, modelClient } from '../model';
 
 const ITEMS: ScorableItem[] = [
     { id: 'a', source: 'Paper', kind: 'read', publishedOn: '2001-06-01', title: 'A bridge', summary: 'x'.repeat(250) },
@@ -10,15 +10,10 @@ const ITEMS: ScorableItem[] = [
     { id: 'd', source: 'Paper', kind: 'read', publishedOn: '2001-06-03', title: 'Canals', summary: 'Dug.' },
 ];
 
-/** A client whose one request is answered with `groups`, and the mock that records the request. */
+/** A model that answers with these groups, or with text that is none. */
 function client(groups: readonly { story: string; ids: string[] }[] | string, stopReason = 'end_turn') {
-    const text = typeof groups === 'string' ? groups : JSON.stringify({ groups });
-    const create = vi.fn<(body: Anthropic.MessageCreateParamsNonStreaming) => Promise<unknown>>(async () => ({
-        stop_reason: stopReason,
-        content: [{ type: 'text', text }],
-        usage: { input_tokens: 500, output_tokens: 40 },
-    }));
-    return { create, client: { messages: { create } } as unknown as Pick<Anthropic, 'messages'> };
+    const answer = typeof groups === 'string' ? groups : { groups };
+    return modelClient(() => message(answer, { stopReason, input: 500, output: 40 }));
 }
 
 describe(askGroups, () => {
