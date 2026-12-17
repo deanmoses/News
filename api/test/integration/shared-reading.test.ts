@@ -62,6 +62,11 @@ async function follow(username: string, name: string, method: 'PUT' | 'DELETE' =
     expect((await callAsUser(path, { method, headers: { origin: ORIGIN } }, username)).status).toBe(200);
 }
 
+/** Has every feed have just answered, so that none is to be asked, and following someone starts no run for that. */
+async function feedsAnswered(): Promise<void> {
+    await orm(env.DB).update(schema.source).set({ feedCollectedAt: schema.NOW, feedParser: PARSER_VERSION });
+}
+
 /** Puts what `username` read back to `days` days ago. */
 async function readDaysAgo(username: string, id: string, days: number): Promise<void> {
     const at = momentOf(new Date(Date.now() - days * 24 * 60 * 60 * 1000));
@@ -202,6 +207,8 @@ describe('what a followed user reads', () => {
 
 describe('what nobody else is told', () => {
     it('is what a followed user would not read: nothing is scored, and the answer is as if they had done nothing', async () => {
+        // A run going on beside this one would change whether news is said to be coming, whenever it ended.
+        await feedsAnswered();
         await follow('ada', 'grace');
         await check();
         const before = await readingView('ada');
@@ -237,8 +244,7 @@ describe('following someone', () => {
     }
 
     it('starts a check when they have read what has yet to be scored, and not otherwise', async () => {
-        // Every feed has just answered, so that none is to be asked.
-        await orm(env.DB).update(schema.source).set({ feedCollectedAt: schema.NOW, feedParser: PARSER_VERSION });
+        await feedsAnswered();
         await follow('ada', 'grace');
         await expect(runs('ada')).resolves.toBe(0);
 
