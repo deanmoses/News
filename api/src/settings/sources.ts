@@ -6,12 +6,12 @@ import {
     privateBecause,
     titleOf,
 } from '@news/shared';
-import { desc, eq, or, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { type FeedStory, storiesIn } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
 import { settle } from '../pipeline/retries';
-import { relink } from '../pipeline/store';
+import { changedLinks, incoming, knownAmong, relink } from '../pipeline/store';
 import { type Actor, type UserActor, Refused } from './changes';
 import { feedsKnownTo, standingOn } from './feeds';
 import { type Snapshot, readSnapshot } from './read';
@@ -342,9 +342,8 @@ export async function renameSource(
     );
 }
 
-/** How many of a source's latest stories are looked for in the feed at its new address. */
+/** How many of the latest stories of the feed at a new address are looked for among the source's. */
 const STORIES_COMPARED = 500;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Changes the address of a source whose feed has moved, for everyone, so that its followers, its priorities and its stories
@@ -432,8 +431,7 @@ function movable(snapshot: Snapshot, id: number, feedUrl: string): Source {
 
 /**
  * Those of the source's stories that a feed carries under another link, each with that link; null when the feed does not carry
- * enough of them to be the same one: two, or the only one there is. A story is known by its link or, since a move can
- * change that, by its title and day. A day more or less is the same, as the feed may tell it in another time zone.
+ * enough of them to be the same one: two, or the only one there is. They are known as a run knows them, by link or guid.
  *
  * So another section of the publication that shares two would pass. Asking for most of them was tried: it took far more code, and refused a source whose
  * stories had once come from several feeds.
@@ -443,42 +441,13 @@ async function carriedBy(
     sourceId: number,
     stories: readonly FeedStory[],
 ): Promise<{ id: string; link: string }[] | null> {
-    const { item, itemAlsoIn } = schema;
-    const stored = await database
-        .select({ id: item.id, title: item.title, link: item.link, publishedOn: item.publishedOn })
-        .from(item)
-        .where(
-            or(
-                eq(item.sourceId, sourceId),
-                sql`EXISTS (
-                    SELECT 1 FROM ${itemAlsoIn}
-                    WHERE ${itemAlsoIn.itemId} = ${item.id} AND ${itemAlsoIn.sourceId} = ${sourceId}
-                )`,
-            ),
-        )
-        .orderBy(desc(item.publishedOn), item.id)
-        .limit(STORIES_COMPARED)
-        .all();
-    const links = new Set(stories.map(({ link }) => link));
-    const same = stored.filter(({ link }) => links.has(link));
-    const left = new Map(stored.filter(({ link }) => !links.has(link)).map((each) => [each.id, each]));
-    const known = new Set(same.map(({ link }) => link));
-    const changed: { id: string; link: string }[] = [];
-    for (const { title, link, publishedOn } of stories) {
-        const one = left
-            .values()
-            .find(
-                (each) =>
-                    each.title === title && Math.abs(Date.parse(each.publishedOn) - Date.parse(publishedOn)) <= DAY_MS,
-            );
-        if (one !== undefined && !known.has(link)) {
-            known.add(link);
-            left.delete(one.id);
-            changed.push({ id: one.id, link });
-        }
-    }
-    const count = same.length + changed.length;
-    return count === 0 || count < Math.min(2, stored.length) ? null : changed;
+    const { item } = schema;
+    const latest = await incoming(stories.slice(0, STORIES_COMPARED));
+    const known = await knownAmong(database, sourceId, latest);
+    const carried = known.filter((each) => each.sourceId === sourceId || each.isCalled);
+    const count = new Set(carried.map(({ id }) => id)).size;
+    const brought = await database.$count(item, eq(item.sourceId, sourceId));
+    return count === 0 || count < Math.min(2, brought) ? null : changedLinks(sourceId, carried);
 }
 
 /** Says what a source is, for everyone. */

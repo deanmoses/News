@@ -382,11 +382,16 @@ function readableItems(xml: string): Readable[] {
 }
 
 /** What tells one item of a feed from the rest, wherever the feed is. */
-export type FeedStory = Pick<FeedItem, 'title' | 'link' | 'publishedOn'>;
+export type FeedStory = Pick<FeedItem, 'guid' | 'title' | 'link' | 'publishedOn'>;
 
 /** Every item the feed has, the newest first, with those no run collects: old ones, and Shorts. Throws as parseFeed() does. */
 export function storiesIn(xml: string): FeedStory[] {
-    return readableItems(xml).map(({ title, link, published: { day } }) => ({ title, link, publishedOn: day }));
+    return readableItems(xml).map(({ guid: called, title, link, published: { day } }) => ({
+        guid: called,
+        title,
+        link,
+        publishedOn: day,
+    }));
 }
 
 /**

@@ -1,7 +1,7 @@
 import { momentOf } from '@news/shared';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { type FeedItem, PARSER_VERSION } from './feed';
+import { type FeedItem, type FeedStory, PARSER_VERSION } from './feed';
 import type { Validators } from './fetch';
 import { chunks } from './pool';
 
@@ -19,14 +19,22 @@ export async function itemId(link: string): Promise<string> {
 }
 
 /** An item as a feed has it now, with the id it would be stored under. */
-type Incoming = FeedItem & { id: string };
-/** A stored item that an incoming one is, and whether the feed's guid is already kept for it. */
-interface Known {
-    row: Incoming;
+type Incoming<Story extends FeedStory = FeedItem> = Story & { id: string };
+/** A stored item that an incoming one is. */
+interface Known<Story extends FeedStory = FeedItem> {
+    row: Incoming<Story>;
     id: string;
     sourceId: number;
     link: string;
-    hasGuid: boolean;
+    /** Whether the feed's guid is already kept for it. */
+    isCalled: boolean;
+}
+
+/** What a feed has, to be looked for in the database. Of those it gives one link, which cannot be told apart, the first. */
+export async function incoming<Story extends FeedStory>(stories: readonly Story[]): Promise<Incoming<Story>[]> {
+    const byLink = new Map(stories.toReversed().map((story) => [story.link, story]));
+    const apart = stories.filter((story) => byLink.get(story.link) === story);
+    return Promise.all(apart.map(async (story) => ({ ...story, id: await itemId(story.link) })));
 }
 
 /**
@@ -35,9 +43,7 @@ interface Known {
  * changed that. What this source calls each is kept, and that it carries another's item too.
  */
 export async function storeItems(database: Orm, sourceId: number, items: readonly FeedItem[]): Promise<number> {
-    // The first of those a feed gives one link, which cannot be told apart.
-    const apart = items.filter(({ link }, index) => items.findIndex((item) => item.link === link) === index);
-    const rows = await Promise.all(apart.map(async (item) => ({ ...item, id: await itemId(item.link) })));
+    const rows = await incoming(items);
     const known = await knownAmong(database, sourceId, rows);
     const isKnown = new Set(known.map(({ row }) => row));
     const unknown = rows.filter((row) => !isKnown.has(row));
@@ -57,10 +63,13 @@ export async function storeItems(database: Orm, sourceId: number, items: readonl
         const rest = unknown.filter(({ id }) => !stored.has(id));
         known.push(...(await knownAmong(database, sourceId, rest)));
     }
-    await keepLinks(database, sourceId, known);
+    const changed = changedLinks(sourceId, known);
+    if (changed.length > 0) {
+        await relink(database, changed);
+    }
     await recordAlsoIn(database, sourceId, known);
     await keepGuids(database, sourceId, [
-        ...known.filter(({ hasGuid }) => !hasGuid),
+        ...known.filter(({ isCalled }) => !isCalled),
         ...unknown.filter(({ id }) => stored.has(id)).map((row) => ({ row, id: row.id })),
     ]);
     return stored.size;
@@ -74,7 +83,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * else the one that had its link first. Some feeds give an old guid to a new story, so a guid counts only when the title or the
  * day is the same too.
  */
-async function knownAmong(database: Orm, sourceId: number, rows: readonly Incoming[]): Promise<Known[]> {
+export async function knownAmong<Story extends FeedStory>(
+    database: Orm,
+    sourceId: number,
+    rows: readonly Incoming<Story>[],
+): Promise<Known<Story>[]> {
     const { item, itemGuid } = schema;
     // One value however many there are, since D1 takes a hundred in a statement.
     const asked = sql`json_each(${JSON.stringify(rows.map(({ id, link, guid }) => ({ id, link, guid })))})`;
@@ -118,21 +131,17 @@ async function knownAmong(database: Orm, sourceId: number, rows: readonly Incomi
                       id: one.id,
                       sourceId: one.sourceId,
                       link: one.link,
-                      hasGuid: row.guid === null || called?.id === one.id,
+                      isCalled: called?.id === one.id,
                   },
               ];
     });
 }
 
-/** Gives the items this source brought the links it has for them now. Another's keep the link that one gave. */
-async function keepLinks(database: Orm, sourceId: number, known: readonly Known[]): Promise<void> {
-    const changed = known.filter((each) => each.sourceId === sourceId && each.link !== each.row.link);
-    if (changed.length > 0) {
-        await relink(
-            database,
-            changed.map(({ id, row: { link } }) => ({ id, link })),
-        );
-    }
+/** The items that `sourceId` brought and has another link for now, each with that. Another source's keep the link that one gave. */
+export function changedLinks(sourceId: number, known: readonly Known<FeedStory>[]): { id: string; link: string }[] {
+    return known
+        .filter((each) => each.sourceId === sourceId && each.link !== each.row.link)
+        .map(({ id, row: { link } }) => ({ id, link }));
 }
 
 /** Records that a source carries those of `known` that are stored under another. */

@@ -37,8 +37,9 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
 - Nothing deletes a source, since a source turned down is what keeps it from being suggested again.
 - **A feed that moves keeps its source** (`moveSource()`), and so its followers, priorities and stories. No screen has it, since it is rare: a user
   asks Claude, `change_source_address`. Most sites forward the old address, which the fetch follows, so it is for one that dies.
-    - The new address has to carry stories the source has brought, as it is everyone's feed that changes. They are known by link or by title and
-      day, since a podcast that changes host gets new links, and those stories are given the new ones (`relink()`), or each would come in again.
+    - The new address has to carry stories the source has brought, as it is everyone's feed that changes. They are known as a run knows them
+      ("Telling items apart" in `.claude/rules/pipeline.md`), and take the links they have there. A feed that changed both its links and its
+      guids is refused, and added as new.
     - A feed that only others turned down gives up the address without the user being told: its own gets its id after a `#`.
 - **That a user follows a source is for every user to know; what they think of it is not:** its priority for them, that they
   stopped it or turned it down, and why. A feed nobody follows gives the last away by being there, so a user is answered from

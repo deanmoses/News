@@ -358,12 +358,12 @@ describe('moving a source to a new address', () => {
     const MOVED = 'https://cast.example/paper.rss';
     const DAY = 'Mon, 07 Dec 2026 09:00:00 GMT';
 
-    /** Has a feed of these stories at the new address: the title, link and time of each. */
-    function feedOf(...stories: [title: string, link: string, at?: string][]): void {
+    /** Has a feed of these stories at the new address: the title, link, guid and time of each. */
+    function feedOf(...stories: [title: string, link: string, guid?: string, at?: string][]): void {
         vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
             const items = stories.map(
-                ([title, link, at = DAY]) =>
-                    `<item><title>${title}</title><link>${link}</link><pubDate>${at}</pubDate></item>`,
+                ([title, link, guid = '', at = DAY]) =>
+                    `<item><title>${title}</title><link>${link}</link><guid>${guid}</guid><pubDate>${at}</pubDate></item>`,
             );
             return new Response(`<rss version="2.0"><channel><title>Paper</title>${items.join('')}</channel></rss>`);
         });
@@ -396,6 +396,13 @@ describe('moving a source to a new address', () => {
                     { id: 'aaaaaaaaa3', title: 'Trains', link: 'https://paper.example/trains' },
                 ].map((item) => ({ ...item, sourceId: 1, publishedOn: '2026-12-07' as Day })),
             );
+        await orm(env.DB)
+            .insert(schema.itemGuid)
+            .values([
+                { sourceId: 1, guid: 'boats', itemId: 'aaaaaaaaa1' },
+                { sourceId: 1, guid: 'tea', itemId: 'aaaaaaaaa2' },
+                { sourceId: 1, guid: 'trains', itemId: 'aaaaaaaaa3' },
+            ]);
     });
 
     it('keeps who follows it, what it is to them and its stories, and has the next check ask for it whole', async () => {
@@ -422,12 +429,12 @@ describe('moving a source to a new address', () => {
 
     it('gives its stories the links they have there, so that none comes in again', async () => {
         const stories: Parameters<typeof feedOf> = [
-            // Told in a time zone where it is a day later.
-            ['Boats', 'https://cast.example/1', 'Tue, 08 Dec 2026 01:00:00 +1200'],
-            ['Tea', 'https://cast.example/2'],
+            // Told in a time zone where it is a day later, under another headline.
+            ['Big boats', 'https://cast.example/1', 'boats', 'Tue, 08 Dec 2026 01:00:00 +1200'],
+            ['Tea', 'https://cast.example/2', 'tea'],
             // Another of a title it has had, and one that is new.
-            ['Trains', 'https://cast.example/3', 'Mon, 14 Dec 2026 09:00:00 GMT'],
-            ['Kilns', 'https://cast.example/4'],
+            ['Trains', 'https://cast.example/3', 'trains-2'],
+            ['Kilns', 'https://cast.example/4', 'kilns'],
         ];
         feedOf(...stories);
 
@@ -475,15 +482,15 @@ describe('moving a source to a new address', () => {
             says: 'does not have the stories',
         },
         {
-            name: 'with one title of several',
-            stories: [['Tea', 'https://cast.example/1']],
+            name: 'with one story of several',
+            stories: [['Tea', 'https://cast.example/1', 'tea']],
             says: 'does not have the stories',
         },
         {
-            name: 'with its titles of other days',
+            name: 'with its guids on other stories',
             stories: [
-                ['Tea', 'https://cast.example/1', 'Mon, 07 Dec 2020 09:00:00 GMT'],
-                ['Boats', 'https://cast.example/2', 'Mon, 07 Dec 2020 09:00:00 GMT'],
+                ['Kilns', 'https://cast.example/1', 'tea', 'Mon, 07 Dec 2020 09:00:00 GMT'],
+                ['Looms', 'https://cast.example/2', 'boats', 'Mon, 07 Dec 2020 09:00:00 GMT'],
             ],
             says: 'does not have the stories',
         },

@@ -403,10 +403,11 @@ describe('changing the address of a source', () => {
                 link: 'https://journal.example.com/a',
                 publishedOn: '2026-12-07' as Day,
             });
+        await orm(env.DB).insert(schema.itemGuid).values({ sourceId: 1, guid: 'a', itemId: 'aaaaaaaaa1' });
         publishApp('Test app', {
             [moved]: () =>
                 new Response(`<rss version="2.0"><channel><item><title>A piece</title>
-                    <link>https://cast.example.com/a</link><pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>`),
+                    <link>https://cast.example.com/a</link><guid>a</guid><pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>`),
         });
         const tokens = await connect('grace');
 

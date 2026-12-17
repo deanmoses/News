@@ -413,10 +413,11 @@ describe('what is nobody else’s to know of a source', () => {
         await orm(env.DB)
             .insert(schema.item)
             .values({ id: 'aaaaaaaaa1', sourceId: 4, link: 'https://magazine.example/boats/a', ...moved });
+        await orm(env.DB).insert(schema.itemGuid).values({ sourceId: 4, guid: 'boat', itemId: 'aaaaaaaaa1' });
         vi.spyOn(globalThis, 'fetch').mockImplementation(
             async () =>
                 new Response(`<rss version="2.0"><channel><item><title>A boat</title>
-                    <link>https://paper.example/boat</link><pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>`),
+                    <link>https://paper.example/boat</link><guid>boat</guid><pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>`),
         );
         const send = async (path: string, body: object): Promise<number> => {
             const init = { method: 'PUT', headers: { origin: ORIGIN }, body: JSON.stringify(body) };
