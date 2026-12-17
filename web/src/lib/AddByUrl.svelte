@@ -51,6 +51,7 @@
     </form>
     {#if refusal !== null}<Note bad>{refusal}</Note>{/if}
     <div class="found">{@render children()}</div>
+    <Note>Or <InlineLink href="/sources/import">import an OPML file</InlineLink> from another app.</Note>
     <Note>Or <InlineLink href="/assistant">ask an AI</InlineLink> to suggest news sources.</Note>
 </MaintenanceSection>
 

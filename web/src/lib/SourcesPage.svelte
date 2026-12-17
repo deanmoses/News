@@ -7,13 +7,12 @@
   so that the change can be seen and undone
 -->
 <script lang="ts">
-    import { API, type FoundSource, type SharedSource, type SourcePriority } from '@news/shared';
+    import type { FoundSource, SharedSource } from '@news/shared';
     import AddByUrl from '#lib/AddByUrl.svelte';
-    import { errorText, ok, send } from '#lib/http.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import MaintenanceSection from '#lib/MaintenanceSection.svelte';
-    import { newcomer } from '#lib/newcomer.svelte.ts';
     import { saveFile, sourcesFile } from '#lib/opml.ts';
+    import { SourceChanges, firstly } from '#lib/source-changes.svelte.ts';
     import SourceRow from '#lib/SourceRow.svelte';
     import { followed, keyOf, matching, notFollowed } from '#lib/sources.ts';
     import StartReading from '#lib/StartReading.svelte';
@@ -26,14 +25,6 @@
     import Note from '#lib/ui/Note.svelte';
     import SearchBox from '#lib/ui/SearchBox.svelte';
 
-    /** A change to a source, as the Worker is asked for it. */
-    interface Request {
-        method: 'POST' | 'PUT' | 'DELETE';
-        /** What comes after the address of the sources' operations. */
-        path: string;
-        body: object;
-    }
-
     interface Props {
         /** Every source, as the server had them when the list was opened. */
         sources: SharedSource[];
@@ -42,90 +33,28 @@
     }
 
     let { sources, following }: Props = $props();
-    /** Whether the user follows each source they have followed or stopped since, by its key. */
-    const follows = $state<Record<string, boolean>>({});
-    /** The priority of each they have given one since, by its name, since all of a name have the same. */
-    const priorities = $state<Record<string, SourcePriority>>({});
+    const changes = new SourceChanges();
     /** What is at the URL the user pasted. */
     let found = $state.raw<FoundSource[]>([]);
     let query = $state('');
-    let saving = $state<string | null>(null);
-    let refusal = $state<{ key: string; text: string } | null>(null);
 
     let listed = $derived(sources.filter((source) => source.following === following));
     let isSearch = $derived(query.trim() !== '');
     let all = $derived(following ? followed(sources) : notFollowed(sources));
     let kinds = $derived(isSearch ? matching(listed, query) : all);
     /** Whether the user follows anything, or did when the page was opened. Until then there is nothing to go back to. */
-    let hasOwn = $derived(sources.some((source) => source.following) || Object.values(follows).includes(true));
+    let hasOwn = $derived(sources.some((source) => source.following) || changes.hasFollowed);
 
     /** What the user follows now, which is what an export holds. */
-    let own = $derived(sources.map((source) => asNow(source)).filter((source) => source.following));
+    let own = $derived(sources.map((source) => changes.asNow(source)).filter((source) => source.following));
 
     let wayBack = $derived(hasOwn ? back : undefined);
-
-    /** The source with what the user has done since. */
-    function asNow(source: SharedSource): SharedSource {
-        return {
-            ...source,
-            following: follows[keyOf(source)] ?? source.following,
-            priority: priorities[source.name] ?? source.priority,
-        };
-    }
-
-    /** Sends a change to a source, and has `done` show it once it is made. */
-    async function change(source: SharedSource, request: Request, done: () => void): Promise<void> {
-        const key = keyOf(source);
-        saving = key;
-        refusal = null;
-        try {
-            await ok(await send(request.method, `${API.settingsSources}${request.path}`, request.body));
-            done();
-        } catch (error) {
-            refusal = { key, text: errorText(error) };
-        }
-        saving = null;
-    }
-
-    /** Sends what follows or stops a source, and has the page show it once it is made. */
-    async function setFollows(source: SharedSource, wanted: boolean, request: Request): Promise<void> {
-        await change(source, request, () => {
-            follows[keyOf(source)] = wanted;
-            if (wanted) {
-                newcomer.follow();
-            }
-        });
-    }
-
-    async function follow(source: SharedSource, wanted: boolean): Promise<void> {
-        const { name, kind } = source;
-        const method = wanted ? 'PUT' : 'DELETE';
-        await setFollows(source, wanted, { method, path: '/following', body: { name, kind } });
-    }
-
-    /** Follows or stops one found at a URL. The first time, its one feed is added, or turned on again. */
-    async function followFound({ source, add, stoppedId }: FoundSource, wanted: boolean): Promise<void> {
-        if (!wanted || follows[keyOf(source)] !== undefined) {
-            await follow(source, wanted);
-        } else if (stoppedId === null) {
-            await setFollows(source, true, { method: 'POST', path: '', body: add });
-        } else {
-            await setFollows(source, true, { method: 'DELETE', path: `/${String(stoppedId)}/inactive`, body: {} });
-        }
-    }
 
     function notesOf({ latest, stoppedId }: FoundSource): string[] {
         return [
             ...(latest.length === 0 ? [] : [`Latest: ${latest.join(' • ')}`]),
             ...(stoppedId === null ? [] : ['You stopped following this']),
         ];
-    }
-
-    async function prioritize(source: SharedSource, priority: SourcePriority): Promise<void> {
-        const { name } = source;
-        await change(source, { method: 'PUT', path: '/priority', body: { name, priority } }, () => {
-            priorities[name] = priority;
-        });
     }
 </script>
 
@@ -152,15 +81,7 @@
 {/snippet}
 
 {#snippet row(source: SharedSource, onfollow: (wanted: boolean) => void, notes: string[] = [])}
-    {@const key = keyOf(source)}
-    <SourceRow
-        {notes}
-        {onfollow}
-        onprioritize={(priority: SourcePriority) => void prioritize(source, priority)}
-        refusal={refusal?.key === key ? refusal.text : null}
-        saving={saving === key}
-        source={asNow(source)}
-    />
+    <SourceRow {changes} {notes} {onfollow} {source} />
 {/snippet}
 
 <svelte:head><title>Sources</title></svelte:head>
@@ -174,7 +95,11 @@
         >
             <ul>
                 {#each found as each (keyOf(each.source))}
-                    {@render row(each.source, (wanted) => void followFound(each, wanted), notesOf(each))}
+                    {@render row(
+                        each.source,
+                        (wanted) => void changes.followFound(each.source, wanted, [firstly(each)]),
+                        notesOf(each),
+                    )}
                 {/each}
             </ul>
         </AddByUrl>
@@ -194,7 +119,7 @@
                 {#if group.label !== null}<h3>{group.label}</h3>{/if}
                 <ul>
                     {#each group.sources as source (keyOf(source))}
-                        {@render row(source, (wanted) => void follow(source, wanted))}
+                        {@render row(source, (wanted) => void changes.follow(source, wanted))}
                     {/each}
                 </ul>
             {/each}

@@ -69,6 +69,11 @@ export function notFollowed(sources: readonly SharedSource[]): KindGroups[] {
     return byKind(sources.filter(({ following }) => !following));
 }
 
+/** Sources by kind, each kind in alphabetical order. */
+export function alphabetical(sources: readonly SharedSource[]): KindGroups[] {
+    return byKind(sources.toSorted((one, other) => byName(one.name, other.name)));
+}
+
 /**
  * The sources that hold every word of `query`, by kind, in the order they came. A word is looked for in
  * the source's name and description, what its kind is called and the names of those who follow it. No kind is empty.

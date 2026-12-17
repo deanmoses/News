@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { privateBecause } from '../../src/settings/private-feed';
+import { mayBePrivate, privateBecause } from './private-feed.ts';
 
 describe(privateBecause, () => {
     it.each(['https://ada:hunter2@paper.example/feed', 'https://ada@paper.example/feed'])(
@@ -67,5 +67,26 @@ describe(privateBecause, () => {
         'https://www.omnycontent.com/d/playlist/00000000-0000-4000-8000-000000000000/podcast.rss',
     ])('finds nothing in %s', (feedUrl) => {
         expect(privateBecause(feedUrl)).toBeNull();
+    });
+});
+
+describe(mayBePrivate, () => {
+    it.each([
+        'https://audio.example/rss/00000000-0000-4000-8000-000000000000',
+        'https://audio.example/rss/a1b2c3d4e5f6a7b8c9d0e1f2.xml',
+        'https://paper.example/feed?reader=a1b2c3d4e5f6a7b8c9d0',
+    ])('wonders at %s', (feedUrl) => {
+        expect(mayBePrivate(feedUrl)).toBe(true);
+    });
+
+    it.each([
+        'https://paper.example/feed',
+        'https://paper.example/2001/06/the-long-story-of-the-canal-in-12-parts/feed',
+        'https://www.youtube.com/feeds/videos.xml?channel_id=UCa1b2c3d4e5f6a7b8c9d0e1',
+        'https://www.omnycontent.com/d/playlist/00000000-0000-4000-8000-000000000000/podcast.rss',
+        'https://feeds.redcircle.com/00000000-0000-4000-8000-000000000000',
+        'https://feeds.acast.com/public/shows/a1b2c3d4e5f6a7b8c9d0e1f2',
+    ])('takes %s for public', (feedUrl) => {
+        expect(mayBePrivate(feedUrl)).toBe(false);
     });
 });

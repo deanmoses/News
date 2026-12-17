@@ -175,6 +175,20 @@ export const ADD_SOURCE_BODY = valibot.strictObject({
 });
 export type AddSourceBody = valibot.InferOutput<typeof ADD_SOURCE_BODY>;
 
+/**
+ * How many sources can be added at once. Bringing in their news costs about 15 cents for this many, and 65 at the most.
+ * The limit on subrequests in `api/wrangler.jsonc` is set for it.
+ */
+export const ADD_SOURCES_MAX = 200;
+/** Adds the sources that `POST /api/sources/find` found for an import, which the user then follows. */
+export const ADD_SOURCES_BODY = valibot.strictObject({
+    sources: valibot.pipe(
+        valibot.array(valibot.omit(ADD_SOURCE_BODY, ['inactiveReason', 'why'])),
+        valibot.minLength(1),
+        valibot.maxLength(ADD_SOURCES_MAX),
+    ),
+});
+
 export const SOURCE_NAME_BODY = valibot.strictObject({ name: FILLED, why: WHY });
 export const SOURCE_KIND_BODY = valibot.strictObject({ kind: SOURCE_KIND, why: WHY });
 export const SOURCE_CADENCE_BODY = valibot.strictObject({ cadence: SOURCE_CADENCE, why: WHY });

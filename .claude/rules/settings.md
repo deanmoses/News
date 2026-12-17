@@ -48,7 +48,10 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
 - **What is at a URL a user pastes** is found by `find-sources.ts`: the feed itself, those a page names, or a show's in Apple Podcasts. It guesses
   no address. The name, kind, cadence and description are the feed's own or worked out from it, with no model, and the user is not asked
   for any. A feed that is here is told as it is here, by `feedsKnownTo()`, so one that only others turned down looks new.
-- A private feed is refused (`private-feed.ts`), since every user is shown every address. Restoring a backup does not check.
+- **An import** asks `find-sources.ts` about each feed of the file, and `addSources()` then follows those the user picks, all in one change.
+  200 feeds is the most at once: about 15 cents to bring in their news, and 65 at the worst. A feed's name comes from the feed and never from
+  the file, since everyone here sees it.
+- A private feed is refused (`shared/src/private-feed.ts`), since every user is shown every address. Restoring a backup does not check.
   Supporting them is deanmoses/News#121.
 - Several feeds can share a name, as a magazine's sections do. A priority, and a rescore, apply to all of that name.
 - When in doubt about a cadence, and for evergreen writing, choose the slower: it decides how long an item stays.

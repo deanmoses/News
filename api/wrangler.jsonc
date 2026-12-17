@@ -12,6 +12,9 @@
     // refuses such apps without it.
     "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
     "observability": { "enabled": true },
+    // Requests and database calls that one run may make, five times the default. A run that brings in an import of 200 feeds
+    // (ADD_SOURCES_MAX) can have 2,400 items, each of which takes several.
+    "limits": { "subrequests": 50000 },
     // Stack traces in logs and `wrangler tail` point at the TypeScript source instead of the bundle.
     "upload_source_maps": true,
     "d1_databases": [

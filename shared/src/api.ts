@@ -67,7 +67,7 @@ export const API = {
      */
     settingsChanges: '/api/settings/changes',
     /**
-     * POST adds a source. Under a source's id: PUT `name`, `kind` or `cadence` changes that one thing for everyone, as
+     * POST adds a source, and POST `import` those found for the feeds of a file. Under a source's id: PUT `name`, `kind` or `cadence` changes that one thing for everyone, as
      * PUT and DELETE `apple-podcasts-id` set and clear it; PUT and DELETE `inactive` and `priority` are the user's own.
      * PUT and DELETE `following`, under no id, follow a source by its name and kind and stop, all its feeds together,
      * and PUT `priority` gives it a priority by its name.

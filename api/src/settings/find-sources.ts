@@ -1,4 +1,4 @@
-import type { FoundSource, Source, SourceCadence, SourceKind } from '@news/shared';
+import { type FoundSource, type Source, type SourceCadence, type SourceKind, privateBecause } from '@news/shared';
 import * as valibot from 'valibot';
 import type { Orm } from '../db';
 import { type FeedAbout, aboutFeed, parseFeed } from '../pipeline/feed';
@@ -8,7 +8,6 @@ import { siteIcons } from '../reading-view/icons';
 import { followers, latestLinks, siteOf } from './all-sources';
 import { Refused } from './changes';
 import { feedsKnownTo, standingOn } from './feeds';
-import { privateBecause } from './private-feed';
 import { refusePrivate } from './sources';
 
 // Finds what there is to follow at a URL a user pasted: a feed, or a site, channel or show that names its own. It changes
@@ -22,8 +21,8 @@ const LATEST = 3;
 const NAME_LENGTH = 80;
 /** The longest a source's description may be (`SOURCE_DESCRIPTION`). */
 const DESCRIPTION_LENGTH = 80;
-/** What WordPress says of a site whose owner never said anything. */
-const UNSAID = /^just another .*\bsite\.?$/iv;
+/** What WordPress and Hugo say of a site whose owner never said anything. */
+const UNSAID = /^(?:just another .*\bsite\.?$|recent content (?:in|on)\b)/iv;
 
 const APPLE_SHOW = /^\/(?:[a-z]{2}\/)?podcast\/(?:[^\/]+\/)?id(?<id>\d{1,15})\/?$/v;
 const APPLE_ANSWER = valibot.object({ results: valibot.array(valibot.looseObject({ feedUrl: valibot.string() })) });
@@ -268,6 +267,7 @@ export async function findSources(
                 ),
             },
             latest: feed.about.latest.slice(0, LATEST),
+            newest: feed.about.newest,
             add: {
                 name,
                 feedUrl,

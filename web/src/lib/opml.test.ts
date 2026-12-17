@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { SharedSource } from '@news/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { saveFile, sourcesFile } from './opml.ts';
+import { feedsIn, saveFile, sourcesFile } from './opml.ts';
 
 const NOW = new Date('2001-06-15T12:00:00Z');
 
@@ -79,6 +79,46 @@ describe(sourcesFile, () => {
 
         expect(text).toContain('text="Locks &amp; &quot;Weirs&quot; &lt;now&gt;"');
         expect(text).toContain('xmlUrl="https://canal.example/feed?a=1&amp;b=2"');
+    });
+});
+
+describe(feedsIn, () => {
+    it('finds each feed once, in whatever folders, named as the file has it', () => {
+        const text = `
+            <opml version="1.0"><body>
+                <outline text="Boats"><outline text="Deeper">
+                    <outline title="Canal Weekly" text="Canal" xmlUrl=" https://canal.example/feed?a=1&amp;b=2 "/>
+                </outline></outline>
+                <outline text="Lock Talk" title="" xmlurl="https://lock.example/rss"/>
+                <outline text="Lock Talk again" xmlUrl="https://lock.example/rss"/>
+                <outline xmlUrl="https://weir.example/rss"/>
+                <outline text="No feed" htmlUrl="https://no.example"/>
+            </body></opml>`;
+
+        expect(feedsIn(text)).toStrictEqual([
+            { name: 'Canal Weekly', feedUrl: 'https://canal.example/feed?a=1&b=2' },
+            { name: 'Lock Talk again', feedUrl: 'https://lock.example/rss' },
+            { name: 'https://weir.example/rss', feedUrl: 'https://weir.example/rss' },
+        ]);
+    });
+
+    it('reads back every feed of a file made here', () => {
+        const feedUrls = ['https://canal.example/tea/rss.xml', 'https://canal.example/boats/rss.xml?a=1&b=2'];
+        const { text } = sourcesFile([source({ name: 'Locks & <Weirs>', feedUrls }), SHOW], null, NOW);
+
+        expect(feedsIn(text)).toStrictEqual([
+            { name: 'Locks & <Weirs>: Tea', feedUrl: feedUrls[0] },
+            { name: 'Locks & <Weirs>: Boats', feedUrl: feedUrls[1] },
+            { name: 'Lock Talk', feedUrl: 'https://lock.example/rss' },
+        ]);
+    });
+
+    it.each([
+        { what: 'a file of something else', text: 'Dear Ada,', says: "That isn't an OPML file." },
+        { what: 'a web page', text: '<html><body/></html>', says: "That isn't an OPML file." },
+        { what: 'one with no feeds', text: '<opml><body/></opml>', says: 'That file has no feeds in it.' },
+    ])('says what is wrong with $what', ({ text, says }) => {
+        expect(() => feedsIn(text)).toThrow(says);
     });
 });
 

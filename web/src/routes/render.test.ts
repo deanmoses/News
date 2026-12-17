@@ -35,6 +35,8 @@ import PrefsPage from './prefs/+page.svelte';
 import { load as loadPrefsPage } from './prefs/+page.ts';
 import AddPage from './sources/add/+page.svelte';
 import { load as loadAddPage } from './sources/add/+page.ts';
+import ImportPage from './sources/import/+page.svelte';
+import { load as loadImportPage } from './sources/import/+page.ts';
 import SourcesPage from './sources/+page.svelte';
 import { load as loadSourcesPage } from './sources/+page.ts';
 import Within from './Within.svelte';
@@ -433,6 +435,7 @@ describe('the sources page', () => {
                 {
                     source: { ...PAPER, kind: 'read', priority: 'normal', name, feedUrls: [feedUrl], followedBy: [] },
                     latest: ['The long span', 'Rivets'],
+                    newest: '2001-06-15',
                     add: { name, feedUrl, kind: 'read', cadence: 'weekly' },
                     stoppedId: null,
                 },
@@ -462,6 +465,62 @@ describe('the sources page', () => {
         find('bridge.example');
 
         await expect.poll(missing(`Nothing at ${API.findSources}`)).toStrictEqual([]);
+    });
+
+    /** Chooses a file that holds `text`. */
+    function choose(text: string): void {
+        const input = document.querySelector<HTMLInputElement>('input[type=file]');
+        if (input === null) {
+            return;
+        }
+
+        const files = new DataTransfer();
+        files.items.add(new File([text], 'feeds.opml'));
+        input.files = files.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    it('lists what is in a file from another app, and follows all of it', async () => {
+        const name = 'Bridge Review';
+        const feedUrl = 'https://bridge.example/feed';
+        const found: InferInput<typeof FOUND_SOURCES> = {
+            found: [
+                {
+                    source: { ...PAPER, kind: 'read', priority: 'normal', name, feedUrls: [feedUrl], followedBy: [] },
+                    latest: ['Rivets'],
+                    newest: new Date().toISOString().slice(0, 10),
+                    add: { name, feedUrl, kind: 'read', cadence: 'weekly' },
+                    stoppedId: null,
+                },
+            ],
+        };
+        answering({
+            [API.authStatus]: { username: 'ada' },
+            [API.findSources]: found,
+            [`${API.settingsSources}/import`]: { sources: [] },
+        });
+
+        await draw(ImportPage, loadImportPage);
+        choose('Dear Ada,');
+        await expect.poll(missing("That isn't an OPML file.", 'Choose file')).toStrictEqual([]);
+        choose(`<opml><body>
+            <outline text="Bridge" xmlUrl="${feedUrl}"/>
+            <outline text="Paid" xmlUrl="https://paid.example/?token=hunter2"/>
+        </body></opml>`);
+
+        const row = `Articles ${name} ${PAPER.description}`;
+        await expect
+            .poll(
+                missing(`${row} Follow`, "Can't be followed Paid Can't follow because: its address is private to you"),
+            )
+            .toStrictEqual([]);
+
+        [...document.querySelectorAll('button')]
+            .find(({ textContent }) => textContent.trim() === 'Follow All')
+            ?.click();
+
+        await expect.poll(missing(`${row} Following`)).toStrictEqual([]);
+        expect(said()).not.toContain('Follow All');
     });
 
     it('says why one could not be followed', async () => {

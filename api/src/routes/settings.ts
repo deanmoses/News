@@ -4,6 +4,7 @@ import {
     ADD_DISLIKE_BODY,
     ADD_LIKE_BODY,
     ADD_SOURCE_BODY,
+    ADD_SOURCES_BODY,
     API,
     EDIT_DISLIKE_BODY,
     EDIT_LIKE_BODY,
@@ -37,6 +38,7 @@ import { DISLIKES, LIKES, addRow, editRow, removeRow, reorderRows } from '../set
 import { readSettings } from '../settings/read';
 import {
     addSource,
+    addSources,
     describeSource,
     renameSource,
     setApplePodcastsId,
@@ -165,6 +167,12 @@ function sourceRoutes(): Route[] {
             },
             201,
         ),
+        // What an import of a file follows, after findSources() for each of its feeds.
+        route('POST', `${sources}/import`, ADD_SOURCES_BODY, async ({ database, actor, body, env }) => {
+            const answer = await addSources(database, actor, body.sources);
+            await bringIn(env, actor.username);
+            return { sources: answer };
+        }),
         // The button on the sources page.
         route('PUT', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body, env }) => {
             const answer = await setFollowingAll(database, actor, body, true);

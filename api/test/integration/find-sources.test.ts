@@ -1,4 +1,4 @@
-import { FOUND_SOURCES, type FoundSource, type Source } from '@news/shared';
+import { FOUND_SOURCES, type FoundSource, type Source, dayOf, momentOf } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,6 +83,7 @@ describe('finding what there is to follow at a URL', () => {
                 followedBy: [],
             },
             latest: ['Canal Weekly one', 'Canal Weekly two', 'Canal Weekly three'],
+            newest: dayOf(momentOf(new Date())),
             add: {
                 name: 'Canal Weekly',
                 feedUrl: 'https://canal.example/feed',
@@ -97,6 +98,14 @@ describe('finding what there is to follow at a URL', () => {
 
         expect(added.status).toBe(201);
         await expect(find('https://canal.example/feed')).resolves.toMatchObject([{ source: { following: true } }]);
+    });
+
+    it('passes over the description of a site whose owner wrote none', async () => {
+        world({ 'https://blog.example/rss': rss('Blog', { about: 'Recent content on Blog' }) });
+
+        const [found] = await find('https://blog.example/rss');
+
+        expect(found?.source.description).toBeNull();
     });
 
     it.each([

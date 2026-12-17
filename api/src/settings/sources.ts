@@ -1,11 +1,10 @@
-import type { AddSourceBody, Source, SourceCadence, SourceKind } from '@news/shared';
+import { type AddSourceBody, type Source, type SourceCadence, type SourceKind, privateBecause } from '@news/shared';
 import { and, eq } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { parseFeed } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
 import { type Actor, type UserActor, Refused } from './changes';
 import { feedsKnownTo, standingOn } from './feeds';
-import { privateBecause } from './private-feed';
 import type { Snapshot } from './read';
 import { type Decided, type Write, changeSettings, unchanged } from './save';
 
@@ -205,12 +204,9 @@ export function start(
  * @param agent - What the pipeline calls itself to the sites it asks, from userAgent().
  */
 export async function addSource(database: Orm, actor: UserActor, body: AddSourceBody, agent: string): Promise<Source> {
-    const { follow, source } = schema;
+    const { source } = schema;
     const { feedUrl, inactiveReason } = body;
-    if (body.applePodcastsId !== undefined && body.kind !== 'listen') {
-        throw new Refused(400, 'Only a podcast has an id in Apple Podcasts');
-    }
-    refusePrivate(feedUrl);
+    refuseUnfit(body);
     // Asked before the settings are read to be changed, since a site can take seconds to answer.
     if (
         inactiveReason === undefined &&
@@ -228,41 +224,97 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
                 ? start(write, actor, known, snapshot, body.why)
                 : stop(write, actor, known, inactiveReason);
         }
-        const hidden = snapshot.hidden.find((feed) => feed.feedUrl === feedUrl);
-        const added: Source = {
-            id: hidden?.id ?? snapshot.lastIds.source + 1,
-            name: body.name,
-            feedUrl,
-            kind: body.kind,
-            cadence: body.cadence,
-            applePodcastsId: body.applePodcastsId ?? null,
-            description: descriptionOf(snapshot, body.name, body.kind) ?? body.description ?? null,
-            active: inactiveReason === undefined,
-            inactiveReason: inactiveReason ?? null,
-            priority: priorityOfName(snapshot, body.name),
-        };
-        const { active, priority } = added;
-        const own = { active, inactiveReason: added.inactiveReason, priority };
+        return add(write, actor, body, snapshot, snapshot.lastIds.source + 1);
+    });
+}
+
+/**
+ * Adds many sources at once, which the user then follows, as an import does: all of them or none. Each is followed or added as
+ * addSource() would, but one the user has already followed or turned down stays as they have it.
+ *
+ * Their feeds are not asked again, since findSources() has just read each, and the run that follows asks them anyway.
+ * One that turns out to be no feed is told of as any source in trouble is.
+ */
+export async function addSources(database: Orm, actor: UserActor, bodies: readonly AddSourceBody[]): Promise<Source[]> {
+    for (const body of bodies) {
+        refuseUnfit(body);
+    }
+    const wanted = [...new Map(bodies.map((body) => [body.feedUrl, body])).values()];
+    return changeSettings(database, actor, (snapshot, write) => {
+        const byAddress = new Map(snapshot.settings.sources.map((feed) => [feed.feedUrl, feed]));
+        const decided = wanted.map((body, index) => {
+            const known = byAddress.get(body.feedUrl);
+            if (known === undefined) {
+                // A feed that is hidden keeps its own id, which leaves a gap here.
+                return add(write, actor, body, snapshot, snapshot.lastIds.source + 1 + index);
+            }
+            return snapshot.said.has(known.id) ? unchanged(known) : start(write, actor, known, snapshot, body.why);
+        });
         return {
-            changes: [
-                {
-                    operation: 'source.add',
-                    subject: 'source',
-                    subjectId: added.id,
-                    before: null,
-                    after: fieldsOf(added),
-                    why: body.why ?? inactiveReason,
-                },
-            ],
-            statements: [
-                hidden === undefined
-                    ? write.insert(source).values({ id: added.id, ...sharedOf(added) })
-                    : write.update(source).set(sharedOf(added)).where(eq(source.id, hidden.id)),
-                write.insert(follow).values({ username: actor.username, sourceId: added.id, ...own }),
-            ],
-            answer: added,
+            changes: decided.flatMap(({ changes }) => changes),
+            statements: decided.flatMap(({ statements }) => statements),
+            answer: decided.map(({ answer }) => answer),
         };
     });
+}
+
+/** Refuses a source that cannot be: a private feed, or an id in Apple Podcasts on what is no podcast. */
+function refuseUnfit({ feedUrl, kind, applePodcastsId }: AddSourceBody): void {
+    if (applePodcastsId !== undefined && kind !== 'listen') {
+        throw new Refused(400, 'Only a podcast has an id in Apple Podcasts');
+    }
+    refusePrivate(feedUrl);
+}
+
+/**
+ * The decision to add a feed that the user knows nothing of, which may be there only because others stopped it or turned
+ * it down.
+ *
+ * @param id - What a feed that is not there is given.
+ */
+function add(
+    write: Write,
+    { username }: UserActor,
+    body: AddSourceBody,
+    snapshot: Snapshot,
+    id: number,
+): Decided<Source> {
+    const { follow, source } = schema;
+    const { name, feedUrl, kind, cadence, inactiveReason } = body;
+    const hidden = snapshot.hidden.find((feed) => feed.feedUrl === feedUrl);
+    const added: Source = {
+        id: hidden?.id ?? id,
+        name,
+        feedUrl,
+        kind,
+        cadence,
+        applePodcastsId: body.applePodcastsId ?? null,
+        description: descriptionOf(snapshot, name, kind) ?? body.description ?? null,
+        active: inactiveReason === undefined,
+        inactiveReason: inactiveReason ?? null,
+        priority: priorityOfName(snapshot, name),
+    };
+    const { active, priority } = added;
+    const own = { active, inactiveReason: added.inactiveReason, priority };
+    return {
+        changes: [
+            {
+                operation: 'source.add',
+                subject: 'source',
+                subjectId: added.id,
+                before: null,
+                after: fieldsOf(added),
+                why: body.why ?? inactiveReason,
+            },
+        ],
+        statements: [
+            hidden === undefined
+                ? write.insert(source).values({ id: added.id, ...sharedOf(added) })
+                : write.update(source).set(sharedOf(added)).where(eq(source.id, hidden.id)),
+            write.insert(follow).values({ username, sourceId: added.id, ...own }),
+        ],
+        answer: added,
+    };
 }
 
 /** Changes the name shown beside the source's items, for everyone. Its priority changes for nobody. */

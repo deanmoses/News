@@ -92,6 +92,11 @@ Moses likes how it behaves; change it only when asked to.
 - **The "…" beside "Add" exports what they follow** as an OPML file (`web/src/lib/opml.ts`), made in the browser. It is a menu, since a
   button crowded a phone for something rarely used. "Export podcasts only" is there because podcast apps take every feed in a file,
   whatever its kind.
+- **`/sources/import` brings in an OPML file** (`web/src/lib/importing.ts`), reached from "Add". The browser reads the file, and an address
+  known to be private never leaves it. What is in it is shown as rows like any other source's, with no boxes to tick. "Follow All" passes
+  over what is listed under 'Excluded from "Follow All"': what the user stopped, has had nothing new for a year, or has an address that may be private.
+  Of 150 feeds in published files, a third no longer answered, and a third of the rest had been silent for a year.
+  "Follow All" is the one green button there: a green "Follow" on every row made the page noisy.
 - What the user follows is by kind, then always shown, favorites and others. "Others here follow" is by kind, the most followed first, and never with
   a number but the "+7" of names that do not fit. A source that is changed stays where it is until the list is next opened. What
   may be said of other users is in `.claude/rules/settings.md`.

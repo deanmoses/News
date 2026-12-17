@@ -45,6 +45,7 @@ export {
     UNMARK_BODY,
     type UnmarkBody,
 } from './reading-view.ts';
+export { mayBePrivate, privateBecause } from './private-feed.ts';
 export {
     markOf,
     RESCORE_COUNT,
@@ -67,6 +68,8 @@ export {
     ADD_DISLIKE_BODY,
     ADD_LIKE_BODY,
     ADD_SOURCE_BODY,
+    ADD_SOURCES_BODY,
+    ADD_SOURCES_MAX,
     type AddSourceBody,
     COUNT,
     EDIT_DISLIKE_BODY,

@@ -305,6 +305,8 @@ export interface FeedAbout {
     isAudio: boolean;
     /** The titles of its latest items, the newest first, however old they are. */
     latest: string[];
+    /** The day of the newest of them; null when it has none. */
+    newest: Day | null;
     /** How many days go by between its latest items; null when it has too few to tell. */
     daysBetween: number | null;
 }
@@ -316,7 +318,7 @@ export function aboutFeed(xml: string): FeedAbout {
         .flatMap((draft) =>
             draft.published === null || draft.title === '' || isShort(draft.link)
                 ? []
-                : [{ title: draft.title, at: draft.published.at }],
+                : [{ title: draft.title, at: draft.published.at, day: draft.published.day }],
         )
         .toSorted((a, b) => b.at - a.at)
         .slice(0, MAX_PER_FEED);
@@ -332,6 +334,7 @@ export function aboutFeed(xml: string): FeedAbout {
         description: clean(description, SUMMARY_LENGTH),
         isAudio: audio.length * 2 > items.length,
         latest: dated.map(({ title }) => title),
+        newest: newest?.day ?? null,
         daysBetween:
             newest === undefined || oldest === undefined || dated.length < 3
                 ? null

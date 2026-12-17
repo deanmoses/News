@@ -1,4 +1,5 @@
 import * as valibot from 'valibot';
+import { DAY } from './dates.ts';
 import { ADD_SOURCE_BODY, FILLED, ID } from './settings.ts';
 import { SOURCE_KIND, SOURCE_PRIORITY } from './vocabulary.ts';
 
@@ -40,6 +41,8 @@ export const FOUND_SOURCE = valibot.object({
     source: SHARED_SOURCE,
     /** The titles of its latest items, the newest first. */
     latest: valibot.array(valibot.string()),
+    /** The day of the newest of them; null when it has none. */
+    newest: valibot.nullable(DAY),
     /** What adds it. */
     add: ADD_SOURCE_BODY,
     /** Its id when the user stopped following it or turned it down, since it is then turned on again and not added. */

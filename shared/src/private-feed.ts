@@ -93,3 +93,26 @@ export function privateBecause(feedUrl: string): string | null {
     );
     return format === undefined ? null : `is one that ${format.service} makes for one person`;
 }
+
+/** Sites whose public feeds have long random ids in their addresses. */
+const RANDOM_IDS = ['youtube.com', 'omnycontent.com', 'redcircle.com'];
+
+/**
+ * Whether a part of the address is long and random, as a secret is. Most such are only how a podcast's host names its
+ * shows, so it is no reason to refuse a feed, but it is one to have the user look before they follow many at once.
+ */
+export function mayBePrivate(feedUrl: string): boolean {
+    const { hostname, pathname, searchParams } = new URL(feedUrl);
+    if (
+        RANDOM_IDS.some((host) => hostname === host || hostname.endsWith(`.${host}`)) ||
+        pathname.includes('/public/')
+    ) {
+        return false;
+    }
+    const parts = [...pathname.split(/[\/.]/v), ...searchParams.values()];
+    return parts.some(
+        (part) =>
+            /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iv.test(part) ||
+            (/^\w{20,}$/v.test(part) && /[a-z]/iv.test(part) && (part.match(/\d/gv)?.length ?? 0) >= 3),
+    );
+}

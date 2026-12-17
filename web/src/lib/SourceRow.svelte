@@ -8,6 +8,7 @@
     import type { SharedSource, SourceKind, SourcePriority } from '@news/shared';
     import { searchHref } from '#lib/reading-view/place.ts';
     import SiteIcon from '#lib/reading-view/SiteIcon.svelte';
+    import type { SourceChanges } from '#lib/source-changes.svelte.ts';
     import { followersOf, sectionsOf } from '#lib/sources.ts';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
@@ -19,15 +20,15 @@
     import Row from '#lib/ui/Row.svelte';
 
     interface Props {
+        /** As the server had it when the page was opened. */
         source: SharedSource;
+        /** What the user has done on the page since. */
+        changes: SourceChanges;
         /** What more there is to say of it, a line each. */
         notes?: readonly string[];
-        /** Whether a change to it is on its way to the server. */
-        saving: boolean;
-        /** Why the last change to it was not made; null when it was. */
-        refusal: string | null;
+        /** The look of the button that follows it: `secondary` where the page has one that follows them all. */
+        followLook?: 'primary' | 'secondary';
         onfollow: (following: boolean) => void;
-        onprioritize: (priority: SourcePriority) => void;
     }
 
     const CHOICES: readonly { priority: SourcePriority; label: string }[] = [
@@ -37,7 +38,10 @@
     ];
     const ITEMS: Record<SourceKind, string> = { read: 'articles', watch: 'videos', listen: 'episodes' };
 
-    let { source, notes = [], saving, refusal, onfollow, onprioritize }: Props = $props();
+    let { source: given, changes, notes = [], followLook = 'primary', onfollow }: Props = $props();
+    let source = $derived(changes.asNow(given));
+    let saving = $derived(changes.isSaving(given));
+    let refusal = $derived(changes.refusalOf(given));
     let followers = $derived(followersOf(source));
     let sections = $derived(sectionsOf(source.feedUrls));
 </script>
@@ -51,7 +55,7 @@
             {:else}
                 <a href={source.site}>{source.name}</a>
             {/if}
-            {#if source.description !== null}<span class="about">{source.description}</span>{/if}
+            {#if source.description !== null}<Meta block>{source.description}</Meta>{/if}
             {#if sections.length > 0}<Meta block>{sections.join(' • ')}</Meta>{/if}
             {#if followers !== ''}<Meta block>Followed by: {followers}</Meta>{/if}
             {#each notes as note (note)}<Meta block>{note}</Meta>{/each}
@@ -66,7 +70,7 @@
                             onclick={chosen
                                 ? undefined
                                 : () => {
-                                      onprioritize(priority);
+                                      void changes.prioritize(given, priority);
                                   }}
                         >
                             {label}
@@ -88,7 +92,7 @@
         {:else}
             <Button
                 disabled={saving}
-                look="primary"
+                look={followLook}
                 onclick={() => {
                     onfollow(true);
                 }}
@@ -109,11 +113,6 @@
         gap: 16px;
         align-items: center;
         justify-content: space-between;
-    }
-
-    .about {
-        display: block;
-        font-size: var(--fs-text);
     }
 
     @media (hover: hover) {
