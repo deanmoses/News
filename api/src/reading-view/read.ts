@@ -2,7 +2,6 @@ import type { Day, ItemState, LeftOut, ReadingView } from '@news/shared';
 import { type AnyColumn, type SQL, and, eq, gte, inArray, max, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { seenSince } from '../pipeline/cut';
-import { isShort } from '../pipeline/clean';
 import { scoreOf } from '../pipeline/scores';
 import { type Scored, layOut } from './layout';
 import { blankOf, isFirstComing, isNewsComing, latestRunQuery } from './blank';
@@ -71,16 +70,13 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
         recentlyRead(database, username, now),
         readersWhere(database, username, isWanted),
     ]);
-    // Shorts collected before the pipeline began leaving them out. The icon is the item's own site's, wherever it
-    // opens.
-    const rows = found
-        .filter((row) => !isShort(row.link))
-        .map(({ link, opens, ...row }) => ({
-            ...row,
-            link: opens,
-            ownLink: link,
-            sharedBy: shared.get(row.id) ?? [],
-        }));
+    // The icon is the item's own site's, wherever it opens.
+    const rows = found.map(({ link, opens, ...row }) => ({
+        ...row,
+        link: opens,
+        ownLink: link,
+        sharedBy: shared.get(row.id) ?? [],
+    }));
     return { rows, readBy: (id: string): string[] => readBy.get(id) ?? [], run };
 }
 

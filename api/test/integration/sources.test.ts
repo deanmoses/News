@@ -464,17 +464,6 @@ describe('moving a source to a new address', () => {
         ]);
     });
 
-    it('knows a source by the Shorts it once brought, which are no longer collected', async () => {
-        const short = 'https://www.youtube.com/shorts/aaaaaaaaaaa';
-        await orm(env.DB).delete(schema.item);
-        await orm(env.DB)
-            .insert(schema.item)
-            .values({ id: 'aaaaaaaaa1', sourceId: 1, title: 'Boats', link: short, publishedOn: '2026-12-07' as Day });
-        feedOf(['Boats', short], ['Tea', 'https://www.youtube.com/watch?v=bbbbbbbbbbb']);
-
-        await expect(done('PUT', '/1/address', { feedUrl: MOVED })).resolves.toMatchObject({ feedUrl: MOVED });
-    });
-
     it.for([
         {
             name: 'with none of its stories',

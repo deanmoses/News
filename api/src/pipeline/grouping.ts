@@ -3,7 +3,6 @@ import { asc, eq, gte, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { CUT, faded, seenSince } from './cut';
 import { faultOf } from './fault';
-import { isShort } from './clean';
 import { askGroups } from './group';
 import { chunks } from './pool';
 import { bestScores } from './scores';
@@ -68,7 +67,7 @@ async function everythingShown(database: Orm, now: Date) {
         .where(gte(item.createdAt, seenSince(now)))
         .orderBy(asc(item.publishedOn), asc(item.id))
         .all();
-    return scored.filter((row) => faded(row, now) >= CUT && !isShort(row.link));
+    return scored.filter((row) => faded(row, now) >= CUT);
 }
 
 function needsGrouping(shown: readonly { isAsked: boolean }[], isForced: boolean): boolean {

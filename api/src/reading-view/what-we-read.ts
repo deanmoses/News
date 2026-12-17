@@ -1,7 +1,6 @@
 import type { SharedRead, WhatWeRead } from '@news/shared';
 import { eq, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { isShort } from '../pipeline/clean';
 import { siteIcons } from './icons';
 import { canOpen, opensAt } from './link';
 import { readHere } from './people';
@@ -51,10 +50,9 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
 
     const items = part.flatMap(({ ids, clusterId, readers }): SharedRead[] => {
         // Which version shows is the same for everyone, and says nothing of what any of them was shown: one with a
-        // picture, the earliest. Shorts were collected before the pipeline began leaving them out.
+        // picture, the earliest.
         const [first, ...others] = ids
             .flatMap((id) => byId.get(id) ?? [])
-            .filter(({ link }) => !isShort(link))
             .toSorted(
                 (one, other) =>
                     Number(other.image !== null) - Number(one.image !== null) ||

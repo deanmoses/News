@@ -135,10 +135,9 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   anyone else. `api/test/integration/people.test.ts` and `shared-reading.test.ts` hold both rules, by comparing all that a user is answered.
 - **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. After two
   days such an episode opens its show's page there instead, so that it is not hidden for good. The
-  reading view alone reads every version, for where a cluster stands, and drops what `canOpen` refuses. YouTube Shorts are not part of
-  that rule: `read.ts` and `search.ts` each drop them with `isShort`.
-- **`/what-we-read` reads its items without `shownItems()`,** since that asks for the user's score, and drops what `canOpen` and
-  `isShort` refuse itself.
+  reading view alone reads every version, for where a cluster stands, and drops what `canOpen` refuses.
+- **`/what-we-read` reads its items without `shownItems()`,** since that asks for the user's score, and drops what `canOpen` refuses
+  itself.
 - **The search** shares the reading view's sections and components, not its order: what made the cut is by stored score, each version
   of a cluster listed apart. `explain()` beside it finds the same items for the MCP tool `find_stories`, with the scores the user is
   not shown.

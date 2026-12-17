@@ -76,16 +76,6 @@ describe('GET /api/reading-view', () => {
         expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2']);
     });
 
-    it('leaves out a YouTube Short collected before Shorts were left out of feeds', async () => {
-        await item('aaaaaaaaa1', 2, 90, { link: 'https://www.youtube.com/shorts/abc123' });
-        await item('aaaaaaaaa2', 2, 20, { link: 'https://www.youtube.com/shorts/def456' });
-        await item('aaaaaaaaa3', 2, 80, { link: 'https://www.youtube.com/watch?v=abc123' });
-        const { items, leftOut } = await readingView();
-
-        expect(items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa3']);
-        expect(leftOut).toStrictEqual([]);
-    });
-
     it('names no icon for a site that has none', async () => {
         await item('aaaaaaaaa1', 2, 90);
         await item('aaaaaaaaa2', 3, 80);

@@ -3,7 +3,6 @@ import { type SQL, and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { closedBy, shownItems } from './link';
 import { CUT, faded } from '../pipeline/cut';
-import { isShort } from '../pipeline/clean';
 import { scoreOf } from '../pipeline/scores';
 import { titleSql } from '../settings/feeds';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
@@ -53,12 +52,10 @@ export function holding(words: readonly string[]): SQL | undefined {
  */
 async function matching(database: Orm, username: string, words: readonly string[], now: Date) {
     const { item, itemState, score, source, clusterItem } = schema;
-    const [rows, shared] = await Promise.all([
+    const [matches, shared] = await Promise.all([
         shownItems(database, username, holding(words)).orderBy(desc(score.score), item.id).limit(READ_MAX).all(),
         recentlyRead(database, username, now),
     ]);
-    // Shorts collected before the pipeline began leaving them out.
-    const matches = rows.filter((row) => !isShort(row.link));
     // Every version of the clusters found, matched or not: a cluster closes as one, and each is named in `ids`.
     const clusters = [...new Set(matches.map((row) => row.clusterId).filter((clusterId) => clusterId !== null))];
     const versions =
@@ -88,7 +85,7 @@ async function matching(database: Orm, username: string, words: readonly string[
         placed.map((row) => ({ ...row, sharedBy: shared.get(row.id) ?? [] })),
         now,
     );
-    return { matches, versions, stands, isCapped: rows.length === READ_MAX };
+    return { matches, versions, stands, isCapped: matches.length === READ_MAX };
 }
 
 type Match = Awaited<ReturnType<typeof matching>>['matches'][number];
