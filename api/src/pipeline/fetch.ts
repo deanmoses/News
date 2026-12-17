@@ -1,4 +1,4 @@
-import { Unsuccessful, readBody } from './http';
+import { askSite } from './http';
 
 // Asks a site for its feed, and only for a copy newer than the one already collected.
 
@@ -40,33 +40,27 @@ function decode(bytes: Uint8Array, contentType: string): string {
  * @param known - The validators of the copy already collected, when the site need only send a newer one.
  */
 export async function fetchFeed(url: string, agent: string, known?: Validators): Promise<Fetched> {
-    const headers = new Headers({
-        'User-Agent': agent,
-        accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8',
+    const answer = await askSite(url, {
+        agent,
+        timeoutMs: FETCH_TIMEOUT_MS,
+        maxBytes: MAX_FEED_BYTES,
+        headers: {
+            accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8',
+            ...(typeof known?.etag === 'string' ? { 'If-None-Match': known.etag } : {}),
+            ...(typeof known?.lastModified === 'string' ? { 'If-Modified-Since': known.lastModified } : {}),
+        },
     });
-    if (typeof known?.etag === 'string') {
-        headers.set('If-None-Match', known.etag);
-    }
-    if (typeof known?.lastModified === 'string') {
-        headers.set('If-Modified-Since', known.lastModified);
-    }
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-    if (response.status === 304) {
-        await response.body?.cancel();
+    if (answer === null) {
         return { changed: false };
     }
-    if (!response.ok) {
-        await response.body?.cancel();
-        throw new Unsuccessful(response.status);
-    }
-    const { bytes, complete } = await readBody(response, MAX_FEED_BYTES);
+    const { bytes, complete, headers } = answer;
     if (!complete) {
         throw new Error(`Larger than ${String(MAX_FEED_BYTES / 1_000_000)} MB`);
     }
     return {
         changed: true,
-        xml: decode(bytes, response.headers.get('Content-Type') ?? ''),
-        url: response.url === '' ? url : response.url,
-        validators: { etag: response.headers.get('ETag'), lastModified: response.headers.get('Last-Modified') },
+        xml: decode(bytes, headers.get('Content-Type') ?? ''),
+        url: answer.url,
+        validators: { etag: headers.get('ETag'), lastModified: headers.get('Last-Modified') },
     };
 }

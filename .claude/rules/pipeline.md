@@ -185,7 +185,8 @@ names the first few items that could not be scored and why (`faults`), likewise.
 What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle it:
 
 - **What a feed says is cleaned once, before it is stored** (`cleaned()` in `clean.ts`), whatever its format. Never clean an item as it is read.
-- Some sites return 403 to automated requests. Show a plain tile; do not work around it. Every request has an honest User-Agent.
+- Some sites return 403 to automated requests. Show a plain tile; do not work around it. Every request goes through `askSite()`
+  in `http.ts`, which gives an honest User-Agent and limits the time and the size; lint refuses a bare `fetch`.
 - To add a YouTube channel, take the channel id from its page's canonical link, for `/feeds/videos.xml?channel_id=...`.
 - After a change to the parsing, or to what is stored of a feed, raise `PARSER_VERSION` in `feed.ts`. Otherwise feeds that have not
   changed are never read again.

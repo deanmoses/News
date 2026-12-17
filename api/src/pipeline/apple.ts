@@ -5,7 +5,7 @@ import { type Orm, schema } from '../db';
 import { isFollowed } from '../settings/feeds';
 import { foundApplePodcastsId } from '../settings/sources';
 import { seenSince } from './cut';
-import { Unsuccessful, mayPass, readBody } from './http';
+import { askSite, mayPass } from './http';
 import { type Retry, isRetryDue, keepFailure, keepUnlisted, retriesOf, settle } from './retries';
 
 // Each podcast episode's page in Apple Podcasts, which the user's iPad and iPhone open in the Podcasts app. Apple's
@@ -157,19 +157,11 @@ function askerOf(agent: string, now: Date, paceMs: number): Asker {
             await new Promise((resolve) => {
                 setTimeout(resolve, wait);
             });
-            const response = await fetch(url, {
-                headers: { 'User-Agent': agent },
-                signal: AbortSignal.timeout(TIMEOUT_MS),
-            });
-            if (!response.ok) {
-                await response.body?.cancel();
-                throw new Unsuccessful(response.status);
+            const answered = await askSite(url, { agent, timeoutMs: TIMEOUT_MS, maxBytes: ANSWER_BYTES });
+            if (answered?.complete !== true) {
+                throw new Error(answered === null ? 'There was no answer' : 'The answer was too long');
             }
-            const { bytes, complete } = await readBody(response, ANSWER_BYTES);
-            if (!complete) {
-                throw new Error('The answer was too long');
-            }
-            const answer: unknown = JSON.parse(new TextDecoder().decode(bytes));
+            const answer: unknown = JSON.parse(new TextDecoder().decode(answered.bytes));
             return answer;
         },
     };

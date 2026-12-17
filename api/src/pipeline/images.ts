@@ -2,7 +2,7 @@ import { momentOf } from '@news/shared';
 import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { decodeHTML } from 'entities';
 import { type Orm, schema } from '../db';
-import { Unsuccessful, mayPass, readBody } from './http';
+import { type Answer, askSite, mayPass } from './http';
 import { pooled } from './pool';
 import { isShownTo, scoreOf } from './scores';
 
@@ -69,41 +69,26 @@ export function iconLinks(html: string, base: string): string[] {
     });
 }
 
-/** What a site answered, up to `limit` bytes of it. `complete` is false when there was more. */
-interface Answer {
-    url: string;
-    type: string;
-    bytes: Uint8Array;
-    complete: boolean;
+/** The media type an answer says it is. */
+function typeOf(headers: Headers): string {
+    return (headers.get('Content-Type') ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
 }
 
-/**
- * Asks for `url` and reads at most `limit` bytes. Null when what is there is not what is wanted.
- *
- * @throws when the site does not answer with it.
- */
-async function fetched(url: string, agent: string, limit: number, accept: string): Promise<Answer | null> {
-    const response = await fetch(url, {
-        headers: { 'User-Agent': agent, accept },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+/** A page, as far as `maxBytes`. Null when what is there is no page: a podcast episode's link can be its audio file. */
+async function askPage(url: string, agent: string, maxBytes: number): Promise<Answer | null> {
+    return askSite(url, {
+        agent,
+        timeoutMs: TIMEOUT_MS,
+        maxBytes,
+        headers: { accept: 'text/html, application/xhtml+xml' },
+        isWanted: (headers) => typeOf(headers).includes('html'),
     });
-    if (!response.ok) {
-        await response.body?.cancel();
-        throw new Unsuccessful(response.status);
-    }
-    const type = (response.headers.get('Content-Type') ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
-    // A podcast episode's link can be its audio file, which is not read at all.
-    if (accept.startsWith('text/html') && !type.includes('html')) {
-        await response.body?.cancel();
-        return null;
-    }
-    return { url: response.url || url, type, ...(await readBody(response, limit)) };
 }
 
-/** What fetched() answers, or null when the site does not answer. */
-async function ask(url: string, agent: string, limit: number, accept: string): Promise<Answer | null> {
+/** What `asking` answers, or null when the site does not answer. */
+async function orNull(asking: Promise<Answer | null>): Promise<Answer | null> {
     try {
-        return await fetched(url, agent, limit, accept);
+        return await asking;
     } catch {
         return null;
     }
@@ -158,7 +143,7 @@ async function lookUpImages(
             return null;
         }
         try {
-            const page = await fetched(link, agent, PAGE_BYTES, 'text/html, application/xhtml+xml');
+            const page = await askPage(link, agent, PAGE_BYTES);
             const imageUrl = page === null ? null : pageImage(asText(page), page.url);
             if (imageUrl !== null || failures > 0) {
                 await database.update(item).set({ imageUrl, imageError: null }).where(eq(item.id, id));
@@ -183,13 +168,21 @@ async function lookUpImages(
 /** A site's icon as a data URL: the first its home page links that answers with an image, else its `/favicon.ico`. */
 async function siteIcon(host: string, agent: string): Promise<string | null> {
     const home = `https://${host}/`;
-    const page = await ask(home, agent, HOME_BYTES, 'text/html, application/xhtml+xml');
+    const page = await orNull(askPage(home, agent, HOME_BYTES));
     const candidates = [...iconLinks(asText(page), page?.url ?? home), `${home}favicon.ico`];
     for (const url of new Set(candidates)) {
-        const icon = await ask(url, agent, ICON_BYTES, 'image/*, */*;q=0.5');
+        const icon = await orNull(
+            askSite(url, {
+                agent,
+                timeoutMs: TIMEOUT_MS,
+                maxBytes: ICON_BYTES,
+                headers: { accept: 'image/*, */*;q=0.5' },
+            }),
+        );
         const named = new URL(url).pathname.endsWith('.ico');
-        if (icon !== null && icon.complete && icon.bytes.length > 0 && (icon.type.startsWith('image/') || named)) {
-            const type = icon.type.startsWith('image/') ? icon.type : 'image/x-icon';
+        const said = icon === null ? '' : typeOf(icon.headers);
+        if (icon !== null && icon.complete && icon.bytes.length > 0 && (said.startsWith('image/') || named)) {
+            const type = said.startsWith('image/') ? said : 'image/x-icon';
             return `data:${type};base64,${icon.bytes.toBase64()}`;
         }
     }

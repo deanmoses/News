@@ -311,6 +311,21 @@ export default defineConfig(
         rules: { 'no-restricted-imports': ['error', { paths: LONG_LISTS, patterns: [WEB_CODE] }] },
     },
     {
+        name: 'outside sites are asked only through askSite()',
+        files: ['api/src/**/*.ts'],
+        ignores: ['api/src/pipeline/http.ts'],
+        rules: {
+            'no-restricted-globals': [
+                'error',
+                {
+                    name: 'fetch',
+                    message:
+                        'Use askSite() of api/src/pipeline/http.ts, which says who asks, and limits the time and the size.',
+                },
+            ],
+        },
+    },
+    {
         name: 'settings change only through changeSettings()',
         files: ['api/src/**/*.ts'],
         ignores: ['api/src/settings/save.ts'],
