@@ -1,5 +1,5 @@
 import { type Day, RUNS, type Runs, momentOf } from '@news/shared';
-import { createScheduledController, introspectWorkflow } from 'cloudflare:test';
+import { createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
@@ -10,6 +10,7 @@ import { keepFailure, retriesOf, settle } from '../../src/pipeline/retries';
 import { addFollows, callAsUser } from '../helpers';
 import { MODEL, modelAnswer } from '../model';
 import { siteFeed } from '../rss';
+import { watch } from '../workflows';
 
 // What becomes of a feed that fails: it is asked again by itself, and its users are told once it has gone on for days. Ada
 // follows the paper and the channel, grace the channel alone.
@@ -45,7 +46,7 @@ function world(failing: Readonly<Record<string, number>> = {}): void {
 /** Fires a schedule and sees every run that comes of it to its end. Answers whose they were, null for everyone's. */
 async function fired(cron: string): Promise<(string | null)[]> {
     const before = await orm(env.DB).select({ id: schema.run.id }).from(schema.run).all();
-    await using runs = await introspectWorkflow(env.PIPELINE);
+    await using runs = await watch(env.PIPELINE);
     // A run waits, between tries, for its turn to group.
     await runs.modifyAll(async (run) => {
         await run.disableSleeps();

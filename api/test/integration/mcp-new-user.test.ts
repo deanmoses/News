@@ -1,5 +1,4 @@
 import { SETTINGS_CHANGES } from '@news/shared';
-import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -9,6 +8,7 @@ import { addUsers, connect, publishApp, useTool } from '../mcp';
 import { MODEL, judgment, message } from '../model';
 import { item, readingView, sources } from '../reading-view';
 import { feedAnswer } from '../rss';
+import { watch } from '../workflows';
 
 // A user who starts with nothing, beside ada, who has been here a while. Everything they do is through MCP.
 
@@ -56,7 +56,7 @@ describe('a new user', () => {
         // What others follow can be followed too. The news of what they follow comes by itself.
         const listed = await ask('list_sources');
         expect(listed).toMatchObject({ following: [], stopped: [], notFollowed: [{}, {}, {}] });
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
         await ask('set_source_following', { source: 'Paper', following: true, why: 'Good.' });
         await ask('add_source', {
             source: 'Kilns',
@@ -112,7 +112,7 @@ describe('checking now', () => {
                 rows.filter((row) => row.itemId === 'aaaaaaaaa3').map((row) => [row.username, row.score]),
             );
         };
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
 
         await ask('check_now', { agreedCents: 1 });
         await (await runs.get())[0]?.waitForStatus('complete');

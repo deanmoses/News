@@ -1,4 +1,3 @@
-import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { API, type Moment, SETTINGS, SETTINGS_CHANGES, type Settings } from '@news/shared';
 import { eq } from 'drizzle-orm';
@@ -8,6 +7,7 @@ import { orm, schema } from '../../src/db';
 import { addUsers, connect, publishApp, useTool } from '../mcp';
 import { close, item, sources } from '../reading-view';
 import { callAsUser } from '../helpers';
+import { watch } from '../workflows';
 
 const WHY = { why: 'They said so.' };
 const POTTERY = { name: 'Pottery', description: 'How it is made.', endsOn: '2001-06-15' };
@@ -196,7 +196,7 @@ describe('scoring again what a change bears on', () => {
     });
 
     it('starts a run that scores those again, and refuses another while it goes', async () => {
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
         await runs.modifyAll(async (run) => {
             await run.disableSleeps();
             await run.mockStepResult(

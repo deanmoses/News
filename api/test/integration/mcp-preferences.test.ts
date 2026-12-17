@@ -1,4 +1,3 @@
-import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -6,6 +5,7 @@ import { orm, schema } from '../../src/db';
 import { addUsers, connect, listTools, publishApp, useTool } from '../mcp';
 import { MODEL, judgment, message } from '../model';
 import { close, item, sources } from '../reading-view';
+import { watch } from '../workflows';
 
 const DULL = { name: 'Columns', description: 'One writer on the week.' };
 const PROPOSAL = { about: 'Reads slowly.', dislikes: [DULL], note: 'Fewer columns' };
@@ -56,7 +56,7 @@ describe('trying a change to the preferences', () => {
     });
 
     it('scores it for whoever signed in, changes nothing, and answers where to see it', async () => {
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
 
         const started = await ask(ada, 'try_preferences', { ...PROPOSAL, agreedCents: 1 });
 
@@ -89,7 +89,7 @@ describe('trying a change to the preferences', () => {
     });
 
     it('answers one group of items alone, with the reasons, from where it is asked to', async () => {
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
         await ask(ada, 'try_preferences', { ...PROPOSAL, agreedCents: 1 });
         const [scoring] = await scorings.get();
         await scoring?.waitForStatus('complete');
@@ -107,7 +107,7 @@ describe('trying a change to the preferences', () => {
     });
 
     it('keeps a trial that waits to be decided on until told to replace it', async () => {
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
         await ask(ada, 'try_preferences', { ...PROPOSAL, agreedCents: 1 });
         const [scoring] = await scorings.get();
         await scoring?.waitForStatus('complete');
@@ -127,7 +127,7 @@ describe('trying a change to the preferences', () => {
     });
 
     it('says which rows a change would add, remove, change and reorder', async () => {
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
         const row = (id: number, name: string): typeof schema.userDislike.$inferInsert => ({
             id,
             username: 'ada',

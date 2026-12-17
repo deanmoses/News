@@ -1,4 +1,4 @@
-import { createScheduledController, introspectWorkflow } from 'cloudflare:test';
+import { createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
@@ -6,6 +6,7 @@ import worker from '../../src/index';
 import { addFollows } from '../helpers';
 import { MODEL, modelAnswer } from '../model';
 import { feedAnswer } from '../rss';
+import { watch } from '../workflows';
 
 describe('the daily run', () => {
     it('is a Workflow the cron trigger starts, which fetches, backs up and has a run of their own score for each user', async () => {
@@ -31,7 +32,7 @@ describe('the daily run', () => {
             }
             return new Response('', { status: 404 });
         });
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
 
         await worker.scheduled(createScheduledController({ cron: '0 13 * * *' }), env);
 

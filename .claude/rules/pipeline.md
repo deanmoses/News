@@ -5,7 +5,7 @@ paths:
     - 'api/test/db/{apple,backup,grouping,pipeline}.test.ts'
     - 'api/test/integration/{retries,runs}.test.ts'
     - 'api/test/unit/{feed,schedule,score}.test.ts'
-    - 'api/test/{model,rss}.ts'
+    - 'api/test/{model,quiet,rss,workflows}.ts'
     - 'shared/src/{health,runs}.ts'
 ---
 
@@ -55,6 +55,9 @@ To run one by hand, see `docs/operations.md`. Read `docs/scoring-evidence.md` be
 how many items go in a request.
 
 **In a test the model and the feeds answer through `api/test/model.ts` and `api/test/rss.ts`.** Never write out a reply of either again.
+
+**In a test no run or trial starts but one that the test watches,** with `watch()` in `api/test/workflows.ts`, so that none goes on into
+the next test. An error a test means a run to have is left out of what the tests print by a line in `api/test/quiet.ts`.
 
 ## Telling items apart
 

@@ -1,5 +1,4 @@
 import { type Day, type Moment, momentOf } from '@news/shared';
-import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +9,7 @@ import { connect, publishApp, useTool } from '../mcp';
 import { MODEL, judgment, message, modelAnswer } from '../model';
 import { readingView } from '../reading-view';
 import { siteFeed } from '../rss';
+import { watch } from '../workflows';
 
 // What following a source sets off: its feed is asked and its items are scored, for the user who followed it alone. Ada
 // follows the paper, which was collected two hours ago; grace follows the others.
@@ -52,7 +52,7 @@ async function press(name: string, username = 'ada'): Promise<void> {
 
 /** Does `work`, and sees every run that comes of it to its end. Answers how many there were. */
 async function settled(work: () => Promise<unknown>): Promise<number> {
-    await using runs = await introspectWorkflow(env.PIPELINE);
+    await using runs = await watch(env.PIPELINE);
     await work();
     let seen = 0;
     for (let all = await runs.get(); seen < all.length; all = await runs.get()) {

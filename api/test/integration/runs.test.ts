@@ -1,5 +1,5 @@
 import { type Day, type Moment, momentOf, READING_VIEW, RUNS, type Runs } from '@news/shared';
-import { createScheduledController, introspectWorkflow } from 'cloudflare:test';
+import { createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
@@ -10,6 +10,7 @@ import { takeGroupingTurn } from '../../src/pipeline/runs';
 import { addFollows, call, callAsUser } from '../helpers';
 import { MODEL, modelAnswer } from '../model';
 import { feedAnswer } from '../rss';
+import { watch } from '../workflows';
 
 const CRON = '0 13 * * *';
 
@@ -46,7 +47,7 @@ async function scheduledRun({
     usersEnding?: 'complete' | 'errored';
     failing?: string;
 } = {}): Promise<void> {
-    await using runs = await introspectWorkflow(env.PIPELINE);
+    await using runs = await watch(env.PIPELINE);
     await runs.modifyAll(async (modifier) => {
         await modifier.disableRetryDelays();
         if (failing !== undefined) {
@@ -168,7 +169,7 @@ describe('the record of runs', () => {
 
     it('records a run nobody wrote a row for as started by hand', async () => {
         world();
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
 
         await env.PIPELINE.create({ params: { username: 'ada' } });
         const [run] = await runs.get();
@@ -180,7 +181,7 @@ describe('the record of runs', () => {
     it('starts nothing by hand for a user who has a run going', async () => {
         world();
         await row(1, { username: 'ada' });
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
 
         await env.PIPELINE.create({ params: { username: 'ada' } });
         const [run] = await runs.get();
@@ -350,7 +351,7 @@ describe('two users with a run each', () => {
             const { url } = new Request(input, init);
             return url === 'https://channel.example/feed' ? feedOf('channel.example', 'lock') : answer(input, init);
         });
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
         await runs.modifyAll(async (modifier) => {
             await modifier.disableRetryDelays();
         });
@@ -402,7 +403,7 @@ describe('two users with a run each', () => {
             publishedOn: '2026-12-07' as Day,
         });
         const run = async (): Promise<void> => {
-            await using runs = await introspectWorkflow(env.PIPELINE);
+            await using runs = await watch(env.PIPELINE);
             await runs.modifyAll(async (modifier) => {
                 await modifier.disableRetryDelays();
             });
@@ -479,7 +480,7 @@ describe('two users with a run each', () => {
 describe('a run the user starts', () => {
     it('starts a run as the user, and refuses a second while it is going', async () => {
         world();
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
 
         const first = await callAsUser('/api/runs', { method: 'POST' });
         const second = await callAsUser('/api/runs', { method: 'POST' });
@@ -492,7 +493,7 @@ describe('a run the user starts', () => {
 
     it('is one, of two asked for at the same moment', async () => {
         world();
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
 
         const responses = await Promise.all([1, 2, 3].map(async () => callAsUser('/api/runs', { method: 'POST' })));
         const all = await runs.get();
@@ -510,7 +511,7 @@ describe('a run the user starts', () => {
     it('does not ask a feed that answered within the hour, and scores what waits from it', async () => {
         world();
         const run = async (username: string): Promise<void> => {
-            await using runs = await introspectWorkflow(env.PIPELINE);
+            await using runs = await watch(env.PIPELINE);
             await callAsUser('/api/runs', { method: 'POST' }, username);
             const [own] = await runs.get();
             await own?.waitForStatus('complete');
@@ -534,7 +535,7 @@ describe('a run the user starts', () => {
             await released;
             return answer(input, init);
         });
-        await using runs = await introspectWorkflow(env.PIPELINE);
+        await using runs = await watch(env.PIPELINE);
         const start = async (): Promise<number> => (await callAsUser('/api/runs', { method: 'POST' })).status;
         await expect(start()).resolves.toBe(202);
         const began = momentOf(new Date(Date.now() - 20 * 60_000));
@@ -556,7 +557,7 @@ describe('a run the user starts', () => {
     it('scores again the sources it is told to, where a plain run scores only what is new', async () => {
         world();
         const started = async (body?: unknown): Promise<void> => {
-            await using runs = await introspectWorkflow(env.PIPELINE);
+            await using runs = await watch(env.PIPELINE);
             const response = await callAsUser('/api/runs', {
                 method: 'POST',
                 ...(body === undefined ? {} : { body: JSON.stringify(body) }),

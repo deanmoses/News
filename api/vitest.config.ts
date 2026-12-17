@@ -35,6 +35,7 @@ export default defineConfig({
                 test: {
                     name: 'worker',
                     include: ['test/{db,integration}/**/*.test.ts'],
+                    globalSetup: ['./test/quiet.ts'],
                     setupFiles: ['./test/setup.ts'],
                 },
             },

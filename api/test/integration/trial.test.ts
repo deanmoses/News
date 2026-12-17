@@ -1,5 +1,4 @@
 import { type Day, type Moment, momentOf, READING_VIEW, type ReadingView, TRIAL, type Trial } from '@news/shared';
-import { introspectWorkflow } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
@@ -9,6 +8,7 @@ import { interrupted } from '../collide';
 import { ORIGIN, call, callAsUser } from '../helpers';
 import { MODEL, judgment, message } from '../model';
 import { close, item, readingView, sources } from '../reading-view';
+import { watch } from '../workflows';
 
 async function send(method: string, path: string, body?: unknown, database = env.DB): Promise<Response> {
     const init = {
@@ -68,7 +68,7 @@ const NOTE = 'A try.';
 
 /** Starts a trial of `body` and waits for its scoring to end. */
 async function tried(body: object): Promise<void> {
-    await using scorings = await introspectWorkflow(env.TRIAL);
+    await using scorings = await watch(env.TRIAL);
     await scorings.modifyAll(async (modifier) => modifier.disableRetryDelays());
     const response = await send('POST', '/api/trial', { note: NOTE, ...body });
     await response.body?.cancel();
@@ -125,7 +125,7 @@ describe('starting a trial', () => {
     });
 
     it('answers a trial that is scoring, with what it proposes', async () => {
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
         await scorings.modifyAll(async (modifier) =>
             modifier.mockStepResult({ name: `score ada ${STAYS}` }, { title: 'A title', stopped: null, usage: {} }),
         );
@@ -150,7 +150,7 @@ describe('starting a trial', () => {
     it('keeps what a row that stays has of each field the proposal leaves out, and gives a new one the defaults', async () => {
         model();
         await item(STAYS, 1, 80);
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
         const database = orm(env.DB);
         const said = { name: 'Rivers' } as const;
         const held = {
@@ -202,7 +202,7 @@ describe('starting a trial', () => {
     it('clears a field of a row that stays when the proposal gives null for it', async () => {
         model();
         await item(STAYS, 1, 80);
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
         await orm(env.DB)
             .update(schema.userDislike)
             .set({ kinds: ['watch'] })
@@ -255,7 +255,7 @@ describe('starting a trial', () => {
             finishedAt: '2026-12-07T08:00:00.000Z' as Moment,
             outcome: '{}',
         });
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
         const other = vi.fn<() => Promise<number>>(async () =>
             refused('POST', '/api/trial', { note: 'The other.', dislikes: [DULL] }),
         );
@@ -277,7 +277,7 @@ describe('scoring a trial', () => {
             await item(id, 1, 80);
         }
         const asked = model();
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
         await scorings.modifyAll(async (modifier) => {
             await modifier.disableRetryDelays();
             await modifier.mockStepError({ name: `score ada ${LEAVES}` }, new Error('internal workflows error'), 1);
@@ -297,7 +297,7 @@ describe('scoring a trial', () => {
             await item(id, 1, 80);
         }
         model();
-        await using scorings = await introspectWorkflow(env.TRIAL);
+        await using scorings = await watch(env.TRIAL);
         await scorings.modifyAll(async (modifier) => {
             await modifier.disableRetryDelays();
             await modifier.mockStepError({ name: `score ada ${STAYS}` }, new Error('a fault'));
