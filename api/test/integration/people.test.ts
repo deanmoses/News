@@ -160,6 +160,10 @@ describe('what a followed user has read', () => {
         await mark('grace', 'read', VIDEO);
 
         await expect(labels('ada')).resolves.toStrictEqual({ [HIGH]: ['grace'], [VIDEO]: ['grace'], [LOW]: [] });
+
+        await mark('ada', 'read', HIGH);
+
+        await expect(closed('ada', 'read')).resolves.toMatchObject({ items: [{ id: HIGH, readBy: ['grace'] }] });
     });
 
     it('is no longer labeled once it is restored, or its reader no longer followed', async () => {

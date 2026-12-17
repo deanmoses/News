@@ -1,5 +1,5 @@
 import { SOURCE_CADENCE } from '@news/shared';
-import { type SQL, and, eq, exists, gte, inArray, isNotNull, isNull, max, or, sql } from 'drizzle-orm';
+import { type SQL, and, eq, exists, gte, isNotNull, isNull, max, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { isReadByFollowed, isRecentlyRead } from '../reading-view/people';
 import { CUT, seenSince } from './cut';
@@ -67,9 +67,12 @@ export async function keepFollowed(database: Orm, username: string): Promise<voi
             and(
                 eq(score.username, username),
                 eq(score.throughPeople, true),
-                inArray(
-                    score.itemId,
-                    database.select({ id: item.id }).from(item).where(isFromFollowed(database, username)),
+                // Asked of each score that is left, not IN a list, which would be worked out for every item there is.
+                exists(
+                    database
+                        .select({ id: item.id })
+                        .from(item)
+                        .where(and(eq(item.id, score.itemId), isFromFollowed(database, username))),
                 ),
             ),
         );

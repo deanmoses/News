@@ -81,34 +81,29 @@ export async function readers(
     username: string,
     ids: readonly string[],
 ): Promise<(id: string) => string[]> {
-    const { itemState, clusterItem, user, userFollow } = schema;
-    const version = alias(clusterItem, 'version');
     // One value however many there are, since D1 takes a hundred in a statement.
-    const wanted = sql`json_each(${JSON.stringify(ids)}) wanted`;
-    const versions = sql`(
-        SELECT wanted.value
-        UNION
-        SELECT ${version.itemId} FROM ${clusterItem} JOIN ${clusterItem} version ON ${version.clusterId} = ${clusterItem.clusterId}
-        WHERE ${clusterItem.itemId} = wanted.value
-    )`;
-    const rows = await database
-        .selectDistinct({ id: sql<string>`wanted.value`, reader: userFollow.followed })
-        .from(userFollow)
-        .innerJoin(user, and(eq(user.username, userFollow.followed), isNull(user.removedAt)))
-        .innerJoin(wanted, sql`true`)
-        .innerJoin(
-            itemState,
-            and(
-                eq(itemState.username, userFollow.followed),
-                eq(itemState.state, 'read'),
-                sql`${itemState.itemId} IN ${versions}`,
-            ),
-        )
-        .where(eq(userFollow.username, username))
-        .orderBy(userFollow.followed)
-        .all();
-    const byId = Map.groupBy(rows, (row) => row.id);
-    return (id) => (byId.get(id) ?? []).map((row) => row.reader);
+    const wanted = JSON.stringify(ids);
+    // CROSS JOIN has SQLite start from the versions and look each one up. Left to itself it goes through everything that
+    // those followed have closed, once for each item.
+    const byId = namesById(
+        await database.all<ReadBy>(sql`
+            SELECT DISTINCT version.id AS id, following.followed AS reader
+            FROM (
+                SELECT value AS id, value AS item_id FROM json_each(${wanted})
+                UNION
+                SELECT wanted.value, other.item_id FROM json_each(${wanted}) wanted
+                JOIN story_item own ON own.item_id = wanted.value
+                JOIN story_item other ON other.story_id = own.story_id
+            ) version
+            CROSS JOIN user_follow following
+            JOIN user reader ON reader.username = following.followed AND reader.removed_at IS NULL
+            JOIN item_state theirs ON theirs.username = following.followed
+                AND theirs.item_id = version.item_id AND theirs.state = 'read'
+            WHERE following.username = ${username}
+            ORDER BY reader
+        `),
+    );
+    return (id) => byId.get(id) ?? [];
 }
 
 /** The reads, as rows of `item_id` and `reader`, of those whom `username` follows and who may still log in. */
