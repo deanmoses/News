@@ -1,7 +1,8 @@
 import { type Closed, type ItemState, MOMENT, type Moment } from '@news/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
-import { type Orm, isAmong, schema } from '../db';
+import { type Orm, schema } from '../db';
+import { versionIds, versionsIn } from './clusters';
 import { shownItems } from './link';
 import { readers } from './people';
 
@@ -65,7 +66,7 @@ export async function readClosed(
     state: ItemState,
     before: Cursor | null,
 ): Promise<Closed> {
-    const { itemState, clusterItem } = schema;
+    const { itemState } = schema;
     const found = await closedItems(database, username, state, before)
         .orderBy(desc(itemState.updatedAt), desc(itemState.itemId))
         .limit(CLOSED_MAX + 1)
@@ -74,17 +75,12 @@ export async function readClosed(
     const rows = found.slice(0, CLOSED_MAX).map((row) => ({ ...row, state, closedAt: row.closedAt ?? row.seenAt }));
     const last = rows.at(-1);
 
-    const clusters = rows.map((row) => row.clusterId).filter((clusterId) => clusterId !== null);
-    const versions =
-        clusters.length === 0
-            ? []
-            : await database
-                  .select({ id: clusterItem.itemId, clusterId: clusterItem.clusterId })
-                  .from(clusterItem)
-                  .innerJoin(itemState, and(eq(itemState.itemId, clusterItem.itemId), eq(itemState.username, username)))
-                  .where(isAmong(clusterItem.clusterId, clusters))
-                  .all();
-    const byCluster = Map.groupBy(versions, (version) => version.clusterId);
+    // Those the user closed and no more, since they are what restoring the cluster restores. One may be without a score of theirs.
+    const isClosed = sql`EXISTS (
+        SELECT 1 FROM item_state closed
+        WHERE closed.item_id = ${schema.clusterItem.itemId} AND closed.username = ${username}
+    )`;
+    const idsOf = versionIds(await versionsIn(database, rows, isClosed));
     const readBy = await readers(
         database,
         username,
@@ -94,10 +90,7 @@ export async function readClosed(
     return {
         items: rows.map((row) => ({
             id: row.id,
-            ids:
-                row.clusterId === null
-                    ? [row.id]
-                    : (byCluster.get(row.clusterId) ?? []).map((version) => version.id).toSorted(),
+            ids: idsOf(row),
             link: row.link,
             title: row.title,
             source: row.source,

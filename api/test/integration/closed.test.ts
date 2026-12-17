@@ -91,6 +91,23 @@ describe('GET /api/closed', () => {
         ]);
     });
 
+    it('names the versions of a cluster that the user closed, one not scored for them included, and no other', async () => {
+        await item('aaaaaaaaa1', 1, 90);
+        await item('aaaaaaaaa2', 2, 80, { users: ['grace'] });
+        await item('aaaaaaaaa3', 3, 70);
+        const database = orm(env.DB);
+        await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
+        await database
+            .insert(schema.clusterItem)
+            .values(['aaaaaaaaa1', 'aaaaaaaaa2', 'aaaaaaaaa3'].map((itemId) => ({ itemId, clusterId: 1 })));
+        await close('aaaaaaaaa1', 1);
+        await close('aaaaaaaaa2', 1);
+        const { items } = await closed();
+
+        // The third joined the cluster later, so it was never closed and there is nothing of it to restore.
+        expect(items.map(({ ids }) => ids)).toStrictEqual([['aaaaaaaaa1', 'aaaaaaaaa2']]);
+    });
+
     it('answers a hundred at a time, and the rest when asked for what came before', async () => {
         const ids = Array.from({ length: 102 }, (_unused, index) => `aaaaaaa${String(index).padStart(3, '0')}`);
         for (const id of ids) {

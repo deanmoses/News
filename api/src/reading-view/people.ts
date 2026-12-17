@@ -4,6 +4,7 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import * as valibot from 'valibot';
 import { type Orm, rowsOf, schema } from '../db';
 import { Refused } from '../settings/changes';
+import { everyVersion } from './clusters';
 
 // The other users, as one of them may know them. What a user closes is theirs alone but for one thing, and this file is
 // the only place that reads it: what a user has read. Everyone here is told of it on the page of what we are reading, and
@@ -81,23 +82,17 @@ export async function readers(
     username: string,
     ids: readonly string[],
 ): Promise<(id: string) => string[]> {
-    const wanted = rowsOf(ids);
+    const wanted = sql`(SELECT value AS item_id FROM ${rowsOf(ids)})`;
     // CROSS JOIN has SQLite start from the versions and look each one up. Left to itself it goes through everything that
     // those followed have closed, once for each item.
     const byId = namesById(
         await database.all<ReadBy>(sql`
-            SELECT DISTINCT version.id AS id, following.followed AS reader
-            FROM (
-                SELECT value AS id, value AS item_id FROM ${wanted}
-                UNION
-                SELECT wanted.value, other.item_id FROM ${wanted} wanted
-                JOIN story_item own ON own.item_id = wanted.value
-                JOIN story_item other ON other.story_id = own.story_id
-            ) version
+            SELECT DISTINCT wanted.item_id AS id, following.followed AS reader
+            FROM ${everyVersion(wanted)} wanted
             CROSS JOIN user_follow following
             JOIN user reader ON reader.username = following.followed AND reader.removed_at IS NULL
             JOIN item_state theirs ON theirs.username = following.followed
-                AND theirs.item_id = version.item_id AND theirs.state = 'read'
+                AND theirs.item_id = wanted.version_id AND theirs.state = 'read'
             WHERE following.username = ${username}
             ORDER BY reader
         `),
@@ -137,12 +132,7 @@ export function isRecentlyRead(username: string, now: Date): SQL {
 
 /** `reads`, rows of `item_id` and `reader`, as rows of `id` and `reader` with every version of each cluster read. */
 function ofEveryVersion(reads: SQL): SQL {
-    return sql`(
-        SELECT DISTINCT coalesce(version.item_id, read.item_id) AS id, read.reader AS reader
-        FROM ${reads} read
-        LEFT JOIN story_item own ON own.item_id = read.item_id
-        LEFT JOIN story_item version ON version.story_id = own.story_id
-    )`;
+    return sql`(SELECT DISTINCT version_id AS id, reader FROM ${everyVersion(reads)})`;
 }
 
 /** An item and one of those who read it. */

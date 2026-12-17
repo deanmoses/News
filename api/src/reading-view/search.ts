@@ -8,7 +8,7 @@ import { titleSql } from '../settings/feeds';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { readers, recentlyRead } from './people';
 import { type Stand, type Standing, standings } from './standing';
-import { versionIds } from './versions';
+import { clustersOf, onePerCluster, versionIds } from './clusters';
 
 /** How many items a search answers in each section. */
 const SECTION_MAX = 100;
@@ -46,39 +46,44 @@ export function holding(words: readonly string[]): SQL | undefined {
     return and(...words.map((word) => sql`${text} LIKE ${anywhere(word)} ESCAPE '\\'`));
 }
 
+/** Every version of the clusters `clusters` that is the user's, matched or not, with what standings() asks of it but who has read it. */
+async function versionsOf(database: Orm, username: string, clusters: readonly number[]) {
+    const { item, itemState, score, source, clusterItem } = schema;
+    if (clusters.length === 0) {
+        return [];
+    }
+    return database
+        .select({
+            id: item.id,
+            score: score.score,
+            category: score.category,
+            cadence: source.cadence,
+            seenAt: item.createdAt,
+            clusterId: clusterItem.clusterId,
+            state: itemState.state,
+            closedAt: itemState.updatedAt,
+        })
+        .from(clusterItem)
+        .innerJoin(item, eq(item.id, clusterItem.itemId))
+        .innerJoin(score, scoreOf(username))
+        .innerJoin(source, eq(source.id, item.sourceId))
+        .leftJoin(itemState, closedBy(username))
+        .where(isAmong(clusterItem.clusterId, clusters))
+        .all();
+}
+
 /**
  * Every scored item the user can be shown whose title, summary or source's name holds each of `words`, whatever
  * became of it, best scored first, with where each stands at `now`. Letters match whatever their case.
  */
 async function matching(database: Orm, username: string, words: readonly string[], now: Date) {
-    const { item, itemState, score, source, clusterItem } = schema;
+    const { item, score } = schema;
     const [matches, shared] = await Promise.all([
         shownItems(database, username, holding(words)).orderBy(desc(score.score), item.id).limit(READ_MAX).all(),
         recentlyRead(database, username, now),
     ]);
     // Every version of the clusters found, matched or not: a cluster closes as one, and each is named in `ids`.
-    const clusters = [...new Set(matches.map((row) => row.clusterId).filter((clusterId) => clusterId !== null))];
-    const versions =
-        clusters.length === 0
-            ? []
-            : await database
-                  .select({
-                      id: item.id,
-                      score: score.score,
-                      category: score.category,
-                      cadence: source.cadence,
-                      seenAt: item.createdAt,
-                      clusterId: clusterItem.clusterId,
-                      state: itemState.state,
-                      closedAt: itemState.updatedAt,
-                  })
-                  .from(clusterItem)
-                  .innerJoin(item, eq(item.id, clusterItem.itemId))
-                  .innerJoin(score, scoreOf(username))
-                  .innerJoin(source, eq(source.id, item.sourceId))
-                  .leftJoin(itemState, closedBy(username))
-                  .where(isAmong(clusterItem.clusterId, clusters))
-                  .all();
+    const versions = await versionsOf(database, username, clustersOf(matches));
     const placed = [...matches.filter((row) => row.clusterId === null), ...versions];
     const stands = standings(
         placed.map((row) => ({ ...row, sharedBy: shared.get(row.id) ?? [] })),
@@ -261,22 +266,12 @@ interface Shut {
  * the closed lists: the best scored of its versions that matched, which `found` has first.
  */
 function latestFirst(found: readonly Omit<Shut, 'state' | 'closedAt'>[], stands: ReadonlyMap<string, Stand>): Shut[] {
-    const clusters = new Set<number>();
-    return found
+    return onePerCluster(found)
         .flatMap((row): Shut[] => {
             const stand = stands.get(row.id);
-            if (
-                stand === undefined ||
-                (stand.is !== 'read' && stand.is !== 'skipped') ||
-                stand.closedAt === null ||
-                (row.clusterId !== null && clusters.has(row.clusterId))
-            ) {
-                return [];
-            }
-            if (row.clusterId !== null) {
-                clusters.add(row.clusterId);
-            }
-            return [{ ...row, state: stand.is, closedAt: stand.closedAt }];
+            return stand === undefined || (stand.is !== 'read' && stand.is !== 'skipped') || stand.closedAt === null
+                ? []
+                : [{ ...row, state: stand.is, closedAt: stand.closedAt }];
         })
         .toSorted(
             (first, second) => second.closedAt.localeCompare(first.closedAt) || second.id.localeCompare(first.id),

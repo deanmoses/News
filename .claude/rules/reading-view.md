@@ -124,6 +124,9 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
 - **Where an item stands** is `api/src/reading-view/standing.ts`, which the reading view and the search both ask. A cluster closes as
   one. Add no second answer. Two places still work part of it out themselves and must change with it: `search.ts`, for lower ranked
   against aged out, and `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed.
+- **What lists share of clusters** is `api/src/reading-view/clusters.ts`: which versions one has, and how it is listed once. The `ids` of a
+  row are what its button acts on, so they differ on purpose: every version of the user's where it closes them, only those they closed where it
+  restores them, and everyone's on `/what-we-read`.
 - **What a user closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(username)` in `link.ts` or names the
   user. Test a change to it with two users, as `api/test/integration/two-users.test.ts` does. **The one exception is
   `people.ts`:** everyone is told which items a user has marked `read` on `/what-we-read` (`what-we-read.ts`), and in the reading view

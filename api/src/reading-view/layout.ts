@@ -1,7 +1,7 @@
 import type { Day, SourceKind, TabItem } from '@news/shared';
 import { type Aging, CUT, faded } from '../pipeline/cut';
 import { isShared } from './standing';
-import { versionIds } from './versions';
+import { versionIds } from './clusters';
 
 // Ordering is separate from scoring: this decides which scored items can make the cut and in what order. It never
 // changes a stored score; it ranks by that score as faded by age.

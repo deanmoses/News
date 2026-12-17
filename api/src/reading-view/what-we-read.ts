@@ -1,6 +1,7 @@
 import type { SharedRead, WhatWeRead } from '@news/shared';
 import { eq } from 'drizzle-orm';
 import { type Orm, isAmong, schema } from '../db';
+import { versionIds, versionsIn } from './clusters';
 import { siteIcons } from './icons';
 import { canOpen, opensAt } from './link';
 import { readHere } from './people';
@@ -16,7 +17,7 @@ const PART = 50;
  * the one marked latest first. What was read since the part before moves the rest along, so an item can come twice.
  */
 export async function readWhatWeRead(database: Orm, username: string, from: number): Promise<WhatWeRead> {
-    const { item, source, clusterItem } = schema;
+    const { item, source } = schema;
     const found = await readHere(database, canOpen, from, PART + 1);
     const part = found.slice(0, PART);
     const [rows, versions, iconFor] = await Promise.all([
@@ -40,20 +41,11 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
                 ),
             )
             .all(),
-        database
-            .select({ id: clusterItem.itemId, clusterId: clusterItem.clusterId })
-            .from(clusterItem)
-            .where(
-                isAmong(
-                    clusterItem.clusterId,
-                    part.flatMap(({ clusterId }) => clusterId ?? []),
-                ),
-            )
-            .all(),
+        versionsIn(database, part),
         siteIcons(database),
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
-    const byCluster = Map.groupBy(versions, ({ clusterId }) => clusterId);
+    const idsOf = versionIds(versions);
 
     const items = part.flatMap(({ ids, clusterId, readers }): SharedRead[] => {
         // Which version shows is the same for everyone, and says nothing of what any of them was shown: one with a
@@ -73,7 +65,7 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
         return [
             {
                 ...shown,
-                ids: clusterId === null ? ids : (byCluster.get(clusterId) ?? []).map(({ id }) => id).toSorted(),
+                ids: idsOf({ id: first.id, clusterId }),
                 link: opens,
                 icon: iconFor(link),
                 also: others.map((other) => ({ source: other.source, link: other.opens, tab: other.tab })),

@@ -6,13 +6,13 @@ import { scoreOf } from '../pipeline/scores';
 import { type Scored, layOut } from './layout';
 import { blankOf, isFirstComing, isNewsComing, latestRunQuery } from './blank';
 import { hasClosed } from './closed';
+import { clustersOf, onePerCluster, versionIds } from './clusters';
 import { siteIcons } from './icons';
 import { canOpen, closedBy, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { isInRecentlyRead, readersWhere, recentlyRead } from './people';
 import { setupOf } from './setup';
 import { type Standing, standings } from './standing';
-import { versionIds } from './versions';
 
 /** What a trial made of an item where it judged it, and what the live score holds where it did not. */
 function either<Value>(ofTrial: AnyColumn, live: AnyColumn): SQL<Value> {
@@ -215,17 +215,13 @@ function agedOut(
     readBy: (id: string) => string[],
 ): LeftOutItem[] {
     const aged = rows.filter((row) => isAt(row.id, 'agedOut')).toSorted(byScore);
-    const live = new Set(rows.filter((row) => isAt(row.id, 'madeCut')).map((row) => row.clusterId));
-    const clusters = Map.groupBy(aged, (row) => row.clusterId);
+    const live = new Set<number | null>(clustersOf(rows.filter((row) => isAt(row.id, 'madeCut'))));
     const idsOf = versionIds(rows);
-    return aged.flatMap((row): LeftOutItem[] => {
-        const versions = (row.clusterId === null ? undefined : clusters.get(row.clusterId)) ?? [row];
-        if (versions[0] !== row || (row.clusterId !== null && live.has(row.clusterId))) {
-            return [];
-        }
-        const { id, link, title, source, publishedOn } = row;
-        return [
-            {
+    return onePerCluster(aged)
+        .filter(({ clusterId }) => !live.has(clusterId))
+        .map((row): LeftOutItem => {
+            const { id, link, title, source, publishedOn } = row;
+            return {
                 reason: AGED_OUT,
                 id,
                 ids: idsOf(row),
@@ -236,9 +232,8 @@ function agedOut(
                 why: '',
                 duplicateOf: null,
                 readBy: readBy(id),
-            },
-        ];
-    });
+            };
+        });
 }
 
 /**
