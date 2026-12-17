@@ -92,7 +92,7 @@ Moses likes how it behaves; change it only when asked to.
   followed first: someone who follows 86 sources would have to scroll past them all to find a new one. Moses turned down tabs, since
   adding is something to do and not another view. "‹ Sources" leads back, as an iPhone's Home Screen app has no Back. One who follows
   nothing goes to "Add" at once, and sees no way back until they follow something.
-- **"Add" has two sections, both always open:** "Add by URL", which looks outside, and "Others here follow", whose search looks in that list
+- **"Add" has two sections, both always open:** "Add by URL", which looks outside, and "Add what others follow", whose search looks in that list
   alone. One box for both was confusing. Each page's search is its own.
 - **The "…" beside "Add" exports what they follow** as an OPML file (`web/src/lib/opml.ts`), made in the browser. It is a menu, since a
   button crowded a phone for something rarely used. "Export podcasts only" is there because podcast apps take every feed in a file,
@@ -102,7 +102,7 @@ Moses likes how it behaves; change it only when asked to.
   over what is listed under 'Excluded from "Follow All"': what the user stopped, has had nothing new for a year, or has an address that may be private.
   Of 150 feeds in published files, a third no longer answered, and a third of the rest had been silent for a year.
   "Follow All" is the one green button there: a green "Follow" on every row made the page noisy.
-- What the user follows is by kind, each of which folds, so that the next is in reach, then always shown, favorites and others. "Others here follow" is by kind, the most followed first, and never with
+- What the user follows is by kind, each of which folds, so that the next is in reach, then always shown, favorites and others. "Add what others follow" is by kind, the most followed first, and never with
   a number but the "+7" of names that do not fit. A source that is changed stays where it is until the list is next opened. What
   may be said of other users is in `.claude/rules/settings.md`.
 

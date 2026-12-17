@@ -78,7 +78,7 @@
     }
 </script>
 
-{#snippet back()}<InlineLink href="/sources/add">‹ Add</InlineLink>{/snippet}
+{#snippet back()}<InlineLink href="/sources/add">‹ Add Sources</InlineLink>{/snippet}
 
 {#snippet all()}
     <Button disabled={busy !== null} look="primary" onclick={() => void followAll()}>Follow All</Button>
@@ -94,9 +94,9 @@
     />
 {/snippet}
 
-<svelte:head><title>Import</title></svelte:head>
+<svelte:head><title>Import Sources</title></svelte:head>
 
-<MaintenancePage action={left.length > 0 ? all : undefined} current="/sources" intro={back}>
+<MaintenancePage action={left.length > 0 ? all : undefined} current="/sources" intro={back} title="Import Sources">
     {#if offer === null}
         <MaintenanceSection label="Import">
             <div class="choose">

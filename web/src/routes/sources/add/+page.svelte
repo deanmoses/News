@@ -1,7 +1,7 @@
 <!--
   @component
 
-  Where a user adds sources: by URL, or from those that others here follow
+  Where a user adds sources: by URL, or from those that others follow
 -->
 <script lang="ts">
     import SourcesPage from '#lib/SourcesPage.svelte';

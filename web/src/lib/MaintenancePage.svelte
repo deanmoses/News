@@ -14,6 +14,8 @@
     interface Props {
         /** The page showing. */
         current: PageHref;
+        /** Its name, where that is not the menu's: a page that another of them leads to. */
+        title?: string | undefined;
         /** What the page is for, in a sentence or two, where its sections do not say. */
         intro?: Snippet | undefined;
         /** The button at the right of that. */
@@ -21,13 +23,13 @@
         children: Snippet;
     }
 
-    let { current, intro, action, children }: Props = $props();
+    let { current, title, intro, action, children }: Props = $props();
 </script>
 
 <main>
     <header>
         <Logo href="/" label="Back to the news" title="Back to the news" />
-        <h1>{PAGES.find(({ href }) => href === current)?.label}</h1>
+        <h1>{title ?? PAGES.find(({ href }) => href === current)?.label}</h1>
         <div class="menu"><SiteMenu {current} /></div>
     </header>
     {#if intro !== undefined}

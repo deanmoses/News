@@ -50,6 +50,7 @@
     /** What the user follows now, which is what an export holds. */
     let own = $derived(sources.map((source) => changes.asNow(source)).filter((source) => source.following));
 
+    let title = $derived(following ? 'Sources' : 'Add Sources');
     let wayBack = $derived(hasOwn ? back : undefined);
 
     /** A search unfolds what it finds, and what was folded before it is again after. */
@@ -93,9 +94,9 @@
     <SourceRow {changes} {notes} {onfollow} {source} />
 {/snippet}
 
-<svelte:head><title>Sources</title></svelte:head>
+<svelte:head><title>{title}</title></svelte:head>
 
-<MaintenancePage action={following ? add : undefined} current="/sources" intro={following ? yours : wayBack}>
+<MaintenancePage action={following ? add : undefined} current="/sources" intro={following ? yours : wayBack} {title}>
     {#if !following}
         <AddByUrl
             onfound={(its: FoundSource[]) => {
@@ -114,7 +115,7 @@
         </AddByUrl>
     {/if}
     {#if listed.length > 0}
-        {#if !following}<h2>Others here follow</h2>{/if}
+        {#if !following}<h2>Add what others follow</h2>{/if}
         <div class="search">
             <SearchBox label={following ? 'Search my sources' : "Search others' news sources"} bind:value={query} />
         </div>

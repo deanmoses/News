@@ -453,7 +453,7 @@ describe('the sources page', () => {
 
         // With nobody following anything, there is only the box, and nothing to go back to.
         expect(said()).not.toContain('‹ Sources');
-        expect(said()).not.toContain('Others here follow');
+        expect(said()).not.toContain('Add what others follow');
 
         find('bridge.example');
         await expect
