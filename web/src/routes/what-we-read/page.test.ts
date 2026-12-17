@@ -2,7 +2,7 @@ import { API, type WHAT_WE_READ } from '@news/shared';
 import type { InferInput } from 'valibot';
 import { describe, expect, it } from 'vitest';
 import { CLOSING, DID } from '#lib/wording.ts';
-import { answering, button, draw, mark, missing, said, sent } from '#testing/pages.ts';
+import { answering, button, draw, mark, missing, said, sent, swipe } from '#testing/pages.ts';
 import WhatWeReadPage from './+page.svelte';
 import { load as loadWhatWeReadPage } from './+page.ts';
 
@@ -56,6 +56,19 @@ describe('the page of what we are reading', () => {
             [`PUT ${API.itemState}`, { ids: CANAL.ids, state: 'read' }],
             [`DELETE ${API.itemState}`, { ids: CANAL.ids }],
         ]);
+    });
+
+    it('takes a swipe to mean the user read it one way, and nothing the other', async () => {
+        const path = `PUT ${API.itemState}`;
+        answering({ [API.whatWeRead]: { items: [CANAL], next: null } satisfies WhatWeRead, [path]: {} });
+        await draw(WhatWeReadPage, loadWhatWeReadPage);
+        const story = document.querySelector('a[href="https://paper.example/canal"]');
+
+        swipe(story, -200);
+        swipe(story, 200);
+
+        await expect.poll(missing(`You, Grace, and Hedy ${DID} this`)).toStrictEqual([]);
+        expect(sent()).toStrictEqual([[path, { ids: CANAL.ids, state: 'read' }]]);
     });
 
     it('says why the user could not be said to have read one', async () => {

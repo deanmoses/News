@@ -1,5 +1,7 @@
 import { onMount } from 'svelte';
 import { beforeEach, vi } from 'vitest';
+import { newcomer } from '#lib/newcomer.svelte.ts';
+import { changed } from '#lib/prefs/changed.svelte.ts';
 import { forget, page, visit } from './pages.ts';
 
 // What every page test stands in for: SvelteKit's own modules, and what the stand-in for a browser lacks.
@@ -25,6 +27,10 @@ vi.mock(
 beforeEach(() => {
     visit('/');
     forget();
+    vi.clearAllMocks();
+    // What the app keeps from one page to the next.
+    newcomer.arrive();
+    changed.update();
     // Taking a page down cancels what is still fading on it, which happy-dom, unlike a browser, reports as an error.
     vi.spyOn(Animation.prototype, 'cancel').mockReturnValue();
 });

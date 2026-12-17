@@ -1,8 +1,8 @@
 import { API, type ALL_SOURCES, type FOUND_SOURCES, type Source } from '@news/shared';
 import type { InferInput } from 'valibot';
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newcomer } from '#lib/newcomer.svelte.ts';
-import { answering, button, draw, missing, said, sent } from '#testing/pages.ts';
+import { answering, button, draw, missing, said, sent, submit, typeIn } from '#testing/pages.ts';
 import AddPage from './add/+page.svelte';
 import { load as loadAddPage } from './add/+page.ts';
 import ImportPage from './import/+page.svelte';
@@ -69,13 +69,7 @@ describe('the sources page', () => {
 
     /** Types in the search box. */
     function search(words: string): void {
-        const box = document.querySelector<HTMLInputElement>('input[type=search]');
-        if (box === null) {
-            return;
-        }
-
-        box.value = words;
-        box.dispatchEvent(new Event('input', { bubbles: true }));
+        typeIn('input[type=search]', words);
     }
 
     it('shows what the user follows in its groups, and gives one another priority', async () => {
@@ -136,9 +130,6 @@ describe('the sources page', () => {
 
     it('is the way on from following one, for a user who came from the welcome', async () => {
         newcomer.welcome();
-        onTestFinished(() => {
-            newcomer.arrive();
-        });
         answering({ [API.sources]: SOURCES, [`PUT ${FOLLOWING}`]: answered(PAPER, {}) });
 
         await draw(AddPage, loadAddPage);
@@ -160,14 +151,8 @@ describe('the sources page', () => {
 
     /** Pastes a URL and presses Find. */
     function find(url: string): void {
-        const box = document.querySelector<HTMLInputElement>('main form input');
-        if (box === null) {
-            return;
-        }
-
-        box.value = url;
-        box.dispatchEvent(new Event('input', { bubbles: true }));
-        box.form?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+        typeIn('main form input', url);
+        submit();
     }
 
     it('finds what there is to follow at a URL, and follows it', async () => {

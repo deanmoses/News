@@ -2,7 +2,7 @@ import { API, type CLOSED, type FOUND, type SourceKind } from '@news/shared';
 import type { InferInput } from 'valibot';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CLOSING, DID } from '#lib/wording.ts';
-import { answering, button, draw, mark, missing, said, sent, visit } from '#testing/pages.ts';
+import { answering, button, draw, mark, missing, said, sent, swipe, visit } from '#testing/pages.ts';
 import { EMPTY, LEFT_OUT, LINE, VIEW, type View, current, drawReading, items, tabs } from '#testing/reading-view.ts';
 import PeoplePage from '../people/+page.svelte';
 import { load as loadPeoplePage } from '../people/+page.ts';
@@ -58,6 +58,25 @@ describe('the reading view', () => {
 
         await expect.poll(missing(`You, Ada, and Grace all ${DID} this`)).toStrictEqual([]);
         expect(sent()).toStrictEqual([[`PUT ${API.itemState}`, { ids: ['read-0'], state: 'read' }]]);
+    });
+
+    it('closes a story that is swiped, and puts it back', async () => {
+        const closed = `PUT ${API.itemState}`;
+        const restored = `DELETE ${API.itemState}`;
+        answering({ [closed]: {}, [restored]: {}, [API.readingView]: VIEW });
+        await drawReading();
+
+        swipe(document.querySelector('a[href="https://paper.example/read-0"]'), -200);
+
+        // Where it is listed as closed, it has no summary.
+        await expect.poll(() => said().includes('Summary of read-0.')).toBe(false);
+        button('Undo')?.click();
+
+        await expect.poll(missing('Summary of read-0.')).toStrictEqual([]);
+        await expect.poll(sent).toStrictEqual([
+            [closed, { ids: ['read-0'], state: 'skipped' }],
+            [restored, { ids: ['read-0'] }],
+        ]);
     });
 
     it('announces each story removed, in a status that was there before', async () => {

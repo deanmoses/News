@@ -1,7 +1,7 @@
 import { API, type CONNECTIONS } from '@news/shared';
 import type { InferInput } from 'valibot';
-import { describe, expect, it } from 'vitest';
-import { ORIGIN, answering, draw, missing, said } from '#testing/pages.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { ORIGIN, answering, button, draw, missing, said, sent } from '#testing/pages.ts';
 import AssistantPage from './+page.svelte';
 import { load as loadAssistantPage } from './+page.ts';
 
@@ -69,5 +69,43 @@ describe('the assistant page', () => {
         await expect
             .poll(missing('Connected Dec 2 from assistant.example', 'Connected Dec 1 from a computer'))
             .toStrictEqual([]);
+    });
+
+    it('disconnects the one whose button is pressed', async () => {
+        const connections: Connections = [ASSISTANT, { ...ASSISTANT, id: 'b/2', app: 'Another' }];
+        const path = `DELETE ${API.connections}/b%2F2`;
+        answering({ [API.connections]: { connections }, [path]: () => new Response(null, { status: 204 }) });
+        await draw(AssistantPage, loadAssistantPage);
+
+        [...document.querySelectorAll('li')]
+            .find((row) => said(row).startsWith('Another'))
+            ?.querySelector('button')
+            ?.click();
+
+        await expect.poll(() => said().includes('Another')).toBe(false);
+        expect(said()).toContain('Example Assistant');
+        expect(sent()).toStrictEqual([[path]]);
+    });
+
+    it('says why one could not be disconnected, and keeps it', async () => {
+        answering({ [API.connections]: { connections: [ASSISTANT] } });
+        await draw(AssistantPage, loadAssistantPage);
+
+        button('Disconnect')?.click();
+
+        await expect
+            .poll(missing(`Nothing at ${API.connections}/a`, 'Example Assistant', 'Disconnect'))
+            .toStrictEqual([]);
+    });
+
+    it('copies the address to connect to', async () => {
+        const copied = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+        answering({ [API.connections]: { connections: [] } });
+        await draw(AssistantPage, loadAssistantPage);
+
+        button('Copy')?.click();
+
+        await expect.poll(() => button('Copied')).toBeDefined();
+        expect(copied).toHaveBeenCalledExactlyOnceWith(`${ORIGIN}/mcp`);
     });
 });

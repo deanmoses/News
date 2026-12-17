@@ -1,7 +1,8 @@
 import { API, type RUNS } from '@news/shared';
 import type { InferInput } from 'valibot';
 import { describe, expect, it } from 'vitest';
-import { answering, draw, missing, said } from '#testing/pages.ts';
+import { refreshAll } from '$app/navigation';
+import { answering, button, draw, missing, said, sent } from '#testing/pages.ts';
 import StatusPage from './+page.svelte';
 import { load as loadStatusPage } from './+page.ts';
 
@@ -97,5 +98,38 @@ describe('the status page', () => {
 
         const zone = next.toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').at(-1) ?? '';
         await expect.poll(missing(`new stories every day at 5am ${zone}.`)).toStrictEqual([]);
+    });
+
+    it('starts a check, and reads the list again', async () => {
+        const { promise, resolve } = Promise.withResolvers<Response>();
+        answering({
+            [API.runs]: { troubles: [], runs: [RUN], missed: null, next: null },
+            [`POST ${API.runs}`]: async () => promise,
+        });
+        await draw(StatusPage, loadStatusPage);
+
+        button('Check now')?.click();
+
+        await expect.poll(() => button('Checking…')?.disabled).toBe(true);
+        expect(refreshAll).not.toHaveBeenCalled();
+
+        resolve(Response.json({}, { status: 202 }));
+
+        await expect.poll(() => button('Check now')?.disabled).toBe(false);
+        expect(refreshAll).toHaveBeenCalledExactlyOnceWith();
+        expect(sent()).toStrictEqual([[`POST ${API.runs}`]]);
+    });
+
+    it('says why a check could not be started', async () => {
+        const refused = { errorMessage: 'A check is going already' };
+        answering({
+            [API.runs]: { troubles: [], runs: [RUN], missed: null, next: null },
+            [`POST ${API.runs}`]: () => Response.json(refused, { status: 409 }),
+        });
+        await draw(StatusPage, loadStatusPage);
+
+        button('Check now')?.click();
+
+        await expect.poll(missing('A check is going already', 'Check now')).toStrictEqual([]);
     });
 });

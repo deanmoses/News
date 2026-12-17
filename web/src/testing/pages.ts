@@ -76,6 +76,31 @@ export function button(words: string, within = 'body'): HTMLButtonElement | unde
     return [...document.querySelectorAll<HTMLButtonElement>(`${within} button`)].find((one) => said(one) === words);
 }
 
+/** Swipes what holds an element `dx` pixels sideways, right when it is positive. */
+export function swipe(element: Element | null, dx: number): void {
+    const send = (type: string, clientX: number): void => {
+        element?.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, clientX }));
+    };
+    send('pointerdown', 0);
+    send('pointermove', dx);
+    send('pointerup', dx);
+}
+
+/** Types over what a field of the page holds. */
+export function typeIn(selector: string, text: string): void {
+    const field = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+    if (field === null) {
+        throw new Error(`No ${selector} to type in`);
+    }
+    field.value = text;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/** Submits the page's one form, as its Done button does. */
+export function submit(): void {
+    document.querySelector('main form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+}
+
 /** What the page says, or a part of it, its white space evened out. */
 export function said(within: Element = document.body): string {
     return within.textContent.replaceAll(/\s+/gv, ' ').trim();
