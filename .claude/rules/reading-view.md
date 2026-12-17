@@ -101,8 +101,8 @@ Moses likes how it behaves; change it only when asked to.
 Moses wants a refresh to show the stories well within a second, the images aside. `docs/operations.md` says how to see how long it takes
 him. Measure before and after any change meant to make it faster, in Firefox, which asks again for every file on a refresh.
 
-- **A wait for the database is what costs,** about 45 ms each whatever is asked, so the reading view makes two: for who is asking, then
-  for all the rest at once. `api/test/integration/trips.test.ts` fails on a third.
+- **A wait for the database is what costs,** about 45 ms each whatever is asked, so the reading view makes one: it is read while the
+  login is checked, and dropped unless that holds. `api/test/integration/trips.test.ts` fails on a second.
 - **`app.html` asks for the stories as the page arrives,** and `loadReadingView()` takes the answer. Nothing else may come before that request.
 - **Folded rows are drawn after the rest has shown** (`LeftOut.svelte`). Sending them later as well gained nothing.
 

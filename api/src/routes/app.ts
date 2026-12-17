@@ -25,12 +25,18 @@ import { allSources, settings, settingsChanges, settingsRoutes } from './setting
 import { accept, reject, start, trial, trialReadingView } from './trial';
 
 /**
- * The bindings, the session a request under /api/ carries, the site a passkey request comes from, which the origin
- * check below leaves for its handlers, and who a request past login acts for, which a change to the settings records.
+ * The bindings, the session a request under /api/ carries, the reading view when that session asked for it, the site a
+ * passkey request comes from, which the origin check below leaves for its handlers, and who a request past login acts
+ * for, which a change to the settings records.
  */
 interface App {
     Bindings: Env;
-    Variables: { session: Awaited<ReturnType<typeof userSession>>; site: URL; actor: UserActor };
+    Variables: {
+        session: Awaited<ReturnType<typeof userSession>>;
+        early: Promise<Response> | null;
+        site: URL;
+        actor: UserActor;
+    };
 }
 
 /**
@@ -71,8 +77,19 @@ export function createApp(): Hono<App> {
     app.use('/api/*', async (context, next) => {
         // The clock moves on only while the Worker waits for something, as it does for the database.
         const began = Date.now();
-        const session = await userSession(context.req.raw, context.env);
+        // The reading view is what a user waits for most, so it is read while the database is asked whether they are
+        // still a user. It is dropped unless they are.
+        let early: Promise<Response> | null = null;
+        const session = await userSession(context.req.raw, context.env, (name) => {
+            if (context.req.method !== 'GET' || context.req.path !== API.readingView) {
+                return;
+            }
+            early = readingView(context.env, name);
+            // Whoever answers with it hears of a failure. When it is dropped, nobody need.
+            void Promise.allSettled([early]);
+        });
         context.set('session', session);
+        context.set('early', session === null ? null : early);
         await next();
         context.res.headers.set('server-timing', `worker;dur=${String(Date.now() - began)}`);
         if (!context.res.headers.has('cache-control')) {
@@ -148,7 +165,10 @@ export function createApp(): Hono<App> {
         return isWrite && token.scope !== 'full' ? failure(403, 'This token only reads') : next();
     });
 
-    app.get(API.readingView, async (context) => readingView(context.env, context.get('actor').username));
+    app.get(
+        API.readingView,
+        async (context) => context.get('early') ?? readingView(context.env, context.get('actor').username),
+    );
     app.post(API.loadTime, async (context) => loadTime(context.req.raw));
     app.get(API.closed, async (context) =>
         closed(context.env, context.get('actor').username, context.req.query('state'), context.req.query('before')),

@@ -70,13 +70,21 @@ export function logout(): Response {
 /**
  * The logged-in user's name, and once their session is a day old, a fresh one to set in its place, so a user who
  * keeps visiting stays logged in. Null for anyone else, one whose session is good but who is no longer a user included.
+ *
+ * @param meanwhile - Told whose the session says it is before the database is asked whether they are still a user, so
+ * that reading for them need not wait. Nothing read there may be answered unless this then names them.
  */
 export async function userSession(
     request: Request,
     env: AuthEnv,
+    meanwhile?: (name: string) => void,
 ): Promise<{ name: string; renewal: string | null } | null> {
     const session = await readSigned(request, env, SESSION);
-    if (session === null || !(await isUser(env, session.name))) {
+    if (session === null) {
+        return null;
+    }
+    meanwhile?.(session.name);
+    if (!(await isUser(env, session.name))) {
         return null;
     }
     const renewal = Date.now() - session.iat < RENEW_AFTER_MS ? null : await sessionCookie(env, session.name);

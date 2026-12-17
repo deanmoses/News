@@ -102,6 +102,31 @@ else
     echo "  registered $made.workers.dev"
 fi
 
+# Lets a returning browser send its first request along with the handshake (0-RTT), which saves it a trip. Someone who
+# captured such a request could send it again, which is harmless while no GET changes anything; Cloudflare takes no POST
+# this way. A setting of the zone, so it goes by the API too.
+ZONE=deanmoses.com
+zone_api() {
+    local token path=$1
+    shift
+    token=$(sed -n 's/^CLOUDFLARE_API_TOKEN=//p' "$DIR/.env" | tr -d "\"'" | head -n 1)
+    curl --silent --show-error --header "Authorization: Bearer $token" --header 'Content-Type: application/json' \
+        "$@" "https://api.cloudflare.com/client/v4/zones$path"
+}
+echo "0-RTT on $ZONE"
+zone=$(zone_api "?name=$ZONE" | node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => console.log(JSON.parse(text).result?.[0]?.id ?? ""));')
+if [ -z "$zone" ]; then
+    echo "  no such zone, or the token in .env may not read it" >&2
+    exit 1
+elif zone_api "/$zone/settings/0rtt" | grep -q '"value":"on"'; then
+    echo "  already on"
+elif zone_api "/$zone/settings/0rtt" --request PATCH --data '{"value":"on"}' | grep -q '"value":"on"'; then
+    echo "  turned on"
+else
+    echo "  could not turn it on; the token in .env may not allow it" >&2
+    exit 1
+fi
+
 # Pays for scoring. The key is made in the Anthropic console and kept in .env at the repo's root; this copies it to the
 # Worker and to local development, and never prints it.
 anthropic_key() {

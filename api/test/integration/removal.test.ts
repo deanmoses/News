@@ -41,6 +41,15 @@ describe('removing a user', () => {
         await expect(readingViewStatus(grace)).resolves.toBe(200);
     });
 
+    it('answers them nothing of the reading view, which is read while the login is checked', async () => {
+        const cookie = await userCookie('ada');
+
+        await remove('ada');
+        const response = await call('/api/reading-view', { headers: { cookie } });
+
+        await expect(response.json()).resolves.toStrictEqual({ errorMessage: 'Unauthorized' });
+    });
+
     it('stops a session due for renewal from being renewed', async () => {
         const cookie = await userCookie('ada', Date.now() - 2 * DAY_MS);
 

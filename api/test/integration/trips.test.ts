@@ -15,11 +15,11 @@ describe('GET /api/reading-view', () => {
         await write('PUT', { ids: ['aaaaaaaaa2'], state: 'read' });
     });
 
-    it('waits for the database twice: for who is asking, then for everything else', async () => {
+    it('waits for the database once: for who is asking and everything else together', async () => {
         const { DB, trips } = countingTrips();
         const response = await callAsUser('/api/reading-view', {}, 'ada', { DB });
 
         expect(response.status).toBe(200);
-        expect(trips()).toBe(2);
+        expect(trips()).toBe(1);
     });
 });
