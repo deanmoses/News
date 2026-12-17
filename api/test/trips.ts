@@ -2,9 +2,13 @@ import { env } from 'cloudflare:workers';
 
 const ASKS = new Set(['all', 'first', 'raw', 'run']);
 
-/** A database that counts the trips made to it, one after another: what is asked together is one. */
-export function countingTrips(): { DB: D1Database; trips: () => number } {
+/**
+ * A database that counts the trips made to it, one after another: what is asked together is one. `calls` is how many calls
+ * they were made of, a batch being one.
+ */
+export function countingTrips(): { DB: D1Database; trips: () => number; calls: () => number } {
     let trips = 0;
+    let calls = 0;
     let asking = 0;
     let all = Promise.withResolvers<null>();
     const statements = new WeakMap<object, D1PreparedStatement>();
@@ -17,6 +21,7 @@ export function countingTrips(): { DB: D1Database; trips: () => number } {
         }
         const { promise, resolve } = all;
         asking += 1;
+        calls += 1;
         try {
             return await ask();
         } finally {
@@ -60,5 +65,5 @@ export function countingTrips(): { DB: D1Database; trips: () => number } {
             return Reflect.get(target, name) as unknown;
         },
     });
-    return { DB, trips: () => trips };
+    return { DB, trips: () => trips, calls: () => calls };
 }

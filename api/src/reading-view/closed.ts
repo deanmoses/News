@@ -58,12 +58,26 @@ function closedItems(database: Orm, username: string, state: ItemState, tab: Sou
     );
 }
 
-/** The tabs whose closed list has anything in it. */
-export async function tabsClosed(database: Orm, username: string, state: ItemState): Promise<SourceKind[]> {
-    const found = await Promise.all(
-        SOURCE_KIND.options.map(async (tab) => closedItems(database, username, state, tab, null).limit(1).all()),
-    );
-    return SOURCE_KIND.options.filter((_tab, index) => found[index]?.length === 1);
+/**
+ * The tabs in which each closed list has anything in it. It is asked in one call, since a Worker has at most six waiting on
+ * the database at a time and the rest queue behind them.
+ */
+export async function tabsClosed(database: Orm, username: string): Promise<Record<ItemState, SourceKind[]>> {
+    const any = (state: ItemState, tab: SourceKind) => closedItems(database, username, state, tab, null).limit(1);
+    const [articles, videos, episodes, notArticles, notVideos, notEpisodes] = await database.batch([
+        any('read', 'read'),
+        any('read', 'watch'),
+        any('read', 'listen'),
+        any('skipped', 'read'),
+        any('skipped', 'watch'),
+        any('skipped', 'listen'),
+    ]);
+    const tabs = (found: Record<SourceKind, readonly unknown[]>): SourceKind[] =>
+        SOURCE_KIND.options.filter((tab) => found[tab].length > 0);
+    return {
+        read: tabs({ read: articles, watch: videos, listen: episodes }),
+        skipped: tabs({ read: notArticles, watch: notVideos, listen: notEpisodes }),
+    };
 }
 
 /** What the user read of one tab, or what they would not, the latest first, a hundred from `before` on. */

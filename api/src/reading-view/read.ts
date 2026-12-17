@@ -95,17 +95,15 @@ export async function buildReadingView(
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
     // All at once, since each wait for the database is one the user sits through (api/test/integration/trips.test.ts).
-    const [setup, read, skipped, { rows, readBy, run }, iconFor, dislikes, checkedAt] = await Promise.all([
+    const [setup, closed, { rows, readBy, run }, iconFor, dislikes, checkedAt] = await Promise.all([
         setupOf(database, username),
-        tabsClosed(database, username, 'read'),
-        tabsClosed(database, username, 'skipped'),
+        tabsClosed(database, username),
         scoredRows(database, username, now, trialId),
         siteIcons(database),
         dislikesOf(database, username, trialId),
         lastChecked(database, username),
     ]);
-    const closed = { read, skipped };
-    const isNew = read.length === 0 && skipped.length === 0;
+    const isNew = closed.read.length === 0 && closed.skipped.length === 0;
     const isComing = trialId === null && (await isNewsComing(database, username, run, now));
     if (trialId === null && isNew && (await isFirstComing(database, username, run, now))) {
         return { items: [], leftOut: [], hasClosed: closed, setup, blank: 'checking', isComing };

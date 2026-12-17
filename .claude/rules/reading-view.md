@@ -117,7 +117,8 @@ Moses wants a refresh to show the stories well within a second, the images aside
 him. Measure before and after any change meant to make it faster, in Firefox, which asks again for every file on a refresh.
 
 - **A wait for the database is what costs,** about 45 ms each whatever is asked, so the reading view makes one: it is read while the
-  login is checked, and dropped unless that holds. `api/test/integration/trips.test.ts` fails on a second.
+  login is checked, and dropped unless that holds. `api/test/integration/trips.test.ts` fails on a second. Only six calls can be out at once and the rest
+  queue, so it holds how many there are too: a batch is one.
 - **`app.html` asks for the stories as the page arrives,** and `loadReadingView()` takes the answer. Nothing else may come before that request.
 - **Folded rows are drawn after the rest has shown** (`LeftOut.svelte`). Sending them later as well gained nothing.
 
