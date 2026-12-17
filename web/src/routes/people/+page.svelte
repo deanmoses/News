@@ -17,7 +17,7 @@
     import Meta from '#lib/ui/Meta.svelte';
     import Note from '#lib/ui/Note.svelte';
     import Row from '#lib/ui/Row.svelte';
-    import { CLOSING, DID } from '#lib/wording.ts';
+    import { CLOSING } from '#lib/wording.ts';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
@@ -47,8 +47,9 @@
 
 <MaintenancePage current="/people">
     {#snippet intro()}
-        Follow someone and what they {DID} comes into your news. Everyone here sees what you mark “{CLOSING.read
-            .label}”, never what you mark “{CLOSING.skipped.label}”.
+        Follow people to see stories they <span aria-label={CLOSING.read.label.toLowerCase()} role="img">
+            <Icon name={CLOSING.read.icon} inline size={15} />
+        </span> in your news.
     {/snippet}
 
     {#if people.length === 0}

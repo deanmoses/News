@@ -6,14 +6,16 @@ import type { IconName } from '#lib/ui/icons.ts';
 // `read` and `skipped` whatever they are called here.
 
 interface Closing {
-    /** On the button and the swipe, and over the folded section of what was closed so. */
+    /** On the button and the swipe. */
     label: string;
+    /** Over the folded section of what was closed so. */
+    section: string;
     icon: IconName;
 }
 
 export const CLOSING = {
-    read: { label: 'Liked', icon: 'like' },
-    skipped: { label: 'Nope', icon: 'reject' },
+    read: { label: 'Like', section: 'Liked', icon: 'like' },
+    skipped: { label: 'Nope', section: 'Nope', icon: 'reject' },
 } as const satisfies Record<ItemState, Closing>;
 
 /**

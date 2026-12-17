@@ -1066,7 +1066,9 @@ describe('the reading view', () => {
 
         await drawReading();
 
-        await expect.poll(missing("That's everything.", CLOSING.read.label, CLOSING.skipped.label)).toStrictEqual([]);
+        await expect
+            .poll(missing("That's everything.", CLOSING.read.section, CLOSING.skipped.section))
+            .toStrictEqual([]);
         expect(tabs()).toStrictEqual([]);
     });
 
@@ -1078,7 +1080,9 @@ describe('the reading view', () => {
         await drawReading();
 
         await expect.poll(missing('Finish setting up')).toStrictEqual([]);
-        expect(missing("That's everything.", 'Left out', CLOSING.read.label, CLOSING.skipped.label)()).toHaveLength(4);
+        expect(missing("That's everything.", 'Left out', CLOSING.read.section, CLOSING.skipped.section)()).toHaveLength(
+            4,
+        );
     });
 
     it.each<{ blank: View['blank']; says: string }>([
@@ -1212,7 +1216,7 @@ describe('the reading view', () => {
 
         await drawReading();
         [...document.querySelectorAll('details')]
-            .find((section) => section.textContent.includes(CLOSING.read.label))
+            .find((section) => section.textContent.includes(CLOSING.read.section))
             ?.toggleAttribute('open', true);
 
         await expect.poll(missing('Dec 8', 'A line Paper · Dec 7')).toStrictEqual([]);

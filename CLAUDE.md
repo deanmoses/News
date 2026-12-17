@@ -46,7 +46,7 @@ Use these everywhere: code, API, docs and what the user sees.
 - **Likes** and **dislikes** are the two lists of preferences, beside the text about the user. A source's **priority** is
   **favorite**, **always shown** or normal. The scoring prompt alone keeps some older words (`api/src/pipeline/prompt.ts`).
 - **Closing** a story is marking it one of two ways, `read` or `skipped` in the code, the API and these docs. What the user sees
-  them called, "Liked" and "Nope" for now, is in `web/src/lib/wording.ts` alone and will change again.
+  them called, "Like" and "Nope" for now, is in `web/src/lib/wording.ts` alone and will change again.
 
 ## Standing rules
 

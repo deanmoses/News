@@ -16,7 +16,7 @@ Moses likes how it behaves; change it only when asked to.
 
 - **No scores, no section labels, no counts** but the one beside each reason in "Left out", no site name in an image's place, no
   mark of how it was closed on a closed row. Dates read "Dec 7", with the year when it is not this one.
-- **Swipe right, or the thumbs up, closes a story as `read`; swipe left, or the ✕, as `skipped`.** The user sees "Liked" and "Nope", and
+- **Swipe right, or the thumbs up, closes a story as `read`; swipe left, or the ✕, as `skipped`.** The user sees "Like" and "Nope", and
   "Restore" for undoing either. `read` says that they would vouch for it, since others are shown it; `skipped` is for all the rest, read
   or not.
 - **Those names and icons are in `web/src/lib/wording.ts` alone,** since Moses expects to change them again. Never write one out

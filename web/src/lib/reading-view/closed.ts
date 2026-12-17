@@ -4,8 +4,8 @@ import { CLOSING } from '#lib/wording.ts';
 
 /** The two lists of what the user closed, in the reading view's order, with what each is called. */
 export const CLOSED = [
-    { state: 'read', label: CLOSING.read.label },
-    { state: 'skipped', label: CLOSING.skipped.label },
+    { state: 'read', label: CLOSING.read.section },
+    { state: 'skipped', label: CLOSING.skipped.section },
 ] as const satisfies readonly { state: ItemState; label: string }[];
 
 /** The closed items of one day where the user is. */

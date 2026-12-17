@@ -11,16 +11,18 @@
         name: IconName;
         /** Its width and height, in pixels. */
         size?: number;
+        /** Whether it stands in a line of text, as a word does. */
+        inline?: boolean;
     }
 
     /** A thumb pointing up. The icon of the preferences has it twice, the second turned over to point down. */
     const THUMB =
         'M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.3a2 2 0 0 0 2-1.7l1.4-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3';
 
-    let { name, size = 20 }: Props = $props();
+    let { name, size = 20, inline = false }: Props = $props();
 </script>
 
-<svg style:width="{size}px" style:height="{size}px" aria-hidden="true" viewBox="0 0 24 24">
+<svg style:width="{size}px" style:height="{size}px" class:inline aria-hidden="true" viewBox="0 0 24 24">
     {#if name === 'read'}
         <rect class="fill" height="7.5" rx="1.2" width="7.5" x="3.5" y="5" />
         <path d="M14.5 6h6M14.5 11.5h6M4 16h16.5M4 20h10" />
@@ -108,6 +110,11 @@
         stroke-linecap: round;
         stroke-linejoin: round;
         stroke-width: 1.7;
+    }
+
+    .inline {
+        display: inline-block;
+        vertical-align: -2px;
     }
 
     /* Drawn at about half size, and its lines with it, so they start out thicker. */

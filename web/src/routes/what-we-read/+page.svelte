@@ -16,6 +16,7 @@
     import SourceLine from '#lib/reading-view/SourceLine.svelte';
     import Swipe from '#lib/reading-view/Swipe.svelte';
     import Button from '#lib/ui/Button.svelte';
+    import Icon from '#lib/ui/Icon.svelte';
     import Note from '#lib/ui/Note.svelte';
     import { CLOSING, DID } from '#lib/wording.ts';
     import type { PageProps } from './$types';
@@ -68,7 +69,7 @@
 
 <MaintenancePage current="/what-we-read">
     {#snippet intro()}
-        What users have marked “{CLOSING.read.label}”
+        Stories people <Icon name={CLOSING.read.icon} inline size={15} /> {CLOSING.read.label.toLowerCase()}.
     {/snippet}
 
     {#if items.length === 0}
