@@ -11,7 +11,7 @@ import { siteIcons } from './icons';
 import { canOpen, closedBy, opensAt } from './link';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { isInRecentlyRead, readersWhere, recentlyRead } from './people';
-import { setupOf } from './setup';
+import { readSaid } from './setup';
 import { type Standing, standings } from './standing';
 
 /** What a trial made of an item where it judged it, and what the live score holds where it did not. */
@@ -21,11 +21,11 @@ function either<Value>(ofTrial: AnyColumn, live: AnyColumn): SQL<Value> {
 
 /**
  * Every scored item young enough to make the cut or read lately by someone the user follows, with what showing it and
- * telling where it stands need; who has read each; and the user's latest run. Under a trial an item's judgment is the
+ * telling where it stands need; who has read each; the user's latest run, and when their last one ended. Under a trial an item's judgment is the
  * trial's where the trial has one, and `live` is what the live score holds either way.
  *
  * It is all asked for at once, since the database is a long way off and a trip to it costs more than the reading does. The
- * run and the items are one batch, which is one moment: no run can end between the reading of the two.
+ * runs and the items are one batch, which is one moment: no run can end between the reading of them.
  *
  * @param trialId - The trial to read the scores of; null for the live scores alone.
  */
@@ -64,9 +64,14 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
         // No trial has the id 0, so without one every judgment is the live score's.
         .leftJoin(trialScore, and(eq(trialScore.itemId, item.id), eq(trialScore.trialId, trialId ?? 0)))
         .where(isWanted);
-    const [[[run], found], shared, readBy] = await Promise.all([
+    // Null before their first run has ended.
+    const ended = database
+        .select({ checkedAt: max(schema.run.finishedAt) })
+        .from(schema.run)
+        .where(eq(schema.run.username, username));
+    const [[[run], found, [checked]], shared, readBy] = await Promise.all([
         // Drizzle reads a batch's columns by name, so no two here may have the same one.
-        database.batch([latestRunQuery(database, username), items]),
+        database.batch([latestRunQuery(database, username), items, ended]),
         recentlyRead(database, username, now),
         readersWhere(database, username, isWanted),
     ]);
@@ -77,7 +82,7 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
         ownLink: link,
         sharedBy: shared.get(row.id) ?? [],
     }));
-    return { rows, readBy: (id: string): string[] => readBy.get(id) ?? [], run };
+    return { rows, readBy: (id: string): string[] => readBy.get(id) ?? [], run, checkedAt: checked?.checkedAt ?? null };
 }
 
 /**
@@ -95,14 +100,15 @@ export async function buildReadingView(
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
     // All at once, since each wait for the database is one the user sits through (api/test/integration/trips.test.ts).
-    const [setup, closed, { rows, readBy, run }, iconFor, dislikes, checkedAt] = await Promise.all([
-        setupOf(database, username),
+    const [said, closed, { rows, readBy, run, checkedAt }, iconFor, proposed] = await Promise.all([
+        readSaid(database, username),
         tabsClosed(database, username),
         scoredRows(database, username, now, trialId),
         siteIcons(database),
-        dislikesOf(database, username, trialId),
-        lastChecked(database, username),
+        trialId === null ? null : dislikesOf(database, username, trialId),
     ]);
+    const { setup } = said;
+    const dislikes = proposed ?? said.dislikes;
     const isNew = closed.read.length === 0 && closed.skipped.length === 0;
     const isComing = trialId === null && (await isNewsComing(database, username, run, now));
     if (trialId === null && isNew && (await isFirstComing(database, username, run, now))) {
@@ -135,17 +141,6 @@ export async function buildReadingView(
         setup: trialId === null ? setup : null,
         isComing,
     };
-}
-
-/** When the user's latest run ended; null before their first. */
-async function lastChecked(database: Orm, username: string): Promise<string | null> {
-    const { run } = schema;
-    const latest = await database
-        .select({ at: max(run.finishedAt) })
-        .from(run)
-        .where(eq(run.username, username))
-        .get();
-    return latest?.at ?? null;
 }
 
 /** A scored item as the lists of what was left out need it. */

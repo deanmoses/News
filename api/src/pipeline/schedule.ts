@@ -31,21 +31,22 @@ const isDaily = sql`${schema.run.cron} GLOB '[0-9]* [0-9]* [*] [*] [*]'`;
 /** A run for everyone whose row this is asked of is a whole one: the daily one, or one started by hand, which has no schedule. */
 export const isWhole = or(isDaily, isNull(schema.run.cron));
 
+/** The query for the latest run that the daily schedule fired: one row, or none before the first. */
+export function latestDaily(database: Orm) {
+    const { run } = schema;
+    return database.select().from(run).where(isDaily).orderBy(desc(run.id)).limit(1);
+}
+
 /**
  * When the daily run was last due, and whether it was missed: none has started since, for everyone or for a user whose
- * latest run is `latest`, and it is late enough to say so. The schedule is the one that the latest daily run was fired
- * by, so before the first of those none was ever due.
+ * latest run is `own`, and it is late enough to say so. The schedule is the one that `scheduled`, the latest daily run,
+ * was fired by, so before the first of those none was ever due.
  */
-export async function lastScheduled(
-    database: Orm,
-    latest: Row | undefined | Promise<Row | undefined>,
+export function scheduleOf(
+    scheduled: Row | undefined,
+    own: Row | undefined,
     now: Date,
-): Promise<{ cron: string | null; due: Date | null; missed: Date | null }> {
-    const { run } = schema;
-    const [scheduled, own] = await Promise.all([
-        database.select().from(run).where(isDaily).orderBy(desc(run.id)).limit(1).get(),
-        latest,
-    ]);
+): { cron: string | null; due: Date | null; missed: Date | null } {
     const cron = scheduled?.cron ?? null;
     const due = lastDue(cron ?? '', now);
     if (due === null || now.getTime() - due.getTime() <= LATE_MS) {
@@ -53,4 +54,14 @@ export async function lastScheduled(
     }
     const isStarted = [scheduled, own].some((row) => row !== undefined && Date.parse(row.createdAt) >= due.getTime());
     return { cron, due, missed: isStarted ? null : due };
+}
+
+/** scheduleOf() for one whose latest run is `latest`, the latest daily run being read here. */
+export async function lastScheduled(
+    database: Orm,
+    latest: Row | undefined,
+    now: Date,
+): Promise<{ cron: string | null; due: Date | null; missed: Date | null }> {
+    const [scheduled] = await latestDaily(database);
+    return scheduleOf(scheduled, latest, now);
 }

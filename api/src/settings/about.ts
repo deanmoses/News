@@ -5,17 +5,6 @@ import { type Decided, type Write, changeSettings, unchanged } from './save';
 
 // The text about a user: what the scorer is told of them before their lists, in plain English.
 
-/** The text about `username`; null when they have none. */
-export async function readAbout(database: Orm, username: string): Promise<string | null> {
-    const { aboutUser } = schema;
-    const row = await database
-        .select({ body: aboutUser.body })
-        .from(aboutUser)
-        .where(eq(aboutUser.username, username))
-        .get();
-    return row?.body ?? null;
-}
-
 /** The decision to make `about` the text about the user in place of `before`. */
 export function aboutChange(
     write: Write,

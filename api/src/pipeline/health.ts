@@ -5,7 +5,7 @@ import { type Orm, orm, schema } from '../db';
 import { followedBy } from '../settings/feeds';
 import { type Row, isGoing, silentEnd } from './going';
 import { retriesOf, troublesFor } from './retries';
-import { isWhole, lastScheduled } from './schedule';
+import { isWhole, lastScheduled, latestDaily, scheduleOf } from './schedule';
 
 // What a user is told of the runs: the status page's list, and whether their news is coming. That is worked out when it is
 // read, from the rows and the clock, so that a run which never started or died without a word shows as plainly as one
@@ -63,8 +63,9 @@ function stateOf(row: Row, did: Did, now: Date): Run['state'] {
     return isGood(row, did) ? 'good' : 'failed';
 }
 
-async function latestRuns(database: Orm, where: SQL | undefined, limit: number): Promise<Row[]> {
-    return database.select().from(schema.run).where(where).orderBy(desc(schema.run.id)).limit(limit).all();
+/** The query for the latest runs among those of `where`. */
+function latestRuns(database: Orm, where: SQL | undefined, limit: number) {
+    return database.select().from(schema.run).where(where).orderBy(desc(schema.run.id)).limit(limit);
 }
 
 /** Whether a run is one that every user is told of beside their own: a daily run that is going or failed. */
@@ -79,18 +80,24 @@ function toldTo(username: string): SQL | undefined {
 }
 
 /**
- * The run that says how things stand for `username`: their own latest, unless a daily run they are told of started or
- * failed after that one began. It fails after when its trouble came once the users' runs had started, as with the backup.
+ * The run that says how things stand for `username`, and when the daily run was missed, if it was. The run is their own
+ * latest, unless a daily run they are told of started or failed after that one began. It fails after when its trouble came
+ * once the users' runs had started, as with the backup. All of it is one call, which is one moment.
  */
-async function latestFor(database: Orm, username: string): Promise<Row | undefined> {
-    const [[own], [shared]] = await Promise.all([
+async function latestFor(
+    database: Orm,
+    username: string,
+    now: Date,
+): Promise<{ latest: Row | undefined; missed: Date | null }> {
+    const [[own], [shared], [scheduled]] = await database.batch([
         latestRuns(database, eq(schema.run.username, username), 1),
         latestRuns(database, isShared(), 1),
+        latestDaily(database),
     ]);
-    if (own === undefined || shared === undefined) {
-        return own ?? shared;
-    }
-    return (shared.finishedAt ?? shared.createdAt) > own.createdAt ? shared : own;
+    const isLater =
+        own !== undefined && shared !== undefined && (shared.finishedAt ?? shared.createdAt) > own.createdAt;
+    const latest = isLater ? shared : (own ?? shared);
+    return { latest, missed: scheduleOf(scheduled, latest, now).missed };
 }
 
 /**
@@ -108,8 +115,7 @@ function isFailed(row: Row, now: Date): boolean {
 
 /** The latest run, and whether news is coming to `username`, for the reading view's header. Null before there has been a run. */
 export async function readHealth(database: Orm, username: string, now: Date): Promise<RunHealth | null> {
-    const asked = latestFor(database, username);
-    const [latest, { missed }] = await Promise.all([asked, lastScheduled(database, asked, now)]);
+    const { latest, missed } = await latestFor(database, username, now);
     if (latest === undefined) {
         return null;
     }
@@ -129,8 +135,8 @@ export async function checkOf(
     followed: { since: number; unscored: number },
     now: Date,
 ): Promise<'waiting' | 'checking' | 'failed' | 'nothing'> {
-    const latest = await latestFor(database, username);
-    if ((await lastScheduled(database, latest, now)).missed !== null) {
+    const { latest, missed } = await latestFor(database, username, now);
+    if (missed !== null) {
         return 'failed';
     }
     // Before whether it began too early, since what was followed while it was going is brought in as it ends.

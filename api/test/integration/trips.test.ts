@@ -22,6 +22,6 @@ describe('GET /api/reading-view', () => {
         expect(response.status).toBe(200);
         expect(trips()).toBe(1);
         // At most six are out at once and the rest queue, so one more is not free. Ask for what is new in a batch.
-        expect(calls()).toBeLessThanOrEqual(16);
+        expect(calls()).toBeLessThanOrEqual(8);
     });
 });

@@ -1,6 +1,6 @@
 import type { LeftOut } from '@news/shared';
-import type { Orm } from '../db';
-import { readSettings } from '../settings/read';
+import { asc, eq } from 'drizzle-orm';
+import { type Orm, schema } from '../db';
 import { underTrial } from '../trial/proposal';
 
 /** The reason over what made the cut and has since faded below it with age, which no scorer gives. */
@@ -18,10 +18,20 @@ function placeOf(reason: string, dislikes: readonly string[]): number {
     return place === -1 ? dislikes.length + (reason === 'Other' ? 3 : 2) : place;
 }
 
+/** The query for the names of the user's dislikes in their order. */
+export function dislikeNames(database: Orm, username: string) {
+    const { userDislike } = schema;
+    return database
+        .select({ name: userDislike.name })
+        .from(userDislike)
+        .where(eq(userDislike.username, username))
+        .orderBy(asc(userDislike.position), asc(userDislike.id));
+}
+
 /** The names of the user's dislikes in their order, or as `trialId` proposes them. */
 export async function dislikesOf(database: Orm, username: string, trialId: number | null = null): Promise<string[]> {
     const under = trialId === null ? null : await underTrial(database, trialId);
-    const { dislikes } = under?.settings ?? (await readSettings(database, username));
+    const dislikes = under?.settings.dislikes ?? (await dislikeNames(database, username));
     return dislikes.map(({ name }) => name);
 }
 
