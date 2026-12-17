@@ -112,7 +112,7 @@ One Cloudflare Worker at `news.deanmoses.com`, production only, in an account of
   Worker's entry, so the cron trigger and Workflows would need a second Worker.
 - Node 26. Browsers: the latest Safari, Firefox and Chrome only.
 - Models: `claude-haiku-5-5` for scoring and grouping; `claude-opus-5-5` only as an occasional check.
-- Tests are Vitest; the Worker's run inside workerd against a local D1. No browser tests, no staging, no OpenTofu.
+- Tests are Vitest; the Worker's run inside workerd against a local D1, but for `api/test/unit/`, in Node. No browser tests, no staging, no OpenTofu.
 
 `~/dev/tacocat-gallery-cloudflare` is the reference for approach; read it, never change it.
 
