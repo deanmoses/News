@@ -168,5 +168,6 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   menu lists. Its
   sections are `MaintenanceSection.svelte`, and its buttons, rows and notes come from `web/src/lib/ui/`: give a page no look of its
   own for them (`.claude/rules/svelte.md`).
-- **`web/src/routes/render.test.ts` draws every page** from made-up answers of the Worker: give it a new page, and whatever an
-  answer newly holds.
+- **Every page is drawn by a test beside it** (as `web/src/routes/people/page.test.ts`; the reading view has two) from made-up
+  answers of the Worker: give a new page one, and an answer whatever it newly holds. `web/src/testing/pages.ts` draws them. Its
+  stand-in for the Worker answers a change only by the method it is listed under, so say what a button sends, with `sent()`.

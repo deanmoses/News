@@ -89,6 +89,6 @@ run_staged api \
     '^api/(src|test)/.*\.ts$' || api_status=$?
 web_status=0
 run_staged web \
-    "$SHARED|^web/(package\.json|vite\.config\.ts|svelte-options\.ts|tsconfig\.json)$" \
+    "$SHARED|^web/(package\.json|vite\.config\.ts|svelte-options\.ts|tsconfig\.json|src/testing/.*)$" \
     '^web/src/.*\.(ts|js|svelte)$' || web_status=$?
 [ "$shared_status" -eq 0 ] && [ "$api_status" -eq 0 ] && [ "$web_status" -eq 0 ]

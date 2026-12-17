@@ -17,7 +17,7 @@ export default defineConfig({
     ],
     // The user's browsers are current ones, so nothing is lowered for older ones.
     build: { target: 'esnext' },
-    // The render tests mount components, which Svelte's build for the browser can do and the one Node picks cannot.
+    // The page tests mount components, which Svelte's build for the browser can do and the one Node picks cannot.
     ...(process.env['VITEST'] === undefined ? {} : { resolve: { conditions: [...defaultClientConditions] } }),
     // `vite dev` serves the app with hot reloading, and passes the Worker's own routes through to this checkout's, which
     // `npm run dev --workspace api` serves. The Worker accepts a login or a write only from the port it was told of, so
@@ -28,7 +28,18 @@ export default defineConfig({
         proxy: { '/api/': { target: LOCAL_WORKER, changeOrigin: true } },
     },
     test: {
-        include: ['src/**/*.test.ts'],
+        projects: [
+            { extends: true, test: { name: 'lib', include: ['src/lib/**/*.test.ts'] } },
+            {
+                extends: true,
+                test: {
+                    name: 'pages',
+                    include: ['src/routes/**/*.test.ts'],
+                    environment: 'happy-dom',
+                    setupFiles: ['./src/testing/setup.ts'],
+                },
+            },
+        ],
         // Undoes vi.spyOn() after each test, so no test needs an afterEach hook for it.
         restoreMocks: true,
         // Undoes vi.stubGlobal() after each test in the same way.

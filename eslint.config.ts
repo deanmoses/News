@@ -399,7 +399,7 @@ export default defineConfig(
     },
     {
         name: 'tests',
-        files: ['api/test/**/*.ts', 'web/src/**/*.test.ts', 'shared/src/**/*.test.ts'],
+        files: ['api/test/**/*.ts', 'web/src/**/*.test.ts', 'web/src/testing/**/*.ts', 'shared/src/**/*.test.ts'],
         // The recommended set plus the rules below, the same as the gallery project's. Vitest's `all` preset is mostly
         // test-structure opinion, such as banning beforeAll and afterEach outright.
         extends: asErrors(vitest.configs.recommended),

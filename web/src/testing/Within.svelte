@@ -1,7 +1,7 @@
 <!--
   @component
 
-  A page inside its layout, as SvelteKit draws them, for render.test.ts
+  A page inside its layout, as SvelteKit draws them, for drawReading() in reading-view.ts
 -->
 <script lang="ts">
     import type { Component, Snippet } from 'svelte';
