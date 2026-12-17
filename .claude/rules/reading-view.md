@@ -24,6 +24,7 @@ Moses likes how it behaves; change it only when asked to.
 - **No ✓, which looks like a task ticked off, and no thumbs down,** which would judge the story and promise to change the ranking.
 - **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab the user is on
   shows the first one left.
+- **A tab's cards are always one line:** three, or two in a window too narrow for three, where the third is the first row.
 - **On a phone a tab has no cards:** its first items are rows like the rest, as users found the large images took too much space.
 - **Under the first tab, which is the articles while there are any, are up to three folded sections,** each there only while it has something in it: "Left out", by reason
   ("Lower ranked", then "Aged out", then the user's dislikes in their order), then what was closed as `read` and as `skipped`.

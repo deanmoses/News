@@ -7,12 +7,17 @@ const LIST = 40;
 
 /**
  * A tab's items as the reading view lays them out: cards with a large image, then rows with a thumbnail, then a compact
- * list. On a phone the tab draws the cards as rows.
+ * list. The tab draws as rows the cards that do not fit in one line, which on a phone is all of them.
  */
 export interface Section {
     cards: TabItem[];
     rows: TabItem[];
     list: TabItem[];
+}
+
+/** `section` with at most `most` cards. The rest become its first rows, so that nothing is hidden or out of order. */
+export function withCards({ cards, rows, list }: Section, most: number): Section {
+    return { cards: cards.slice(0, most), rows: [...cards.slice(most), ...rows], list };
 }
 
 /** What each tab shows of `items`, which are best first and still to be read. */

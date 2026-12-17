@@ -17,6 +17,7 @@
     import LeftOut from '#lib/reading-view/LeftOut.svelte';
     import { tabShown } from '#lib/reading-view/place.ts';
     import { onReturn } from '#lib/reading-view/return.ts';
+    import { withCards } from '#lib/reading-view/sections.ts';
     import SetupNotice from '#lib/reading-view/SetupNotice.svelte';
     import Welcome from '#lib/reading-view/Welcome.svelte';
     import type { PageProps } from './$types';
@@ -27,12 +28,17 @@
     let { params }: PageProps = $props();
     const reading = getReading();
     let tab = $derived(tabShown(reading.tabs, params.tab));
-    /** A phone, where cards would stack and fill the screen. The same width as ItemRow.svelte's smaller thumbnail. */
+    /** A phone, where cards would fill the screen. The same width as PictureRow.svelte's smaller thumbnail. */
     const phone = new MediaQuery('(width < 500px)');
-    let section = $derived.by(() => {
-        const { cards, rows, list } = reading.shown[tab];
-        return phone.current ? { cards: [], rows: [...cards, ...rows], list } : { cards, rows, list };
+    /** Whether three cards fit side by side, each at least 280px wide. */
+    const wide = new MediaQuery('(width >= 928px)');
+    let mostCards = $derived.by(() => {
+        if (phone.current) {
+            return 0;
+        }
+        return wide.current ? 3 : 2;
     });
+    let section = $derived(withCards(reading.shown[tab], mostCards));
     let closed = $derived(CLOSED.filter(({ state }) => reading.hasClosed[state]));
     /** Whether anything is to be folded away under the items. Nothing is for a user whose first news is yet to come. */
     let hasFolds = $derived(reading.leftOut.length > 0 || closed.length > 0);
@@ -113,9 +119,11 @@
         border-top: 1px solid var(--line);
     }
 
+    /* Always one line, however many there are. */
     .cards {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
         gap: 20px;
     }
 

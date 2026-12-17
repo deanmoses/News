@@ -1,6 +1,6 @@
 import type { Day, TabItem } from '@news/shared';
 import { describe, expect, it } from 'vitest';
-import { sections } from './sections.ts';
+import { sections, withCards } from './sections.ts';
 
 function items(count: number, tab: TabItem['tab']): TabItem[] {
     return Array.from({ length: count }, (_unused, index) => {
@@ -51,5 +51,18 @@ describe(sections, () => {
 
         expect(read.cards.map((item) => item.id)).toStrictEqual(['read-0', 'read-2', 'read-3']);
         expect(read.rows.map((item) => item.id)).toStrictEqual(['read-4']);
+    });
+});
+
+describe(withCards, () => {
+    it.each([
+        [3, ['read-0', 'read-1', 'read-2'], ['read-3']],
+        [2, ['read-0', 'read-1'], ['read-2', 'read-3']],
+        [0, [], ['read-0', 'read-1', 'read-2', 'read-3']],
+    ])('keeps %i cards and puts the rest first among the rows', (most, cards, rows) => {
+        const section = withCards(sections(items(4, 'read')).read, most);
+
+        expect(section.cards.map((item) => item.id)).toStrictEqual(cards);
+        expect(section.rows.map((item) => item.id)).toStrictEqual(rows);
     });
 });
