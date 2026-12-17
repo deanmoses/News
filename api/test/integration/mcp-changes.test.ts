@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
+import { MODEL, judgment, message } from '../model';
 import { addUsers, connect, publishApp, useTool } from '../mcp';
 import { close, item, sources } from '../reading-view';
 import { callAsUser } from '../helpers';
@@ -196,6 +197,7 @@ describe('scoring again what a change bears on', () => {
     });
 
     it('starts a run that scores those again, and refuses another while it goes', async () => {
+        publishApp('Test app', { [MODEL]: () => Response.json(message(judgment({ score: 77 }))) });
         await using runs = await watch(env.PIPELINE);
         await runs.modifyAll(async (run) => {
             await run.disableSleeps();
@@ -214,5 +216,12 @@ describe('scoring again what a change bears on', () => {
             username: 'ada',
             ids: ['aaaaaaaaa1', 'aaaaaaaaa2'],
         });
+        await run?.waitForStatus('complete');
+        const { itemId, username, score } = schema.score;
+        const rescored = await orm(env.DB).select({ itemId, username }).from(schema.score).where(eq(score, 77)).all();
+        expect(rescored.toSorted((one, other) => one.itemId.localeCompare(other.itemId))).toStrictEqual([
+            { itemId: 'aaaaaaaaa1', username: 'ada' },
+            { itemId: 'aaaaaaaaa2', username: 'ada' },
+        ]);
     });
 });
