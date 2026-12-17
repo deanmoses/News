@@ -47,6 +47,17 @@ describe(parseFeed, () => {
         ]);
     });
 
+    it.each([
+        ['a?utm_source=rss&#038;utm_medium=rss', 'a'],
+        ['a?x=1&amp;utm_source=rss&amp;y=%20b+c#part', 'a?x=1&y=%20b+c#part'],
+        ['a?UTM_Source=rss#part', 'a#part'],
+        ['a?x=utm_source#?utm_source=rss', 'a?x=utm_source#?utm_source=rss'],
+    ])('takes what tracks a reader off the link %s, and nothing else', (link, expected) => {
+        const [first] = parseFeed(rss(item({ link: `https://example.com/${link}` })), NOW);
+
+        expect(first?.link).toBe(`https://example.com/${expected}`);
+    });
+
     it('takes the guid that each item has to itself', () => {
         const called = (link: string, guid: string) =>
             item({ link: `https://example.com/${link}`, rest: `<guid isPermaLink="false">${guid}</guid>` });

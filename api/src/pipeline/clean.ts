@@ -15,13 +15,31 @@ export interface Raw {
     summary: string;
 }
 
-/** The item with its title and summary as plain text. */
+/** The item with its title and summary as plain text, and its link without what only tells the site where a reader came from. */
 export function cleaned<Item extends Raw>(item: Item): Item {
     return {
         ...item,
         title: plainText(item.title, TITLE_LENGTH),
+        link: withoutTracking(item.link),
         summary: plainText(item.summary, SUMMARY_LENGTH),
     };
+}
+
+/**
+ * `link` without its `utm_` parameters, which would make one story in two feeds look like two. They alone are taken off, since they
+ * are all that the feeds here were seen to add, in December 2026; the rest is left as it was written, since a site may need it.
+ */
+function withoutTracking(link: string): string {
+    const {
+        address = link,
+        query,
+        fragment = '',
+    } = /^(?<address>[^?#]*)\?(?<query>[^#]*)(?<fragment>#.*)?$/v.exec(link)?.groups ?? {};
+    if (query === undefined) {
+        return link;
+    }
+    const kept = query.split('&').filter((parameter) => !/^utm_/iv.test(parameter));
+    return `${address}${kept.length === 0 ? '' : `?${kept.join('&')}`}${fragment}`;
 }
 
 /** What WordPress ends a feed's summary with: "The post <title> appeared first on <site>.", or "first appeared on" */

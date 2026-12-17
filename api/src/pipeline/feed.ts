@@ -13,7 +13,7 @@ import { type Raw, SUMMARY_LENGTH, TITLE_LENGTH, cleaned, isShort, plainText, vi
  * last read: the next run then asks for every feed whole. Otherwise a site that says its feed is unchanged is taken at
  * its word.
  */
-export const PARSER_VERSION = 3;
+export const PARSER_VERSION = 4;
 
 /** How many of a feed's newest items one run keeps. */
 export const MAX_PER_FEED = 12;
