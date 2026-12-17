@@ -1,7 +1,7 @@
 <!--
   @component
 
-  What We're Reading: everything anyone here has marked "I've read", the latest first, and who read it. It is about the
+  What We're Reading: everything anyone here has marked `read`, the latest first, and who read it. It is about the
   people, not a list to get through, so nothing leaves it: an item the user says they have read too slides back, with their name on it
 -->
 <script lang="ts">
@@ -17,6 +17,7 @@
     import Swipe from '#lib/reading-view/Swipe.svelte';
     import Button from '#lib/ui/Button.svelte';
     import Note from '#lib/ui/Note.svelte';
+    import { CLOSING, DID } from '#lib/wording.ts';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
@@ -67,11 +68,11 @@
 
 <MaintenancePage current="/what-we-read">
     {#snippet intro()}
-        What users have marked “I’ve read”
+        What users have marked “{CLOSING.read.label}”
     {/snippet}
 
     {#if items.length === 0}
-        <Note>Nobody has read anything yet.</Note>
+        <Note>Nobody has {DID} anything yet.</Note>
     {/if}
     {#each items as item (item.id)}
         {@const you = changed[item.id] ?? item.youRead}

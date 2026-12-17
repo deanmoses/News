@@ -17,6 +17,7 @@
     import Meta from '#lib/ui/Meta.svelte';
     import Note from '#lib/ui/Note.svelte';
     import Row from '#lib/ui/Row.svelte';
+    import { CLOSING, DID } from '#lib/wording.ts';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
@@ -46,8 +47,8 @@
 
 <MaintenancePage current="/people">
     {#snippet intro()}
-        Follow someone and what they read comes into your news. Everyone here sees what you mark “I’ve read”, never what
-        you mark “I won’t read”.
+        Follow someone and what they {DID} comes into your news. Everyone here sees what you mark “{CLOSING.read
+            .label}”, never what you mark “{CLOSING.skipped.label}”.
     {/snippet}
 
     {#if people.length === 0}

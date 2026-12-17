@@ -9,6 +9,8 @@
 -->
 <script lang="ts">
     import type { ItemState } from '@news/shared';
+    import Icon from '#lib/ui/Icon.svelte';
+    import { CLOSING } from '#lib/wording.ts';
     import { type Slide, swipe } from './swipe.ts';
 
     interface Props {
@@ -28,16 +30,10 @@
         onswipe: (state: ItemState) => Promise<boolean>;
     }
 
-    const LABELS = {
-        clear: { read: "✓  I've read it", skipped: "✕  I won't read it" },
-        read: { read: "✓  I've read it", skipped: '' },
-        // A swipe either way means the same when it restores an item.
-        restore: { read: '↩  Restore', skipped: '↩  Restore' },
-    } as const;
-
     let { link, does, shape, onswipe }: Props = $props();
     /** Where the item is while it is swiped; null at rest. */
     let slide = $state<Slide | null>(null);
+    let iconSize = $derived(shape === 'line' ? 18 : 24);
 
     const gesture = swipe({
         link: () => link,
@@ -65,14 +61,14 @@
         {#if does === 'clear'}
             <button
                 class="skipped"
-                aria-label="I won't read it"
+                aria-label={CLOSING.skipped.label}
                 onclick={() => {
                     gesture.commit('skipped');
                 }}
-                title="I won't read it"
+                title={CLOSING.skipped.label}
                 type="button"
             >
-                ✕
+                <Icon name={CLOSING.skipped.icon} size={iconSize} />
             </button>
         {/if}
         {#if does === 'restore'}
@@ -90,14 +86,14 @@
         {:else}
             <button
                 class="read"
-                aria-label="I've read it"
+                aria-label={CLOSING.read.label}
                 onclick={() => {
                     gesture.commit('read');
                 }}
-                title="I've read it"
+                title={CLOSING.read.label}
                 type="button"
             >
-                ✓
+                <Icon name={CLOSING.read.icon} size={iconSize} />
             </button>
         {/if}
     </div>
@@ -110,7 +106,14 @@
     aria-hidden="true"
     {@attach attach}
 >
-    {slide === null ? '' : LABELS[does][slide.state]}
+    {#if slide !== null}
+        <!-- A swipe either way means the same when it restores an item. -->
+        {#if does === 'restore'}
+            ↩ Restore
+        {:else}
+            <Icon name={CLOSING[slide.state].icon} size={28} />{CLOSING[slide.state].label}
+        {/if}
+    {/if}
 </div>
 
 <style>
@@ -128,6 +131,7 @@
         position: absolute;
         inset: 0;
         display: flex;
+        gap: 10px;
         align-items: center;
         justify-content: center;
         border-radius: inherit;
@@ -170,6 +174,8 @@
     }
 
     button {
+        display: grid;
+        place-items: center;
         width: 52px;
         height: 52px;
         border: 1.5px solid var(--tint);

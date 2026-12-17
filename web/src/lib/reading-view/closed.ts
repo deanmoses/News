@@ -1,10 +1,11 @@
 import { type ClosedItem, type Day, type ItemState, momentOf, type TabItem } from '@news/shared';
 import { localDay } from '#lib/dates.ts';
+import { CLOSING } from '#lib/wording.ts';
 
 /** The two lists of what the user closed, in the reading view's order, with what each is called. */
 export const CLOSED = [
-    { state: 'read', label: "I've read" },
-    { state: 'skipped', label: "I won't read" },
+    { state: 'read', label: CLOSING.read.label },
+    { state: 'skipped', label: CLOSING.skipped.label },
 ] as const satisfies readonly { state: ItemState; label: string }[];
 
 /** The closed items of one day where the user is. */

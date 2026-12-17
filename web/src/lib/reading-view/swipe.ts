@@ -1,12 +1,12 @@
 import type { ItemState } from '@news/shared';
 import { openLink } from './opening.ts';
 
-// How an item answers the pointer: a swipe one way means "I've read it", the other way "I won't read it", and a click
+// How an item answers the pointer: a swipe one way closes it as `read`, the other way as `skipped`, and a click
 // anywhere on it opens the article. Ported from the prototype. This is the gesture alone: it moves the item and says
 // what is happening, and Swipe.svelte draws what the user sees over it.
 
 /**
- * Which way a swipe that means "I've read it" goes: 1 for right, -1 for left. The other way means "I won't read it".
+ * Which way a swipe that means `read` goes: 1 for right, -1 for left. The other way means `skipped`.
  * Right, as iOS has it: Mail marks a message read to the right and deletes to the left. Every other part of the app
  * takes the direction from here.
  */
@@ -42,7 +42,7 @@ export interface Slide {
 export interface SwipeOptions {
     /** Where a click on the item goes; null for an item only its own links open. */
     link: () => string | null;
-    /** Whether only the way that means "I've read it" does anything. The item does not move the other way. */
+    /** Whether only the way that means `read` does anything. The item does not move the other way. */
     onlyRead: () => boolean;
     /** Called as the item moves, and with null once it is back at rest. */
     onslide: (slide: Slide | null) => void;

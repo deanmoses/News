@@ -21,7 +21,7 @@ export type SourceCadence = valibot.InferOutput<typeof SOURCE_CADENCE>;
 export const SOURCE_PRIORITY = valibot.picklist(['normal', 'favorite', 'always shown']);
 export type SourcePriority = valibot.InferOutput<typeof SOURCE_PRIORITY>;
 
-/** What the user did with an item: "I've read it", or "I won't read it". */
+/** How the user closed an item. What they see each called is the app's to say, in `web/src/lib/wording.ts`. */
 export const ITEM_STATE = valibot.picklist(['read', 'skipped']);
 export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
 

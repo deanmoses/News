@@ -15,16 +15,20 @@ Moses likes how it behaves; change it only when asked to.
 ## What the user sees
 
 - **No scores, no section labels, no counts** but the one beside each reason in "Left out", no site name in an image's place, no
-  ✓ or ✕ on a closed row. Dates read "Dec 7", with the year when it is not this one.
-- **Swipe right or ✓ means "I've read it", swipe left or ✕ means "I won't read it".** Say it that way wherever the user sees it, and
-  "Restore" for undoing either.
+  mark of how it was closed on a closed row. Dates read "Dec 7", with the year when it is not this one.
+- **Swipe right, or the thumbs up, closes a story as `read`; swipe left, or the ✕, as `skipped`.** The user sees "Liked" and "Nope", and
+  "Restore" for undoing either. `read` says that they would vouch for it, since others are shown it; `skipped` is for all the rest, read
+  or not.
+- **Those names and icons are in `web/src/lib/wording.ts` alone,** since Moses expects to change them again. Never write one out
+  anywhere else, a test included, and never rename `read` and `skipped` in the API or the database to match.
+- **No ✓, which looks like a task ticked off, and no thumbs down,** which would judge the story and promise to change the ranking.
 - **A tab shows only while it has something in it,** and no tabs show when fewer than two would. Emptying the tab the user is on
   shows the first one left.
 - **On a phone a tab has no cards:** its first items are rows like the rest, as users found the large images took too much space.
 - **Under the first tab, which is the articles while there are any, are up to three folded sections,** each there only while it has something in it: "Left out", by reason
-  ("Lower ranked", then "Aged out", then the user's dislikes in their order), "I've read" and "I won't read".
+  ("Lower ranked", then "Aged out", then the user's dislikes in their order), then what was closed as `read` and as `skipped`.
 - **A user whom no news has ever reached is told why** (`blank.ts`): no check since they last followed something, one going on, one that
-  failed, nothing recent, or that the people they follow have read nothing. Whether a run has been is judged by when they last followed
+  failed, nothing recent, or that the people they follow have marked nothing `read`. Whether a run has been is judged by when they last followed
   a source or a person.
 - **The first news a user has is held back until all of it is scored** (`isFirstComing`), under "Your news is on its way", and then shows by
   itself. Items are stored one at a time, so they would otherwise see one or two.
@@ -64,21 +68,21 @@ Moses likes how it behaves; change it only when asked to.
   (`newcomer.svelte.ts`), and to nobody else.
 - **One who follows something and has said nothing of themselves** is asked to say what they like (`setup.ts`), once there is news to see.
 - **`/people` lists everyone else who reads here,** with a button to follow each and "Follows you" where they do.
-- **An item that someone the user follows has read says so in a badge** ("Ada and Grace read this", `ReadBy.svelte`), in every shape
+- **An item that someone the user follows has read says so in a badge** ("Ada and Grace liked this", `ReadBy.svelte`), in every shape
   and list, however long ago they read it. It is a badge, over the picture on a card, to set what is said of people apart from what is
   said of the item. Moses turned down a coloured line under the headline and words after the date.
-- **Marking something "I've read" that someone the user follows has read too shows a heart** over the middle of the screen, with "You and
-  Ada both read this", for two seconds (`Together.svelte`). It is about the person, not a reward, so it never shows a total, and nobody
-  else is told. "I won't read it", a restore and the undo of one never set it off, and nothing waits for it. Moses tried it as the toast's words and as the
+- **Marking something `read` that someone the user follows has too shows a heart** over the middle of the screen, with "You and
+  Ada both liked this", for two seconds (`Together.svelte`). It is about the person, not a reward, so it never shows a total, and nobody
+  else is told. Marking it `skipped`, a restore and the undo of one never set it off, and nothing waits for it. Moses tried it as the toast's words and as the
   item's badge staying behind, and chose this.
 - **What someone the user follows has read lately comes into the tabs,** whatever it scores, unless it matches a dislike. Lately is
   their last week of reading, or the last ten times they marked something read if that is longer; after that it stands on its own score and
   age. It has every third place of a tab (`layout.ts`), not points: with points, one person's reading took 14 of the first 20 places of a
   real reading view. People take turns, and following more of them gives them no more places.
-- **`/what-we-read`, "What We're Reading", is everything anyone here has marked "I've read",** the latest marked first, with who read it,
+- **`/what-we-read`, "What We're Reading", is everything anyone here has marked `read`,** the latest marked first, with who read it,
   followed or not. It is for finding what people have in common, so it is a record and not a suggestion: never filter it by the user's
-  dislikes, order it by their interests or score anything for it. The usual swipe and ✓ say that
-  the user has read it too, and the item slides back with their name on it. There is no ✕, and a swipe left does nothing.
+  dislikes, order it by their interests or score anything for it. The usual swipe and button mark it
+  `read` for the user too, and the item slides back with their name on it. There is no button for `skipped`, and a swipe left does nothing.
 - **`/sources` is where a user manages their sources.** Each row has one button, "Follow", or what the source is to them ("Following", "Favorite", "Always shown"), which opens a menu to
   change that or unfollow.
 - **A source's icon there is the one its latest item has in the reading view** (`icons.ts`), so one whose site was never asked has
@@ -121,10 +125,10 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   against aged out, and `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed.
 - **What a user closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(username)` in `link.ts` or names the
   user. Test a change to it with two users, as `api/test/integration/two-users.test.ts` does. **The one exception is
-  `people.ts`:** everyone is told which items a user has marked "I've read" on `/what-we-read` (`what-we-read.ts`), and in the reading view
+  `people.ts`:** everyone is told which items a user has marked `read` on `/what-we-read` (`what-we-read.ts`), and in the reading view
   those who follow them are, as `readBy`, and are given them. When they read it is told to nobody. Never read
   another user's `item_state` anywhere else.
-- **"I won't read it" is private.** To everyone else it is the same as having done nothing, in every answer of the API and of MCP. So
+- **What is marked `skipped` is private.** To everyone else it is the same as having done nothing, in every answer of the API and of MCP. So
   `people.ts` asks for `read` alone, and nothing may hint at the rest, such as by a count or a date.
 - **Who follows whom is known only to the two of them:** a user is told whom they follow and who follows them, never who follows
   anyone else. `api/test/integration/people.test.ts` and `shared-reading.test.ts` hold both rules, by comparing all that a user is answered.

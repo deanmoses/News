@@ -45,7 +45,8 @@ Use these everywhere: code, API, docs and what the user sees.
   reading view lists both under "Left out".
 - **Likes** and **dislikes** are the two lists of preferences, beside the text about the user. A source's **priority** is
   **favorite**, **always shown** or normal. The scoring prompt alone keeps some older words (`api/src/pipeline/prompt.ts`).
-- **Closing** a story is saying "I've read it" or "I won't read it".
+- **Closing** a story is marking it one of two ways, `read` or `skipped` in the code, the API and these docs. What the user sees
+  them called, "Liked" and "Nope" for now, is in `web/src/lib/wording.ts` alone and will change again.
 
 ## Standing rules
 
@@ -69,8 +70,8 @@ Use these everywhere: code, API, docs and what the user sees.
 
 - **Speed of iteration comes first.**
 - **Never mix users' data.** Any query on per-user data must filter by user. Test it with two users, `ada` and `grace`, to
-  prove that neither sees or changes the other's. The one exception: everyone is told what a user marked "I've
-  read", and nothing else (`.claude/rules/reading-view.md`).
+  prove that neither sees or changes the other's. The one exception: everyone is told what a user marked
+  `read`, and nothing else (`.claude/rules/reading-view.md`).
 - **No dashboard clicking.** Everything about the deployment is in config or a script in the repo.
 - **Never hand-write or edit a migration.**
 - **No `eslint-disable` comments.** A rule that only holds a style can go off in `eslint.config.ts` without

@@ -2,7 +2,7 @@
   @component
 
   One item in the tabs, in one of three shapes: a card with a large image, a row with a thumbnail, or a line in the
-  compact list. Swiping it, or its ✓ and ✕ buttons, clears it; a click anywhere on it opens the article. Swipe.svelte,
+  compact list. Swiping it, or its two buttons, clears it; a click anywhere on it opens the article. Swipe.svelte,
   in each shape, does both.
 -->
 <script lang="ts">

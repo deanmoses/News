@@ -20,6 +20,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { newcomer } from '#lib/newcomer.svelte.ts';
 import { changed } from '#lib/prefs/changed.svelte.ts';
+import { CLOSING, DID } from '#lib/wording.ts';
 import ReadingViewLayout from './(reading)/+layout.svelte';
 import { load as loadReadingView } from './(reading)/+layout.ts';
 import TabPage from './(reading)/[[tab=tab]]/+page.svelte';
@@ -107,6 +108,11 @@ async function draw(component: unknown, load?: unknown): Promise<void> {
     const data = load === undefined ? undefined : await loaded(load);
     const drawn = mount(component as Component<{ data: unknown }>, { target: document.body, props: { data } });
     onTestFinished(async () => unmount(drawn));
+}
+
+/** The first of the round buttons that a hover shows, by what it does. */
+function mark(label: string): HTMLButtonElement | null {
+    return document.querySelector<HTMLButtonElement>(`[aria-label="${CSS.escape(label)}"]`);
 }
 
 /** What the page says, or a part of it, its white space evened out. */
@@ -594,11 +600,6 @@ describe('the page of what we are reading', () => {
         return [...document.querySelectorAll('button')].find(({ textContent }) => textContent.trim() === name);
     }
 
-    /** The first of the round buttons that a hover shows, by what it does. */
-    function mark(label: string): HTMLButtonElement | null {
-        return document.querySelector<HTMLButtonElement>(`[aria-label="${CSS.escape(label)}"]`);
-    }
-
     it('names everyone who read each thing, and the user once they say they have', async () => {
         const items = [CANAL, { ...BRIDGE, readBy: [], youRead: true }];
         answering({ [API.whatWeRead]: { items, next: null } satisfies WhatWeRead, [API.itemState]: {} });
@@ -608,29 +609,29 @@ describe('the page of what we are reading', () => {
         await expect
             .poll(
                 missing(
-                    'Paper · Dec 7, 2025 A canal reopens Also: Letter Grace and Hedy read this',
-                    'A bridge closes You read this',
+                    `Paper · Dec 7, 2025 A canal reopens Also: Letter Grace and Hedy ${DID} this`,
+                    `A bridge closes You ${DID} this`,
                 ),
             )
             .toStrictEqual([]);
         expect(button('More')).toBeUndefined();
 
-        expect(mark("I won't read it")).toBeNull();
-        mark("I've read it")?.click();
-        await expect.poll(missing('You, Grace, and Hedy read this')).toStrictEqual([]);
+        expect(mark(CLOSING.skipped.label)).toBeNull();
+        mark(CLOSING.read.label)?.click();
+        await expect.poll(missing(`You, Grace, and Hedy ${DID} this`)).toStrictEqual([]);
 
-        expect(mark("I've read it")).toBeNull();
+        expect(mark(CLOSING.read.label)).toBeNull();
         mark('Restore')?.click();
-        await expect.poll(missing('Grace and Hedy read this')).toStrictEqual([]);
+        await expect.poll(missing(`Grace and Hedy ${DID} this`)).toStrictEqual([]);
     });
 
     it('says why the user could not be said to have read one', async () => {
         answering({ [API.whatWeRead]: { items: [CANAL], next: null } satisfies WhatWeRead });
 
         await draw(WhatWeReadPage, loadWhatWeReadPage);
-        mark("I've read it")?.click();
+        mark(CLOSING.read.label)?.click();
 
-        await expect.poll(missing(`Grace and Hedy read this Nothing at ${API.itemState}`)).toStrictEqual([]);
+        await expect.poll(missing(`Grace and Hedy ${DID} this Nothing at ${API.itemState}`)).toStrictEqual([]);
     });
 
     it('fetches the rest in parts, and lists what comes twice once', async () => {
@@ -651,7 +652,7 @@ describe('the page of what we are reading', () => {
 
         await draw(WhatWeReadPage, loadWhatWeReadPage);
 
-        await expect.poll(missing('Nobody has read anything yet.')).toStrictEqual([]);
+        await expect.poll(missing(`Nobody has ${DID} anything yet.`)).toStrictEqual([]);
     });
 });
 
@@ -969,8 +970,8 @@ describe('the reading view', () => {
                     'Title of read-39.',
                     'Paper · Dec 7, 2025',
                     'Also: ▶ Channel',
-                    'Ada and Grace read this',
-                    'A dull canal Paper · Dec 7 Ada read this',
+                    `Ada and Grace ${DID} this`,
+                    `A dull canal Paper · Dec 7 Ada ${DID} this`,
                     'Left out',
                     'Nothing new in it',
                     'Same story as The bridge first',
@@ -1000,11 +1001,11 @@ describe('the reading view', () => {
     it('says who else has read what the user just marked read', async () => {
         answering({ [API.itemState]: {}, [API.readingView]: VIEW });
         await drawReading();
-        expect(said()).not.toContain('all read this');
+        expect(said()).not.toContain(`all ${DID} this`);
 
-        document.querySelector<HTMLButtonElement>(`[aria-label="I've read it"]`)?.click();
+        mark(CLOSING.read.label)?.click();
 
-        await expect.poll(missing('You, Ada, and Grace all read this')).toStrictEqual([]);
+        await expect.poll(missing(`You, Ada, and Grace all ${DID} this`)).toStrictEqual([]);
     });
 
     it('announces each story removed, in a status that was there before', async () => {
@@ -1012,7 +1013,7 @@ describe('the reading view', () => {
         await drawReading();
         const status = document.querySelector('.toast[role="status"]');
         expect(status?.textContent.trim()).toBe('');
-        const close = (): void => document.querySelector<HTMLButtonElement>(`[aria-label="I won't read it"]`)?.click();
+        const close = (): void => mark(CLOSING.skipped.label)?.click();
 
         close();
         await expect.poll(() => status?.textContent).toContain('Removed');
@@ -1035,7 +1036,7 @@ describe('the reading view', () => {
         const show = await drawReading();
         await expect.poll(missing('Title of watch-0.', 'Title of watch-1.')).toStrictEqual([]);
 
-        document.querySelector<HTMLButtonElement>(`[aria-label="I've read it"]`)?.click();
+        mark(CLOSING.read.label)?.click();
         await expect.poll(() => said().includes('Title of watch-0.')).toBe(false);
         show('read');
 
@@ -1065,7 +1066,7 @@ describe('the reading view', () => {
 
         await drawReading();
 
-        await expect.poll(missing("That's everything.", "I've read", "I won't read")).toStrictEqual([]);
+        await expect.poll(missing("That's everything.", CLOSING.read.label, CLOSING.skipped.label)).toStrictEqual([]);
         expect(tabs()).toStrictEqual([]);
     });
 
@@ -1077,7 +1078,7 @@ describe('the reading view', () => {
         await drawReading();
 
         await expect.poll(missing('Finish setting up')).toStrictEqual([]);
-        expect(missing("That's everything.", 'Left out', "I've read", "I won't read")()).toHaveLength(4);
+        expect(missing("That's everything.", 'Left out', CLOSING.read.label, CLOSING.skipped.label)()).toHaveLength(4);
     });
 
     it.each<{ blank: View['blank']; says: string }>([
@@ -1087,7 +1088,7 @@ describe('the reading view', () => {
         { blank: 'nothing', says: 'Your sources have nothing recent. Ask your AI to suggest more.' },
         {
             blank: 'unread',
-            says: "The people you follow haven't read anything yet. Follow more people or choose your own news sources.",
+            says: `The people you follow haven't ${DID} anything yet. Follow more people or choose your own news sources.`,
         },
     ])('says why no news has ever come: $blank', async ({ blank, says }) => {
         const hasClosed = { read: false, skipped: false };
@@ -1211,7 +1212,7 @@ describe('the reading view', () => {
 
         await drawReading();
         [...document.querySelectorAll('details')]
-            .find((section) => section.textContent.includes("I've read"))
+            .find((section) => section.textContent.includes(CLOSING.read.label))
             ?.toggleAttribute('open', true);
 
         await expect.poll(missing('Dec 8', 'A line Paper · Dec 7')).toStrictEqual([]);
