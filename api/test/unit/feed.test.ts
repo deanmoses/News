@@ -37,6 +37,7 @@ describe(parseFeed, () => {
 
         expect(parseFeed(xml, NOW)).toStrictEqual([
             {
+                guid: null,
                 title: 'Bridges & canals',
                 link: 'https://example.com/a',
                 summary: 'It opens in May .',
@@ -44,6 +45,16 @@ describe(parseFeed, () => {
                 imageUrl: null,
             },
         ]);
+    });
+
+    it('takes the guid that each item has to itself', () => {
+        const called = (link: string, guid: string) =>
+            item({ link: `https://example.com/${link}`, rest: `<guid isPermaLink="false">${guid}</guid>` });
+        const xml = rss(
+            called('a', ' <![CDATA[ep-1]]> ') + called('b', 'same') + called('c', 'same') + called('d', ' '),
+        );
+
+        expect(parseFeed(xml, NOW).map(({ guid }) => guid)).toStrictEqual(['ep-1', null, null, null]);
     });
 
     it('allows space before the XML declaration', () => {
@@ -200,6 +211,7 @@ describe(parseFeed, () => {
 
     it('reads an Atom entry, taking its alternate link and its updated date when it has no published one', () => {
         const xml = atom(`<entry>
+            <id>tag:example.com,2001:a</id>
             <title type="html">A &amp;amp; B</title>
             <link rel="self" href="https://example.com/self"/>
             <link rel="alternate" href="https://example.com/a"/>
@@ -209,6 +221,7 @@ describe(parseFeed, () => {
 
         expect(parseFeed(xml, NOW)).toStrictEqual([
             {
+                guid: 'tag:example.com,2001:a',
                 title: 'A & B',
                 link: 'https://example.com/a',
                 summary: 'It opens.',

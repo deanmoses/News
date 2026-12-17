@@ -1,5 +1,5 @@
 import { momentOf } from '@news/shared';
-import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { type FeedItem, PARSER_VERSION } from './feed';
 import type { Validators } from './fetch';
@@ -10,7 +10,7 @@ const ROWS_PER_INSERT = 10;
 
 /**
  * The id of a new item: the first ten hex digits of the SHA-1 of its link, as the prototype made them. It keeps the id when
- * its link changes (relink()), so an item that is stored is looked for by its link too.
+ * its link changes (relink()), so an item that is stored is looked for by its link and its guid too.
  */
 export async function itemId(link: string): Promise<string> {
     const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(link));
@@ -18,61 +18,156 @@ export async function itemId(link: string): Promise<string> {
     return hex.slice(0, 10);
 }
 
-/**
- * Stores the items of one source that the database does not have, and answers how many those were. An item already
- * there, under this source or another that carries the same link, is left exactly as it is; that this source carries
- * another's item too is recorded beside it.
- */
-export async function storeItems(database: Orm, sourceId: number, items: readonly FeedItem[]): Promise<number> {
-    const rows = await Promise.all(items.map(async (item) => ({ ...item, id: await itemId(item.link), sourceId })));
-    let stored = 0;
-    for (const chunk of chunks(rows, ROWS_PER_INSERT)) {
-        const inserted = await database
-            .insert(schema.item)
-            .values(chunk)
-            .onConflictDoNothing()
-            .returning({ id: schema.item.id });
-        stored += inserted.length;
-        if (inserted.length < chunk.length) {
-            await recordAlsoIn(database, sourceId, chunk);
-        }
-    }
-    return stored;
+/** An item as a feed has it now, with the id it would be stored under. */
+type Incoming = FeedItem & { id: string };
+/** A stored item that an incoming one is, and whether the feed's guid is already kept for it. */
+interface Known {
+    row: Incoming;
+    id: string;
+    sourceId: number;
+    link: string;
+    hasGuid: boolean;
 }
 
-/** Records that a source carries those of `items` that are stored under another. */
-async function recordAlsoIn(
-    database: Orm,
-    sourceId: number,
-    items: readonly { id: string; link: string }[],
-): Promise<void> {
-    const { item, itemAlsoIn } = schema;
-    const isOne = or(
-        inArray(
-            item.id,
-            items.map(({ id }) => id),
-        ),
-        inArray(
-            item.link,
-            items.map(({ link }) => link),
-        ),
-    );
-    const elsewhere = await database
-        .select({ itemId: item.id })
+/**
+ * Stores the items of one source that the database does not have, and answers how many those were. An item already there,
+ * under this source or another that carries it, is left as it is, but for its link when this source brought it and has
+ * changed that. What this source calls each is kept, and that it carries another's item too.
+ */
+export async function storeItems(database: Orm, sourceId: number, items: readonly FeedItem[]): Promise<number> {
+    // The first of those a feed gives one link, which cannot be told apart.
+    const apart = items.filter(({ link }, index) => items.findIndex((item) => item.link === link) === index);
+    const rows = await Promise.all(apart.map(async (item) => ({ ...item, id: await itemId(item.link) })));
+    const known = await knownAmong(database, sourceId, rows);
+    const isKnown = new Set(known.map(({ row }) => row));
+    const unknown = rows.filter((row) => !isKnown.has(row));
+    const stored = new Set<string>();
+    for (const chunk of chunks(unknown, ROWS_PER_INSERT)) {
+        const inserted = await database
+            .insert(schema.item)
+            .values(chunk.map(({ guid: _guid, ...row }) => ({ ...row, sourceId })))
+            .onConflictDoNothing()
+            .returning({ id: schema.item.id });
+        for (const { id } of inserted) {
+            stored.add(id);
+        }
+    }
+    if (stored.size < unknown.length) {
+        // Another run has stored the rest since.
+        const rest = unknown.filter(({ id }) => !stored.has(id));
+        known.push(...(await knownAmong(database, sourceId, rest)));
+    }
+    await keepLinks(database, sourceId, known);
+    await recordAlsoIn(database, sourceId, known);
+    await keepGuids(database, sourceId, [
+        ...known.filter(({ hasGuid }) => !hasGuid),
+        ...unknown.filter(({ id }) => stored.has(id)).map((row) => ({ row, id: row.id })),
+    ]);
+    return stored.size;
+}
+
+/** How far apart two days may be and still be one, as a feed may tell a story's day in another time zone. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Those of `rows` that are stored, each with the item it is: the one with its link, else the one this source calls by its guid,
+ * else the one that had its link first. Some feeds give an old guid to a new story, so a guid counts only when the title or the
+ * day is the same too.
+ */
+async function knownAmong(database: Orm, sourceId: number, rows: readonly Incoming[]): Promise<Known[]> {
+    const { item, itemGuid } = schema;
+    // One value however many there are, since D1 takes a hundred in a statement.
+    const asked = sql`json_each(${JSON.stringify(rows.map(({ id, link, guid }) => ({ id, link, guid })))})`;
+    const found = await database
+        .select({
+            id: item.id,
+            link: item.link,
+            title: item.title,
+            publishedOn: item.publishedOn,
+            sourceId: item.sourceId,
+            guid: itemGuid.guid,
+        })
         .from(item)
-        .where(and(isOne, ne(item.sourceId, sourceId)))
+        .leftJoin(itemGuid, and(eq(itemGuid.itemId, item.id), eq(itemGuid.sourceId, sourceId)))
+        .where(
+            or(
+                sql`${item.link} IN (SELECT value ->> 'link' FROM ${asked})`,
+                sql`${item.id} IN (SELECT value ->> 'id' FROM ${asked})`,
+                sql`${item.id} IN (
+                    SELECT item_id FROM item_guid
+                    WHERE source_id = ${sourceId} AND guid IN (SELECT value ->> 'guid' FROM ${asked})
+                )`,
+            ),
+        )
         .all();
+    const byLink = new Map(found.map((each) => [each.link, each]));
+    const byId = new Map(found.map((each) => [each.id, each]));
+    const byGuid = new Map(found.map((each) => [each.guid, each]));
+    return rows.flatMap((row) => {
+        const called = row.guid === null ? undefined : byGuid.get(row.guid);
+        const isSame =
+            called !== undefined &&
+            (called.title === row.title ||
+                Math.abs(Date.parse(called.publishedOn) - Date.parse(row.publishedOn)) <= DAY_MS);
+        const one = byLink.get(row.link) ?? (isSame ? called : undefined) ?? byId.get(row.id);
+        return one === undefined
+            ? []
+            : [
+                  {
+                      row,
+                      id: one.id,
+                      sourceId: one.sourceId,
+                      link: one.link,
+                      hasGuid: row.guid === null || called?.id === one.id,
+                  },
+              ];
+    });
+}
+
+/** Gives the items this source brought the links it has for them now. Another's keep the link that one gave. */
+async function keepLinks(database: Orm, sourceId: number, known: readonly Known[]): Promise<void> {
+    const changed = known.filter((each) => each.sourceId === sourceId && each.link !== each.row.link);
+    if (changed.length > 0) {
+        await relink(
+            database,
+            changed.map(({ id, row: { link } }) => ({ id, link })),
+        );
+    }
+}
+
+/** Records that a source carries those of `known` that are stored under another. */
+async function recordAlsoIn(database: Orm, sourceId: number, known: readonly Known[]): Promise<void> {
+    const elsewhere = known.filter((each) => each.sourceId !== sourceId);
     if (elsewhere.length > 0) {
         await database
-            .insert(itemAlsoIn)
-            .values(elsewhere.map(({ itemId: id }) => ({ itemId: id, sourceId })))
+            .insert(schema.itemAlsoIn)
+            .values(elsewhere.map(({ id }) => ({ itemId: id, sourceId })))
             .onConflictDoNothing();
     }
 }
 
+/** Keeps what a source calls each item. A guid it has used before is from now on the newer item's. */
+async function keepGuids(
+    database: Orm,
+    sourceId: number,
+    items: readonly { row: Incoming; id: string }[],
+): Promise<void> {
+    const { itemGuid } = schema;
+    const called = items.flatMap(({ row: { guid }, id }) => (guid === null ? [] : [{ sourceId, guid, itemId: id }]));
+    for (const chunk of chunks(called, ROWS_PER_INSERT)) {
+        await database
+            .insert(itemGuid)
+            .values(chunk)
+            .onConflictDoUpdate({
+                target: [itemGuid.sourceId, itemGuid.guid],
+                set: { itemId: sql`excluded.item_id`, updatedAt: schema.NOW },
+            });
+    }
+}
+
 /**
- * The statement that gives items the links they have now that their feed has moved, so that the feed does not bring each in
- * again as a new one. A link that some other item has is left with that one.
+ * The statement that gives items the links their feed has for them now, so that it does not bring each in again as a new
+ * one. A link that some other item has is left with that one.
  */
 export function relink(database: Pick<Orm, 'update'>, items: readonly { id: string; link: string }[]) {
     const { item } = schema;

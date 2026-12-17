@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { picture, runPipeline } from '../../src/pipeline/run';
+import type { FeedItem } from '../../src/pipeline/feed';
 import { itemId, storeItems } from '../../src/pipeline/store';
 import { addFollows, addUser } from '../helpers';
 
@@ -114,6 +115,7 @@ describe(storeItems, () => {
     it('stores only what is new, and leaves an item it has as it was', async () => {
         const database = orm(env.DB);
         const items = Array.from({ length: 12 }, (_unused, index) => ({
+            guid: null,
             title: `Piece ${String(index)}`,
             link: `https://paper.example/${String(index)}`,
             summary: '',
@@ -140,6 +142,7 @@ describe(storeItems, () => {
     it('records each other feed that carries an item, once, and never the one it is stored under', async () => {
         const database = orm(env.DB);
         const piece = (path: string) => ({
+            guid: null,
             title: path,
             link: `https://paper.example/${path}`,
             summary: '',
@@ -165,6 +168,93 @@ describe(storeItems, () => {
         await expect(
             database.select({ sourceId: schema.item.sourceId }).from(schema.item).where(eq(schema.item.id, shared)),
         ).resolves.toStrictEqual([{ sourceId: 1 }]);
+    });
+
+    const CANAL: FeedItem = {
+        guid: 'story-1',
+        title: 'A canal',
+        link: 'https://paper.example/canal',
+        summary: '',
+        publishedOn: '2001-06-15' as Day,
+        imageUrl: null,
+    };
+    const MOVED = { ...CANAL, link: 'https://paper.example/2001/canal' };
+
+    async function links(): Promise<[sourceId: number, link: string][]> {
+        const rows = await orm(env.DB)
+            .select()
+            .from(schema.item)
+            .orderBy(schema.item.createdAt, schema.item.link)
+            .all();
+        return rows.map(({ sourceId, link }) => [sourceId, link]);
+    }
+
+    it('knows an item by its guid when its link has changed, and gives it the new one', async () => {
+        const database = orm(env.DB);
+        await storeItems(database, 1, [CANAL]);
+
+        await expect(storeItems(database, 1, [MOVED])).resolves.toBe(0);
+
+        await expect(database.select().from(schema.item).all()).resolves.toMatchObject([
+            { id: await itemId(CANAL.link), link: MOVED.link },
+        ]);
+    });
+
+    it('learns the guid of an item that was stored without one', async () => {
+        const database = orm(env.DB);
+        await storeItems(database, 1, [{ ...CANAL, guid: null }]);
+        await storeItems(database, 1, [CANAL]);
+
+        await expect(storeItems(database, 1, [MOVED])).resolves.toBe(0);
+        await expect(links()).resolves.toStrictEqual([[1, MOVED.link]]);
+    });
+
+    it('takes a guid to mean something only in its own feed', async () => {
+        const database = orm(env.DB);
+        await storeItems(database, 1, [CANAL]);
+
+        await expect(storeItems(database, 2, [MOVED])).resolves.toBe(1);
+    });
+
+    it('knows an item by what each feed that carries it calls it, and leaves it the link of the first', async () => {
+        const database = orm(env.DB);
+        await storeItems(database, 1, [CANAL]);
+        await storeItems(database, 2, [{ ...CANAL, guid: 'other-1' }]);
+
+        await expect(storeItems(database, 2, [{ ...MOVED, guid: 'other-1' }])).resolves.toBe(0);
+
+        await expect(links()).resolves.toStrictEqual([[1, CANAL.link]]);
+        await expect(database.select().from(schema.itemAlsoIn).all()).resolves.toMatchObject([{ sourceId: 2 }]);
+    });
+
+    it.for([
+        { name: 'a headline', now: { title: 'A longer canal' }, isNew: false },
+        { name: 'a day', now: { publishedOn: '2001-06-20' as Day }, isNew: false },
+        {
+            name: 'both, as one that gives old guids to new stories',
+            now: { title: 'A bridge', publishedOn: '2001-06-20' as Day },
+            isNew: true,
+        },
+    ])('tells by the rest when a link has changed and so has $name', async ({ now, isNew }) => {
+        const database = orm(env.DB);
+        await storeItems(database, 1, [CANAL]);
+
+        await expect(storeItems(database, 1, [{ ...MOVED, ...now }])).resolves.toBe(isNew ? 1 : 0);
+        // The guid is now the newer one's.
+        await expect(storeItems(database, 1, [{ ...MOVED, ...now, link: 'https://paper.example/3' }])).resolves.toBe(0);
+        await expect(links()).resolves.toHaveLength(isNew ? 2 : 1);
+    });
+
+    it('leaves a link with the item that has it, whatever the guid says', async () => {
+        const database = orm(env.DB);
+        await storeItems(database, 1, [CANAL, { ...MOVED, guid: 'story-2', title: 'A lock' }]);
+
+        await expect(storeItems(database, 1, [MOVED])).resolves.toBe(0);
+
+        await expect(database.select().from(schema.item).orderBy(schema.item.title).all()).resolves.toMatchObject([
+            { title: 'A canal', link: CANAL.link },
+            { title: 'A lock', link: MOVED.link },
+        ]);
     });
 });
 

@@ -333,6 +333,30 @@ export const itemAlsoIn = sqliteTable(
 );
 
 /**
+ * What each feed that carries an item calls it: an RSS item's `guid` or an Atom entry's `id`. An item whose link changes is
+ * known by it, and so keeps its scores. It means something only within its own feed, so one item may have several.
+ */
+export const itemGuid = sqliteTable(
+    'item_guid',
+    {
+        sourceId: integer('source_id')
+            .notNull()
+            .references(() => source.id),
+        guid: text('guid').notNull(),
+        itemId: text('item_id')
+            .notNull()
+            .references(() => item.id, { onDelete: 'cascade' }),
+        ...timestamps,
+    },
+    (table) => [
+        primaryKey({ columns: [table.sourceId, table.guid] }),
+        index('item_guid_item_id').on(table.itemId),
+        check('item_guid_guid_check', sql.raw(filledSql('guid'))),
+        ...timestampChecks('item_guid'),
+    ],
+);
+
+/**
  * Each state the preferences have been in that scored something. `snapshot` is what the scorer was told at that
  * version, as JSON, so a score can be traced to the preferences that produced it. No change to a setting writes a row:
  * scoring does, when what it is about to tell the scorer differs from the latest snapshot

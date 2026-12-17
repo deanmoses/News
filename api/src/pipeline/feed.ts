@@ -12,7 +12,7 @@ import * as valibot from 'valibot';
  * last read: the next run then asks for every feed whole. Otherwise a site that says its feed is unchanged is taken at
  * its word.
  */
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 3;
 
 /** How many of a feed's newest items one run keeps. */
 export const MAX_PER_FEED = 12;
@@ -26,6 +26,8 @@ const VIDEO_SUMMARY_MIN = 40;
 
 /** One item of a feed, as the `item` table holds it. */
 export interface FeedItem {
+    /** What the feed calls it, which should stay when its link changes. Null when the feed gives none to go by. */
+    guid: string | null;
     title: string;
     /** Where it is read, watched or heard. For a podcast episode with no page of its own, the audio file. */
     link: string;
@@ -206,11 +208,17 @@ function image(item: unknown, body: string): string | undefined {
 
 /** An item before the checks every item must pass. */
 interface Draft {
+    guid: string | null;
     title: string;
     link: string;
     summary: string;
     published: { at: number; day: Day } | null;
     image: string | undefined;
+}
+
+/** What an item's child named `name` says the feed calls it; null when that is nothing. */
+function guid(item: unknown, name: string): string | null {
+    return (childText(item, name) ?? '').trim() || null;
 }
 
 function atomEntries(feed: unknown): Draft[] {
@@ -222,6 +230,7 @@ function atomEntries(feed: unknown): Draft[] {
         const body =
             (childText(entry, 'content') ?? '') || summary || (video === undefined ? '' : videoSummary(text(video)));
         return {
+            guid: guid(entry, 'id'),
             title: clean(childText(entry, 'title') ?? '', TITLE_LENGTH),
             link: attribute(link, 'href') ?? '',
             summary: clean(summary || body, SUMMARY_LENGTH),
@@ -237,6 +246,7 @@ function rssItems(root: unknown): Draft[] {
         const description = childText(item, 'description') ?? '';
         const body = (childText(item, 'content:encoded') ?? '') || description;
         return {
+            guid: guid(item, 'guid'),
             title: clean(childText(item, 'title') ?? '', TITLE_LENGTH),
             link: (childText(item, 'link') ?? '').trim(),
             summary: clean(description || body, SUMMARY_LENGTH),
@@ -266,8 +276,15 @@ function isWebAddress(url: string | undefined): url is string {
     return url !== undefined && /^https?:\/\/./v.test(url);
 }
 
-/** A feed's items by the name of its root element, which says what kind of feed it is. */
+/** A feed's items. A guid that several of them have tells none of them from the rest, so it counts as none. */
 function drafts(rootName: string, root: unknown): Draft[] {
+    const items = itemsOf(rootName, root);
+    const timesUsed = Map.groupBy(items, (item) => item.guid);
+    return items.map((item) => ((timesUsed.get(item.guid)?.length ?? 0) > 1 ? { ...item, guid: null } : item));
+}
+
+/** A feed's items by the name of its root element, which says what kind of feed it is. */
+function itemsOf(rootName: string, root: unknown): Draft[] {
     switch (rootName) {
         case 'feed': {
             return atomEntries(root);
@@ -385,6 +402,7 @@ export function parseFeed(xml: string, now: Date): FeedItem[] {
         .filter((draft) => draft.published.at >= cutoff && !isShort(draft.link))
         .slice(0, MAX_PER_FEED)
         .map((draft) => ({
+            guid: draft.guid,
             title: draft.title,
             link: draft.link,
             summary: draft.summary,

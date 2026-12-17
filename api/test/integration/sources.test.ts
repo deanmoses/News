@@ -441,6 +441,7 @@ describe('moving a source to a new address', () => {
         await expect(links()).resolves.toStrictEqual(now);
 
         const brought = stories.map(([title, link]) => ({
+            guid: null,
             title,
             link,
             summary: '',

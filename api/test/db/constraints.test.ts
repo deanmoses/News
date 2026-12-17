@@ -176,6 +176,7 @@ describe('the rows about an item', () => {
         await db.insert(schema.itemState).values({ username: 'ada', itemId: ITEM.id, state: 'read' });
         await db.insert(schema.source).values({ ...SOURCE, feedUrl: 'https://example.com/science/feed' });
         await db.insert(schema.itemAlsoIn).values({ itemId: ITEM.id, sourceId: 2 });
+        await db.insert(schema.itemGuid).values({ itemId: ITEM.id, sourceId: 2, guid: 'a' });
         await db.insert(schema.cluster).values({ label: 'A new bridge' });
         await db.insert(schema.clusterItem).values({ itemId: ITEM.id, clusterId: 1 });
 
@@ -185,6 +186,15 @@ describe('the rows about an item', () => {
         await expect(db.select().from(schema.itemState)).resolves.toStrictEqual([]);
         await expect(db.select().from(schema.clusterItem)).resolves.toStrictEqual([]);
         await expect(db.select().from(schema.itemAlsoIn)).resolves.toStrictEqual([]);
+        await expect(db.select().from(schema.itemGuid)).resolves.toStrictEqual([]);
+    });
+
+    it('refuse a blank guid', async () => {
+        const db = await withItem();
+
+        const insert = db.insert(schema.itemGuid).values({ itemId: ITEM.id, sourceId: 1, guid: ' ' });
+
+        await expect(insert).rejects.toMatchObject(refusedBy('item_guid_guid_check'));
     });
 });
 

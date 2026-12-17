@@ -17,7 +17,7 @@ and what is recorded of it, `health.ts` what a user is told of it, and `going.ts
 them, whoever started it. Its stages, in order:
 
 1. **Fetch** the sources they follow: items from the last 60 days, at most 12 a source.
-2. **Store** new items only. One already seen keeps its scores and state.
+2. **Store** new items only. One already seen keeps its scores and state. See Telling items apart.
 3. **Score** for them what has no score of theirs, what the people they follow have read lately included. See Scoring.
 4. **Group** items that repeat one another into clusters. See Grouping.
 5. **Apple Podcasts**: find each new episode's page there, the only place the reading view links one.
@@ -50,6 +50,16 @@ changes nothing. A failed step is tried again; scoring and grouping only once, s
 
 To run one by hand, see `docs/operations.md`. Read `docs/scoring-evidence.md` before changing a prompt, a model, its effort or
 how many items go in a request.
+
+## Telling items apart
+
+An item is known by its link, or by what its feed calls it, its guid (`knownAmong()` in `store.ts`). So one whose link changes takes
+the new link and keeps its scores, what was closed and its `id`, which is of the first link it had.
+
+- **A guid counts only in its own feed** (`item_guid`). In December 2026 every item of some 110 feeds had one, and no feed had one twice.
+- **A guid is not enough alone:** the title or the day has to be the same too, so that a feed that gives old guids to new items does not go
+  silent.
+- **Every feed that carries an item has its own guid for it,** but only the one it is stored under changes its link.
 
 ## Following
 
