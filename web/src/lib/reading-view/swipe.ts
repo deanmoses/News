@@ -166,14 +166,15 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
             slide(drag.dx);
         };
 
-        const endDrag = (): void => {
+        /** Ends the drag: `event` is the user letting go, or the browser taking the pointer away, which means nothing. */
+        const endDrag = (event: PointerEvent): void => {
             if (drag?.active === true) {
                 // The click that ends a drag must not also open the article.
                 justDragged = true;
                 setTimeout(() => {
                     justDragged = false;
                 }, CLICK_GUARD_MS);
-                if (Math.abs(drag.dx) > THRESHOLD) {
+                if (event.type === 'pointerup' && Math.abs(drag.dx) > THRESHOLD) {
                     commit(stateOf(drag.dx));
                 } else {
                     settle();

@@ -145,6 +145,19 @@ describe('dragging an item', () => {
         expect(story.node.style.transform).toBe('');
     });
 
+    it('that the browser interrupts springs it back, however far it went', async () => {
+        const story = item();
+
+        point(story, 'pointerdown');
+        point(story, 'pointermove', [200, 0]);
+        point(story, 'pointercancel');
+        await vi.advanceTimersByTimeAsync(GONE_MS);
+
+        expect(story.slides.at(-1)).toBeNull();
+        expect(story.node.style.transform).toBe('');
+        expect(story.swiped).toStrictEqual([]);
+    });
+
     it('is not what scrolling is, though it turns sideways later', async () => {
         const story = item();
 
