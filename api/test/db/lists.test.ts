@@ -57,7 +57,7 @@ describe('a list of any length', () => {
         }
         await mark(database, 'ada', ids, 'read');
 
-        const { items: closed } = await readClosed(database, 'ada', 'read', null);
+        const { items: closed } = await readClosed(database, 'ada', 'read', 'read', null);
 
         expect(closed).toHaveLength(100);
     });

@@ -15,6 +15,7 @@ export type View = InferInput<typeof READING_VIEW>;
 
 export const LINE = {
     ids: ['line'],
+    tab: 'read' as SourceKind,
     link: 'https://paper.example/line',
     title: 'A line',
     source: 'Paper',
@@ -70,7 +71,7 @@ export const VIEW: View = {
     // Enough articles for cards, rows and the compact list under them.
     items: [...items('read', 40), ...items('watch', 4), ...items('listen', 2)],
     leftOut: LEFT_OUT,
-    hasClosed: { read: true, skipped: true },
+    hasClosed: { read: ['read'], skipped: ['read'] },
     setup: null,
     blank: null,
     isComing: false,
@@ -79,7 +80,7 @@ export const VIEW: View = {
 export const EMPTY: View = {
     items: [],
     leftOut: [],
-    hasClosed: { read: true, skipped: true },
+    hasClosed: { read: ['read'], skipped: ['read'] },
     setup: null,
     blank: null,
     isComing: false,

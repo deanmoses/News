@@ -7,6 +7,11 @@ import { EMPTY, LEFT_OUT, LINE, VIEW, type View, current, drawReading, items, ta
 import PeoplePage from '../people/+page.svelte';
 import { load as loadPeoplePage } from '../people/+page.ts';
 
+/** The folded section with this label, when it is there. */
+function fold(label: string): HTMLDetailsElement | undefined {
+    return [...document.querySelectorAll('details')].find((one) => said(one.querySelector('summary') ?? one) === label);
+}
+
 describe('the reading view', () => {
     it('shows the items of the first tab in every shape, and what was left out', async () => {
         answering({ [API.readingView]: VIEW });
@@ -37,17 +42,20 @@ describe('the reading view', () => {
     it.each<{ address: string; tab: SourceKind; label: string }>([
         { address: '/videos', tab: 'watch', label: 'Videos' },
         { address: '/podcasts', tab: 'listen', label: 'Podcasts' },
-    ])('shows $label alone at $address, without the folded sections', async ({ address, tab, label }) => {
-        visit(address, { tab });
-        answering({ [API.readingView]: VIEW });
+    ])(
+        'shows $label alone at $address, with nothing of another kind folded under them',
+        async ({ address, tab, label }) => {
+            visit(address, { tab });
+            answering({ [API.readingView]: VIEW });
 
-        await drawReading();
+            await drawReading();
 
-        await expect.poll(missing(`Title of ${tab}-1.`)).toStrictEqual([]);
-        expect(current()).toBe(label);
-        expect(said()).not.toContain('Title of read-0.');
-        expect(said()).not.toContain('Left out');
-    });
+            await expect.poll(missing(`Title of ${tab}-1.`)).toStrictEqual([]);
+            expect(current()).toBe(label);
+            expect(said()).not.toContain('Title of read-0.');
+            expect(said()).not.toContain('Left out');
+        },
+    );
 
     it('says who else has read what the user just marked read', async () => {
         answering({ [`PUT ${API.itemState}`]: {}, [API.readingView]: VIEW });
@@ -112,29 +120,59 @@ describe('the reading view', () => {
         await expect.poll(missing('Title of watch-0.', 'Title of watch-1.')).toStrictEqual([]);
 
         mark(CLOSING.read.label)?.click();
-        await expect.poll(() => said().includes('Title of watch-0.')).toBe(false);
+        const closed = (): string => said(fold(CLOSING.read.section) ?? document.createElement('p'));
+        await expect.poll(closed).toContain('Title of watch-0.');
+        expect(said().split('Title of watch-0.')).toHaveLength(2);
         show('read');
 
-        await expect.poll(missing('Title of read-1.')).toStrictEqual([]);
-        expect(said()).not.toContain('Title of read-0.');
+        // Each tab lists its own version among what was closed, and nowhere else.
+        await expect.poll(closed).toContain('Title of read-0.');
+        expect(said().split('Title of read-0.')).toHaveLength(2);
+        expect(said()).toContain('Title of read-1.');
+        expect(said()).not.toContain('Title of watch-0.');
         expect(sent()).toStrictEqual([[`PUT ${API.itemState}`, { ids, state: 'read' }]]);
     });
 
-    it('leaves a folded section as the user left it when they come back to the first tab', async () => {
-        answering({ [API.readingView]: VIEW });
+    it('leaves a folded section as the user left it when they come back to its tab, and opens it in no other', async () => {
+        const video = LEFT_OUT.map((group) => ({
+            ...group,
+            items: group.items.map((each) => ({ ...each, id: `${each.id}-video`, tab: 'watch' as const })),
+        }));
+        answering({ [API.readingView]: { ...VIEW, leftOut: [...LEFT_OUT, ...video] } });
         const show = await drawReading();
-        const leftOut = (): HTMLDetailsElement | undefined =>
-            [...document.querySelectorAll('details')].find(({ textContent }) => textContent.includes('Left out'));
-        leftOut()?.toggleAttribute('open', true);
+        fold('Left out')?.toggleAttribute('open', true);
         await new Promise((resolve) => {
             setTimeout(resolve, 0);
         });
 
         show('watch');
-        await expect.poll(leftOut).toBeUndefined();
+        await expect.poll(missing('Title of watch-0.')).toStrictEqual([]);
+        expect(fold('Left out')?.open).toBe(false);
         show('read');
 
-        await expect.poll(() => leftOut()?.open).toBe(true);
+        await expect.poll(() => fold('Left out')?.open).toBe(true);
+    });
+
+    it('folds under each tab what was left out or closed of its own kind, and keeps a tab with nothing else', async () => {
+        visit('/videos', { tab: 'watch' });
+        answering({
+            [API.readingView]: { ...VIEW, items: items('read', 1), hasClosed: { read: ['watch'], skipped: ['read'] } },
+        });
+
+        const show = await drawReading();
+
+        await expect.poll(missing("That's everything.")).toStrictEqual([]);
+        expect(tabs()).toStrictEqual(['Articles', 'Videos']);
+        expect(
+            ['Left out', CLOSING.read.section, CLOSING.skipped.section].map((label) => fold(label) !== undefined),
+        ).toStrictEqual([false, true, false]);
+
+        show('read');
+
+        await expect.poll(missing('Title of read-0.')).toStrictEqual([]);
+        expect(
+            ['Left out', CLOSING.read.section, CLOSING.skipped.section].map((label) => fold(label) !== undefined),
+        ).toStrictEqual([true, false, true]);
     });
 
     it('says so when there is nothing in it', async () => {
@@ -150,7 +188,7 @@ describe('the reading view', () => {
 
     it('draws no folded section with nothing in it, nor calls it everything, before the first news comes', async () => {
         answering({
-            [API.readingView]: { ...EMPTY, hasClosed: { read: false, skipped: false }, setup: 'preferences' },
+            [API.readingView]: { ...EMPTY, hasClosed: { read: [], skipped: [] }, setup: 'preferences' },
         });
 
         await drawReading();
@@ -171,7 +209,7 @@ describe('the reading view', () => {
             says: `The people you follow haven't ${DID} anything yet. Follow more people or choose your own news sources.`,
         },
     ])('says why no news has ever come: $blank', async ({ blank, says }) => {
-        const hasClosed = { read: false, skipped: false };
+        const hasClosed = { read: [], skipped: [] };
         answering({ [API.readingView]: { ...EMPTY, hasClosed, setup: 'preferences', blank } });
 
         await drawReading();
@@ -185,7 +223,7 @@ describe('the reading view', () => {
         onTestFinished(() => {
             vi.useRealTimers();
         });
-        answering({ [API.readingView]: { ...EMPTY, hasClosed: { read: false, skipped: false }, blank: 'checking' } });
+        answering({ [API.readingView]: { ...EMPTY, hasClosed: { read: [], skipped: [] }, blank: 'checking' } });
         await drawReading();
         await vi.advanceTimersByTimeAsync(0);
         expect(missing('Your news is on its way.')()).toStrictEqual([]);
@@ -224,7 +262,7 @@ describe('the reading view', () => {
     });
 
     it('says so when news came and none of it made the cut', async () => {
-        answering({ [API.readingView]: { ...VIEW, items: [], hasClosed: { read: false, skipped: false } } });
+        answering({ [API.readingView]: { ...VIEW, items: [], hasClosed: { read: [], skipped: [] } } });
 
         await drawReading();
 
@@ -238,13 +276,19 @@ describe('the reading view', () => {
         { given: ['read'], shown: [] },
         { given: ['listen'], shown: [] },
     ])('has a tab for each kind there is of $given, and none for one alone', async ({ given, shown }) => {
-        answering({ [API.readingView]: { ...VIEW, items: given.flatMap((kind) => items(kind, 1)) } });
+        answering({
+            [API.readingView]: {
+                ...EMPTY,
+                items: given.flatMap((kind) => items(kind, 1)),
+                hasClosed: { read: [], skipped: [] },
+            },
+        });
 
         await drawReading();
 
         expect(tabs()).toStrictEqual(shown);
-        // The first is showing, with the folded sections under it.
-        expect(missing(`Title of ${String(given[0])}-0.`, 'Left out')()).toStrictEqual([]);
+        // The first is showing.
+        expect(missing(`Title of ${String(given[0])}-0.`)()).toStrictEqual([]);
     });
 
     it('shows the first tab when its address names one with nothing in it', async () => {

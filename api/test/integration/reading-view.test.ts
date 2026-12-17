@@ -161,7 +161,7 @@ describe('GET /api/reading-view', () => {
         ]);
     });
 
-    it('lists a cluster that aged out once, and not while a version of it still makes the cut or is closed', async () => {
+    it('lists a cluster that aged out once in each tab, and not while a version of it still makes the cut or is closed', async () => {
         await item('aaaaaaaaa1', 1, 70, { seenAt: daysAgo(60) });
         await item('aaaaaaaaa2', 2, 90, { seenAt: daysAgo(60) });
         await item('aaaaaaaaa3', 1, 80, { seenAt: daysAgo(60) });
@@ -181,9 +181,18 @@ describe('GET /api/reading-view', () => {
         await write('PUT', { ids: ['aaaaaaaaa6'], state: 'read' });
         const { leftOut } = await readingView();
 
+        const ids = ['aaaaaaaaa1', 'aaaaaaaaa2'];
         expect(
-            leftOut.map(({ reason, items: left }) => [reason, left.map(({ id, ids }) => ({ id, ids }))]),
-        ).toStrictEqual([['Aged out', [{ id: 'aaaaaaaaa2', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] }]]]);
+            leftOut.map(({ reason, items: left }) => [reason, left.map((each) => [each.tab, each.id, each.ids])]),
+        ).toStrictEqual([
+            [
+                'Aged out',
+                [
+                    ['watch', 'aaaaaaaaa2', ids],
+                    ['read', 'aaaaaaaaa1', ids],
+                ],
+            ],
+        ]);
     });
 
     it('keeps a closed cluster out of the tabs when a version joins it later, even once the closed one has aged out', async () => {

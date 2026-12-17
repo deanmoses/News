@@ -52,7 +52,7 @@ export interface Note {
     undo: (() => void) | null;
 }
 
-/** One of the two lists of what the user closed, as the server answered it. */
+/** One of the two lists of what the user closed in a tab, as the server answered it. */
 export interface ClosedList {
     /** The items fetched so far, the latest first; null until the list is first opened. */
     items: ClosedItem[] | null;
@@ -89,9 +89,24 @@ function emptyList(): ClosedList {
     return { items: null, next: null, loading: false, problem: null };
 }
 
+/** Something of each tab. */
+type ByTab<Value> = Record<SourceKind, Value>;
+
+function byTab<Value>(valueOf: (tab: SourceKind) => Value): ByTab<Value> {
+    return { read: valueOf('read'), watch: valueOf('watch'), listen: valueOf('listen') };
+}
+
+/** One closed list, by what was done with the items in it and the tab they are of. */
+interface Which {
+    state: ItemState;
+    tab: SourceKind;
+}
+
+const EVERY_LIST: readonly Which[] = CLOSED.flatMap(({ state }) => KINDS.map(({ kind }) => ({ state, tab: kind })));
+
 /**
- * Everything the user has in front of them and does to it: the reading view, the two lists of what they closed and
- * what a search found, with closing an item, undoing that and restoring a closed one. It alone holds what the server
+ * Everything the user has in front of them and does to it: the reading view, the two lists of what they closed
+ * in each tab and what a search found, with closing an item, undoing that and restoring a closed one. It alone holds what the server
  * answered, and every list is that with what the user has done since laid over it. So an item closed or restored
  * anywhere moves at once everywhere, and is then saved; one that could not be saved is put back, with a note saying
  * why.
@@ -100,14 +115,17 @@ function emptyList(): ClosedList {
  * asked for after every save had finished, so an answer never undoes what the user has just done.
  */
 export class Reading {
-    /** The two closed lists as the server answered them. */
-    readonly lists = $state<Record<ItemState, ClosedList>>({ read: emptyList(), skipped: emptyList() });
+    /** The two closed lists of each tab as the server answered them. */
+    readonly lists = $state<Record<ItemState, ByTab<ClosedList>>>({
+        read: byTab(emptyList),
+        skipped: byTab(emptyList),
+    });
     /** What is in the search box. */
     query = $state('');
     /** Why the latest search failed; null when it did not. */
     searchProblem = $state<string | null>(null);
-    /** The folded sections the user has opened, by label, so that each is as they left it when they come back to it. */
-    readonly unfolded = new SvelteSet<string>();
+    /** The folded sections the user has opened in each tab, by label, so that each is as they left it when they come back. */
+    readonly unfolded: ByTab<SvelteSet<string>> = byTab(() => new SvelteSet<string>());
     /** The note showing now. */
     note = $state<Note | null>(null);
     /** Whom the user has just read something in common with, for a moment; null the rest of the time. */
@@ -139,7 +157,7 @@ export class Reading {
     /** Whether that fetch is to bring the closed lists with it and start afresh. */
     #reloadsAll = false;
     /** How many fetches each closed list has begun, so that an answer overtaken by a later one is dropped. */
-    readonly #listTurns: Record<ItemState, number> = { read: 0, skipped: 0 };
+    readonly #listTurns: Record<ItemState, ByTab<number>> = { read: byTab(() => 0), skipped: byTab(() => 0) };
     /** The same for the search. */
     #searches = 0;
     #searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -152,29 +170,41 @@ export class Reading {
     );
     /** What each tab shows of them. */
     readonly shown: Record<TabItem['tab'], Section> = $derived(sections(this.live));
-    /** The tabs there are, in their order: those with anything in them, or the articles when none has. */
+    /**
+     * The tabs there are, in their order: those with anything in them, be it only in their folded sections, or the
+     * articles when none has.
+     */
     readonly tabs: SourceKind[] = $derived.by(() => {
-        const filled = KINDS.map(({ kind }) => kind).filter((kind) => this.live.some((item) => item.tab === kind));
+        const filled = KINDS.map(({ kind }) => kind).filter(
+            (kind) =>
+                this.live.some((item) => item.tab === kind) ||
+                this.leftOut[kind].length > 0 ||
+                CLOSED.some(({ state }) => this.hasClosed[state][kind]),
+        );
         return filled.length > 0 ? filled : ['read'];
     });
-    /** What was left out or aged out and is not closed, without the reasons that have nothing left under them. */
-    readonly leftOut: LeftOut[] = $derived(
-        this.view.leftOut
-            .map((group) => ({
-                ...group,
-                items: group.items.filter((item) => !this.#acts.isClosed(item.id, this.#viewAsOf)),
-            }))
-            .filter((group) => group.items.length > 0),
+    /** What of each tab was left out or aged out and is not closed, without the reasons with nothing left under them. */
+    readonly leftOut: ByTab<LeftOut[]> = $derived(
+        byTab((tab) =>
+            this.view.leftOut
+                .map((group) => ({
+                    ...group,
+                    items: group.items.filter(
+                        (item) => item.tab === tab && !this.#acts.isClosed(item.id, this.#viewAsOf),
+                    ),
+                }))
+                .filter((group) => group.items.length > 0),
+        ),
     );
     /** Each closed list as it shows: what was just closed, then what the server answered, under the day of each. */
-    readonly days: Record<ItemState, ClosedDay[]> = $derived({
-        read: this.#daysOf('read'),
-        skipped: this.#daysOf('skipped'),
+    readonly days: Record<ItemState, ByTab<ClosedDay[]>> = $derived({
+        read: byTab((tab) => this.#daysOf({ state: 'read', tab })),
+        skipped: byTab((tab) => this.#daysOf({ state: 'skipped', tab })),
     });
     /** Whether each closed list has anything in it, as far as is known before it is opened. */
-    readonly hasClosed: Record<ItemState, boolean> = $derived({
-        read: this.#hasClosed('read'),
-        skipped: this.#hasClosed('skipped'),
+    readonly hasClosed: Record<ItemState, ByTab<boolean>> = $derived({
+        read: byTab((tab) => this.#hasClosed({ state: 'read', tab })),
+        skipped: byTab((tab) => this.#hasClosed({ state: 'skipped', tab })),
     });
     /** What the search found, without what the user has moved since; null when there is nothing to show for it. */
     readonly found: Search | null = $derived.by(() => {
@@ -254,7 +284,7 @@ export class Reading {
         }
         return this.#save(
             ids,
-            justClosed(item, state),
+            this.#everyTab(item).map((each) => justClosed(each, state)),
             async () => this.#server.markItems(ids, state),
             "Couldn't save that",
         );
@@ -267,8 +297,9 @@ export class Reading {
      * still makes the cut, or else among what was left out or has aged out.
      */
     readonly restore = async (item: ClosedItem): Promise<boolean> => {
-        const { ids } = item;
-        this.#show('Restored', () => void this.#closeAgain(item));
+        const { ids, state } = item;
+        const its = this.#everyTab(item);
+        this.#show('Restored', () => void this.#closeAgain(ids, its, state));
         if (!(await this.#save(ids, null, async () => this.#server.unmarkItems(ids), "Couldn't restore that"))) {
             return false;
         }
@@ -282,18 +313,18 @@ export class Reading {
     };
 
     /** Fetches a closed list when it is first opened, and again if that failed. */
-    readonly openClosed = (state: ItemState): void => {
-        const list = this.lists[state];
+    readonly openClosed = (state: ItemState, tab: SourceKind): void => {
+        const list = this.lists[state][tab];
         if (list.items === null && !list.loading) {
-            void this.#loadClosed(state, null);
+            void this.#loadClosed({ state, tab }, null);
         }
     };
 
     /** Fetches the items closed before those a closed list holds. */
-    readonly moreClosed = (state: ItemState): void => {
-        const { next, loading } = this.lists[state];
+    readonly moreClosed = (state: ItemState, tab: SourceKind): void => {
+        const { next, loading } = this.lists[state][tab];
         if (next !== null && !loading) {
-            void this.#loadClosed(state, next);
+            void this.#loadClosed({ state, tab }, next);
         }
     };
 
@@ -319,16 +350,31 @@ export class Reading {
         }
     }
 
-    /** Undoes a restore: the item is closed again as it was, now. */
-    async #closeAgain(item: ClosedItem): Promise<void> {
-        const { ids, state } = item;
+    /** Undoes a restore: `its`, the item in each tab it was in, are closed again as they were, now. */
+    async #closeAgain(ids: readonly string[], its: readonly Closable[], state: ItemState): Promise<void> {
         this.#dismiss();
         await this.#save(
             ids,
-            justClosed(item, state),
+            its.map((each) => justClosed(each, state)),
             async () => this.#server.markItems(ids, state),
             "Couldn't undo that",
         );
+    }
+
+    /**
+     * The item, and the version of its cluster that each other tab has, as far as is known here: each tab lists its own
+     * among what was closed.
+     */
+    #everyTab(item: Closable): Closable[] {
+        const { items, leftOut } = this.view;
+        const known: Closable[] = [
+            item,
+            ...items,
+            ...leftOut.flatMap((group) => group.items),
+            ...this.closed,
+            ...EVERY_LIST.flatMap(({ state, tab }) => this.lists[state][tab].items ?? []),
+        ].filter((each) => each.ids.some((id) => item.ids.includes(id)));
+        return KINDS.flatMap(({ kind }) => known.find((each) => each.tab === kind) ?? []);
     }
 
     /**
@@ -345,13 +391,13 @@ export class Reading {
     }
 
     /**
-     * Shows the items as closed, as `closed` has them, or as restored when it is null, and makes the request that saves
+     * Shows the items as closed, as `closed` has them in each tab, or as restored when it is null, and makes the request that saves
      * that after those made before it, answering whether it worked. The search looks again once the server has
      * answered. A failure puts the items back and says so in a note, or sends the user to log in.
      */
     async #save(
         ids: readonly string[],
-        closed: ClosedItem | null,
+        closed: readonly ClosedItem[] | null,
         request: () => Promise<void>,
         failure: string,
     ): Promise<boolean> {
@@ -422,12 +468,12 @@ export class Reading {
         const stamp = `${String(this.#acts.latest)} ${String(this.#asks)}`;
         const all = this.#reloadsAll;
         // A list that is being fetched for the first time is fetched here instead.
-        const states = CLOSED.map(({ state }) => state).filter(
-            (state) => all && (this.lists[state].items !== null || this.lists[state].loading),
+        const opened = EVERY_LIST.filter(
+            ({ state, tab }) => all && (this.lists[state][tab].items !== null || this.lists[state][tab].loading),
         );
         const [view, lists] = await Promise.all([
             this.#server.loadReadingView(),
-            Promise.all(states.map(async (state) => this.#server.loadClosed(state, null))),
+            Promise.all(opened.map(async ({ state, tab }) => this.#server.loadClosed(state, tab, null))),
         ]);
         if (view === null || lists.includes(null)) {
             this.#onloggedout();
@@ -442,41 +488,42 @@ export class Reading {
         this.#fresh = view;
         this.#viewAsOf = this.#acts.latest;
         if (all) {
-            this.#startAfresh(states, lists);
+            this.#startAfresh(opened, lists);
         }
         return isChanged ? 'changed' : 'same';
     }
 
     /** Replaces the closed lists with what the server now answers, which already holds all the user has done. */
-    #startAfresh(states: readonly ItemState[], lists: readonly (Closed | null)[]): void {
-        for (const [index, state] of states.entries()) {
+    #startAfresh(opened: readonly Which[], lists: readonly (Closed | null)[]): void {
+        for (const [index, { state, tab }] of opened.entries()) {
             const answer = lists[index];
             if (answer !== undefined && answer !== null) {
-                this.#listTurns[state] += 1;
-                this.lists[state] = { items: answer.items, next: answer.next, loading: false, problem: null };
+                this.#listTurns[state][tab] += 1;
+                this.lists[state][tab] = { items: answer.items, next: answer.next, loading: false, problem: null };
             }
         }
         this.#listsAsOf = this.#acts.latest;
     }
 
     /** Fetches the items of a closed list closed before `before`, or the latest ones, which replace what it holds. */
-    async #loadClosed(state: ItemState, before: string | null): Promise<void> {
-        const list = this.lists[state];
-        const turn = this.#listTurns[state] + 1;
-        this.#listTurns[state] = turn;
+    async #loadClosed({ state, tab }: Which, before: string | null): Promise<void> {
+        const list = this.lists[state][tab];
+        const turns = this.#listTurns[state];
+        const turn = turns[tab] + 1;
+        turns[tab] = turn;
         list.loading = true;
         list.problem = null;
         let answer: Closed | null;
         try {
-            answer = await this.#server.loadClosed(state, before);
+            answer = await this.#server.loadClosed(state, tab, before);
         } catch (error) {
-            if (turn === this.#listTurns[state]) {
+            if (turn === turns[tab]) {
                 list.loading = false;
                 list.problem = errorText(error);
             }
             return;
         }
-        if (turn !== this.#listTurns[state]) {
+        if (turn !== turns[tab]) {
             return;
         }
         list.loading = false;
@@ -519,17 +566,20 @@ export class Reading {
         this.searchProblem = null;
     }
 
-    #daysOf(state: ItemState): ClosedDay[] {
+    #daysOf({ state, tab }: Which): ClosedDay[] {
         return closedDays(
-            this.closed.filter((item) => item.state === state),
-            this.lists[state].items ?? [],
+            this.closed.filter((item) => item.state === state && item.tab === tab),
+            this.lists[state][tab].items ?? [],
             (id) => this.#acts.hasMoved(id, this.#listsAsOf),
         );
     }
 
-    #hasClosed(state: ItemState): boolean {
-        const { items, next } = this.lists[state];
-        return this.days[state].length > 0 || (items === null ? this.view.hasClosed[state] : next !== null);
+    #hasClosed({ state, tab }: Which): boolean {
+        const { items, next } = this.lists[state][tab];
+        return (
+            this.days[state][tab].length > 0 ||
+            (items === null ? this.view.hasClosed[state].includes(tab) : next !== null)
+        );
     }
 
     #dismiss(): void {

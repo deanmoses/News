@@ -2,7 +2,7 @@
   @component
 
   A tab of the reading view: what is most worth the user's time of its kind, best first, showing only the top of the
-  list. The first tab there is has the folded sections under it
+  list, and under it the folded sections, with what was left out or closed of that kind
 -->
 <script lang="ts">
     import type { ItemState, TabItem } from '@news/shared';
@@ -39,9 +39,10 @@
         return wide.current ? 3 : 2;
     });
     let section = $derived(withCards(reading.shown[tab], mostCards));
-    let closed = $derived(CLOSED.filter(({ state }) => reading.hasClosed[state]));
+    let closed = $derived(CLOSED.filter(({ state }) => reading.hasClosed[state][tab]));
+    let leftOut = $derived(reading.leftOut[tab]);
     /** Whether anything is to be folded away under the items. Nothing is for a user whose first news is yet to come. */
-    let hasFolds = $derived(reading.leftOut.length > 0 || closed.length > 0);
+    let hasFolds = $derived(leftOut.length > 0 || closed.length > 0);
     let isWelcome = $derived(reading.view.setup === 'sources');
     let isComing = $derived(reading.view.blank === 'checking');
     /** Whether the user has yet to see any news, so that there is nothing under them to hold still. */
@@ -99,13 +100,13 @@
             {#if reading.view.blank !== null}
                 <Blank why={reading.view.blank} />
             {/if}
-            {#if tab === reading.tabs[0] && hasFolds}
+            {#if hasFolds}
                 <hr />
-                {#if reading.leftOut.length > 0}
-                    <LeftOut groups={reading.leftOut} onclear={reading.clear} unfolded={reading.unfolded} />
+                {#if leftOut.length > 0}
+                    <LeftOut groups={leftOut} onclear={reading.clear} unfolded={reading.unfolded[tab]} />
                 {/if}
                 {#each closed as { state, label } (state)}
-                    <Closed {label} {reading} which={state} />
+                    <Closed {label} {reading} {tab} which={state} />
                 {/each}
             {/if}
         </div>

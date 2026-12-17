@@ -6,8 +6,8 @@ export interface Act {
     readonly number: number;
     /** The items it was done to. */
     readonly ids: readonly string[];
-    /** What a closed list shows for them now; null when the act restored them. */
-    readonly closed: ClosedItem | null;
+    /** What the closed lists show for them now, one in each tab they were in; null when the act restored them. */
+    readonly closed: readonly ClosedItem[] | null;
 }
 
 /**
@@ -32,7 +32,7 @@ export class Acts {
     );
 
     /** Records that the user closed the items, as `closed` shows them, or restored them when it is null. */
-    add(ids: readonly string[], closed: ClosedItem | null): Act {
+    add(ids: readonly string[], closed: readonly ClosedItem[] | null): Act {
         this.latest += 1;
         const act: Act = { number: this.latest, ids, closed };
         this.#kept = [...this.#kept, act];
@@ -58,7 +58,7 @@ export class Acts {
     closed(asOf: number): ClosedItem[] {
         return this.#kept
             .flatMap(({ closed }) => closed ?? [])
-            .filter((item) => this.hasMoved(item.id, asOf) && this.#lastTo(item.id)?.closed === item)
+            .filter((item) => this.hasMoved(item.id, asOf) && this.#lastTo(item.id)?.closed?.includes(item) === true)
             .toReversed();
     }
 

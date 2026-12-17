@@ -5,6 +5,7 @@ import {
     LOAD_TIME_BODY,
     MARK_BODY,
     type ReadingView,
+    SOURCE_KIND,
     UNMARK_BODY,
 } from '@news/shared';
 import * as valibot from 'valibot';
@@ -39,24 +40,29 @@ export async function loadTime(request: Request): Promise<Response> {
 }
 
 /**
- * What the user read, or would not, as `state` says, latest first: the hundred closed before `before`, or the latest
+ * What the user read of one tab, or would not, as `state` says, latest first: the hundred closed before `before`, or the latest
  * hundred without it.
  */
 export async function closed(
     env: ReadingViewEnv,
     username: string,
     state: string | undefined,
+    tab: string | undefined,
     before: string | undefined,
 ): Promise<Response> {
     const which = valibot.safeParse(ITEM_STATE, state);
     if (!which.success) {
         return failure(400, 'state is read or skipped');
     }
+    const where = valibot.safeParse(SOURCE_KIND, tab);
+    if (!where.success) {
+        return failure(400, 'tab is read, watch or listen');
+    }
     const cursor = before === undefined ? null : parsedCursor(before);
     if (cursor === undefined) {
         return failure(400, 'before is not a place in the list');
     }
-    return json((await readClosed(orm(env.DB), username, which.output, cursor)) satisfies Closed);
+    return json((await readClosed(orm(env.DB), username, which.output, where.output, cursor)) satisfies Closed);
 }
 
 /** Every scored item that holds each word of `query`, in the reading view's sections, a hundred of each at most. */

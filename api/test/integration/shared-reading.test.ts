@@ -139,7 +139,7 @@ describe('what a followed user reads', () => {
         await write('PUT', { ids: [THEIRS], state: 'read' }, 'ada');
         await follow('ada', 'grace', 'DELETE');
 
-        const response = await callAsUser('/api/closed?state=read', {}, 'ada');
+        const response = await callAsUser('/api/closed?state=read&tab=watch', {}, 'ada');
         await expect(response.json()).resolves.toMatchObject({ items: [{ id: THEIRS, readBy: [] }] });
     });
 

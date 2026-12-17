@@ -7,6 +7,7 @@ function under(reason: string, count = 1): LeftOutItem[] {
         reason,
         id: `${reason} ${String(index)}`,
         ids: [],
+        tab: 'read',
         link: 'https://paper.example/',
         title: 'A title',
         source: 'Paper',

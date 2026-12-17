@@ -34,7 +34,7 @@ Use these everywhere: code, API, docs and what the user sees.
 - **A user** is a person who reads here. **The reader** is this product, a feed reader: never call a person that. Code calls
   the name that says whose something is `username`. The prompts alone still say reader of a person, since their wording is
   measured.
-- **The reading view** is the screen a user reads on: the tabs, the sections folded under the first of them, and
+- **The reading view** is the screen a user reads on: the tabs, the sections folded under each of them, and
   the search. Never "the page": a page is a web page, such as an article's, the status page or the login page.
 - **A story** is one article, video or podcast episode. Say it on screen and to Claude over MCP, never "item"; "article" is only
   for a written one. Code, and the fields of what the API answers, call a story an `item`.

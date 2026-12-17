@@ -2,7 +2,7 @@ import { type ClosedItem, type Day, type ItemState, momentOf, type TabItem } fro
 import { localDay } from '#lib/dates.ts';
 import { CLOSING } from '#lib/wording.ts';
 
-/** The two lists of what the user closed, in the reading view's order, with what each is called. */
+/** The two lists of what the user closed in a tab, in the reading view's order, with what each is called. */
 export const CLOSED = [
     { state: 'read', label: CLOSING.read.section },
     { state: 'skipped', label: CLOSING.skipped.section },
@@ -15,12 +15,12 @@ export interface ClosedDay {
 }
 
 /** What the closed list shows of an item, which one in the tabs and one left out both have. */
-export type Closable = Pick<TabItem, 'id' | 'ids' | 'link' | 'title' | 'source' | 'publishedOn' | 'readBy'>;
+export type Closable = Pick<TabItem, 'id' | 'ids' | 'tab' | 'link' | 'title' | 'source' | 'publishedOn' | 'readBy'>;
 
 /** An item closed just now, as the closed list shows it before the server has answered it. */
 export function justClosed(item: Closable, state: ItemState): ClosedItem {
-    const { id, ids, link, title, source, publishedOn, readBy } = item;
-    return { id, ids, link, title, source, publishedOn, readBy, state, closedAt: momentOf(new Date()) };
+    const { id, ids, tab, link, title, source, publishedOn, readBy } = item;
+    return { id, ids, tab, link, title, source, publishedOn, readBy, state, closedAt: momentOf(new Date()) };
 }
 
 /**

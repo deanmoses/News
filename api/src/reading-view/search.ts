@@ -1,4 +1,4 @@
-import type { ClosedItem, Day, Found, ItemState, Moment } from '@news/shared';
+import type { ClosedItem, Day, Found, ItemState, Moment, SourceKind } from '@news/shared';
 import { type SQL, and, desc, eq, sql } from 'drizzle-orm';
 import { type Orm, isAmong, schema } from '../db';
 import { closedBy, shownItems } from './link';
@@ -206,6 +206,7 @@ export async function search(database: Orm, username: string, words: readonly st
         found.map((row) => ({
             id: row.id,
             ids: idsOf(row),
+            tab: row.tab,
             link: row.link,
             title: row.title,
             source: row.source,
@@ -219,6 +220,7 @@ export async function search(database: Orm, username: string, words: readonly st
         items: madeCut.map((row) => ({
             id: row.id,
             ids: idsOf(row),
+            tab: row.tab,
             link: row.link,
             title: row.title,
             source: row.source,
@@ -232,6 +234,7 @@ export async function search(database: Orm, username: string, words: readonly st
                     reason: isLow ? row.category : AGED_OUT,
                     id: row.id,
                     ids: idsOf(row),
+                    tab: row.tab,
                     link: row.link,
                     title: row.title,
                     source: row.source,
@@ -252,6 +255,7 @@ export async function search(database: Orm, username: string, words: readonly st
 /** A match the user closed. */
 interface Shut {
     id: string;
+    tab: SourceKind;
     link: string;
     title: string;
     source: string;

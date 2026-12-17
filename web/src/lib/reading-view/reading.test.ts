@@ -25,7 +25,7 @@ function viewOf(...ids: string[]): ReadingView {
     return {
         items: ids.map((id) => item(id)),
         leftOut: [],
-        hasClosed: { read: true, skipped: true },
+        hasClosed: { read: ['read'], skipped: ['read'] },
         setup: null,
         blank: null,
         isComing: false,
@@ -34,10 +34,11 @@ function viewOf(...ids: string[]): ReadingView {
 }
 
 function closedItem(id: string): ClosedItem {
-    const { ids, link, title, source, publishedOn, readBy } = item(id);
+    const { ids, tab, link, title, source, publishedOn, readBy } = item(id);
     return {
         id,
         ids,
+        tab,
         link,
         title,
         source,
@@ -56,8 +57,8 @@ function closedList(...ids: string[]): Closed {
 function found(ids: string[], read: string[] = []): Found {
     return {
         items: ids.map((id) => {
-            const { link, title, source, publishedOn, readBy } = item(id);
-            return { id, ids: [id], link, title, source, publishedOn, readBy };
+            const { tab, link, title, source, publishedOn, readBy } = item(id);
+            return { id, ids: [id], tab, link, title, source, publishedOn, readBy };
         }),
         leftOut: [],
         read: read.map((id) => closedItem(id)),
@@ -68,7 +69,7 @@ function found(ids: string[], read: string[] = []): Found {
 
 /** The ids a closed list shows, the latest first. */
 function listed(reading: Reading, state: 'read' | 'skipped' = 'read'): string[] {
-    return reading.days[state].flatMap((day) => idsOf(day.items));
+    return reading.days[state].read.flatMap((day) => idsOf(day.items));
 }
 
 /** A reading of `loaded` whose server does as `server` says, and otherwise saves everything and answers `loaded`. */
@@ -118,26 +119,26 @@ describe(Reading, () => {
     });
 
     it('takes a left-out item out of its group, and the group with its last', async () => {
-        const { id, link, title, source, publishedOn, readBy } = item('low');
-        const leftOut = { id, ids: [id], link, title, source, publishedOn, readBy, why: '', duplicateOf: null };
+        const { id, tab, link, title, source, publishedOn, readBy } = item('low');
+        const leftOut = { id, ids: [id], tab, link, title, source, publishedOn, readBy, why: '', duplicateOf: null };
         const loaded = { ...viewOf('a'), leftOut: [{ reason: 'Lower ranked', items: [leftOut] }] };
         const { reading } = start(loaded);
 
         await reading.clear(item('low'), 'skipped');
 
-        expect(reading.leftOut).toStrictEqual([]);
+        expect(reading.leftOut.read).toStrictEqual([]);
     });
 
     it('has something closed from the first item closed until it is restored', async () => {
-        const { reading } = start({ ...viewOf('a'), hasClosed: { read: false, skipped: false } });
-        expect(reading.hasClosed).toStrictEqual({ read: false, skipped: false });
+        const { reading } = start({ ...viewOf('a'), hasClosed: { read: [], skipped: [] } });
+        expect([reading.hasClosed.read.read, reading.hasClosed.skipped.read]).toStrictEqual([false, false]);
 
         await reading.clear(item('a'), 'read');
-        expect(reading.hasClosed).toStrictEqual({ read: true, skipped: false });
+        expect([reading.hasClosed.read.read, reading.hasClosed.skipped.read]).toStrictEqual([true, false]);
 
         reading.note?.undo?.();
         await vi.waitFor(() => {
-            expect(reading.hasClosed).toStrictEqual({ read: false, skipped: false });
+            expect([reading.hasClosed.read.read, reading.hasClosed.skipped.read]).toStrictEqual([false, false]);
         });
     });
 
@@ -271,7 +272,7 @@ describe(Reading, () => {
             loadReadingView: async () => fetched.promise,
             loadClosed: async () => closedList('old', 'older'),
         });
-        reading.openClosed('read');
+        reading.openClosed('read', 'read');
         await vi.waitFor(() => {
             expect(listed(reading)).toStrictEqual(['old', 'older']);
         });
@@ -287,9 +288,9 @@ describe(Reading, () => {
     it('takes an item whose close is undone out of a closed list the server answered it in', async () => {
         const { reading } = start(viewOf('a', 'b'), { loadClosed: async () => closedList('a') });
         await reading.clear(item('a'), 'read');
-        reading.openClosed('read');
+        reading.openClosed('read', 'read');
         await vi.waitFor(() => {
-            expect(reading.lists.read.items).not.toBeNull();
+            expect(reading.lists.read.read.items).not.toBeNull();
         });
 
         reading.note?.undo?.();
@@ -439,18 +440,18 @@ describe(Reading, () => {
             .mockReturnValueOnce(more.promise)
             .mockResolvedValue(closedList('y', 'x'));
         const { reading } = start(viewOf('a'), { loadClosed });
-        reading.openClosed('read');
+        reading.openClosed('read', 'read');
         await vi.waitFor(() => {
             expect(listed(reading)).toStrictEqual(['x']);
         });
-        reading.moreClosed('read');
+        reading.moreClosed('read', 'read');
 
         await reading.refresh();
         more.resolve(closedList('w'));
         await Promise.resolve();
 
         expect(listed(reading)).toStrictEqual(['y', 'x']);
-        expect(reading.lists.read.loading).toBe(false);
+        expect(reading.lists.read.read.loading).toBe(false);
         expect(loadClosed).toHaveBeenCalledTimes(3);
     });
 
@@ -459,16 +460,16 @@ describe(Reading, () => {
         loadClosed.mockResolvedValue(closedList('x'));
         const { reading } = start(viewOf('a'), { loadClosed });
 
-        reading.openClosed('read');
+        reading.openClosed('read', 'read');
         await vi.waitFor(() => {
-            expect(reading.lists.read.problem).toBe('offline');
+            expect(reading.lists.read.read.problem).toBe('offline');
         });
-        reading.openClosed('read');
+        reading.openClosed('read', 'read');
         await vi.waitFor(() => {
             expect(listed(reading)).toStrictEqual(['x']);
         });
 
-        expect(reading.lists.read.problem).toBeNull();
+        expect(reading.lists.read.read.problem).toBeNull();
     });
 
     it('keeps what is showing when the reading view cannot be fetched again', async () => {

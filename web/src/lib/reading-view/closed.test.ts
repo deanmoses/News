@@ -7,6 +7,7 @@ function closed(id: string, day: number, hour: number, ids: string[] = [id]): Cl
     return {
         id,
         ids,
+        tab: 'read',
         link: `https://example.com/${id}`,
         title: id,
         source: 'Source',

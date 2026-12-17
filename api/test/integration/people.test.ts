@@ -1,4 +1,4 @@
-import { CLOSED, type Closed, FOUND, type Found, type ItemState, PEOPLE, type Person } from '@news/shared';
+import { CLOSED, type Closed, FOUND, type Found, type ItemState, PEOPLE, type Person, SOURCE_KIND } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import * as valibot from 'valibot';
@@ -31,8 +31,14 @@ async function people(username: string): Promise<Person[]> {
     return valibot.parse(PEOPLE, await (await callAsUser('/api/people', {}, username)).json()).people;
 }
 
-async function closed(username: string, state: ItemState): Promise<Closed> {
-    return valibot.parse(CLOSED, await (await callAsUser(`/api/closed?state=${state}`, {}, username)).json());
+async function closed(username: string, state: ItemState): Promise<Pick<Closed, 'items'>> {
+    const lists = await Promise.all(
+        SOURCE_KIND.options.map(async (tab) => {
+            const response = await callAsUser(`/api/closed?state=${state}&tab=${tab}`, {}, username);
+            return valibot.parse(CLOSED, await response.json()).items;
+        }),
+    );
+    return { items: lists.flat() };
 }
 
 async function found(username: string): Promise<Found> {

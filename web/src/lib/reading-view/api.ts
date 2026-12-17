@@ -9,6 +9,7 @@ import {
     type ReadingView,
     RUNS,
     type Runs,
+    type SourceKind,
     TRIAL,
     type Trial,
     WHAT_WE_READ,
@@ -42,11 +43,11 @@ export async function loadReadingView(): Promise<ReadingView | null> {
 }
 
 /**
- * What the user read, or would not, as `state` says, latest first: the hundred before `before`, or the latest hundred
+ * What the user read of one tab, or would not, as `state` says, latest first: the hundred before `before`, or the latest hundred
  * when it is null. Null when nobody is logged in.
  */
-export async function loadClosed(state: ItemState, before: string | null): Promise<Closed | null> {
-    const query = new URLSearchParams(before === null ? { state } : { state, before });
+export async function loadClosed(state: ItemState, tab: SourceKind, before: string | null): Promise<Closed | null> {
+    const query = new URLSearchParams(before === null ? { state, tab } : { state, tab, before });
     return getJson(`${API.closed}?${query.toString()}`, CLOSED);
 }
 

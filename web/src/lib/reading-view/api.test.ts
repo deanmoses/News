@@ -7,7 +7,7 @@ import { loadReadingView } from './api.ts';
 const EMPTY = {
     items: [],
     leftOut: [],
-    hasClosed: { read: false, skipped: false },
+    hasClosed: { read: [], skipped: [] },
     setup: null,
     blank: null,
     isComing: false,

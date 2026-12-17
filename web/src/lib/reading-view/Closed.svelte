@@ -1,12 +1,12 @@
 <!--
   @component
 
-  One of the two lists of what the user closed, what they read or what they would not, collapsed: the latest first,
+  One of the two lists of what the user closed in a tab, what they read or what they would not, collapsed: the latest first,
   with a quiet heading for each day. It is fetched when first opened, a hundred at a time. Swiping an item either way
   restores it, as does the button a mouse's hover shows.
 -->
 <script lang="ts">
-    import type { ItemState } from '@news/shared';
+    import type { ItemState, SourceKind } from '@news/shared';
     import Fold from '#lib/reading-view/Fold.svelte';
     import ClosedDays from '#lib/reading-view/ClosedDays.svelte';
     import type { Reading } from '#lib/reading-view/reading.svelte.ts';
@@ -16,20 +16,22 @@
         reading: Reading;
         /** Which list this is. */
         which: ItemState;
+        /** The tab it is under, whose kind alone it lists. */
+        tab: SourceKind;
         label: string;
     }
 
-    let { reading, which, label }: Props = $props();
-    let list = $derived(reading.lists[which]);
-    let days = $derived(reading.days[which]);
+    let { reading, which, tab, label }: Props = $props();
+    let list = $derived(reading.lists[which][tab]);
+    let days = $derived(reading.days[which][tab]);
 </script>
 
 <Fold
     {label}
     onopen={() => {
-        reading.openClosed(which);
+        reading.openClosed(which, tab);
     }}
-    unfolded={reading.unfolded}
+    unfolded={reading.unfolded[tab]}
 >
     <ClosedDays {days} onrestore={reading.restore} />
     {#if list.problem !== null}
@@ -44,7 +46,7 @@
             class="more"
             disabled={list.loading}
             onclick={() => {
-                reading.moreClosed(which);
+                reading.moreClosed(which, tab);
             }}
             type="button"
         >

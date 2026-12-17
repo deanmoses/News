@@ -33,9 +33,10 @@ export function byReason(items: readonly LeftOutItem[], dislikes: readonly strin
     return [...Map.groupBy(items, (item) => item.reason)]
         .map(([reason, group]) => ({
             reason,
-            items: group.map(({ id, ids, link, title, source, publishedOn, why, duplicateOf, readBy }) => ({
+            items: group.map(({ id, ids, tab, link, title, source, publishedOn, why, duplicateOf, readBy }) => ({
                 id,
                 ids,
+                tab,
                 link,
                 title,
                 source,

@@ -43,6 +43,7 @@ export function shownItems(database: Orm, username: string, where?: SQL) {
     return database
         .select({
             id: item.id,
+            tab: source.kind,
             link: opensAt,
             title: item.title,
             summary: item.summary,

@@ -44,6 +44,7 @@ const LEFT_OUT = valibot.object({
             id: valibot.string(),
             /** Every item of its cluster, itself included, whatever each scored: what closing it closes. */
             ids: valibot.array(valibot.string()),
+            tab: SOURCE_KIND,
             link: valibot.string(),
             title: valibot.string(),
             source: valibot.string(),
@@ -68,8 +69,8 @@ export type LeftOut = valibot.InferOutput<typeof LEFT_OUT>;
 export const READING_VIEW = valibot.object({
     items: valibot.array(TAB_ITEM),
     leftOut: valibot.array(LEFT_OUT),
-    /** Whether the user has closed anything in each way, so that a list with nothing in it is not offered. */
-    hasClosed: valibot.object({ read: valibot.boolean(), skipped: valibot.boolean() }),
+    /** The tabs in which the user has closed anything, in each way, so that a list with nothing in it is not offered. */
+    hasClosed: valibot.object({ read: valibot.array(SOURCE_KIND), skipped: valibot.array(SOURCE_KIND) }),
     /**
      * What the user has yet to do to be set up: follow `sources`, or people, without which there is nothing to show, or say
      * anything of their `preferences`, without which the items are ranked for nobody in particular. Null once both are
@@ -100,11 +101,12 @@ export type MarkBody = valibot.InferOutput<typeof MARK_BODY>;
 export const UNMARK_BODY = valibot.object({ ids: IDS });
 export type UnmarkBody = valibot.InferOutput<typeof UNMARK_BODY>;
 
-/** One item the user closed, or one cluster of them: the version they are likeliest to have seen. */
+/** One item of a tab that the user closed, or one cluster of them: the version there they are likeliest to have seen. */
 export const CLOSED_ITEM = valibot.object({
     id: valibot.string(),
     /** Every closed item of its cluster, itself included: what restoring it restores. */
     ids: valibot.array(valibot.string()),
+    tab: SOURCE_KIND,
     link: valibot.string(),
     title: valibot.string(),
     source: valibot.string(),
@@ -116,7 +118,7 @@ export const CLOSED_ITEM = valibot.object({
 export type ClosedItem = valibot.InferOutput<typeof CLOSED_ITEM>;
 
 /**
- * What `GET /api/closed` answers: what the user read, or what they would not, latest first. `next` is what to ask for
+ * What `GET /api/closed` answers: what the user read of one tab, or what they would not, latest first. `next` is what to ask for
  * `before` to get the ones closed earlier; null when there are none.
  */
 export const CLOSED = valibot.object({ items: valibot.array(CLOSED_ITEM), next: valibot.nullable(valibot.string()) });
@@ -127,6 +129,7 @@ export const FOUND_ITEM = valibot.object({
     id: valibot.string(),
     /** Every item of its cluster, itself included: what closing it closes. */
     ids: valibot.array(valibot.string()),
+    tab: SOURCE_KIND,
     link: valibot.string(),
     title: valibot.string(),
     source: valibot.string(),

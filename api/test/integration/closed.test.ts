@@ -1,4 +1,4 @@
-import { CLOSED, type Closed, type ItemState, type Moment } from '@news/shared';
+import { CLOSED, type Closed, type ItemState, type Moment, type SourceKind } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -6,8 +6,8 @@ import { orm, schema } from '../../src/db';
 import { call, callAsUser } from '../helpers';
 import { APPLE_SHOW, close, item, sources } from '../reading-view';
 
-async function closed(state: ItemState = 'read', before?: string): Promise<Closed> {
-    const query = new URLSearchParams(before === undefined ? { state } : { state, before });
+async function closed(state: ItemState = 'read', tab: SourceKind = 'read', before?: string): Promise<Closed> {
+    const query = new URLSearchParams(before === undefined ? { state, tab } : { state, tab, before });
     const response = await callAsUser(`/api/closed?${query.toString()}`);
     return valibot.parse(CLOSED, await response.json());
 }
@@ -26,7 +26,7 @@ describe('GET /api/closed', () => {
         await item('aaaaaaaaa2', 3, 90, { appleLink: null });
         await close('aaaaaaaaa1', 1);
         await close('aaaaaaaaa2', 2);
-        const { items } = await closed('read');
+        const { items } = await closed('read', 'listen');
 
         expect(items.map(({ link }) => link)).toStrictEqual([`${APPLE_SHOW}?i=aaaaaaaaa1`]);
     });
@@ -40,7 +40,7 @@ describe('GET /api/closed', () => {
         await close('aaaaaaaaa2', 2, 'skipped');
         await close('aaaaaaaaa4', 3);
         const read = await closed('read');
-        const { items, next } = await closed('skipped');
+        const { items, next } = await closed('skipped', 'watch');
 
         expect(read.items.map(({ id, state }) => [id, state])).toStrictEqual([
             ['aaaaaaaaa4', 'read'],
@@ -50,6 +50,7 @@ describe('GET /api/closed', () => {
             {
                 id: 'aaaaaaaaa2',
                 ids: ['aaaaaaaaa2'],
+                tab: 'watch',
                 link: 'https://channel.example/aaaaaaaaa2',
                 title: 'Title of aaaaaaaaa2',
                 source: 'Channel',
@@ -70,25 +71,31 @@ describe('GET /api/closed', () => {
         expect(items.map(({ id }) => id)).toStrictEqual(['aaaaaaaaa1']);
     });
 
-    it('answers a cluster once, as its best scored version, with every version to restore', async () => {
+    it('answers a cluster once in each tab, as its best scored version there, with every version to restore', async () => {
         await item('aaaaaaaaa1', 1, 70);
-        await item('aaaaaaaaa2', 2, 90);
+        await item('aaaaaaaaa2', 1, 80);
+        await item('aaaaaaaaa4', 2, 90);
         await item('aaaaaaaaa3', 1, 60);
         const database = orm(env.DB);
         await database.insert(schema.cluster).values({ id: 1, label: 'A story' });
         await database.insert(schema.clusterItem).values([
             { itemId: 'aaaaaaaaa1', clusterId: 1 },
             { itemId: 'aaaaaaaaa2', clusterId: 1 },
+            { itemId: 'aaaaaaaaa4', clusterId: 1 },
         ]);
         await close('aaaaaaaaa1', 1);
         await close('aaaaaaaaa2', 1);
+        await close('aaaaaaaaa4', 1);
         await close('aaaaaaaaa3', 2);
-        const { items } = await closed();
+        const articles = await closed();
+        const videos = await closed('read', 'watch');
+        const ids = ['aaaaaaaaa1', 'aaaaaaaaa2', 'aaaaaaaaa4'];
 
-        expect(items.map(({ id, ids }) => ({ id, ids }))).toStrictEqual([
-            { id: 'aaaaaaaaa3', ids: ['aaaaaaaaa3'] },
-            { id: 'aaaaaaaaa2', ids: ['aaaaaaaaa1', 'aaaaaaaaa2'] },
+        expect(articles.items.map((each) => [each.id, each.ids])).toStrictEqual([
+            ['aaaaaaaaa3', ['aaaaaaaaa3']],
+            ['aaaaaaaaa2', ids],
         ]);
+        expect(videos.items.map((each) => [each.id, each.ids])).toStrictEqual([['aaaaaaaaa4', ids]]);
     });
 
     it('names the versions of a cluster that the user closed, one not scored for them included, and no other', async () => {
@@ -118,7 +125,7 @@ describe('GET /api/closed', () => {
             await close(id, Math.floor(index / 2));
         }
         const first = await closed();
-        const second = await closed('read', first.next ?? '');
+        const second = await closed('read', 'read', first.next ?? '');
 
         expect(first.items).toHaveLength(100);
         expect(first.items[0]?.id).toBe('aaaaaaa101');
@@ -127,14 +134,17 @@ describe('GET /api/closed', () => {
     });
 
     it('refuses a place in the list that is not one', async () => {
-        const response = await callAsUser('/api/closed?state=read&before=yesterday');
+        const response = await callAsUser('/api/closed?state=read&tab=read&before=yesterday');
 
         expect(response.status).toBe(400);
     });
 
-    it.each(['', '?state=closed'])('refuses %j, which names neither list', async (query) => {
-        const response = await callAsUser(`/api/closed${query}`);
+    it.each(['', '?state=closed&tab=read', '?state=read', '?state=read&tab=closed'])(
+        'refuses %j, which names no list',
+        async (query) => {
+            const response = await callAsUser(`/api/closed${query}`);
 
-        expect(response.status).toBe(400);
-    });
+            expect(response.status).toBe(400);
+        },
+    );
 });

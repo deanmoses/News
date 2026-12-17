@@ -61,14 +61,13 @@
                 The quickest way to find a story is <InlineLink href="/search">search</InlineLink>. It finds stories
                 that were Left out and that you swiped on.
             </p>
-            <p>Otherwise, look in the sections at the end of your reading view:</p>
+            <p>Otherwise, look in the sections at the end of your stories:</p>
             <ul>
                 <li>
                     <strong>{read.section}</strong> and <strong>{skipped.section}</strong> have the stories you swiped on.
                 </li>
                 <li>
-                    <strong>Left out</strong> has the stories that matched a dislike or ranked too low. It also has those
-                    that have aged out.
+                    <strong>Left out</strong> has the stories that matched a dislike, ranked too low, or aged out.
                 </li>
             </ul>
             <p>When several sources cover the same story, you see it once, with links to each version.</p>

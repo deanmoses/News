@@ -171,7 +171,13 @@ export function createApp(): Hono<App> {
     );
     app.post(API.loadTime, async (context) => loadTime(context.req.raw));
     app.get(API.closed, async (context) =>
-        closed(context.env, context.get('actor').username, context.req.query('state'), context.req.query('before')),
+        closed(
+            context.env,
+            context.get('actor').username,
+            context.req.query('state'),
+            context.req.query('tab'),
+            context.req.query('before'),
+        ),
     );
     app.get(API.search, async (context) =>
         searchItems(context.env, context.get('actor').username, context.req.query('q')),

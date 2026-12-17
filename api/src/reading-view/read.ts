@@ -1,11 +1,11 @@
-import type { Day, ItemState, LeftOut, ReadingView } from '@news/shared';
+import type { Day, ItemState, LeftOut, ReadingView, SourceKind } from '@news/shared';
 import { type AnyColumn, type SQL, and, eq, gte, max, or, sql } from 'drizzle-orm';
 import { type Orm, isAmong, schema } from '../db';
 import { seenSince } from '../pipeline/cut';
 import { scoreOf } from '../pipeline/scores';
 import { type Scored, layOut } from './layout';
 import { blankOf, isFirstComing, isNewsComing, latestRunQuery } from './blank';
-import { hasClosed } from './closed';
+import { tabsClosed } from './closed';
 import { clustersOf, onePerCluster, versionIds } from './clusters';
 import { siteIcons } from './icons';
 import { canOpen, closedBy, opensAt } from './link';
@@ -97,15 +97,15 @@ export async function buildReadingView(
     // All at once, since each wait for the database is one the user sits through (api/test/integration/trips.test.ts).
     const [setup, read, skipped, { rows, readBy, run }, iconFor, dislikes, checkedAt] = await Promise.all([
         setupOf(database, username),
-        hasClosed(database, username, 'read'),
-        hasClosed(database, username, 'skipped'),
+        tabsClosed(database, username, 'read'),
+        tabsClosed(database, username, 'skipped'),
         scoredRows(database, username, now, trialId),
         siteIcons(database),
         dislikesOf(database, username, trialId),
         lastChecked(database, username),
     ]);
     const closed = { read, skipped };
-    const isNew = !read && !skipped;
+    const isNew = read.length === 0 && skipped.length === 0;
     const isComing = trialId === null && (await isNewsComing(database, username, run, now));
     if (trialId === null && isNew && (await isFirstComing(database, username, run, now))) {
         return { items: [], leftOut: [], hasClosed: closed, setup, blank: 'checking', isComing };
@@ -153,6 +153,7 @@ async function lastChecked(database: Orm, username: string): Promise<string | nu
 /** A scored item as the lists of what was left out need it. */
 interface Candidate {
     id: string;
+    tab: SourceKind;
     link: string;
     title: string;
     source: string;
@@ -186,12 +187,13 @@ function leftOut(
         .filter((row) => isAt(row.id, 'leftOut'))
         .toSorted(byScore)
         .map((row): LeftOutItem => {
-            const { id, link, title, source, publishedOn, category, why, duplicateOf } = row;
+            const { id, tab, link, title, source, publishedOn, category, why, duplicateOf } = row;
             const other = duplicateOf === null ? undefined : byId.get(duplicateOf);
             return {
                 reason: category,
                 id,
                 ids: idsOf(row),
+                tab,
                 link,
                 title,
                 source,
@@ -206,8 +208,8 @@ function leftOut(
 }
 
 /**
- * What aged out, best scored first by the score it was given. A cluster is one row, its best scored version, and is
- * here only once none of its versions still makes the cut.
+ * What aged out, best scored first by the score it was given. A cluster is one row in each tab it has a version in, the
+ * best scored there, and is here only once none of its versions still makes the cut.
  */
 function agedOut(
     rows: readonly Candidate[],
@@ -217,14 +219,18 @@ function agedOut(
     const aged = rows.filter((row) => isAt(row.id, 'agedOut')).toSorted(byScore);
     const live = new Set<number | null>(clustersOf(rows.filter((row) => isAt(row.id, 'madeCut'))));
     const idsOf = versionIds(rows);
-    return onePerCluster(aged)
+    const ofTab = Map.groupBy(aged, (row) => row.tab);
+    return [...ofTab.values()]
+        .flatMap((its) => onePerCluster(its))
+        .toSorted(byScore)
         .filter(({ clusterId }) => !live.has(clusterId))
         .map((row): LeftOutItem => {
-            const { id, link, title, source, publishedOn } = row;
+            const { id, tab, link, title, source, publishedOn } = row;
             return {
                 reason: AGED_OUT,
                 id,
                 ids: idsOf(row),
+                tab,
                 link,
                 title,
                 source,

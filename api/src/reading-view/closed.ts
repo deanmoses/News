@@ -1,4 +1,4 @@
-import { type Closed, type ItemState, MOMENT, type Moment } from '@news/shared';
+import { type Closed, type ItemState, MOMENT, type Moment, SOURCE_KIND, type SourceKind } from '@news/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
@@ -25,18 +25,19 @@ export function parsedCursor(before: string): Cursor | undefined {
 }
 
 /**
- * The items of one closed list, those closed before `before` when it is given. Closing an item closes every version of
- * its cluster, so a cluster is one row: the version closed last and, of those closed together, the best scored, which is
- * the one the tabs showed, and it is listed by what was done with that one. Only a scored item is ever shown to be
- * closed, so only those are read.
+ * The items of one closed list of one tab, those closed before `before` when it is given. Closing an item closes every
+ * version of its cluster, so a cluster is one row in each tab it has a version in, as it was when it was open: the version
+ * there closed last and, of those closed together, the best scored, which is the one the tab showed, and it is listed by
+ * what was done with that one. Only a scored item is ever shown to be closed, so only those are read.
  */
-function closedItems(database: Orm, username: string, state: ItemState, before: Cursor | null) {
-    const { itemState, score, clusterItem } = schema;
+function closedItems(database: Orm, username: string, state: ItemState, tab: SourceKind, before: Cursor | null) {
+    const { itemState, score, source, clusterItem } = schema;
     return shownItems(
         database,
         username,
         and(
             eq(itemState.state, state),
+            eq(source.kind, tab),
             before === null
                 ? undefined
                 : sql`(${itemState.updatedAt}, ${itemState.itemId}) < (${before.closedAt}, ${before.id})`,
@@ -45,8 +46,11 @@ function closedItems(database: Orm, username: string, state: ItemState, before: 
                     JOIN story_item other_version ON other_version.item_id = other.item_id
                     JOIN score other_score ON other_score.item_id = other.item_id
                         AND other_score.username = other.username
+                    JOIN item other_item ON other_item.id = other.item_id
+                    JOIN source other_source ON other_source.id = other_item.source_id
                     WHERE other_version.story_id = ${clusterItem.clusterId}
                     AND other.username = ${username}
+                    AND other_source.kind = ${tab}
                     AND (other.updated_at, other_score.score, other.item_id)
                         > (${itemState.updatedAt}, ${score.score}, ${itemState.itemId})
                 )`,
@@ -54,20 +58,24 @@ function closedItems(database: Orm, username: string, state: ItemState, before: 
     );
 }
 
-/** Whether the closed list has anything in it. */
-export async function hasClosed(database: Orm, username: string, state: ItemState): Promise<boolean> {
-    return (await closedItems(database, username, state, null).limit(1).all()).length > 0;
+/** The tabs whose closed list has anything in it. */
+export async function tabsClosed(database: Orm, username: string, state: ItemState): Promise<SourceKind[]> {
+    const found = await Promise.all(
+        SOURCE_KIND.options.map(async (tab) => closedItems(database, username, state, tab, null).limit(1).all()),
+    );
+    return SOURCE_KIND.options.filter((_tab, index) => found[index]?.length === 1);
 }
 
-/** What the user read, or what they would not, the latest first, a hundred from `before` on. */
+/** What the user read of one tab, or what they would not, the latest first, a hundred from `before` on. */
 export async function readClosed(
     database: Orm,
     username: string,
     state: ItemState,
+    tab: SourceKind,
     before: Cursor | null,
 ): Promise<Closed> {
     const { itemState } = schema;
-    const found = await closedItems(database, username, state, before)
+    const found = await closedItems(database, username, state, tab, before)
         .orderBy(desc(itemState.updatedAt), desc(itemState.itemId))
         .limit(CLOSED_MAX + 1)
         .all();
@@ -91,6 +99,7 @@ export async function readClosed(
         items: rows.map((row) => ({
             id: row.id,
             ids: idsOf(row),
+            tab: row.tab,
             link: row.link,
             title: row.title,
             source: row.source,

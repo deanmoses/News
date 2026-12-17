@@ -6,6 +6,7 @@ function closed(id: string, ids: string[] = [id]): ClosedItem {
     return {
         id,
         ids,
+        tab: 'read',
         link: `https://example.com/${id}`,
         title: id,
         source: 'Source',
@@ -19,8 +20,8 @@ function closed(id: string, ids: string[] = [id]): ClosedItem {
 describe(Acts, () => {
     it('goes by the last thing done to an item', () => {
         const acts = new Acts();
-        acts.add(['a', 'z'], closed('a', ['a', 'z']));
-        acts.add(['b'], closed('b'));
+        acts.add(['a', 'z'], [closed('a', ['a', 'z'])]);
+        acts.add(['b'], [closed('b')]);
         acts.add(['a', 'z'], null);
 
         expect(['a', 'z', 'b'].map((id) => acts.isClosed(id, 0))).toStrictEqual([false, false, true]);
@@ -30,9 +31,9 @@ describe(Acts, () => {
 
     it('lays over an answer only what was done since it was asked for', () => {
         const acts = new Acts();
-        acts.add(['a'], closed('a'));
+        acts.add(['a'], [closed('a')]);
         const asOf = acts.latest;
-        acts.add(['b'], closed('b'));
+        acts.add(['b'], [closed('b')]);
 
         expect(['a', 'b'].map((id) => acts.hasMoved(id, asOf))).toStrictEqual([false, true]);
         expect(acts.closed(asOf).map(({ id }) => id)).toStrictEqual(['b']);
@@ -41,7 +42,7 @@ describe(Acts, () => {
 
     it('puts an item back where it was when an act is dropped, whatever was done before or after', () => {
         const acts = new Acts();
-        const first = acts.add(['a'], closed('a'));
+        const first = acts.add(['a'], [closed('a')]);
         const second = acts.add(['a'], null);
 
         acts.drop(second);

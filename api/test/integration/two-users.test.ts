@@ -7,6 +7,7 @@ import {
     SETTINGS,
     SETTINGS_CHANGES,
     type Settings,
+    SOURCE_KIND,
 } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
@@ -38,8 +39,13 @@ async function shown(username: string): Promise<string[]> {
 }
 
 async function closed(username: string, state: ItemState): Promise<Closed['items']> {
-    const response = await callAsUser(`/api/closed?state=${state}`, {}, username);
-    return valibot.parse(CLOSED, await response.json()).items;
+    const lists = await Promise.all(
+        SOURCE_KIND.options.map(async (tab) => {
+            const response = await callAsUser(`/api/closed?state=${state}&tab=${tab}`, {}, username);
+            return valibot.parse(CLOSED, await response.json()).items;
+        }),
+    );
+    return lists.flat();
 }
 
 async function found(username: string): Promise<Found> {
@@ -62,10 +68,10 @@ describe('what one user closes', () => {
         await expect(shown('ada')).resolves.toStrictEqual([SECOND, THIRD]);
         await expect(closed('ada', 'read')).resolves.toMatchObject([{ id: FIRST }]);
         expect((await found('ada')).read).toMatchObject([{ id: FIRST }]);
-        expect((await readingView('ada')).hasClosed).toStrictEqual({ read: true, skipped: false });
+        expect((await readingView('ada')).hasClosed).toStrictEqual({ read: ['read'], skipped: [] });
 
         await expect(readingView('grace')).resolves.toStrictEqual(before.view);
-        expect(before.view.hasClosed).toStrictEqual({ read: false, skipped: false });
+        expect(before.view.hasClosed).toStrictEqual({ read: [], skipped: [] });
         await expect(closed('grace', 'read')).resolves.toStrictEqual([]);
         await expect(found('grace')).resolves.toStrictEqual(before.found);
     });
