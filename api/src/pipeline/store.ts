@@ -1,7 +1,7 @@
-import { momentOf } from '@news/shared';
+import { type Moment, momentOf } from '@news/shared';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { type Orm, rowsOf, schema } from '../db';
-import { type FeedItem, type FeedStory, PARSER_VERSION } from './feed';
+import { type FeedItem, type FeedStory, PARSER_VERSION, taken } from './feed';
 import type { Validators } from './fetch';
 import { chunks } from './pool';
 
@@ -26,6 +26,8 @@ interface Known<Story extends FeedStory = FeedItem> {
     id: string;
     sourceId: number;
     link: string;
+    title: string;
+    summary: string;
     /** Whether the feed's guid is already kept for it. */
     isCalled: boolean;
 }
@@ -38,11 +40,18 @@ export async function incoming<Story extends FeedStory>(stories: readonly Story[
 }
 
 /**
- * Stores the items of one source that the database does not have, and answers how many those were. An item already there,
- * under this source or another that carries it, is left as it is, but for its link when this source brought it and has
- * changed that. What this source calls each is kept, and that it carries another's item too.
+ * Stores the items of one source that the database does not have, and answers how many those were. One already there that
+ * this source brought is given the link, the headline and the summary that its feed has for it now, and keeps its scores. One
+ * that another source brought is left as it is. What this source calls each is kept, and that it carries another's item too.
+ *
+ * @param older - Items the source has too that are not to be stored, only put right where they already are.
  */
-export async function storeItems(database: Orm, sourceId: number, items: readonly FeedItem[]): Promise<number> {
+export async function storeItems(
+    database: Orm,
+    sourceId: number,
+    items: readonly FeedItem[],
+    older: readonly FeedItem[] = [],
+): Promise<number> {
     const rows = await incoming(items);
     const known = await knownAmong(database, sourceId, rows);
     const isKnown = new Set(known.map(({ row }) => row));
@@ -63,10 +72,7 @@ export async function storeItems(database: Orm, sourceId: number, items: readonl
         const rest = unknown.filter(({ id }) => !stored.has(id));
         known.push(...(await knownAmong(database, sourceId, rest)));
     }
-    const changed = changedLinks(sourceId, known);
-    if (changed.length > 0) {
-        await relink(database, changed);
-    }
+    await putRight(database, sourceId, [...known, ...(await knownAmong(database, sourceId, await incoming(older)))]);
     await recordAlsoIn(database, sourceId, known);
     await keepGuids(database, sourceId, [
         ...known.filter(({ isCalled }) => !isCalled),
@@ -95,6 +101,7 @@ export async function knownAmong<Story extends FeedStory>(
             id: item.id,
             link: item.link,
             title: item.title,
+            summary: item.summary,
             publishedOn: item.publishedOn,
             sourceId: item.sourceId,
             guid: itemGuid.guid,
@@ -130,6 +137,8 @@ export async function knownAmong<Story extends FeedStory>(
                       id: one.id,
                       sourceId: one.sourceId,
                       link: one.link,
+                      title: one.title,
+                      summary: one.summary,
                       isCalled: called?.id === one.id,
                   },
               ];
@@ -143,13 +152,52 @@ export function changedLinks(sourceId: number, known: readonly Known<FeedStory>[
         .map(({ id, row: { link } }) => ({ id, link }));
 }
 
+/** Gives those of `known` that `sourceId` brought what its feed says of them now. */
+async function putRight(database: Orm, sourceId: number, known: readonly Known[]): Promise<void> {
+    const links = changedLinks(sourceId, known);
+    if (links.length > 0) {
+        await relink(database, links);
+    }
+    const words = changedWords(sourceId, known);
+    if (words.length > 0) {
+        await reword(database, words);
+    }
+}
+
+/**
+ * The items that `sourceId` brought and has another headline or summary for now, each with those. A summary that is gone is no
+ * better than the one there was, so that one stays.
+ */
+function changedWords(sourceId: number, known: readonly Known[]): Pick<Incoming, 'id' | 'title' | 'summary'>[] {
+    // An item known only by the link it once had may be another story there now. Of two taken for one item, the one with its link counts.
+    const own = known
+        .filter((each) => each.sourceId === sourceId && (each.link === each.row.link || each.isCalled))
+        .toSorted((a, b) => Number(a.link === a.row.link) - Number(b.link === b.row.link));
+    return [...new Map(own.map((each) => [each.id, each])).values()]
+        .filter(({ title, summary, row }) => row.title !== title || (row.summary !== '' && row.summary !== summary))
+        .map(({ id, summary, row }) => ({ id, title: row.title, summary: row.summary || summary }));
+}
+
+/** Gives items other headlines and summaries. Their scores stay: most changes are a matter of wording, and a score costs money. */
+async function reword(database: Orm, items: readonly Pick<Incoming, 'id' | 'title' | 'summary'>[]): Promise<void> {
+    const { item } = schema;
+    const words = rowsOf(items);
+    await database
+        .update(item)
+        .set({
+            title: sql`(SELECT value ->> 'title' FROM ${words} WHERE value ->> 'id' = ${item.id})`,
+            summary: sql`(SELECT value ->> 'summary' FROM ${words} WHERE value ->> 'id' = ${item.id})`,
+        })
+        .where(sql`${item.id} IN (SELECT value ->> 'id' FROM ${words})`);
+}
+
 /** Records that a source carries those of `known` that are stored under another. */
 async function recordAlsoIn(database: Orm, sourceId: number, known: readonly Known[]): Promise<void> {
     const elsewhere = known.filter((each) => each.sourceId !== sourceId);
-    if (elsewhere.length > 0) {
+    for (const chunk of chunks(elsewhere, ROWS_PER_INSERT)) {
         await database
             .insert(schema.itemAlsoIn)
-            .values(elsewhere.map(({ id }) => ({ itemId: id, sourceId })))
+            .values(chunk.map(({ id }) => ({ itemId: id, sourceId })))
             .onConflictDoNothing();
     }
 }
@@ -200,8 +248,17 @@ export type Collected = { changed: true; items: readonly FeedItem[]; validators:
  * The copy's validators are kept only once its items are stored, so a feed that could not be stored is read again
  * next run.
  */
-export async function storeFeed(database: Orm, sourceId: number, feed: Collected, now: Date): Promise<number> {
-    const stored = feed.changed ? await storeItems(database, sourceId, feed.items) : 0;
+export async function storeFeed(
+    database: Orm,
+    { id: sourceId, feedCollectedAt }: { id: number; feedCollectedAt: Moment | null },
+    feed: Collected,
+    now: Date,
+): Promise<number> {
+    let stored = 0;
+    if (feed.changed) {
+        const count = taken(feed.items, feedCollectedAt, now);
+        stored = await storeItems(database, sourceId, feed.items.slice(0, count), feed.items.slice(count));
+    }
     await database
         .update(schema.source)
         .set({

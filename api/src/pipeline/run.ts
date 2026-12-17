@@ -164,7 +164,7 @@ export async function collect(
             if ('error' in feed) {
                 throw feed.error;
             }
-            const stored = await storeFeed(database, source.id, feed, now);
+            const stored = await storeFeed(database, source, feed, now);
             if (retries.has(source.id)) {
                 await settle(database, source.id, 'feed');
             }

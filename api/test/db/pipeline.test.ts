@@ -99,7 +99,7 @@ async function seed(): Promise<void> {
 describe(storeItems, () => {
     beforeEach(seed);
 
-    it('stores only what is new, and leaves an item it has as it was', async () => {
+    it('stores only what is new, and leaves an item another source brought as it was', async () => {
         const database = orm(env.DB);
         const items = Array.from({ length: 12 }, (_unused, index) => ({
             guid: null,
@@ -238,10 +238,87 @@ describe(storeItems, () => {
 
         await expect(storeItems(database, 1, [MOVED])).resolves.toBe(0);
 
-        await expect(database.select().from(schema.item).orderBy(schema.item.title).all()).resolves.toMatchObject([
-            { title: 'A canal', link: CANAL.link },
-            { title: 'A lock', link: MOVED.link },
+        await expect(database.select().from(schema.item).orderBy(schema.item.link).all()).resolves.toMatchObject([
+            { id: await itemId(MOVED.link), link: MOVED.link },
+            { id: await itemId(CANAL.link), link: CANAL.link },
         ]);
+    });
+});
+
+describe('a story whose feed has other words for it now', () => {
+    beforeEach(seed);
+
+    const CANAL: FeedItem = {
+        guid: 'story-1',
+        title: 'A canal',
+        link: 'https://paper.example/canal',
+        summary: 'It opens.',
+        publishedOn: '2001-06-15' as Day,
+        imageUrl: null,
+    };
+
+    async function words(): Promise<{ title: string; summary: string }[]> {
+        const { title, summary } = schema.item;
+        return orm(env.DB).select({ title, summary }).from(schema.item).orderBy(title).all();
+    }
+
+    it.for([
+        { name: 'a headline', now: { title: 'A lock' }, expected: { title: 'A lock', summary: 'It opens.' } },
+        { name: 'a summary', now: { summary: 'It shut.' }, expected: { title: 'A canal', summary: 'It shut.' } },
+        { name: 'no summary', now: { summary: '' }, expected: { title: 'A canal', summary: 'It opens.' } },
+        {
+            name: 'a headline and a link',
+            now: { title: 'A lock', link: 'https://paper.example/lock' },
+            expected: { title: 'A lock', summary: 'It opens.' },
+        },
+    ])('takes $name, and stores nothing', async ({ now, expected }) => {
+        const database = orm(env.DB);
+        await storeItems(database, 1, [CANAL]);
+
+        await expect(storeItems(database, 1, [{ ...CANAL, ...now }])).resolves.toBe(0);
+
+        await expect(words()).resolves.toStrictEqual([expected]);
+    });
+
+    it('keeps its score', async () => {
+        const database = orm(env.DB);
+        await storeItems(database, 1, [CANAL]);
+        const id = await itemId(CANAL.link);
+        await database.insert(schema.score).values({
+            username: 'ada',
+            itemId: id,
+            score: 80,
+            category: 'keep',
+            topic: 'Science',
+            reason: '',
+            model: 'test',
+            preferencesVersionId: 1,
+        });
+
+        await storeItems(database, 1, [{ ...CANAL, title: 'A lock' }]);
+
+        await expect(database.select().from(schema.score).all()).resolves.toMatchObject([{ itemId: id, score: 80 }]);
+    });
+
+    it('puts right an older one it has, and does not store one it has not', async () => {
+        const database = orm(env.DB);
+        await storeItems(database, 1, [CANAL]);
+        const unseen = { ...CANAL, guid: 'story-0', title: 'A ford', link: 'https://paper.example/ford' };
+
+        await expect(storeItems(database, 1, [], [{ ...CANAL, title: 'A lock' }, unseen])).resolves.toBe(0);
+
+        await expect(words()).resolves.toStrictEqual([{ title: 'A lock', summary: 'It opens.' }]);
+    });
+
+    it('leaves alone one whose old link another story has now', async () => {
+        const database = orm(env.DB);
+        const moved = { ...CANAL, link: 'https://paper.example/2001/canal' };
+        await storeItems(database, 1, [CANAL]);
+        await storeItems(database, 1, [moved]);
+
+        await storeItems(database, 1, [moved, { ...CANAL, guid: 'story-2', title: 'A ford' }]);
+
+        await expect(words()).resolves.toStrictEqual([{ title: 'A canal', summary: 'It opens.' }]);
     });
 });
 
@@ -384,6 +461,30 @@ describe(runPipeline, () => {
         await expect(
             orm(env.DB).select({ etag: schema.source.feedEtag }).from(schema.source).orderBy(schema.source.id).all(),
         ).resolves.toStrictEqual([{ etag: '"two"' }, { etag: null }, { etag: null }]);
+    });
+
+    it('takes twelve stories of a feed that is new, and then all it has had since', async () => {
+        const at = (day: number) => `${String(day)} Jul 2001 10:00:00 GMT`;
+        const pieces = (day: number, count: number) =>
+            Array.from({ length: count }, (_unused, index) => ({
+                title: `Piece ${String(day)}-${String(index)}`,
+                link: `https://paper.example/${String(day)}/${String(index)}`,
+                at: at(day),
+            }));
+        const { client } = model({});
+        const runOn = async (day: number, stories: ReturnType<typeof pieces>): Promise<number> => {
+            site({ 'https://paper.example/feed': { type: 'application/rss+xml', body: rss('Paper', stories) } });
+            const { itemsStored } = await runPipeline(env, 'ada', {
+                now: new Date(`2001-07-0${String(day)}T12:00:00Z`),
+                client,
+            });
+            return itemsStored;
+        };
+
+        await expect(runOn(1, pieces(1, 20))).resolves.toBe(12);
+        // The eight passed over on the first day are from within a day of it, so they come now.
+        await expect(runOn(2, [...pieces(2, 15), ...pieces(1, 20)])).resolves.toBe(23);
+        await expect(runOn(4, [...pieces(4, 15), ...pieces(1, 20)])).resolves.toBe(15);
     });
 
     it('asks for a feed whole when another version of the parser read it', async () => {

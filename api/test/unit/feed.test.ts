@@ -1,5 +1,6 @@
+import { type Day, type Moment, momentOf } from '@news/shared';
 import { describe, expect, it } from 'vitest';
-import { parseFeed } from '../../src/pipeline/feed';
+import { parseFeed, taken } from '../../src/pipeline/feed';
 
 const NOW = new Date('2001-07-01T12:00:00Z');
 
@@ -115,33 +116,19 @@ describe(parseFeed, () => {
         });
     });
 
-    it('keeps the newest twelve of the last sixty days, newest first', () => {
-        const days = Array.from({ length: 20 }, (_unused, index) => index + 1);
+    it('keeps what is from the last sixty days, newest first', () => {
+        const on = (path: string, date: string) => item({ link: `https://example.com/${path}`, date });
         const xml = rss(
-            item({ link: 'https://example.com/old', date: 'Tue, 01 May 2001 10:00:00 GMT' }) +
-                days
-                    .map((day) =>
-                        item({
-                            link: `https://example.com/${String(day)}`,
-                            date: `${String(day)} Jun 2001 10:00:00 GMT`,
-                        }),
-                    )
-                    .join(''),
+            on('old', 'Tue, 01 May 2001 10:00:00 GMT') +
+                on('first', 'Thu, 03 May 2001 10:00:00 GMT') +
+                on('last', 'Sat, 30 Jun 2001 10:00:00 GMT') +
+                on('middle', 'Fri, 15 Jun 2001 10:00:00 GMT'),
         );
 
         expect(parseFeed(xml, NOW).map(({ link }) => link.split('/').at(-1))).toStrictEqual([
-            '20',
-            '19',
-            '18',
-            '17',
-            '16',
-            '15',
-            '14',
-            '13',
-            '12',
-            '11',
-            '10',
-            '9',
+            'last',
+            'middle',
+            'first',
         ]);
     });
 
@@ -295,5 +282,41 @@ describe(parseFeed, () => {
             <channel><title>Paper</title></channel>${item({})}</rdf:RDF>`;
 
         expect(parseFeed(xml, NOW)).toMatchObject([{ link: 'https://example.com/a' }]);
+    });
+});
+
+describe(taken, () => {
+    const YESTERDAY = momentOf(new Date('2001-06-30T12:00:00Z'));
+
+    /** As many stories as `count` on a day. */
+    function on(day: string, count: number): { publishedOn: Day }[] {
+        return Array.from({ length: count }, () => ({ publishedOn: day as Day }));
+    }
+
+    it.each<{ name: string; items: { publishedOn: Day }[]; lastRead: Moment | null; count: number }>([
+        { name: 'the first twelve of a new feed', items: on('2001-07-01', 20), lastRead: null, count: 12 },
+        { name: 'all of a new feed with fewer', items: on('2001-07-01', 3), lastRead: null, count: 3 },
+        { name: 'all a busy feed has had since', items: on('2001-07-01', 20), lastRead: YESTERDAY, count: 20 },
+        {
+            name: 'those of the day before it was read too, and no older ones',
+            items: [...on('2001-07-01', 10), ...on('2001-06-29', 8), ...on('2001-06-28', 9)],
+            lastRead: YESTERDAY,
+            count: 18,
+        },
+        {
+            name: 'twelve at least, since one may come late',
+            items: [...on('2001-07-01', 2), ...on('2001-05-28', 20)],
+            lastRead: YESTERDAY,
+            count: 12,
+        },
+        { name: 'fifty at most', items: on('2001-07-01', 80), lastRead: YESTERDAY, count: 50 },
+        {
+            name: 'twelve of one not read for long',
+            items: on('2001-07-01', 20),
+            lastRead: momentOf(new Date('2001-06-20T12:00:00Z')),
+            count: 12,
+        },
+    ])('takes $name', ({ items, lastRead, count }) => {
+        expect(taken(items, lastRead, NOW)).toBe(count);
     });
 });

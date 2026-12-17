@@ -263,6 +263,7 @@ export const item = sqliteTable(
         sourceId: integer('source_id')
             .notNull()
             .references(() => source.id),
+        /** The headline, as its feed has it now: one that changes it, or the summary, is followed, and the scores stay. */
         title: text('title').notNull(),
         /** Where the item is read, watched or heard. For a podcast with no page of its own, the audio file. A feed that moves may give it another. */
         link: text('link').notNull().unique(),

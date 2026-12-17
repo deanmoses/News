@@ -17,8 +17,10 @@ and what is recorded of it, `health.ts` what a user is told of it, and `going.ts
 **A run is one user's.** It fetches only what they follow, or only what they have just followed (see Following), and scores only for
 them, whoever started it. Its stages, in order:
 
-1. **Fetch** the sources they follow: items from the last 60 days, at most 12 a source.
-2. **Store** new items only. One already seen keeps its scores and state. See Telling items apart.
+1. **Fetch** the sources they follow: items from the last 60 days. A feed that is new brings its 12 newest, so that nobody is flooded by its
+   archive or pays for it; one read before brings all it has had since, up to 50 (`taken()` in `feed.ts`).
+2. **Store** new items only. One already seen keeps its scores and state, and takes the headline, summary and link its feed has for it
+   now. See Telling items apart.
 3. **Score** for them what has no score of theirs, what the people they follow have read lately included. See Scoring.
 4. **Group** items that repeat one another into clusters. See Grouping.
 5. **Apple Podcasts**: find each new episode's page there, the only place the reading view links one.
@@ -62,7 +64,9 @@ the new link and keeps its scores, what was closed and its `id`, which is of the
 - **A guid counts only in its own feed** (`item_guid`). In December 2026 every item of some 110 feeds had one, and no feed had one twice.
 - **A guid is not enough alone:** the title or the day has to be the same too, so that a feed that gives old guids to new items does not go
   silent.
-- **Every feed that carries an item has its own guid for it,** but only the one it is stored under changes its link.
+- **Every feed that carries an item has its own guid for it,** but only the one it is stored under changes its link, headline or summary.
+- **A changed headline is not scored or grouped again, and the old one is not kept.** In December 2026 some 5 of 1,100 stories had another within three days,
+  mostly a matter of wording.
 
 ## Following
 

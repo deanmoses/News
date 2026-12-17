@@ -1,4 +1,4 @@
-import { DAY, type Day } from '@news/shared';
+import { DAY, type Day, type Moment, dayOf, momentOf } from '@news/shared';
 import { decodeHTML, decodeXML } from 'entities';
 import { XMLParser } from 'fast-xml-parser';
 import * as valibot from 'valibot';
@@ -13,12 +13,17 @@ import { type Raw, SUMMARY_LENGTH, TITLE_LENGTH, cleaned, isShort, plainText, vi
  * last read: the next run then asks for every feed whole. Otherwise a site that says its feed is unchanged is taken at
  * its word.
  */
-export const PARSER_VERSION = 4;
+export const PARSER_VERSION = 5;
 
-/** How many of a feed's newest items one run keeps. */
-export const MAX_PER_FEED = 12;
+/** How many of its newest items a feed brings when it is first read, so that nobody is flooded, or pays, for its archive. */
+export const FIRST_READ_ITEMS = 12;
+/** The most that a feed read before brings in one go, in case one goes wrong. The busiest had 17 in a day, in December 2026. */
+const LATER_READ_ITEMS = 50;
+/** A feed last read longer ago than this is read as if for the first time. */
+const STALE_DAYS = 7;
 /** An item published longer ago than this is not collected. */
 const MAX_AGE_DAYS = 60;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One item of a feed, as the `item` table holds it. */
 export interface FeedItem {
@@ -291,7 +296,7 @@ export function aboutFeed(xml: string): FeedAbout {
                 : [{ title: draft.title, at: draft.published.at, day: draft.published.day }],
         )
         .toSorted((a, b) => b.at - a.at)
-        .slice(0, MAX_PER_FEED);
+        .slice(0, FIRST_READ_ITEMS);
     const [newest, oldest] = [dated[0], dated.at(-1)];
     const items = rootName === 'feed' ? [] : descendants(root, 'item');
     const audio = items.filter((item) =>
@@ -308,7 +313,7 @@ export function aboutFeed(xml: string): FeedAbout {
         daysBetween:
             newest === undefined || oldest === undefined || dated.length < 3
                 ? null
-                : (newest.at - oldest.at) / (dated.length - 1) / (24 * 60 * 60 * 1000),
+                : (newest.at - oldest.at) / (dated.length - 1) / DAY_MS,
     };
 }
 
@@ -348,17 +353,16 @@ export function storiesIn(xml: string): FeedStory[] {
 }
 
 /**
- * The feed's newest items from the last MAX_AGE_DAYS days, at most MAX_PER_FEED, newest first, of those readableItems()
- * has but for YouTube's Shorts. Throws as it does.
+ * The feed's items from the last MAX_AGE_DAYS days, newest first, of those readableItems() has but for YouTube's Shorts.
+ * Which of them a run takes is for taken() to say. Throws as readableItems() does.
  *
  * @param xml - The feed as text. Space before the XML declaration, which some feeds have, is allowed.
  * @param now - The moment of the run.
  */
 export function parseFeed(xml: string, now: Date): FeedItem[] {
-    const cutoff = now.getTime() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+    const cutoff = now.getTime() - MAX_AGE_DAYS * DAY_MS;
     return readableItems(xml)
         .filter((draft) => draft.published.at >= cutoff && !isShort(draft.link))
-        .slice(0, MAX_PER_FEED)
         .map((draft) => ({
             guid: draft.guid,
             title: draft.title,
@@ -367,4 +371,21 @@ export function parseFeed(xml: string, now: Date): FeedItem[] {
             publishedOn: draft.published.day,
             imageUrl: isWebAddress(draft.image) ? draft.image : null,
         }));
+}
+
+/**
+ * How many of a feed's items, the newest first, a run takes in when it does not have them: the first few of a feed that is new,
+ * and all that one read before has had since, however many those are, up to a limit. The rest are from before
+ * anybody followed it, or were passed over then.
+ *
+ * @param lastRead - When the feed last answered; null when it never has.
+ */
+export function taken(items: readonly Pick<FeedItem, 'publishedOn'>[], lastRead: Moment | null, now: Date): number {
+    if (lastRead === null || now.getTime() - Date.parse(lastRead) > STALE_DAYS * DAY_MS) {
+        return Math.min(items.length, FIRST_READ_ITEMS);
+    }
+    // A day early, since an item may be in its feed some hours after the time it gives, and a day is told in the feed's own zone.
+    const since = dayOf(momentOf(new Date(Date.parse(lastRead) - DAY_MS)));
+    const recent = items.filter(({ publishedOn }) => publishedOn >= since).length;
+    return Math.min(items.length, Math.max(recent, FIRST_READ_ITEMS), LATER_READ_ITEMS);
 }

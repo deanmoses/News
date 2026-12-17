@@ -1,6 +1,6 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { MAX_PER_FEED } from './feed';
+import { FIRST_READ_ITEMS } from './feed';
 import { isWaiting } from './scores';
 import { centsFor, countRescored, idsOf } from './scoring';
 
@@ -29,7 +29,7 @@ export async function checkCost(database: Orm, username: string, now: Date): Pro
             .where(and(eq(follow.username, username), eq(follow.active, true), isNull(source.feedCollectedAt)))
             .get(),
     ]);
-    const unseen = (uncollected?.feeds ?? 0) * MAX_PER_FEED;
+    const unseen = (uncollected?.feeds ?? 0) * FIRST_READ_ITEMS;
     return {
         cents: Math.max(1, centsFor(waiting.length + unseen)),
         everythingAgainCents: Math.max(1, centsFor(showable + unseen)),
