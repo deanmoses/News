@@ -9,7 +9,8 @@
           </MenuSection>
       </Menu>
 
-  One without an icon has its label on the button, with an arrow, as for a choice whose button says what is chosen.
+  One without an icon has its label on the button, with an arrow, as for a choice whose button says what is chosen, and
+  with the icon of what is chosen where that has one.
 
   It is a popover, so the browser itself puts it over everything else, closes it on Escape, gives the focus back to the
   button and tells a screen reader what opens what. To a screen reader it is a button and a list of links, not the `menu`
@@ -28,12 +29,14 @@
         icon?: IconName | undefined;
         /** What the button is called. */
         label: string;
+        /** An icon before the label, for a button with words on it. */
+        labelIcon?: IconName | undefined;
         /** Whether a button with words on it cannot be pressed. */
         disabled?: boolean;
         children: Snippet;
     }
 
-    let { icon, label, disabled = false, children }: Props = $props();
+    let { icon, label, labelIcon, disabled = false, children }: Props = $props();
     const id = $props.id();
     let popover = $state<HTMLElement>();
     let isOpen = $state(false);
@@ -43,7 +46,11 @@
 
 <div class="menu" {@attach menuKeys}>
     {#if icon === undefined}
-        <Button {disabled} expanded={isOpen} popovertarget={id}>{label} <Icon name="down" size={15} /></Button>
+        <Button {disabled} expanded={isOpen} popovertarget={id}>
+            {#if labelIcon !== undefined}<Icon name={labelIcon} size={17} />{/if}
+            {label}
+            <Icon name="down" size={15} />
+        </Button>
     {:else}
         <IconButton expanded={isOpen} {icon} {label} popovertarget={id} />
     {/if}

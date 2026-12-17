@@ -89,7 +89,7 @@ Moses likes how it behaves; change it only when asked to.
   `read` for the user too, and the item slides back with their name on it. There is no button for `skipped`, and a swipe left does nothing.
 - **`/sources` is where a user manages their sources.** Each row has one button, "Follow", or what the source is to them ("Following", "Favorite", "Always shown"), which opens a menu to
   change that or unfollow.
-- **The top of it says what "Favorite" and "Always shown" do,** with the icon that each has over its group (`PRIORITY_ICONS`). The words are
+- **The top of it says what "Favorite" and "Always shown" do,** with the icon that each has over its group, on its button and in the menu (`PRIORITY_ICONS`). The words are
   Moses's. `/help` leaves that to it.
 - **A source's icon there is the one its latest item has in the reading view** (`icons.ts`), so one whose site was never asked has
   none, and a podcast may have that of the host of its audio.

@@ -2,7 +2,7 @@
   @component
 
   One line of a menu, an icon and words: a link when it is given an address, and otherwise a button. Choosing it closes
-  the menu
+  the menu. One of a choice has a tick after its words when it is the one chosen
 -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
@@ -11,7 +11,7 @@
     import { getMenu } from './context.ts';
 
     interface Props {
-        /** One of a choice has none: a tick stands there instead when it is chosen. */
+        /** One without leaves its place empty, so that the words of a menu line up. */
         icon?: IconName | undefined;
         /** Whether it is the one chosen, for one of a choice. */
         chosen?: boolean | undefined;
@@ -43,11 +43,10 @@
     {#if icon !== undefined}
         <Icon name={icon} />
     {:else}
-        <span class="tick">
-            {#if chosen}<Icon name="accept" />{/if}
-        </span>
+        <span class="none"></span>
     {/if}
-    <span>{@render children()}</span>
+    <span class="words">{@render children()}</span>
+    {#if chosen}<Icon name="accept" />{/if}
 {/snippet}
 
 <li>
@@ -81,10 +80,15 @@
         font-weight: 600;
     }
 
-    /* As wide as an icon, so that the words of a choice line up. */
-    .tick {
+    /* As wide as an icon, so that the words line up. */
+    .none {
         flex: none;
         width: 20px;
+    }
+
+    /* They take the room there is, which puts the tick of the one chosen at the far edge. */
+    .words {
+        flex: 1;
     }
 
     @media (hover: hover) {

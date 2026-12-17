@@ -9,9 +9,10 @@
     import { searchHref } from '#lib/reading-view/place.ts';
     import SiteIcon from '#lib/reading-view/SiteIcon.svelte';
     import type { SourceChanges } from '#lib/source-changes.svelte.ts';
-    import { followersOf } from '#lib/sources.ts';
+    import { followersOf, PRIORITY_ICONS } from '#lib/sources.ts';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
+    import type { IconName } from '#lib/ui/icons.ts';
     import Menu from '#lib/ui/menu/Menu.svelte';
     import MenuItem from '#lib/ui/menu/MenuItem.svelte';
     import MenuSection from '#lib/ui/menu/MenuSection.svelte';
@@ -31,10 +32,11 @@
         onfollow: (following: boolean) => void;
     }
 
-    const CHOICES: readonly { priority: SourcePriority; label: string }[] = [
+    /** In the order of the groups a user's sources are listed in. */
+    const CHOICES: readonly { priority: SourcePriority; label: string; icon?: IconName }[] = [
+        { priority: 'always shown', label: 'Always shown', icon: PRIORITY_ICONS['always shown'] },
+        { priority: 'favorite', label: 'Favorite', icon: PRIORITY_ICONS.favorite },
         { priority: 'normal', label: 'Following' },
-        { priority: 'favorite', label: 'Favorite' },
-        { priority: 'always shown', label: 'Always shown' },
     ];
     const ITEMS: Record<SourceKind, string> = { read: 'articles', watch: 'videos', listen: 'episodes' };
 
@@ -43,6 +45,7 @@
     let saving = $derived(changes.isSaving(given));
     let refusal = $derived(changes.refusalOf(given));
     let followers = $derived(followersOf(source));
+    let choice = $derived(CHOICES.find(({ priority }) => priority === source.priority));
 </script>
 
 <Row>
@@ -59,12 +62,13 @@
             {#each notes as note (note)}<Meta block>{note}</Meta>{/each}
         </span>
         {#if source.following}
-            <Menu disabled={saving} label={CHOICES.find(({ priority }) => priority === source.priority)?.label ?? ''}>
+            <Menu disabled={saving} label={choice?.label ?? ''} labelIcon={choice?.icon}>
                 <MenuSection>
-                    {#each CHOICES as { priority, label } (priority)}
+                    {#each CHOICES as { priority, label, icon } (priority)}
                         {@const chosen = priority === source.priority}
                         <MenuItem
                             {chosen}
+                            {icon}
                             onclick={chosen
                                 ? undefined
                                 : () => {
@@ -76,9 +80,6 @@
                     {/each}
                 </MenuSection>
                 <MenuSection>
-                    <MenuItem href={searchHref([source.name, source.section ?? ''].join(' ').trim())} icon="search">
-                        See its {ITEMS[source.kind]}
-                    </MenuItem>
                     <MenuItem
                         icon="unfollow"
                         onclick={() => {
@@ -86,6 +87,11 @@
                         }}
                     >
                         Unfollow
+                    </MenuItem>
+                </MenuSection>
+                <MenuSection>
+                    <MenuItem href={searchHref([source.name, source.section ?? ''].join(' ').trim())} icon="search">
+                        See {ITEMS[source.kind]}
                     </MenuItem>
                 </MenuSection>
             </Menu>
