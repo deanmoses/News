@@ -65,7 +65,11 @@ function world(onscore?: () => Promise<void>): void {
 }
 
 async function press(name: string, username = 'ada'): Promise<void> {
-    const init = { method: 'PUT', headers: { origin: ORIGIN }, body: JSON.stringify({ name, kind: 'read' }) };
+    const init = {
+        method: 'PUT',
+        headers: { origin: ORIGIN },
+        body: JSON.stringify({ name, section: null, kind: 'read' }),
+    };
     expect((await callAsUser('/api/settings/sources/following', init, username)).status).toBe(200);
 }
 

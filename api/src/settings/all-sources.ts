@@ -1,9 +1,9 @@
-import type { SharedSource, Source, SourceKind, SourcePriority } from '@news/shared';
+import { type SharedSource, type Source, type SourcePriority, titleOf } from '@news/shared';
 import { and, asc, eq, isNull, max } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { siteIcons } from '../reading-view/icons';
 import { type UserActor, Refused } from './changes';
-import { feedsKnownTo } from './feeds';
+import { type Titled, feedsKnownTo, isSameSource } from './feeds';
 import { changeSettings } from './save';
 import { start, stop } from './sources';
 
@@ -13,14 +13,9 @@ import { start, stop } from './sources';
 /** The reason kept for a source stopped with a button, which asks for none. An AI that reads it can ask. */
 const UNFOLLOWED = 'Unfollowed on the site, without saying why';
 
-/** A source's name and kind, which together are what a user takes for one source. */
-interface Named {
-    name: string;
-    kind: SourceKind;
-}
-
-function keyOf({ name, kind }: Named): string {
-    return `${kind} ${name}`;
+/** A source's title and kind, which together are what a user takes for one source. */
+function keyOf(source: Titled): string {
+    return JSON.stringify([source.kind, source.name, source.section]);
 }
 
 /** Who follows each feed, by its id. One who was removed does not count. */
@@ -67,13 +62,12 @@ export function siteOf({ kind, feedUrl, applePodcastsId }: Source, latest: strin
 }
 
 /**
- * What the source of a name is to the user. The feeds they follow say, since the scorer goes by those alone; one they
+ * What a source is to the user, by its feeds. Those they follow say, since the scorer goes by those alone; one they
  * follow none of says what it would be if they did.
  */
-function priorityIn(feeds: readonly Source[], name: string): SourcePriority {
-    const named = feeds.filter((feed) => feed.name === name);
-    const followed = named.filter(({ active }) => active);
-    const telling = followed.length > 0 ? followed : named;
+function priorityIn(feeds: readonly Source[]): SourcePriority {
+    const followed = feeds.filter(({ active }) => active);
+    const telling = followed.length > 0 ? followed : feeds;
     return telling.find(({ priority }) => priority !== 'normal')?.priority ?? 'normal';
 }
 
@@ -97,15 +91,21 @@ export async function readAllSources(database: Orm, username: string): Promise<S
                 return [];
             }
             const own = its.filter(({ active }) => active);
+            // A section that has brought nothing yet is on the site, and has the icon, of the publication's others.
+            const links = [
+                ...its,
+                ...feeds.filter(({ name, kind }) => name === first.name && kind === first.kind),
+            ].flatMap(({ id }) => latest.get(id) ?? []);
             const names = new Set(its.flatMap(({ id }) => byFeed.get(id) ?? []));
             return {
                 name: first.name,
+                section: first.section,
                 kind: first.kind,
                 description: its.find(({ description }) => description !== null)?.description ?? null,
-                site: its.map((feed) => siteOf(feed, latest.get(feed.id))).find((site) => site !== null) ?? null,
-                icon: its.map(({ id }) => iconFor(latest.get(id) ?? '')).find((icon) => icon !== null) ?? null,
+                site: its.map((feed) => siteOf(feed, links[0])).find((site) => site !== null) ?? null,
+                icon: links.map((link) => iconFor(link)).find((icon) => icon !== null) ?? null,
                 following: names.has(username),
-                priority: priorityIn(feeds, first.name),
+                priority: priorityIn(feeds.filter((feed) => isSameSource(feed, first))),
                 feedUrls: (own.length > 0 ? own : its).map(({ feedUrl }) => feedUrl),
                 followedBy: [...names].filter((name) => name !== username).toSorted(),
             };
@@ -120,24 +120,24 @@ function followerCount({ following, followedBy }: SharedSource): number {
     return followedBy.length + Number(following);
 }
 
-/** The name as the alphabet has it, in which "The Canal" is under C. */
-function filedAs({ name }: SharedSource): string {
-    return name.replace(/^the\s+/iv, '');
+/** The title as the alphabet has it, in which "The Canal" is under C. */
+function filedAs(source: SharedSource): string {
+    return titleOf(source).replace(/^the\s+/iv, '');
 }
 
 /**
- * Has the user follow a source or stop, all its feeds together, as a button for the whole of it does. Following takes
+ * Has the user follow a source or stop, as its button does, with every feed of its title and kind. Following takes
  * the feeds that anyone follows, and those the same button stopped, so that pressing it again undoes it. A feed the user
  * gave a reason for stopping is left stopped, unless the source has no other.
  */
 export async function setFollowingAll(
     database: Orm,
     actor: UserActor,
-    { name, kind }: Named,
+    source: Titled,
     following: boolean,
 ): Promise<{ following: boolean }> {
     return changeSettings(database, actor, (snapshot, write) => {
-        const named = snapshot.settings.sources.filter((feed) => feed.name === name && feed.kind === kind);
+        const named = snapshot.settings.sources.filter((feed) => isSameSource(feed, source));
         const decided = following
             ? toFollow(named, snapshot.followed).map((feed) => start(write, actor, feed, snapshot, undefined))
             : named.filter(({ active }) => active).map((feed) => stop(write, actor, feed, UNFOLLOWED));

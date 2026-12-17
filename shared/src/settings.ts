@@ -33,8 +33,10 @@ export const SOURCE_DESCRIPTION = valibot.pipe(
 export const SOURCE = valibot.pipe(
     valibot.object({
         id: ID,
-        /** The name shown beside each item. Several feeds can share one, as the sections of one magazine do. */
+        /** The publication's name, shown beside each item. Its feeds share it, as the sections of a magazine do. */
         name: FILLED,
+        /** Which part of the publication it is, in the publication's own word; null for the whole. An old backup has none. */
+        section: valibot.optional(valibot.nullable(FILLED), null),
         feedUrl: FEED_URL,
         kind: SOURCE_KIND,
         /** How often it publishes; when in doubt, the slower. */
@@ -43,7 +45,7 @@ export const SOURCE = valibot.pipe(
         active: valibot.boolean(),
         /** Why the user does not follow it; null for one they do, and for one they have said nothing of. */
         inactiveReason: valibot.nullable(FILLED),
-        /** Set on every feed the user has of a name at once, since the scorer is told it once per name. */
+        /** Set on every feed the user has of a title and kind at once, since the scorer is told it once for them. */
         priority: SOURCE_PRIORITY,
         /** A podcast's id in Apple Podcasts, the number after `id` in its address there; null for anything else. */
         applePodcastsId: valibot.nullable(COUNT),
@@ -60,6 +62,14 @@ export const SOURCE = valibot.pipe(
     ),
 );
 export type Source = valibot.InferOutput<typeof SOURCE>;
+
+/**
+ * What a source is called where its sections are told apart: "The Daily: Europe", or the publication's name alone for a
+ * feed of the whole of it.
+ */
+export function titleOf({ name, section }: Pick<Source, 'name' | 'section'>): string {
+    return section === null ? name : `${name}: ${section}`;
+}
 
 /**
  * What the scorer is told of the user before their lists: who they are, how they read and how they mean to be served, in
@@ -161,10 +171,11 @@ const WHY = valibot.optional(FILLED);
 
 /**
  * Adds a source, which the user then follows; with `inactiveReason`, one they considered and turned down. A feed
- * another user added already keeps the name, kind, cadence and description it has.
+ * another user added already keeps the name, section, kind, cadence and description it has.
  */
 export const ADD_SOURCE_BODY = valibot.strictObject({
     name: FILLED,
+    section: valibot.optional(FILLED),
     feedUrl: FEED_URL,
     kind: SOURCE_KIND,
     cadence: SOURCE_CADENCE,
@@ -189,11 +200,12 @@ export const ADD_SOURCES_BODY = valibot.strictObject({
     ),
 });
 
-export const SOURCE_NAME_BODY = valibot.strictObject({ name: FILLED, why: WHY });
+/** Says what a feed is called: its publication and, for a part of one, which. Without a section it is the whole. */
+export const SOURCE_NAME_BODY = valibot.strictObject({ name: FILLED, section: valibot.optional(FILLED), why: WHY });
 export const SOURCE_KIND_BODY = valibot.strictObject({ kind: SOURCE_KIND, why: WHY });
 export const SOURCE_CADENCE_BODY = valibot.strictObject({ cadence: SOURCE_CADENCE, why: WHY });
 export const SOURCE_APPLE_BODY = valibot.strictObject({ applePodcastsId: COUNT, why: WHY });
-/** Says what a source is, by its name and kind, since all the feeds of a source are described as one. */
+/** Says what a source is, by its title and kind. */
 export const SOURCE_DESCRIPTION_BODY = valibot.strictObject({
     name: FILLED,
     kind: SOURCE_KIND,

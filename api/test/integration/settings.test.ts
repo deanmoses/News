@@ -63,6 +63,7 @@ describe('reading the settings', () => {
             {
                 id: 1,
                 name: 'Example Comic',
+                section: null,
                 feedUrl: 'https://comic.example/rss',
                 kind: 'read',
                 cadence: 'daily',
@@ -75,6 +76,7 @@ describe('reading the settings', () => {
             {
                 id: 2,
                 name: 'Example Podcast',
+                section: null,
                 feedUrl: 'https://example.com/podcast.xml',
                 kind: 'listen',
                 cadence: 'weekly',
@@ -87,6 +89,7 @@ describe('reading the settings', () => {
             {
                 id: 3,
                 name: 'Example Digest',
+                section: null,
                 feedUrl: 'https://digest.example/feed',
                 kind: 'read',
                 cadence: 'weekly',

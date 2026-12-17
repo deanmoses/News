@@ -4,9 +4,9 @@ import { type ScoringPreferences, preferencesFor, scoringPrompt } from '../../sr
 const PREFERENCES: ScoringPreferences = {
     about: 'Reads slowly and dislikes alarm.',
     sourcePriorities: [
-        { source: 'The Gazette', priority: 'favorite' },
-        { source: 'The Letter', priority: 'favorite' },
-        { source: 'A Comic', priority: 'always shown' },
+        { source: 'The Gazette', kind: 'read', priority: 'favorite' },
+        { source: 'The Letter', kind: 'read', priority: 'favorite' },
+        { source: 'A Comic', kind: 'read', priority: 'always shown' },
     ],
     likes: [
         { name: 'Bridges', description: 'How they are built.' },
@@ -80,5 +80,10 @@ describe(scoringPrompt, () => {
         const asked = [...prompt.matchAll(/^- (?<name>[a-z]+): /gmv)].map((match) => match.groups?.['name']);
 
         expect(asked).toStrictEqual(['form', 'exclusions', 'interests', 'topic', 'reason', 'score']);
+    });
+
+    it('names no source of another kind, which may have the same title', () => {
+        expect(preferencesFor(PREFERENCES, 'listen').sourcePriorities).toStrictEqual([]);
+        expect(preferencesFor(PREFERENCES, 'read').sourcePriorities).toHaveLength(3);
     });
 });

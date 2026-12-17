@@ -132,10 +132,15 @@ export const source = sqliteTable(
     {
         id: integer('id').primaryKey({ autoIncrement: true }),
         /**
-         * The name shown beside each item. Several feeds can share one, as the sections of one magazine do; the reading
-         * view treats them as one source. The feed is what identifies the row.
+         * The publication's name, shown beside each item. Its feeds share it, as the sections of a magazine do, and the
+         * reading view spaces them out as one. The feed is what identifies the row.
          */
         name: text('name').notNull(),
+        /**
+         * Which part of the publication the feed is, in the publication's own word for it, such as "Europe" or "Curated".
+         * Null for a feed of the whole of it.
+         */
+        section: text('section'),
         feedUrl: text('feed_url').notNull().unique(),
         kind: text('kind', { enum: SOURCE_KIND.options }).notNull(),
         /**
@@ -167,7 +172,7 @@ export const source = sqliteTable(
          */
         applePodcastsId: integer('apple_podcasts_id'),
         /**
-         * What the source is, in a few words, for a user who does not know it. The same on each feed of one name and kind.
+         * What the source is, in a few words, for a user who does not know it. The same on each feed of one title and kind.
          * Null until someone says.
          */
         description: text('description'),
@@ -176,6 +181,7 @@ export const source = sqliteTable(
     (table) => [
         index('source_name').on(table.name),
         check('source_name_check', sql.raw(filledSql('name'))),
+        check('source_section_check', sql.raw(filledOrNullSql('section'))),
         check('source_feed_url_check', sql.raw(`feed_url GLOB 'http://?*' OR feed_url GLOB 'https://?*'`)),
         check('source_kind_check', sql.raw(`kind IN (${sqlList(SOURCE_KIND.options)})`)),
         check('source_cadence_check', sql.raw(`cadence IN (${sqlList(SOURCE_CADENCE.options)})`)),

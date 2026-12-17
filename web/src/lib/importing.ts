@@ -105,7 +105,7 @@ function isKnown({ source, stoppedId }: FoundSource): boolean {
     return source.followedBy.length > 0 || stoppedId !== null;
 }
 
-/** The feeds of one name and kind as a source to follow: those "Follow All" takes, or when it takes none all of them. */
+/** The feeds of one title and kind as a source to follow: those "Follow All" takes, or when it takes none all of them. */
 function offered(its: readonly FoundSource[], now: Date): Offered[] {
     const taken = its.filter((feed) => whyApart(feed, now) === null);
     const feeds = taken.length > 0 ? taken : its;

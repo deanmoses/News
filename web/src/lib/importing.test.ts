@@ -12,6 +12,7 @@ function found(
     return {
         source: {
             name,
+            section: null,
             kind: 'read',
             description: null,
             site: null,

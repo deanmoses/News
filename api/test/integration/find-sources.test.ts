@@ -73,6 +73,7 @@ describe('finding what there is to follow at a URL', () => {
         expect(found).toStrictEqual({
             source: {
                 name: 'Canal Weekly',
+                section: null,
                 kind: 'read',
                 description: 'Slow boats',
                 site: null,
@@ -98,6 +99,22 @@ describe('finding what there is to follow at a URL', () => {
 
         expect(added.status).toBe(201);
         await expect(find('https://canal.example/feed')).resolves.toMatchObject([{ source: { following: true } }]);
+    });
+
+    it('takes a feed of a site whose others are sections of one publication for another of them', async () => {
+        world({ 'https://canal.example/tea/rss': rss('Tea') });
+        const section = { name: 'Canal Weekly', section: 'Boats', kind: 'read' } as const;
+        await orm(env.DB)
+            .insert(schema.source)
+            .values({ ...section, feedUrl: 'https://canal.example/boats/rss' });
+        await addFollows('ada', { sourceId: 1 });
+
+        const [found] = await find('https://canal.example/tea/rss');
+
+        expect(found).toMatchObject({
+            source: { name: 'Canal Weekly', section: 'Tea' },
+            add: { name: 'Canal Weekly', section: 'Tea' },
+        });
     });
 
     it('passes over the description of a site whose owner wrote none', async () => {

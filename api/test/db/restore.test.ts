@@ -13,6 +13,7 @@ import { addFollows, addUser } from '../helpers';
 import { rows, run } from './run';
 
 const SOURCE = {
+    section: null,
     cadence: 'weekly',
     active: true,
     inactiveReason: null,

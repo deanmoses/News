@@ -1,7 +1,7 @@
 import { type Moment, type RetrySubject, type Trouble, dayOf, momentOf } from '@news/shared';
 import { and, asc, eq, isNotNull, lte } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
-import { isFollowed } from '../settings/feeds';
+import { isFollowed, titleSql } from '../settings/feeds';
 
 // What is to be asked again, a feed or Apple Podcasts about a podcast, and when. Each source's trouble is kept with the
 // source and not with the run that met it, so that one that fails is nothing to do with how the run went. This is how
@@ -111,13 +111,13 @@ export async function feedsToRetry(database: Orm, now: Date): Promise<number[]> 
 
 /**
  * What `username` is told is in trouble: of the sources they follow and no other, each that has given no answer for
- * days, the longest first. Feeds of one name with one trouble are told of once.
+ * days, the longest first. Feeds of one title with one trouble are told of once.
  */
 export async function troublesFor(database: Orm, username: string, now: Date): Promise<Trouble[]> {
     const { source, sourceRetry } = schema;
     const rows = await database
         .select({
-            source: source.name,
+            source: titleSql(),
             subject: sourceRetry.subject,
             error: sourceRetry.error,
             since: sourceRetry.failingSince,

@@ -13,15 +13,9 @@ export async function runs(env: RunsEnv, username: string): Promise<Response> {
     return json(await readRuns(env, username, new Date()));
 }
 
-/** The names of the sources with `ids`, or null when one of them is no source. The pipeline rescores by name. */
-async function sourceNames(database: Orm, ids: readonly number[]): Promise<string[] | null> {
-    const { source } = schema;
-    const found = await database
-        .select({ id: source.id, name: source.name })
-        .from(source)
-        .where(inArray(source.id, [...ids]))
-        .all();
-    return new Set(ids).size === found.length ? [...new Set(found.map(({ name }) => name))] : null;
+/** Whether each of `ids` is a source's. */
+async function areSources(database: Orm, ids: readonly number[]): Promise<boolean> {
+    return (await database.$count(schema.source, inArray(schema.source.id, [...ids]))) === new Set(ids).size;
 }
 
 /**
@@ -34,12 +28,12 @@ export async function runNow(request: Request, env: RunsEnv, username: string): 
         return body.response;
     }
     const { rescore } = body.output;
-    const names = typeof rescore === 'object' ? await sourceNames(orm(env.DB), rescore.sources) : [];
-    if (names === null) {
+    const ids = typeof rescore === 'object' ? rescore.sources : [];
+    if (!(await areSources(orm(env.DB), ids))) {
         return failure(400, 'No such source');
     }
     try {
-        const wanted = { sources: names, readingView: rescore === 'readingView' };
+        const wanted = { sources: ids, readingView: rescore === 'readingView' };
         await startRun(env, username, { startedBy: 'user' }, rescore === undefined ? {} : { rescore: wanted });
     } catch (error) {
         if (error instanceof AlreadyRunning) {
@@ -71,9 +65,9 @@ export async function rescoreCount(
     if (scope !== undefined || sources === undefined || !/^\d{1,15}(?:,\d{1,15})*$/v.test(sources)) {
         return failure(400, 'Give scope=readingView, or sources as ids between commas');
     }
-    const names = await sourceNames(database, sources.split(',').map(Number));
-    if (names === null) {
+    const ids = sources.split(',').map(Number);
+    if (!(await areSources(database, ids))) {
         return failure(400, 'No such source');
     }
-    return counted(await countRescored(database, { username, sources: names }, new Date()));
+    return counted(await countRescored(database, { username, sources: ids }, new Date()));
 }

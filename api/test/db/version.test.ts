@@ -68,7 +68,7 @@ describe(scoringVersion, () => {
         await expect(scoringVersion(orm(env.DB), 'ada')).resolves.toStrictEqual({
             versionId: 1,
             preferences: {
-                sourcePriorities: [{ source: 'Paper', priority: 'favorite' }],
+                sourcePriorities: [{ source: 'Paper', kind: 'read', priority: 'favorite' }],
                 likes: [
                     {
                         name: 'Bridges',

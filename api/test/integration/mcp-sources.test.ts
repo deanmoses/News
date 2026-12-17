@@ -94,12 +94,29 @@ describe('following a source', () => {
         const after = await sources();
 
         expect(vague).toStrictEqual({
-            text: 'That source has several feeds. Say which one: https://journal.example.com/1 (followed); https://journal.example.com/2 (followed); https://journal.example.com/3 (stopped: Moved)',
+            text: 'That source has several feeds. Say which one: A journal, https://journal.example.com/1 (followed); A journal, https://journal.example.com/2 (followed); A journal, https://journal.example.com/3 (stopped: Moved)',
             isError: true,
         });
         expect(untouched.map(({ active }) => active)).toStrictEqual([true, true, false]);
         expect(exact.isError).toBe(false);
         expect(after.map(({ active }) => active)).toStrictEqual(wanted.after);
+    });
+
+    it('stops one section of a publication by its title, and asks which when given the publication alone', async () => {
+        await addSource('A journal', 'https://journal.example.com/1');
+        await addSource('A journal', 'https://journal.example.com/2');
+        await orm(env.DB).update(schema.source).set({ section: 'Boats' }).where(eq(schema.source.id, 1));
+        await orm(env.DB).update(schema.source).set({ section: 'Tea' }).where(eq(schema.source.id, 2));
+        const tokens = await connect('ada');
+        const input = { following: false, why: 'Said so' };
+
+        const vague = await useTool(tokens.access_token, TOOL, { ...input, source: 'A journal' });
+        const exact = await useTool(tokens.access_token, TOOL, { ...input, source: 'a journal: boats' });
+
+        expect(vague.isError).toBe(true);
+        expect(vague.text).toContain('A journal: Boats, https://journal.example.com/1 (followed)');
+        expect(JSON.parse(exact.text)).toMatchObject({ source: 'A journal: Boats', following: false });
+        await expect(sources()).resolves.toMatchObject([{ active: false }, { active: true }]);
     });
 
     it('offers the names that hold one it does not know', async () => {
@@ -147,7 +164,7 @@ describe('setting a priority on a source', () => {
         ]);
     });
 
-    it('sets and clears it on every feed of the name, and on no other source', async () => {
+    it('sets and clears it on every feed of the title, and on no other source', async () => {
         await addSource('A journal', 'https://journal.example.com/1', 'Moved');
         await addSource('A journal', 'https://journal.example.com/2');
         await addSource('A journal', 'https://journal.example.com/3');
@@ -161,15 +178,29 @@ describe('setting a priority on a source', () => {
 
         const said = { source: 'A journal', priority: 'favorite' };
         expect(JSON.parse(set.text)).toMatchObject({
-            priority: 'favorite',
-            feeds: [
-                { ...said, feedUrl: 'https://journal.example.com/2' },
-                { ...said, feedUrl: 'https://journal.example.com/3' },
-            ],
+            ...said,
+            feedUrl: 'https://journal.example.com/2',
         });
         expect(afterSetting).toStrictEqual(['favorite', 'favorite', 'favorite', 'normal']);
         expect(cleared.isError).toBe(false);
         await expect(priorities()).resolves.toStrictEqual(Array.from({ length: 4 }, () => 'normal'));
+    });
+
+    it('is for one section of a publication, and asks which when given the publication alone', async () => {
+        await addSource('A journal', 'https://journal.example.com/1');
+        await addSource('A journal', 'https://journal.example.com/2');
+        await orm(env.DB).update(schema.source).set({ section: 'Boats' }).where(eq(schema.source.id, 1));
+        await orm(env.DB).update(schema.source).set({ section: 'Tea' }).where(eq(schema.source.id, 2));
+        const tokens = await connect('ada');
+        const input = { priority: 'favorite', why: 'Said so' };
+
+        const vague = await useTool(tokens.access_token, TOOL, { ...input, source: 'A journal' });
+        const untouched = await priorities();
+        await useTool(tokens.access_token, TOOL, { ...input, source: 'A journal: Tea' });
+
+        expect(vague.isError).toBe(true);
+        expect(untouched).toStrictEqual(['normal', 'normal']);
+        await expect(priorities()).resolves.toStrictEqual(['normal', 'favorite']);
     });
 
     it('refuses a source the user does not follow', async () => {

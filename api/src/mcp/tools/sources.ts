@@ -6,6 +6,7 @@ import {
     SOURCE_KIND,
     SOURCE_PRIORITY,
     type Source,
+    titleOf,
 } from '@news/shared';
 import * as valibot from 'valibot';
 import { orm } from '../../db';
@@ -17,14 +18,20 @@ import * as operations from '../../settings/sources';
 import { tool } from '../tool';
 
 /** What a tool says of a feed, before where the person stands on it. */
-function described({ name, feedUrl, kind, cadence, description }: Source): Pick<
+function described({ name, section, feedUrl, kind, cadence, description }: Source): Pick<
     Source,
     'feedUrl' | 'kind' | 'cadence'
 > & {
     source: string;
     description?: string;
 } {
-    return { source: name, ...(description === null ? {} : { description }), feedUrl, kind, cadence };
+    return {
+        source: titleOf({ name, section }),
+        ...(description === null ? {} : { description }),
+        feedUrl,
+        kind,
+        cadence,
+    };
 }
 
 /** How a source is to be described, for the tools that take it. */
@@ -49,7 +56,7 @@ export const listSources = tool({
     name: 'list_sources',
     title: 'List the sources',
     description:
-        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other users follow, which they could follow too. Each says who else here follows it, as followedBy. What anyone else thinks of a source, or that they stopped it or turned it down, is private, and nothing here can tell. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A source with several feeds, such as the sections of a magazine, is listed once for each. One they follow that is a favorite or always shown says so as its priority; any other is normal.',
+        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other users follow, which they could follow too. Each says who else here follows it, as followedBy. What anyone else thinks of a source, or that they stopped it or turned it down, is private, and nothing here can tell. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A publication with several feeds, such as the sections of a magazine, has one for each, called such as "The Daily: Europe", and each is a source of its own. One they follow that is a favorite or always shown says so as its priority; any other is normal.',
     access: 'read',
     input: valibot.strictObject({
         matching: valibot.optional(
@@ -65,8 +72,8 @@ export const listSources = tool({
         const asked = matching.toLowerCase();
         const database = orm(env.DB);
         const byFeed = await followers(database);
-        const feeds = (await feedsKnownTo(database, actor.username)).filter(({ name, feedUrl }) =>
-            [name, feedUrl].some((text) => text.toLowerCase().includes(asked)),
+        const feeds = (await feedsKnownTo(database, actor.username)).filter((feed) =>
+            [titleOf(feed), feed.feedUrl].some((text) => text.toLowerCase().includes(asked)),
         );
         const listed = (feed: Source): ReturnType<typeof described> & { followedBy?: string[] } => {
             const others = (byFeed.get(feed.id) ?? []).filter((username) => username !== actor.username);
@@ -86,7 +93,7 @@ export const addSource = tool({
     name: 'add_source',
     title: 'Add a source',
     description:
-        "Adds a feed the news does not know yet and has the person follow it. Its latest stories are scored for them at once, at most 12 of them for a fraction of a cent, which takes a minute or so: there is no need for check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Never add a private feed, such as one made for a paying subscriber or one whose address holds a login or a secret, since every user can see the address: the plain cases are refused, but not all can be told, so when one looks paid or personal, ask the person first. Call list_sources first. Tell the person the name, kind, cadence and description you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one they do not want, turn_down_source.",
+        "Adds a feed the news does not know yet and has the person follow it. Its latest stories are scored for them at once, at most 12 of them for a fraction of a cent, which takes a minute or so: there is no need for check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Never add a private feed, such as one made for a paying subscriber or one whose address holds a login or a secret, since every user can see the address: the plain cases are refused, but not all can be told, so when one looks paid or personal, ask the person first. Call list_sources first. Tell the person the name, section, kind, cadence and description you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one they do not want, turn_down_source.",
     access: 'full',
     asksOutside: true,
     onlyAdds: true,
@@ -94,7 +101,15 @@ export const addSource = tool({
         source: valibot.pipe(
             FILLED,
             valibot.description(
-                'The name to show beside its stories. Feeds given one name, such as the sections of a magazine, are shown and ranked as one source.',
+                "The publication's name, as it calls itself, to show beside its stories. Leave out which part of it the feed is: that is the section.",
+            ),
+        ),
+        section: valibot.optional(
+            valibot.pipe(
+                FILLED,
+                valibot.description(
+                    'Which part of the publication the feed is, in its own word for it, such as Europe, Housing or Curated. Leave it out for a feed of everything it publishes. Give the publication the same name as its other feeds in list_sources have.',
+                ),
             ),
         ),
         feedUrl: valibot.pipe(
@@ -131,7 +146,7 @@ export const describeSource = tool({
     name: 'describe_source',
     title: 'Describe a source',
     description:
-        'Sets the line that says what a source is, which every user sees under its name in the list of all sources. It covers all the feeds of the source, and changes nothing else. Use it when asked to, for a source without one or with one that is wrong, and tell the person the line first, since every user shares it.',
+        'Sets the line that says what a source is, which every user sees under its name in the list of all sources. Each section of a publication has its own. It changes nothing else. Use it when asked to, for a source without one or with one that is wrong, and tell the person the line first, since every user shares it.',
     access: 'full',
     input: valibot.strictObject({
         source: valibot.pipe(FILLED, valibot.description('The name of the source, as list_sources gives it.')),
@@ -186,10 +201,10 @@ export const setSourceFollowing = tool({
     name: 'set_source_following',
     title: 'Follow a source or stop following it',
     description:
-        'Stops the person following one feed of a source, so that nothing new comes to them from it, or has them follow one: one they stopped, or one another user added. Stopping one they never followed records that they turned it down. Only their own following changes. What one they come to follow has is scored for them at once, usually for a cent or less, which takes a minute or so: there is no need for check_now. Stories already collected stay, and either can be undone by doing the other. Most sources have one feed, and the name is enough. Some have several, such as the sections of a magazine: without feedUrl those are listed and nothing changes, so ask the person which they mean, unless they have said, and call this once for each. Takes the name of a source that is already known; add_source adds a new one.',
+        'Stops the person following one feed of a source, so that nothing new comes to them from it, or has them follow one: one they stopped, or one another user added. Stopping one they never followed records that they turned it down. Only their own following changes. What one they come to follow has is scored for them at once, usually for a cent or less, which takes a minute or so: there is no need for check_now. Stories already collected stay, and either can be undone by doing the other. Each section of a publication is a source of its own, called such as "The Daily: Europe". Given only the name of a publication that has several, this lists them and changes nothing: ask the person which they mean, unless they have said, and call this once for each. Takes the name of a source that is already known; add_source adds a new one.',
     access: 'full',
     input: valibot.strictObject({
-        source: valibot.pipe(FILLED, valibot.description('The name of the source, as the reading view shows it.')),
+        source: valibot.pipe(FILLED, valibot.description('The name of the source, as list_sources gives it.')),
         following: valibot.pipe(valibot.boolean(), valibot.description('True to follow it, false to stop.')),
         why: valibot.pipe(
             FILLED,
@@ -200,7 +215,7 @@ export const setSourceFollowing = tool({
         feedUrl: valibot.optional(
             valibot.pipe(
                 FEED_URL,
-                valibot.description('The address of the feed meant, for a source that has several.'),
+                valibot.description('The address of the feed meant, when the name alone does not tell.'),
             ),
         ),
     }),
@@ -217,10 +232,10 @@ export const setSourcePriority = tool({
     name: 'set_source_priority',
     title: 'Make a source a favorite or always shown',
     description:
-        "Makes a source the person follows a favorite or always shown, or puts it back to normal. A favorite gets the benefit of the doubt when its stories are scored, but what they dislike is still left out. Everything from an always shown source is shown, even what they would otherwise have left out, so when it is not clear which they mean, ask. A source is one or the other, never both. It applies to every feed they have of the source at once, such as all the sections of a magazine, and only for them: other users' are untouched. It bears only on stories scored after it, from the next daily run on: those already collected keep the scores they have, so tell the person not to expect a change today, unless they want check_now to score everything again. Setting another priority undoes it. list_sources says what each source is now.",
+        "Makes a source the person follows a favorite or always shown, or puts it back to normal. A favorite gets the benefit of the doubt when its stories are scored, but what they dislike is still left out. Everything from an always shown source is shown, even what they would otherwise have left out, so when it is not clear which they mean, ask. A source is one or the other, never both. Each section of a publication is a source of its own, called such as The Daily: Europe, so call this once for each they mean. Other users' are untouched. It bears only on stories scored after it, from the next daily run on: those already collected keep the scores they have, so tell the person not to expect a change today, unless they want check_now to score everything again. Setting another priority undoes it. list_sources says what each source is now.",
     access: 'full',
     input: valibot.strictObject({
-        source: valibot.pipe(FILLED, valibot.description('The name of the source, as the reading view shows it.')),
+        source: valibot.pipe(FILLED, valibot.description('The name of the source, as list_sources gives it.')),
         priority: valibot.pipe(
             SOURCE_PRIORITY,
             valibot.description('What the source is to be for the person. normal takes away either of the others.'),
@@ -231,13 +246,15 @@ export const setSourcePriority = tool({
                 "The person's reason, in their own words. It is kept in the record of the change. Ask if unsaid.",
             ),
         ),
+        feedUrl: valibot.optional(
+            valibot.pipe(
+                FEED_URL,
+                valibot.description('The address of the feed meant, when the name alone does not tell.'),
+            ),
+        ),
     }),
-    run: async ({ source, priority, why }, { env, actor }) => {
-        const feeds = await operations.setPriorityByName(orm(env.DB), actor, {
-            name: source,
-            priority,
-            why,
-        });
-        return { priority, feeds: feeds.map((feed) => ({ ...described(feed), ...priorityOf(feed) })) };
+    run: async ({ source, priority, why, feedUrl }, { env, actor }) => {
+        const feed = await operations.setPriorityByName(orm(env.DB), actor, { name: source, priority, why, feedUrl });
+        return { ...described(feed), priority: feed.priority };
     },
 });

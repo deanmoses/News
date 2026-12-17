@@ -9,7 +9,7 @@ export {
     SHARED_SOURCE,
     type SharedSource,
     SOURCE_FOLLOWING_BODY,
-    SOURCE_PRIORITY_BY_NAME_BODY,
+    SOURCE_PRIORITY_BY_TITLE_BODY,
 } from './all-sources.ts';
 export {
     API,
@@ -96,6 +96,7 @@ export {
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
     SOURCE_PRIORITY_BODY,
+    titleOf,
     WHY_BODY,
 } from './settings.ts';
 export {

@@ -85,6 +85,7 @@ describe('adding a source', () => {
         expect(added).toStrictEqual({
             id: 1,
             ...NEW,
+            section: null,
             active: true,
             inactiveReason: null,
             priority: 'normal',
@@ -230,6 +231,14 @@ describe('changing a source', () => {
                 why: null,
             },
         ]);
+    });
+
+    it('names a part of a publication by its section, and the whole without one', async () => {
+        await expect(done('PUT', '/1/name', { name: 'Paper', section: 'Boats' })).resolves.toMatchObject({
+            name: 'Paper',
+            section: 'Boats',
+        });
+        await expect(done('PUT', '/1/name', { name: 'Paper' })).resolves.toMatchObject({ section: null });
     });
 
     it('records nothing when asked for what is already so', async () => {

@@ -1,10 +1,17 @@
-import { type AddSourceBody, type Source, type SourceCadence, type SourceKind, privateBecause } from '@news/shared';
-import { and, eq } from 'drizzle-orm';
+import {
+    type AddSourceBody,
+    type Source,
+    type SourceCadence,
+    type SourceKind,
+    privateBecause,
+    titleOf,
+} from '@news/shared';
+import { and, eq, sql } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { parseFeed } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
 import { type Actor, type UserActor, Refused } from './changes';
-import { feedsKnownTo, standingOn } from './feeds';
+import { type Titled, feedsKnownTo, isSameSource, standingOn } from './feeds';
 import type { Snapshot } from './read';
 import { type Decided, type Write, changeSettings, unchanged } from './save';
 
@@ -12,19 +19,20 @@ import { type Decided, type Write, changeSettings, unchanged } from './save';
 // stored by changeSettings(). Nothing deletes a source: its items point at it, and a source that
 // was turned down is the record that keeps it from being suggested again.
 //
-// A feed's name, kind, cadence, Apple Podcasts id and description are everyone's, and any user may change them. Its address is
+// A feed's name, section, kind, cadence, Apple Podcasts id and description are everyone's, and any user may change them. Its address is
 // nobody's to change: a feed that has moved is added as a new one. Whether a user follows it, why not, and its
 // priority for them are theirs alone.
 //
-// Several feeds can share a name, and the scorer is told a priority once per name. So setting a priority sets it on each of
-// the user's feeds of that name, and one they come to follow takes it. Each feed keeps its own, though, so a feed
-// that someone renames keeps the priority its users gave it.
+// A source is told by its title, the publication's name and the section where it has one, and its kind. Each section is a source of
+// its own. Two feeds can share a title and kind, as one that has moved and its old address do. The scorer is told a priority once
+// for them, so setting it sets it on each the user has, and one they come to follow takes it. Each feed keeps its own, though,
+// so one that someone renames keeps the priority its users gave it.
 
 /** How many names are offered in place of one that no source has. */
 const NEAR_NAMES = 10;
 
 /** What is true of a feed for everyone, apart from its address, which never changes. */
-type Shared = Partial<Pick<Source, 'name' | 'kind' | 'cadence' | 'applePodcastsId' | 'description'>>;
+type Shared = Partial<Pick<Source, 'name' | 'section' | 'kind' | 'cadence' | 'applePodcastsId' | 'description'>>;
 /** What a user says of a feed for themselves. */
 type Own = Pick<Source, 'active' | 'inactiveReason' | 'priority'>;
 
@@ -37,13 +45,14 @@ function fieldsOf(source: Source): Omit<Source, 'id'> {
 /** The part of a source that is everyone's, as a change to it records each side of itself. */
 function sharedOf({
     name,
+    section,
     feedUrl,
     kind,
     cadence,
     applePodcastsId,
     description,
 }: Source): Omit<Source, 'id' | keyof Own> {
-    return { name, feedUrl, kind, cadence, applePodcastsId, description };
+    return { name, section, feedUrl, kind, cadence, applePodcastsId, description };
 }
 
 /** The source as the settings have it, or a refusal when there is none. */
@@ -79,16 +88,17 @@ async function checkFeed(feedUrl: string, agent: string): Promise<void> {
     }
 }
 
-/** The priority the user's feeds of `name` carry, or `normal` when they have said none. */
-function priorityOfName({ settings }: Snapshot, name: string): Source['priority'] {
-    return settings.sources.find((feed) => feed.name === name && feed.priority !== 'normal')?.priority ?? 'normal';
+/** The priority the user's feeds of `source` carry, or `normal` when they have said none. */
+function priorityFor({ settings }: Snapshot, source: Titled): Source['priority'] {
+    return (
+        settings.sources.find((feed) => isSameSource(feed, source) && feed.priority !== 'normal')?.priority ?? 'normal'
+    );
 }
 
 /** What the source a feed belongs to is described as, by any of its feeds that says. */
-function descriptionOf({ settings }: Snapshot, name: string, kind: SourceKind): string | null {
+function descriptionOf({ settings }: Snapshot, source: Titled): string | null {
     return (
-        settings.sources.find((feed) => feed.name === name && feed.kind === kind && feed.description !== null)
-            ?.description ?? null
+        settings.sources.find((feed) => isSameSource(feed, source) && feed.description !== null)?.description ?? null
     );
 }
 
@@ -187,7 +197,7 @@ export function start(
         : say(write, actor, feed, 'source.turn_on', why, {
               active: true,
               inactiveReason: null,
-              priority: feed.priority === 'normal' ? priorityOfName(snapshot, feed.name) : feed.priority,
+              priority: feed.priority === 'normal' ? priorityFor(snapshot, feed) : feed.priority,
           });
 }
 
@@ -196,7 +206,7 @@ export function start(
  * to follow has its feed asked once first, and is refused if what answers is not a feed. A private feed is refused
  * either way.
  *
- * A feed that another user follows is followed or turned down as it is: its name, kind, cadence and description stay what they
+ * A feed that another user follows is followed or turned down as it is: its name, section, kind, cadence and description stay what they
  * are.
  * One the user has already followed or turned down is refused. One that is there only because others stopped it or
  * turned it down is added as if it were new, details and all, so that nothing says they did.
@@ -218,7 +228,7 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
         const known = snapshot.settings.sources.find((feed) => feed.feedUrl === feedUrl);
         if (known !== undefined) {
             if (snapshot.said.has(known.id)) {
-                throw new Refused(409, `You already have that feed, as ${known.name} (${standingText(known)})`);
+                throw new Refused(409, `You already have that feed, as ${titleOf(known)} (${standingText(known)})`);
             }
             return inactiveReason === undefined
                 ? start(write, actor, known, snapshot, body.why)
@@ -280,19 +290,19 @@ function add(
     id: number,
 ): Decided<Source> {
     const { follow, source } = schema;
-    const { name, feedUrl, kind, cadence, inactiveReason } = body;
+    const { name, section = null, feedUrl, kind, cadence, inactiveReason } = body;
+    const titled = { name, section, kind };
     const hidden = snapshot.hidden.find((feed) => feed.feedUrl === feedUrl);
     const added: Source = {
         id: hidden?.id ?? id,
-        name,
+        ...titled,
         feedUrl,
-        kind,
         cadence,
         applePodcastsId: body.applePodcastsId ?? null,
-        description: descriptionOf(snapshot, name, kind) ?? body.description ?? null,
+        description: descriptionOf(snapshot, titled) ?? body.description ?? null,
         active: inactiveReason === undefined,
         inactiveReason: inactiveReason ?? null,
-        priority: priorityOfName(snapshot, name),
+        priority: priorityFor(snapshot, titled),
     };
     const { active, priority } = added;
     const own = { active, inactiveReason: added.inactiveReason, priority };
@@ -317,15 +327,18 @@ function add(
     };
 }
 
-/** Changes the name shown beside the source's items, for everyone. Its priority changes for nobody. */
+/** Changes the publication and section the source is called by, for everyone. Its priority changes for nobody. */
 export async function renameSource(
     database: Orm,
     actor: Actor,
     id: number,
-    name: string,
+    called: { name: string; section?: string | undefined },
     why?: string,
 ): Promise<Source> {
-    return alterFeed(database, actor, id, 'source.rename', why, (feed) => (feed.name === name ? null : { name }));
+    const { name, section = null } = called;
+    return alterFeed(database, actor, id, 'source.rename', why, (feed) =>
+        feed.name === name && feed.section === section ? null : { name, section },
+    );
 }
 
 /** Changes how the source is taken in. Only a podcast has an Apple Podcasts id, so one that stops being one loses it. */
@@ -375,7 +388,7 @@ export async function setApplePodcastsId(
 }
 
 /**
- * Says what a source is, for everyone, on every feed of its name and kind. It is recorded once, as a change to the first
+ * Says what a source is, for everyone, on every feed of its title and kind. `name` is its title. It is recorded once, as a change to the first
  * of them the user may know of: one for each would give away that there are others (`hidden` of a snapshot).
  */
 export async function describeSource(
@@ -390,6 +403,9 @@ export async function describeSource(
         const [feed] = feeds;
         if (feed === undefined) {
             throw new Refused(404, 'That source is of another kind');
+        }
+        if (feeds.some((each) => !isSameSource(each, feed))) {
+            throw new Refused(409, `That source has several sections. Say which one: ${choicesOf(feeds)}`);
         }
         if (feeds.every((each) => each.description === description)) {
             return unchanged(feed);
@@ -410,7 +426,13 @@ export async function describeSource(
                 write
                     .update(source)
                     .set({ description })
-                    .where(and(eq(source.name, feed.name), eq(source.kind, kind))),
+                    .where(
+                        and(
+                            eq(source.name, feed.name),
+                            sql`${source.section} IS ${feed.section}`,
+                            eq(source.kind, kind),
+                        ),
+                    ),
             ],
             answer: changed,
         };
@@ -447,7 +469,7 @@ export async function turnOffSource(database: Orm, actor: UserActor, id: number,
 
 /**
  * Has the user follow the source, and clears the reason they did not. It takes the priority they gave the other feeds
- * of its name, unless they gave it one.
+ * of its title, unless they gave it one.
  */
 export async function turnOnSource(database: Orm, actor: UserActor, id: number, why?: string): Promise<Source> {
     return changeSettings(database, actor, (snapshot, write) =>
@@ -456,27 +478,44 @@ export async function turnOnSource(database: Orm, actor: UserActor, id: number, 
 }
 
 /**
- * The feeds of a name, however it is capitalised, as the user has them. Refuses a name with none, saying which names
- * hold it.
+ * The feeds a person means by a name, however it is capitalised, as the user has them: those of that title or, when none has
+ * it, every section of the publication. Refuses a name with none, saying which titles hold it.
  */
 function feedsNamed({ settings }: Snapshot, name: string): Source[] {
     const asked = name.toLowerCase();
-    const feeds = settings.sources.filter((feed) => feed.name.toLowerCase() === asked);
+    const titled = settings.sources.filter((feed) => titleOf(feed).toLowerCase() === asked);
+    const feeds = titled.length > 0 ? titled : settings.sources.filter((feed) => feed.name.toLowerCase() === asked);
     if (feeds.length > 0) {
         return feeds;
     }
     const near = new Set(
-        settings.sources.map((feed) => feed.name).filter((each) => each.toLowerCase().includes(asked)),
+        settings.sources.map((feed) => titleOf(feed)).filter((each) => each.toLowerCase().includes(asked)),
     );
     const hint = near.size === 0 ? '' : `. Did you mean: ${[...near].toSorted().slice(0, NEAR_NAMES).join('; ')}?`;
     throw new Refused(404, `No source is called that${hint}`);
 }
 
+/** Feeds as a refusal lists them to choose from. */
+function choicesOf(feeds: readonly Source[]): string {
+    return feeds.map((feed) => `${titleOf(feed)}, ${feed.feedUrl} (${standingText(feed)})`).join('; ');
+}
+
+/** The one feed meant of `feeds`, which are those of a name. Refuses when it is not told which. */
+function oneOf(feeds: readonly Source[], feedUrl: string | undefined): Source {
+    const [feed, another] = feedUrl === undefined ? feeds : feeds.filter((row) => row.feedUrl === feedUrl);
+    if (feed === undefined) {
+        throw new Refused(404, `That source has no such feed. It has: ${choicesOf(feeds)}`);
+    }
+    if (another !== undefined) {
+        throw new Refused(409, `That source has several feeds. Say which one: ${choicesOf(feeds)}`);
+    }
+    return feed;
+}
+
 /**
- * Has the user follow one feed or stop following it, by its source's name because that is how a person says it. When
- * several feeds share the name, as a magazine's sections do, it has to be told which: each is followed for itself, and
- * only shown and ranked as one source. A feed that is already so is left as it is, its reason included; stopping one the
- * user has said nothing of turns it down.
+ * Has the user follow one feed or stop following it, by its title because that is how a person says it. When several feeds
+ * go by the name, as when it is a magazine's and not one of its sections', it has to be told which. A feed that is already
+ * so is left as it is, its reason included; stopping one the user has said nothing of turns it down.
  *
  * @param feedUrl - The feed meant, when the name has several.
  */
@@ -487,14 +526,7 @@ export async function setFollowing(
 ): Promise<Source> {
     const { name, following, why, feedUrl } = wanted;
     return changeSettings(database, actor, (snapshot, write) => {
-        const named = feedsNamed(snapshot, name);
-        const [feed, another] = feedUrl === undefined ? named : named.filter((row) => row.feedUrl === feedUrl);
-        if (feed === undefined || another !== undefined) {
-            const choices = named.map((row) => `${row.feedUrl} (${standingText(row)})`).join('; ');
-            throw feed === undefined
-                ? new Refused(404, `That source has no such feed. It has: ${choices}`)
-                : new Refused(409, `That source has several feeds. Say which one: ${choices}`);
-        }
+        const feed = oneOf(feedsNamed(snapshot, name), feedUrl);
         if (standingOn(feed) === (following ? 'followed' : 'stopped')) {
             return unchanged(feed);
         }
@@ -509,33 +541,30 @@ function standingText(feed: Source): string {
 }
 
 /**
- * The decision to give `priority` to each feed of the names in `names` that the user follows or has turned down, and to
- * the feed with the id `asked`, whether or not they have. Each is recorded as a change.
+ * The decision to give `priority` to `feed`, and to every other of its title and kind that the user follows or has turned
+ * down. Each is recorded as a change.
  */
 function prioritize(
     snapshot: Snapshot,
     write: Write,
     actor: UserActor,
-    names: ReadonlySet<string>,
+    feed: Source,
     priority: Source['priority'],
     why: string | undefined,
-    asked?: number,
-): Omit<Decided<never>, 'answer'> {
+): Decided<Source> {
     const operation = priority === 'normal' ? 'source.clear_priority' : 'source.set_priority';
     const said = snapshot.settings.sources
-        .filter(({ id, name }) => names.has(name) && (id === asked || snapshot.said.has(id)))
-        .filter((feed) => feed.priority !== priority)
-        .map((feed) => say(write, actor, feed, operation, why, { priority }));
+        .filter((each) => isSameSource(each, feed) && (each.id === feed.id || snapshot.said.has(each.id)))
+        .filter((each) => each.priority !== priority)
+        .map((each) => say(write, actor, each, operation, why, { priority }));
     return {
         changes: said.flatMap(({ changes }) => changes),
         statements: said.flatMap(({ statements }) => statements),
+        answer: { ...feed, priority },
     };
 }
 
-/**
- * Sets the priority for the user of the source and of every other feed of its name that they follow or have turned down,
- * each recorded as a change.
- */
+/** Sets the priority of the source for the user. */
 export async function setPriority(
     database: Orm,
     actor: UserActor,
@@ -543,33 +572,50 @@ export async function setPriority(
     priority: Source['priority'],
     why?: string,
 ): Promise<Source> {
-    return changeSettings(database, actor, (snapshot, write) => {
-        const feed = feedIn(snapshot, id);
-        return {
-            ...prioritize(snapshot, write, actor, new Set([feed.name]), priority, why, id),
-            answer: { ...feed, priority },
-        };
-    });
+    return changeSettings(database, actor, (snapshot, write) =>
+        prioritize(snapshot, write, actor, feedIn(snapshot, id), priority, why),
+    );
+}
+
+/** Those of `feeds` the user follows. Refuses when there is none, since a priority is for a source they follow. */
+function followedOf(feeds: readonly Source[]): Source[] {
+    const followed = feeds.filter(({ active }) => active);
+    if (followed.length === 0) {
+        throw new Refused(409, 'The user does not follow that source, and a priority is for one they follow');
+    }
+    return followed;
 }
 
 /**
- * Sets the priority for the user of a source by its name, because that is how a person says it, on each of the feeds they
- * have of it at once. Refuses a source they follow no feed of. Answers the feeds of it that they follow.
+ * Sets the priority for the user of a source they follow, by its title because that is how a person says it. When they
+ * follow several of the name it has to be told which, as setFollowing() has.
  */
 export async function setPriorityByName(
     database: Orm,
     actor: UserActor,
-    wanted: { name: string; priority: Source['priority']; why?: string },
-): Promise<Source[]> {
-    const { name, priority, why } = wanted;
+    wanted: { name: string; priority: Source['priority']; why?: string; feedUrl?: string | undefined },
+): Promise<Source> {
+    const { name, priority, why, feedUrl } = wanted;
     return changeSettings(database, actor, (snapshot, write) => {
-        const followed = feedsNamed(snapshot, name).filter(({ active }) => active);
-        if (followed.length === 0) {
-            throw new Refused(409, 'The user does not follow that source, and a priority is for one they follow');
-        }
-        return {
-            ...prioritize(snapshot, write, actor, new Set(followed.map((feed) => feed.name)), priority, why),
-            answer: followed.map((feed) => ({ ...feed, priority })),
-        };
+        const feeds = followedOf(feedsNamed(snapshot, name));
+        // Those of one source take the priority together, so any of them will do.
+        const isOne =
+            feedUrl === undefined &&
+            feeds.every((feed) => feeds.slice(0, 1).some((first) => isSameSource(first, feed)));
+        return prioritize(snapshot, write, actor, oneOf(isOne ? feeds.slice(0, 1) : feeds, feedUrl), priority, why);
+    });
+}
+
+/** Sets the priority for the user of a source they follow, as the button on the sources page does. */
+export async function setPriorityByTitle(
+    database: Orm,
+    actor: UserActor,
+    source: Titled,
+    priority: Source['priority'],
+): Promise<Source> {
+    return changeSettings(database, actor, (snapshot, write) => {
+        const feeds = followedOf(snapshot.settings.sources.filter((feed) => isSameSource(feed, source)));
+        // Any one of them sets them all.
+        return prioritize(snapshot, write, actor, oneOf(feeds.slice(0, 1), undefined), priority, undefined);
     });
 }

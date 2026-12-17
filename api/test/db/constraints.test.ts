@@ -50,6 +50,7 @@ describe('a source row', () => {
     it.each<{ name: string; row: Record<string, unknown>; constraint: string }>([
         { name: 'an unknown kind', row: { kind: 'smell' }, constraint: 'source_kind_check' },
         { name: 'a blank name', row: { name: ' ' }, constraint: 'source_name_check' },
+        { name: 'a blank section', row: { section: ' ' }, constraint: 'source_section_check' },
         {
             name: 'a feed that is not a web address',
             row: { feedUrl: 'example.com/feed' },

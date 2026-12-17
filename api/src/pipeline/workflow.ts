@@ -51,7 +51,7 @@ const PARAMS = valibot.nullish(
             /** What is scored again though it has a score, as the Again of ./scoring.ts. */
             rescore: valibot.optional(
                 valibot.strictObject({
-                    sources: valibot.optional(valibot.array(valibot.string())),
+                    sources: valibot.optional(valibot.array(valibot.number())),
                     readingView: valibot.optional(valibot.boolean()),
                     items: valibot.optional(valibot.array(valibot.string())),
                 }),

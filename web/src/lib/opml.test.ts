@@ -8,6 +8,7 @@ const NOW = new Date('2001-06-15T12:00:00Z');
 function source(changes: Partial<SharedSource>): SharedSource {
     return {
         name: 'Canal Weekly',
+        section: null,
         kind: 'read',
         description: 'Slow boats',
         site: 'https://canal.example',
@@ -63,9 +64,16 @@ describe(sourcesFile, () => {
         expect(outlines(text).map(({ folder, title }) => [folder, title])).toStrictEqual([[null, 'Lock Talk']]);
     });
 
-    it('has an entry for each feed of a source, named by its section', () => {
-        const feedUrls = ['https://canal.example/tea/rss.xml', 'https://canal.example/boats/rss.xml'];
-        const { text } = sourcesFile([source({ feedUrls })], null, NOW);
+    it('names each section of a publication apart', () => {
+        const feedUrls = ['https://canal.example/tea/rss.xml', 'https://canal.example/boats/rss.xml'] as const;
+        const { text } = sourcesFile(
+            [
+                source({ section: 'Tea', feedUrls: [feedUrls[0]] }),
+                source({ section: 'Boats', feedUrls: [feedUrls[1]] }),
+            ],
+            null,
+            NOW,
+        );
 
         expect(outlines(text).map(({ title, xmlUrl }) => [title, xmlUrl])).toStrictEqual([
             ['Canal Weekly: Tea', feedUrls[0]],
@@ -104,11 +112,15 @@ describe(feedsIn, () => {
 
     it('reads back every feed of a file made here', () => {
         const feedUrls = ['https://canal.example/tea/rss.xml', 'https://canal.example/boats/rss.xml?a=1&b=2'];
-        const { text } = sourcesFile([source({ name: 'Locks & <Weirs>', feedUrls }), SHOW], null, NOW);
+        const { text } = sourcesFile(
+            [source({ name: 'Locks & <Weirs>', section: 'Tea & Cake', feedUrls }), SHOW],
+            null,
+            NOW,
+        );
 
         expect(feedsIn(text)).toStrictEqual([
-            { name: 'Locks & <Weirs>: Tea', feedUrl: feedUrls[0] },
-            { name: 'Locks & <Weirs>: Boats', feedUrl: feedUrls[1] },
+            { name: 'Locks & <Weirs>: Tea & Cake', feedUrl: feedUrls[0] },
+            { name: 'Locks & <Weirs>: Tea & Cake', feedUrl: feedUrls[1] },
             { name: 'Lock Talk', feedUrl: 'https://lock.example/rss' },
         ]);
     });

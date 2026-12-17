@@ -123,7 +123,7 @@ figure the code goes by. This is the one place the docs give it.
 No change to a setting recomputes a stored score, accepting a trial aside. `POST /api/runs` asks for it, and
 `GET /api/runs/rescore` counts the items first, so that the cost can be said:
 
-- `{"rescore": {"sources": [3, 12]}}`, after a change to a source's priority. It covers every feed that shares those sources' names,
+- `{"rescore": {"sources": [3, 12]}}`, after a change to a source's priority. It covers every feed that shares those sources' titles,
   and the items they carry that are stored under another.
 - `{"rescore": "readingView"}`, after a change to the text about the user, a like or a dislike: every item young enough
   to make the cut that the user has not closed, the ones left out included. It goes by each item's own closing, not its

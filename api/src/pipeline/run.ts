@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { type Day, dayOf, momentOf } from '@news/shared';
+import { type Day, dayOf, momentOf, titleOf } from '@news/shared';
 import { and, asc, sql } from 'drizzle-orm';
 import { orm, schema } from '../db';
 import { isFollowed } from '../settings/feeds';
@@ -126,9 +126,9 @@ export async function collect(
 ): Promise<CollectOutcome> {
     const database = orm(env.DB);
     const agent = userAgent(env.SITE_ORIGIN);
-    const { id, name, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt } = schema.source;
+    const { id, name, section, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt } = schema.source;
     const sources = await database
-        .select({ id, name, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt })
+        .select({ id, name, section, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt })
         .from(schema.source)
         .where(
             and(
@@ -184,7 +184,7 @@ export async function collect(
             const trouble = { error: said, mayPass: mayPass(error), now };
             await keepFailure(database, { sourceId: source.id, subject: 'feed' }, trouble);
             outcome.failedFeeds.push({
-                source: source.name,
+                source: titleOf(source),
                 error: said,
                 lastCollected: source.feedCollectedAt === null ? null : dayOf(source.feedCollectedAt),
             });

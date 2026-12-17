@@ -1,23 +1,25 @@
-import type { Dislike, Like, Source } from '@news/shared';
+import { type Dislike, type Like, type Source, titleOf } from '@news/shared';
 import type { ScoringPreferences } from '../pipeline/prompt.ts';
 
 /** The settings the scorer is told of. Their rows need no id, so that lists which are only proposed can be given. */
 export interface Scorable {
-    sources: readonly Pick<Source, 'name' | 'priority'>[];
+    sources: readonly Pick<Source, 'name' | 'section' | 'kind' | 'priority'>[];
     about: string | null;
     likes: readonly Omit<Like, 'id'>[];
     dislikes: readonly Omit<Dislike, 'id'>[];
 }
 
 /**
- * The part of the settings the scorer is told, as the scoring prompt takes it. The prompt says a priority once per
- * name; should a rename have left two on one name, the feed added first has it.
+ * The part of the settings the scorer is told, as the scoring prompt takes it. The prompt says a priority once for a
+ * title and kind; should a rename have left two on one, the feed added first has it.
  */
 export function scoringPreferences(settings: Scorable): ScoringPreferences {
     const priorities = new Map<string, ScoringPreferences['sourcePriorities'][number]>();
-    for (const { name, priority } of settings.sources) {
-        if (priority !== 'normal' && !priorities.has(name)) {
-            priorities.set(name, { source: name, priority });
+    for (const { priority, ...feed } of settings.sources) {
+        const source = titleOf(feed);
+        const key = `${feed.kind} ${source}`;
+        if (priority !== 'normal' && !priorities.has(key)) {
+            priorities.set(key, { source, kind: feed.kind, priority });
         }
     }
     return {

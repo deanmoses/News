@@ -4,12 +4,14 @@ import { ADD_SOURCE_BODY, FILLED, ID } from './settings.ts';
 import { SOURCE_KIND, SOURCE_PRIORITY } from './vocabulary.ts';
 
 /**
- * A source that somebody here follows, or that the one asking stopped with a button, as that user may know it: one name of
- * one kind, however many feeds go by it. What anyone else thinks of it, its priority for them or why they stopped
+ * A source that somebody here follows, or that the one asking stopped with a button, as that user may know it: one title of
+ * one kind, so each section of a publication is one. It has several feeds only when they go by the same title. What anyone else thinks of it, its priority for them or why they stopped
  * following it, is never said.
  */
 export const SHARED_SOURCE = valibot.object({
     name: valibot.string(),
+    /** Which part of the publication it is; null for the whole. */
+    section: valibot.nullable(valibot.string()),
     kind: SOURCE_KIND,
     /** What it is, in a few words; null until someone says. */
     description: valibot.nullable(valibot.string()),
@@ -54,8 +56,11 @@ export type FoundSource = valibot.InferOutput<typeof FOUND_SOURCE>;
 export const FOUND_SOURCES = valibot.object({ found: valibot.array(FOUND_SOURCE) });
 export type FoundSources = valibot.InferOutput<typeof FOUND_SOURCES>;
 
-/** Which source to follow or stop following, all its feeds together. */
-export const SOURCE_FOLLOWING_BODY = valibot.strictObject({ name: FILLED, kind: SOURCE_KIND });
+/** What tells one source from another: a magazine and its podcast may share a name. */
+const WHICH_SOURCE = { name: FILLED, section: valibot.nullable(FILLED), kind: SOURCE_KIND };
 
-/** What a source's priority for the user is to be, on every feed they have of that name, whatever its kind. */
-export const SOURCE_PRIORITY_BY_NAME_BODY = valibot.strictObject({ name: FILLED, priority: SOURCE_PRIORITY });
+/** Which source to follow or stop following. */
+export const SOURCE_FOLLOWING_BODY = valibot.strictObject(WHICH_SOURCE);
+
+/** What a source's priority for the user is to be. */
+export const SOURCE_PRIORITY_BY_TITLE_BODY = valibot.strictObject({ ...WHICH_SOURCE, priority: SOURCE_PRIORITY });

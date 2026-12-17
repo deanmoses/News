@@ -19,7 +19,7 @@ import {
     SOURCE_KIND_BODY,
     SOURCE_NAME_BODY,
     SOURCE_PRIORITY_BODY,
-    SOURCE_PRIORITY_BY_NAME_BODY,
+    SOURCE_PRIORITY_BY_TITLE_BODY,
     type Settings,
     type SettingsChanges,
     WHY_BODY,
@@ -45,7 +45,7 @@ import {
     setCadence,
     setKind,
     setPriority,
-    setPriorityByName,
+    setPriorityByTitle,
     turnOffSource,
     turnOnSource,
 } from '../settings/sources';
@@ -182,14 +182,18 @@ function sourceRoutes(): Route[] {
         route('DELETE', `${sources}/following`, SOURCE_FOLLOWING_BODY, async ({ database, actor, body }) =>
             setFollowingAll(database, actor, body, false),
         ),
-        route('PUT', `${sources}/priority`, SOURCE_PRIORITY_BY_NAME_BODY, async ({ database, actor, body }) =>
-            setPriorityByName(database, actor, body),
+        route(
+            'PUT',
+            `${sources}/priority`,
+            SOURCE_PRIORITY_BY_TITLE_BODY,
+            async ({ database, actor, body: { priority, ...source } }) =>
+                setPriorityByTitle(database, actor, source, priority),
         ),
         route('PUT', `${sources}/description`, SOURCE_DESCRIPTION_BODY, async ({ database, actor, body }) =>
             describeSource(database, actor, body),
         ),
         route('PUT', `${sources}/:id/name`, SOURCE_NAME_BODY, async ({ database, actor, id, body }) =>
-            renameSource(database, actor, id, body.name, body.why),
+            renameSource(database, actor, id, body, body.why),
         ),
         route('PUT', `${sources}/:id/kind`, SOURCE_KIND_BODY, async ({ database, actor, id, body }) =>
             setKind(database, actor, id, body.kind, body.why),

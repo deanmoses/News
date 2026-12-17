@@ -5,11 +5,11 @@
   it is to the user and opens a menu to change that
 -->
 <script lang="ts">
-    import type { SharedSource, SourceKind, SourcePriority } from '@news/shared';
+    import { type SharedSource, type SourceKind, type SourcePriority, titleOf } from '@news/shared';
     import { searchHref } from '#lib/reading-view/place.ts';
     import SiteIcon from '#lib/reading-view/SiteIcon.svelte';
     import type { SourceChanges } from '#lib/source-changes.svelte.ts';
-    import { followersOf, sectionsOf } from '#lib/sources.ts';
+    import { followersOf } from '#lib/sources.ts';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
     import Menu from '#lib/ui/menu/Menu.svelte';
@@ -43,7 +43,6 @@
     let saving = $derived(changes.isSaving(given));
     let refusal = $derived(changes.refusalOf(given));
     let followers = $derived(followersOf(source));
-    let sections = $derived(sectionsOf(source.feedUrls));
 </script>
 
 <Row>
@@ -51,12 +50,11 @@
         <span>
             <SiteIcon icon={source.icon} />
             {#if source.site === null}
-                {source.name}
+                {titleOf(source)}
             {:else}
-                <a href={source.site}>{source.name}</a>
+                <a href={source.site}>{titleOf(source)}</a>
             {/if}
             {#if source.description !== null}<Meta block>{source.description}</Meta>{/if}
-            {#if sections.length > 0}<Meta block>{sections.join(' • ')}</Meta>{/if}
             {#if followers !== ''}<Meta block>Followed by: {followers}</Meta>{/if}
             {#each notes as note (note)}<Meta block>{note}</Meta>{/each}
         </span>
@@ -78,7 +76,9 @@
                     {/each}
                 </MenuSection>
                 <MenuSection>
-                    <MenuItem href={searchHref(source.name)} icon="search">See its {ITEMS[source.kind]}</MenuItem>
+                    <MenuItem href={searchHref([source.name, source.section ?? ''].join(' ').trim())} icon="search">
+                        See its {ITEMS[source.kind]}
+                    </MenuItem>
                     <MenuItem
                         icon="unfollow"
                         onclick={() => {

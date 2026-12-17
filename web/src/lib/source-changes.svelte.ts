@@ -18,7 +18,7 @@ export interface Request {
 export class SourceChanges {
     /** Whether the user follows each source they have followed or stopped since, by its key. */
     readonly #follows = $state<Record<string, boolean>>({});
-    /** The priority of each they have given one since, by its name, since all of a name have the same. */
+    /** The priority of each they have given one since, by its key. */
     readonly #priorities = $state<Record<string, SourcePriority>>({});
     #saving = $state<string | null>(null);
     #refusal = $state<{ key: string; text: string } | null>(null);
@@ -33,7 +33,7 @@ export class SourceChanges {
         return {
             ...source,
             following: this.#follows[keyOf(source)] ?? source.following,
-            priority: this.#priorities[source.name] ?? source.priority,
+            priority: this.#priorities[keyOf(source)] ?? source.priority,
         };
     }
 
@@ -60,11 +60,11 @@ export class SourceChanges {
         }
     }
 
-    /** Follows a source, all its feeds together, or stops. */
+    /** Follows a source or stops. */
     async follow(source: SharedSource, wanted: boolean): Promise<void> {
-        const { name, kind } = source;
+        const { name, section, kind } = source;
         await this.#setFollows(source, wanted, [
-            { method: wanted ? 'PUT' : 'DELETE', path: '/following', body: { name, kind } },
+            { method: wanted ? 'PUT' : 'DELETE', path: '/following', body: { name, section, kind } },
         ]);
     }
 
@@ -78,9 +78,10 @@ export class SourceChanges {
     }
 
     async prioritize(source: SharedSource, priority: SourcePriority): Promise<void> {
-        const { name } = source;
-        await this.#change(source, [{ method: 'PUT', path: '/priority', body: { name, priority } }], () => {
-            this.#priorities[name] = priority;
+        const { name, section, kind } = source;
+        const body = { name, section, kind, priority };
+        await this.#change(source, [{ method: 'PUT', path: '/priority', body }], () => {
+            this.#priorities[keyOf(source)] = priority;
         });
     }
 

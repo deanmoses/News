@@ -5,6 +5,7 @@ import { closedBy, shownItems } from './link';
 import { CUT, faded } from '../pipeline/cut';
 import { isShort } from '../pipeline/feed';
 import { scoreOf } from '../pipeline/scores';
+import { titleSql } from '../settings/feeds';
 import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { readers, recentlyRead } from './people';
 import { type Stand, type Standing, standings } from './standing';
@@ -38,11 +39,11 @@ function anywhere(word: string): string {
     return `%${word.replaceAll(/[\\%_]/gv, String.raw`\$&`)}%`;
 }
 
-/** The condition, on `item` joined to `source`, that the title, summary or source's name holds each of `words`. */
+/** The condition, on `item` joined to `source`, that the title, summary or source's title holds each of `words`. */
 export function holding(words: readonly string[]): SQL | undefined {
-    const { item, source } = schema;
+    const { item } = schema;
     // The three as one text, so that each word is one value: D1 takes a hundred in a statement.
-    const text = sql`(${item.title} || char(10) || ${item.summary} || char(10) || ${source.name})`;
+    const text = sql`(${item.title} || char(10) || ${item.summary} || char(10) || ${titleSql()})`;
     return and(...words.map((word) => sql`${text} LIKE ${anywhere(word)} ESCAPE '\\'`));
 }
 

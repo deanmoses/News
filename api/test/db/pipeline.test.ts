@@ -436,7 +436,7 @@ describe(runPipeline, () => {
         await runPipeline(env, 'ada', { now: NOW, client: model({ 'A bridge': 55 }).client });
         const { create, client } = model({ 'A bridge': 90, 'An old piece': 5 });
 
-        const summary = await runPipeline(env, 'ada', { now: NOW, client, rescore: { sources: ['Paper'] } });
+        const summary = await runPipeline(env, 'ada', { now: NOW, client, rescore: { sources: [1] } });
 
         expect(summary).toMatchObject({ newItems: 0, scored: 3, unscored: 0 });
         // A request to score each of the source's three items, and none to group the two kept, asked about already.
@@ -634,7 +634,7 @@ describe(runPipeline, () => {
         expect(asked.filter((said) => said.includes('source: Second'))).toHaveLength(1);
 
         const again = model({ 'A bridge': 70 });
-        await runPipeline(env, 'grace', { now: NOW, client: again.client, rescore: { sources: ['Second'] } });
+        await runPipeline(env, 'grace', { now: NOW, client: again.client, rescore: { sources: [12] } });
 
         await expect(scores()).resolves.toStrictEqual({ grace: 70, joan: 10 });
     });

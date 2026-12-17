@@ -92,9 +92,13 @@ describe('a source followed with its button', () => {
         await orm(env.DB).insert(schema.source).values(FEED);
         await addFollows('grace', { sourceId: 1 });
         const { name, kind } = FEED;
-        const DB = interrupted(async () => change('DELETE', 'sources/following', { name, kind }, { who: 'grace' }));
+        const DB = interrupted(async () =>
+            change('DELETE', 'sources/following', { name, section: null, kind }, { who: 'grace' }),
+        );
 
-        await expect(change('PUT', 'sources/following', { name, kind }, { through: DB })).resolves.toMatchObject({
+        await expect(
+            change('PUT', 'sources/following', { name, section: null, kind }, { through: DB }),
+        ).resolves.toMatchObject({
             status: 404,
         });
 

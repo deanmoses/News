@@ -31,7 +31,7 @@ through the operations here; add one rather than write to these tables anywhere 
 
 ## Sources
 
-A feed is everyone's (`source`: name, kind, cadence, Apple Podcasts id, description); whether a user follows it, why not, and its
+A feed is everyone's (`source`: name, section, kind, cadence, Apple Podcasts id, description); whether a user follows it, why not, and its
 priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The rest of the rules head `api/src/settings/sources.ts`.
 
 - A feed's address never changes: one that has moved is added as a new source. Nothing deletes a source, since a source turned
@@ -40,20 +40,24 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
   stopped it or turned it down, and why. A feed nobody follows gives the last away by being there, so a user is answered from
   `feedsKnownTo()` or a snapshot's `settings`, which leave it out, and never from its `hidden`. The backup alone holds them
   all. One added again is added as if new. `api/test/integration/all-sources.test.ts` holds this.
-- The button on `/sources` follows or stops all the feeds of a name and kind (`all-sources.ts`). It asks for no reason, so one is
+- The button on `/sources` follows or stops one source, by its title and kind (`all-sources.ts`). It asks for no reason, so one is
   kept that says so, `UNFOLLOWED`. A source stopped so stays on the page for that user alone, though nobody follows it, so that they can
   follow it again.
 - **A source's `description` is one short line** saying what it is, for a user who does not know it. Moses chose it over categories.
-  It is of the name and kind, not the feed: `describeSource()` sets it on them all. `add_source` asks the AI for one.
+  It is of the title and kind, not the feed: `describeSource()` sets it on them all. `add_source` asks the AI for one.
 - **What is at a URL a user pastes** is found by `find-sources.ts`: the feed itself, those a page names, or a show's in Apple Podcasts. It guesses
-  no address. The name, kind, cadence and description are the feed's own or worked out from it, with no model, and the user is not asked
+  no address. The name, section, kind, cadence and description are the feed's own or worked out from it, with no model, and the user is not asked
   for any. A feed that is here is told as it is here, by `feedsKnownTo()`, so one that only others turned down looks new.
 - **An import** asks `find-sources.ts` about each feed of the file, and `addSources()` then follows those the user picks, all in one change.
   200 feeds is the most at once: about 15 cents to bring in their news, and 65 at the worst. A feed's name comes from the feed and never from
   the file, since everyone here sees it.
 - A private feed is refused (`shared/src/private-feed.ts`), since every user is shown every address. Restoring a backup does not check.
   Supporting them is deanmoses/News#121.
-- Several feeds can share a name, as a magazine's sections do. A priority, and a rescore, apply to all of that name.
+- **Each section of a publication is a source of its own,** with a row, a button and a priority of its own. A feed has the publication's
+  `name` and, unless it is of the whole, a `section`, in the publisher's own word for it. Together they are its **title**, "The Daily: Europe"
+  (`titleOf()`), which is what lists, the scorer and Claude are given. A story shows the publication alone, and the layout
+  spaces stories out by it. Never put a section in the name, in brackets or otherwise.
+- Two feeds of one title and kind are one source: a feed that moved, and its old address. A priority, and a rescore, apply to both.
 - When in doubt about a cadence, and for evergreen writing, choose the slower: it decides how long an item stays.
 
 ## What the scorer is told

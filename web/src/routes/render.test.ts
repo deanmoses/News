@@ -297,6 +297,7 @@ const NONE: Settings = { sources: [], about: null, likes: [], dislikes: [] };
 describe('the sources page', () => {
     const PAPER = {
         name: 'Canal Weekly',
+        section: null,
         kind: 'read',
         description: 'Slow boats and those who live on them',
         site: 'https://canal.example',
@@ -308,13 +309,14 @@ describe('the sources page', () => {
     };
     const SHOW = {
         name: 'Lock Talk',
+        section: 'Tea',
         kind: 'listen',
         description: null,
         site: null,
         icon: null,
         following: true,
         priority: 'favorite',
-        feedUrls: ['https://lock.example/tea/rss.xml', 'https://lock.example/boats/rss.xml'],
+        feedUrls: ['https://lock.example/tea/rss.xml'],
         followedBy: ['hedy'],
     };
     const SOURCES = { sources: [PAPER, SHOW] } as InferInput<typeof ALL_SOURCES>;
@@ -350,17 +352,15 @@ describe('the sources page', () => {
         await draw(SourcesPage, loadSourcesPage);
 
         await expect
-            .poll(missing('Podcasts Favorites Lock Talk Boats • Tea Followed by: You, Hedy Favorite'))
+            .poll(missing('Podcasts Favorites Lock Talk: Tea Followed by: You, Hedy Favorite'))
             .toStrictEqual([]);
         expect(said()).not.toContain('Canal Weekly');
-        expect(document.querySelector('a[href="/search?q=Lock+Talk"]')).not.toBeNull();
+        expect(document.querySelector('a[href="/search?q=Lock+Talk+Tea"]')).not.toBeNull();
 
         press('Always shown');
 
         // It stays under the heading it had.
-        await expect
-            .poll(missing('Favorites Lock Talk Boats • Tea Followed by: You, Hedy Always shown'))
-            .toStrictEqual([]);
+        await expect.poll(missing('Favorites Lock Talk: Tea Followed by: You, Hedy Always shown')).toStrictEqual([]);
     });
 
     it('exports what the user follows now, and podcasts apart only beside something else', async () => {
@@ -439,7 +439,15 @@ describe('the sources page', () => {
         const found: InferInput<typeof FOUND_SOURCES> = {
             found: [
                 {
-                    source: { ...PAPER, kind: 'read', priority: 'normal', name, feedUrls: [feedUrl], followedBy: [] },
+                    source: {
+                        ...PAPER,
+                        kind: 'read',
+                        priority: 'normal',
+                        name,
+                        section: null,
+                        feedUrls: [feedUrl],
+                        followedBy: [],
+                    },
                     latest: ['The long span', 'Rivets'],
                     newest: '2001-06-15',
                     add: { name, feedUrl, kind: 'read', cadence: 'weekly' },
@@ -492,7 +500,15 @@ describe('the sources page', () => {
         const found: InferInput<typeof FOUND_SOURCES> = {
             found: [
                 {
-                    source: { ...PAPER, kind: 'read', priority: 'normal', name, feedUrls: [feedUrl], followedBy: [] },
+                    source: {
+                        ...PAPER,
+                        kind: 'read',
+                        priority: 'normal',
+                        name,
+                        section: null,
+                        feedUrls: [feedUrl],
+                        followedBy: [],
+                    },
                     latest: ['Rivets'],
                     newest: new Date().toISOString().slice(0, 10),
                     add: { name, feedUrl, kind: 'read', cadence: 'weekly' },

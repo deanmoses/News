@@ -61,6 +61,7 @@ export function restoreStatements(username: string, settings: Settings): string[
                 'source',
                 {
                     name: row.name,
+                    section: row.section,
                     feed_url: row.feedUrl,
                     kind: row.kind,
                     cadence: row.cadence,

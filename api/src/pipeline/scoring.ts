@@ -5,6 +5,7 @@ import type { SourceKind } from '@news/shared';
 import { type SQL, and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
+import { titleSql } from '../settings/feeds';
 import { scoringVersion } from '../settings/version';
 import { faultOf, isRefusal } from './fault';
 import { pooled } from './pool';
@@ -42,10 +43,10 @@ export interface RunScoringOutcome extends ScoringOutcome {
 export interface Rescore {
     username: string;
     /**
-     * The names of sources whose items are all scored again, as after a change to their priority: every item they carry,
+     * The ids of sources whose items are all scored again, as after a change to their priority: every item they carry,
      * the ones stored under another source included.
      */
-    sources?: readonly string[] | undefined;
+    sources?: readonly number[] | undefined;
     /**
      * Whether the whole reading view is scored again, as after a change to the text about the user, a like or a
      * dislike: every item young enough to make the cut that they have not closed, the ones left out included, since the
@@ -69,11 +70,11 @@ export function namedBy(
         SELECT 1 FROM item_state closed WHERE closed.item_id = ${item.id} AND closed.username = ${username}
     )`;
     const isCarried = sql`EXISTS (
-        SELECT 1 FROM item_also_in other JOIN source carrier ON carrier.id = other.source_id
-        WHERE other.item_id = ${item.id} AND carrier.name IN (SELECT value FROM json_each(${JSON.stringify(sources)}))
+        SELECT 1 FROM item_also_in other
+        WHERE other.item_id = ${item.id} AND other.source_id IN (SELECT value FROM json_each(${JSON.stringify(sources)}))
     )`;
     return or(
-        inArray(source.name, [...sources]),
+        inArray(source.id, [...sources]),
         sources.length === 0 ? undefined : isCarried,
         // One value however many there are, since D1 takes a hundred in a statement.
         items.length === 0 ? undefined : sql`${item.id} IN (SELECT value FROM json_each(${JSON.stringify(items)}))`,
@@ -171,13 +172,13 @@ export function inSteps(step: WorkflowStep): Attempt {
 }
 
 /**
- * The names of the sources that `username` follows and that carry the item a query is at, as a JSON list, the one it is
+ * The titles of the sources that `username` follows and that carry the item a query is at, as a JSON list, the one it is
  * stored under first.
  */
 function carriersOf(username: string): SQL<string> {
     const { item } = schema;
-    return sql<string>`(SELECT json_group_array(name) FROM (
-        SELECT carrier.name FROM source carrier
+    return sql<string>`(SELECT json_group_array(title) FROM (
+        SELECT ${titleSql('carrier')} AS title FROM source carrier
         JOIN follow ON follow.source_id = carrier.id AND follow.username = ${username} AND follow.active = 1
         WHERE carrier.id = ${item.sourceId}
             OR carrier.id IN (SELECT source_id FROM item_also_in WHERE item_id = ${item.id})
@@ -192,10 +193,10 @@ function carriersOf(username: string): SQL<string> {
  */
 function scoredAs(stored: string, carriers: readonly string[], preferences: ScoringPreferences): string {
     const regarded = [...sourcesWith(preferences, 'always shown'), ...sourcesWith(preferences, 'favorite')];
-    return regarded.find((name) => carriers.includes(name)) ?? carriers[0] ?? stored;
+    return regarded.find((title) => carriers.includes(title)) ?? carriers[0] ?? stored;
 }
 
-const NAMES = valibot.pipe(valibot.string(), valibot.parseJson(), valibot.array(valibot.string()));
+const TITLES = valibot.pipe(valibot.string(), valibot.parseJson(), valibot.array(valibot.string()));
 
 /** Asks the model about one item and stores its judgment. */
 async function scoreOne(
@@ -210,7 +211,7 @@ async function scoreOne(
     const shown = await database
         .select({
             id: item.id,
-            source: source.name,
+            source: titleSql(),
             carriers: carriersOf(username),
             kind: source.kind,
             publishedOn: item.publishedOn,
@@ -227,7 +228,7 @@ async function scoreOne(
     const { carriers, ...stored } = shown;
     const { judged, stopped, usage } = await scoreItem(client, judges[shown.kind], {
         ...stored,
-        source: scoredAs(shown.source, valibot.parse(NAMES, carriers), preferences),
+        source: scoredAs(shown.source, valibot.parse(TITLES, carriers), preferencesFor(preferences, shown.kind)),
     });
     if (judged !== null) {
         await store({ ...judged, id });

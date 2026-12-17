@@ -7,8 +7,8 @@ import type { SourceKind, SourcePriority } from '@news/shared';
 export interface ScoringPreferences {
     /** Who the user is and how they read, in plain English; not there when they have said nothing. */
     about?: string | undefined;
-    /** Sources that are not `normal`. */
-    sourcePriorities: readonly { source: string; priority: SourcePriority }[];
+    /** Sources that are not `normal`, by title. One of another kind may have the same title and not be among them. */
+    sourcePriorities: readonly { source: string; kind: SourceKind; priority: SourcePriority }[];
     likes: readonly {
         name: string;
         description: string;
@@ -64,12 +64,13 @@ export function currentLikes({ likes }: ScoringPreferences, today: string): Scor
     return likes.filter(({ endsOn }) => endsOn === undefined || endsOn >= today);
 }
 
-/** The preferences an item of `kind` is scored by: a like or dislike not for that kind is not among them. */
+/** The preferences an item of `kind` is scored by: a like, dislike or source not of that kind is not among them. */
 export function preferencesFor(preferences: ScoringPreferences, kind: SourceKind): ScoringPreferences {
     const isFor = ({ kinds }: { kinds?: readonly SourceKind[] | undefined }): boolean =>
         kinds === undefined || kinds.includes(kind);
     return {
         ...preferences,
+        sourcePriorities: preferences.sourcePriorities.filter((source) => source.kind === kind),
         likes: preferences.likes.filter(isFor),
         dislikes: preferences.dislikes.filter(isFor),
     };

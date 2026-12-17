@@ -1,6 +1,5 @@
-import type { SharedSource, SourceKind } from '@news/shared';
+import { type SharedSource, type SourceKind, titleOf } from '@news/shared';
 import { KINDS } from '#lib/kinds.ts';
-import { feedNames } from '#lib/sources.ts';
 
 // OPML files, in which feed readers and podcast apps give one another the feeds a person follows. The one of what a user
 // follows here is made from what the sources page already holds, so nothing more is asked of the Worker.
@@ -47,7 +46,8 @@ function entriesOf(sources: readonly SharedSource[], kind: SourceKind): string[]
     return sources
         .filter((source) => source.kind === kind)
         .flatMap((source) =>
-            feedNames(source).map(({ name, feedUrl }) => {
+            source.feedUrls.map((feedUrl) => {
+                const name = titleOf(source);
                 // Some apps read a feed's name from `title` and others from `text`.
                 const site = source.site === null ? '' : ` htmlUrl="${escaped(source.site)}"`;
                 const named = `text="${escaped(name)}" title="${escaped(name)}"`;

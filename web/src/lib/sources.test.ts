@@ -1,10 +1,11 @@
 import { API, type SharedSource } from '@news/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { followed, followersOf, loadSources, matching, notFollowed, sectionsOf } from './sources.ts';
+import { followed, followersOf, loadSources, matching, notFollowed } from './sources.ts';
 
 function source(changes: Partial<SharedSource>): SharedSource {
     return {
         name: 'Canal Weekly',
+        section: null,
         kind: 'read',
         description: null,
         site: null,
@@ -56,13 +57,19 @@ describe(followed, () => {
 
         expect(articles?.groups[0]?.sources.map(({ name }) => name)).toStrictEqual(['bridge', 'The Canal', 'Dam']);
     });
+
+    it('lists each section of a publication as a source, in order of its title', () => {
+        const [articles] = followed(['Weirs', null, 'Locks'].map((section) => source({ section, priority: 'normal' })));
+
+        expect(articles?.groups[0]?.sources.map(({ section }) => section)).toStrictEqual([null, 'Locks', 'Weirs']);
+    });
 });
 
 describe(matching, () => {
     const SOURCES = [
         source({ name: 'Lock Talk', kind: 'listen', followedBy: ['grace'] }),
         source({ name: 'Canal Weekly', followedBy: ['ada', 'grace'], following: false }),
-        source({ name: 'Bridge Review', description: 'Essays on ironwork' }),
+        source({ name: 'Bridge Review', section: 'Rivets', description: 'Essays on ironwork' }),
     ];
 
     it.each([
@@ -71,6 +78,7 @@ describe(matching, () => {
         { query: 'grace', finds: ['Canal Weekly', 'Lock Talk'] },
         { query: 'podcast grace', finds: ['Lock Talk'] },
         { query: 'ironwork', finds: ['Bridge Review'] },
+        { query: 'review: rivets', finds: ['Bridge Review'] },
         { query: 'tram', finds: [] },
     ])('finds $finds for "$query", by kind and in the order given', ({ query, finds }) => {
         expect(
@@ -89,29 +97,6 @@ describe(followersOf, () => {
         { following: true, followedBy: [], says: '' },
     ])('says "$says"', ({ says, ...who }) => {
         expect(followersOf(source(who))).toBe(says);
-    });
-});
-
-describe(sectionsOf, () => {
-    it('names the section each of several feeds is of', () => {
-        expect(
-            sectionsOf([
-                'https://paper.example/the-lakes/rss.xml',
-                'https://paper.example/tea-and-cake/rss.xml',
-                'https://paper.example/boats/rss.xml',
-            ]),
-        ).toStrictEqual(['Boats', 'The Lakes', 'Tea and Cake']);
-    });
-
-    it('names no section for a source with one feed', () => {
-        expect(sectionsOf(['https://paper.example/boats/rss.xml'])).toStrictEqual([]);
-    });
-
-    it('gives feeds whose paths are the same by their addresses', () => {
-        expect(sectionsOf(['https://paper.example/feed?id=2', 'https://paper.example/feed?id=1'])).toStrictEqual([
-            'paper.example/feed?id=1',
-            'paper.example/feed?id=2',
-        ]);
     });
 });
 
