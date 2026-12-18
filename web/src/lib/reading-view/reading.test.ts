@@ -35,7 +35,7 @@ function viewOf(...ids: string[]): ReadingView {
         items: ids.map((id) => item(id)),
         leftOut: [],
         hasClosed: { read: ['read'], skipped: ['read'] },
-        closedSoFar: 20,
+        timesDone: { read: TAUGHT_AFTER, skipped: TAUGHT_AFTER, restore: TAUGHT_AFTER, retract: TAUGHT_AFTER },
         setup: null,
         blank: null,
         isComing: false,
@@ -139,13 +139,30 @@ describe(Reading, () => {
         expect(reading.leftOut.read).toStrictEqual([]);
     });
 
-    it('tells what closing means until the user has closed enough', async () => {
-        const { reading } = start({ ...viewOf('a'), closedSoFar: TAUGHT_AFTER - 1 });
-        expect(reading.teaches).toBe(true);
+    it('tells what each way of closing means until the user has closed enough that way', async () => {
+        const timesDone = { read: TAUGHT_AFTER - 1, skipped: TAUGHT_AFTER - 1, restore: 0, retract: 0 };
+        const { reading } = start({ ...viewOf('a'), timesDone });
+        expect(reading.teaches('read')).toBe(true);
 
         await reading.clear(item('a'), 'read');
 
-        expect(reading.teaches).toBe(false);
+        expect(reading.teaches('read')).toBe(false);
+        expect(reading.teaches('skipped')).toBe(true);
+    });
+
+    it('tells what restoring means until the user has restored enough, and an undo is not one', async () => {
+        const timesDone = { read: 0, skipped: 0, restore: TAUGHT_AFTER - 1, retract: 0 };
+        const unmarkItems = vi.fn<Server['unmarkItems']>().mockResolvedValue();
+        const { reading } = start({ ...viewOf('a', 'b'), timesDone }, { unmarkItems });
+
+        await reading.clear(item('a'), 'skipped');
+        reading.note?.undo?.();
+        await vi.waitFor(() => {
+            expect(unmarkItems).toHaveBeenCalledExactlyOnceWith(['a'], 'undo');
+        });
+
+        expect(reading.teaches('restore')).toBe(true);
+        expect(reading.teaches('skipped')).toBe(true);
     });
 
     it('has something closed from the first item closed until it is restored', async () => {
@@ -179,7 +196,7 @@ describe(Reading, () => {
 
         reading.note?.undo?.();
         await vi.waitFor(() => {
-            expect(unmarkItems).toHaveBeenCalledExactlyOnceWith(['a']);
+            expect(unmarkItems).toHaveBeenCalledExactlyOnceWith(['a'], 'undo');
         });
 
         expect(idsOf(reading.live)).toStrictEqual(['a', 'b']);
@@ -401,7 +418,7 @@ describe(Reading, () => {
 
         expect(idsOf(reading.live)).toStrictEqual(['b']);
         expect(reading.closed.map((each) => [each.id, each.state])).toStrictEqual([['a', 'skipped']]);
-        expect(markItems).toHaveBeenLastCalledWith(['a'], 'skipped');
+        expect(markItems).toHaveBeenLastCalledWith(['a'], 'skipped', true);
     });
 
     it('says whether the list changed when the reading view is fetched again, which closing an item here is not', async () => {

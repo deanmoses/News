@@ -58,7 +58,8 @@ describe('PUT and DELETE /api/item-state', () => {
         expect(row?.ids).toStrictEqual(['aaaaaaaaa1', 'aaaaaaaaa4']);
         expect(closed.items.map((shown) => shown.id)).toStrictEqual(['aaaaaaaaa2', 'aaaaaaaaa3']);
         expect(closed.leftOut).toStrictEqual([]);
-        expect(restored).toStrictEqual(before);
+        // But for its having been done.
+        expect(restored).toStrictEqual({ ...before, timesDone: { read: 1, skipped: 0, restore: 1, retract: 0 } });
     });
 
     it('restores an item when the mark is undone', async () => {

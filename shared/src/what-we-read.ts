@@ -1,5 +1,5 @@
 import * as valibot from 'valibot';
-import { TAB_ITEM } from './reading-view.ts';
+import { TAB_ITEM, TIMES_DONE } from './reading-view.ts';
 
 /** Something that someone here has marked `read`, a cluster as one whichever version of it each of them read. */
 export const SHARED_READ = valibot.object({
@@ -17,5 +17,6 @@ export const WHAT_WE_READ = valibot.object({
     items: valibot.array(SHARED_READ),
     /** Where the next part starts, to ask for it by; null when there is no more. */
     next: valibot.nullable(valibot.number()),
+    timesDone: TIMES_DONE,
 });
 export type WhatWeRead = valibot.InferOutput<typeof WHAT_WE_READ>;

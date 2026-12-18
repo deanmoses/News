@@ -51,13 +51,14 @@ const WHEEL_LOCK_MS = 500;
 const WHEEL_LOCK_MORE_MS = 250;
 
 /**
- * Where an item is while it is swiped: what letting go would mean, how nearly it has gone far enough, 0 to 1, and
- * whether it has, so that letting go closes it.
+ * Where an item is while it is swiped: what letting go would mean, how nearly it has gone far enough, 0 to 1, whether
+ * it has, so that letting go closes it, and how far it has moved, in pixels, to the right above zero.
  */
 export interface Slide {
     state: ItemState;
     strength: number;
     past: boolean;
+    moved: number;
 }
 
 export interface SwipeOptions {
@@ -122,7 +123,7 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
         // Over the items beside it, which a later one would otherwise be drawn over.
         item.style.zIndex = '1';
         const far = Math.abs(dx) / THRESHOLD;
-        onslide({ state: stateOf(dx), strength: Math.min(1, far), past: far > 1 });
+        onslide({ state: stateOf(dx), strength: Math.min(1, far), past: far > 1, moved: dx });
     }
 
     /** Springs the item back to where it was. */
@@ -247,7 +248,7 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
                 if (event.type === 'pointerup' && (far > THRESHOLD || flicked) && !flickedBack) {
                     const state = stateOf(drag.dx);
                     // What a flick short of the threshold meant shows in full as the item goes.
-                    onslide({ state, strength: 1, past: true });
+                    onslide({ state, strength: 1, past: true, moved: drag.dx });
                     commit(state, far, Math.max(0, along));
                 } else {
                     settle();
@@ -310,7 +311,7 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
                 if (Math.abs(gesture.travelled) > THRESHOLD) {
                     lockedUntil = now + WHEEL_LOCK_MS;
                     wheeling = null;
-                    onslide({ state: stateOf(gesture.travelled), strength: 1, past: true });
+                    onslide({ state: stateOf(gesture.travelled), strength: 1, past: true, moved: gesture.travelled });
                     commit(stateOf(gesture.travelled));
                 } else {
                     slide(gesture.travelled);

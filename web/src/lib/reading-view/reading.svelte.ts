@@ -9,6 +9,7 @@ import {
     type SourceKind,
     type TabItem,
     TAUGHT_AFTER,
+    type TaughtAct,
 } from '@news/shared';
 import { SvelteSet } from 'svelte/reactivity';
 import { errorText } from '#lib/http.ts';
@@ -239,10 +240,12 @@ export class Reading {
         return this.#fresh ?? this.#loaded();
     }
 
-    /** Whether the user is still told what each way of closing means: until they have closed `TAUGHT_AFTER` items. */
-    get teaches(): boolean {
-        return this.view.closedSoFar + this.#acts.closes(this.#viewAsOf) < TAUGHT_AFTER;
-    }
+    /**
+     * Whether the user is still told what closing an item either way, or restoring one, means: until they have done it
+     * `TAUGHT_AFTER` times.
+     */
+    readonly teaches = (act: TaughtAct): boolean =>
+        this.view.timesDone[act] + this.#acts.times(act, this.#viewAsOf) < TAUGHT_AFTER;
 
     /** The items closed since the closed lists were last fetched with the reading view, the latest first. */
     get closed(): ClosedItem[] {
@@ -293,6 +296,7 @@ export class Reading {
             this.#everyTab(item).map((each) => justClosed(each, state)),
             async () => this.#server.markItems(ids, state),
             "Couldn't save that",
+            state,
         );
     };
 
@@ -306,7 +310,8 @@ export class Reading {
         const { ids, state } = item;
         const its = this.#everyTab(item);
         this.#show('Restored', () => void this.#closeAgain(ids, its, state));
-        if (!(await this.#save(ids, null, async () => this.#server.unmarkItems(ids), "Couldn't restore that"))) {
+        const unmark = async (): Promise<void> => this.#server.unmarkItems(ids);
+        if (!(await this.#save(ids, null, unmark, "Couldn't restore that", 'restore'))) {
             return false;
         }
         await this.#bring(ids);
@@ -351,7 +356,7 @@ export class Reading {
     /** Undoes a close. */
     async #undo(ids: readonly string[]): Promise<void> {
         this.#dismiss();
-        if (await this.#save(ids, null, async () => this.#server.unmarkItems(ids), "Couldn't undo that")) {
+        if (await this.#save(ids, null, async () => this.#server.unmarkItems(ids, 'undo'), "Couldn't undo that")) {
             await this.#bring(ids);
         }
     }
@@ -362,7 +367,7 @@ export class Reading {
         await this.#save(
             ids,
             its.map((each) => justClosed(each, state)),
-            async () => this.#server.markItems(ids, state),
+            async () => this.#server.markItems(ids, state, true),
             "Couldn't undo that",
         );
     }
@@ -399,15 +404,17 @@ export class Reading {
     /**
      * Shows the items as closed, as `closed` has them in each tab, or as restored when it is null, and makes the request that saves
      * that after those made before it, answering whether it worked. The search looks again once the server has
-     * answered. A failure puts the items back and says so in a note, or sends the user to log in.
+     * answered. A failure puts the items back and says so in a note, or sends the user to log in. `taught` says which of
+     * the things the user is told the meaning of this is a time of; an undo is none.
      */
     async #save(
         ids: readonly string[],
         closed: readonly ClosedItem[] | null,
         request: () => Promise<void>,
         failure: string,
+        taught: TaughtAct | null = null,
     ): Promise<boolean> {
-        const act = this.#acts.add(ids, closed);
+        const act = this.#acts.add(ids, closed, taught);
         const earlier = this.#saves;
         const attempt = (async (): Promise<{ error: unknown } | null> => {
             await earlier;

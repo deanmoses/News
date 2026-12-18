@@ -5,6 +5,7 @@ import { versionIds, versionsIn } from './clusters';
 import { siteIcons } from './icons';
 import { canOpen, opensAt } from './link';
 import { readHere } from './people';
+import { timesDoneOf, timesDoneRows } from './closed';
 
 // The page of what everyone here is reading. It is a record of what people read and not a suggestion to read it, so it
 // asks nothing of the user's scores, likes or dislikes, nor of whom they follow.
@@ -20,27 +21,30 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
     const { item, source } = schema;
     const found = await readHere(database, canOpen, from, PART + 1);
     const part = found.slice(0, PART);
-    const [rows, versions, iconFor] = await Promise.all([
-        database
-            .select({
-                id: item.id,
-                tab: source.kind,
-                link: item.link,
-                opens: opensAt,
-                title: item.title,
-                source: source.name,
-                publishedOn: item.publishedOn,
-                image: item.imageUrl,
-            })
-            .from(item)
-            .innerJoin(source, eq(source.id, item.sourceId))
-            .where(
-                isAmong(
-                    item.id,
-                    part.flatMap(({ ids }) => ids),
+    // The two that are asked of the same database at once go in one call, since only so many can wait on it.
+    const [[rows, done], versions, iconFor] = await Promise.all([
+        database.batch([
+            database
+                .select({
+                    id: item.id,
+                    tab: source.kind,
+                    link: item.link,
+                    opens: opensAt,
+                    title: item.title,
+                    source: source.name,
+                    publishedOn: item.publishedOn,
+                    image: item.imageUrl,
+                })
+                .from(item)
+                .innerJoin(source, eq(source.id, item.sourceId))
+                .where(
+                    isAmong(
+                        item.id,
+                        part.flatMap(({ ids }) => ids),
+                    ),
                 ),
-            )
-            .all(),
+            timesDoneRows(database, username),
+        ]),
         versionsIn(database, part),
         siteIcons(database),
     ]);
@@ -74,5 +78,5 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
             },
         ];
     });
-    return { items, next: found.length > PART ? from + PART : null };
+    return { items, next: found.length > PART ? from + PART : null, timesDone: timesDoneOf(done) };
 }

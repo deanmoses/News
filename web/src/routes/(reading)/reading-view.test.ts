@@ -1,7 +1,7 @@
-import { API, type CLOSED, type FOUND, type SourceKind } from '@news/shared';
+import { API, type CLOSED, type FOUND, type SourceKind, TAUGHT_AFTER } from '@news/shared';
 import type { InferInput } from 'valibot';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { CLOSING, DID } from '#lib/wording.ts';
+import { CLOSING, DID, RESTORING } from '#lib/wording.ts';
 import { answering, button, draw, mark, missing, said, sent, swipe, visit } from '#testing/pages.ts';
 import { EMPTY, LEFT_OUT, LINE, VIEW, type View, current, drawReading, items, tabs } from '#testing/reading-view.ts';
 import PeoplePage from '../people/+page.svelte';
@@ -40,12 +40,27 @@ describe('the reading view', () => {
     });
 
     it('says what each way of closing means to one who has closed little', async () => {
-        answering({ [API.readingView]: { ...VIEW, closedSoFar: 0 } });
+        answering({ [API.readingView]: { ...VIEW, timesDone: { read: 0, skipped: 0, restore: 0, retract: 0 } } });
 
         await drawReading();
 
         await expect.poll(missing(CLOSING.read.means, CLOSING.skipped.means)).toStrictEqual([]);
         expect(mark(CLOSING.read.label)?.title).toBe('');
+    });
+
+    it.each([
+        { who: 'one who has restored little', done: 0, says: true },
+        { who: 'one who has restored enough', done: TAUGHT_AFTER, says: false },
+    ])('says what Restore means in a closed list to $who: $says', async ({ done, says }) => {
+        const timesDone = { ...VIEW.timesDone, restore: done };
+        answering({ [`PUT ${API.itemState}`]: {}, [API.readingView]: { ...VIEW, timesDone } });
+        await drawReading();
+        const closed = (): string => said(fold(CLOSING.read.section) ?? document.createElement('p'));
+
+        mark(CLOSING.read.label)?.click();
+
+        await expect.poll(closed).toContain('Title of read-0.');
+        expect(closed().includes(RESTORING.means)).toBe(says);
     });
 
     it('names each way of closing in a tooltip, and no more, for one who has closed enough', async () => {
@@ -102,7 +117,7 @@ describe('the reading view', () => {
         await expect.poll(missing('Summary of read-0.')).toStrictEqual([]);
         await expect.poll(sent).toStrictEqual([
             [closed, { ids: ['read-0'], state: 'skipped' }],
-            [restored, { ids: ['read-0'] }],
+            [restored, { ids: ['read-0'], as: 'undo' }],
         ]);
     });
 

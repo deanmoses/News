@@ -169,6 +169,15 @@ describe('the rows about an item', () => {
         await expect(insert).rejects.toMatchObject(refusedBy('item_state_state_check'));
     });
 
+    it('refuse a count of no times', async () => {
+        const db = await withItem();
+        await addUser();
+
+        const insert = db.insert(schema.timesDone).values({ username: 'ada', act: 'restore', times: 0 });
+
+        await expect(insert).rejects.toMatchObject(refusedBy('times_done_times_check'));
+    });
+
     it('go when the item goes', async () => {
         const db = await withItem();
         await db.insert(schema.score).values(SCORE);

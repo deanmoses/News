@@ -8,9 +8,9 @@
   Put it as a direct child of the item's own element, which needs nothing else to take part.
 -->
 <script lang="ts">
-    import type { ItemState } from '@news/shared';
+    import type { ItemState, TaughtAct } from '@news/shared';
     import Icon from '#lib/ui/Icon.svelte';
-    import { CLOSING } from '#lib/wording.ts';
+    import { CLOSING, RESTORING, RETRACTING } from '#lib/wording.ts';
     import { hasReading, getReading } from './context.ts';
     import { type Slide, swipe } from './swipe.ts';
 
@@ -19,9 +19,15 @@
         link: string | null;
         /**
          * What a swipe does: `clear` marks the item read or not, by its direction; `read` marks it read one way and
-         * does nothing the other; `restore` restores it either way.
+         * does nothing the other; `restore` restores it either way, and so does `retract`, which is What We're Reading
+         * taking back that the user read it.
          */
-        does: 'clear' | 'read' | 'restore';
+        does: 'clear' | 'read' | 'restore' | 'retract';
+        /**
+         * Whether the user is still told what each thing means. Left out, the reading view says, and a page outside
+         * it tells nothing.
+         */
+        teaching?: (act: TaughtAct) => boolean;
         /** The item's shape, which sizes and places the buttons. */
         shape: 'card' | 'row' | 'line';
         /**
@@ -31,7 +37,7 @@
         onswipe: (state: ItemState) => Promise<boolean>;
     }
 
-    let { link, does, shape, onswipe }: Props = $props();
+    let { link, does, teaching, shape, onswipe }: Props = $props();
     /** Where the item is while it is swiped; null at rest. */
     let slide = $state<Slide | null>(null);
     let iconSize = $derived(shape === 'line' ? 18 : 24);
@@ -46,10 +52,21 @@
     let colour = $derived(slide === null ? 0 : Math.min(1, slide.strength * SOON));
 
     const reading = hasReading() ? getReading() : null;
-    /** Whether the user is still told what each way of closing means, which a page outside the reading view never does. */
-    let teaches = $derived(reading?.teaches ?? false);
-    /** The buttons that say what they mean, in the order they stand. */
-    let captions = $derived<readonly ItemState[]>(does === 'clear' ? ['skipped', 'read'] : ['read']);
+    /** Whether the user is still told what each way of closing means, and what putting an item back does. */
+    let teaches = $derived.by((): Record<TaughtAct, boolean> => {
+        const told = teaching ?? reading?.teaches ?? (() => false);
+        return { read: told('read'), skipped: told('skipped'), restore: told('restore'), retract: told('retract') };
+    });
+    /** What putting the item back is called and means, where a swipe does that. */
+    let back = $derived(does === 'retract' ? RETRACTING : RESTORING);
+    /** What the buttons that still say what they mean say, in the order they stand, each by the class of its button. */
+    let captions = $derived.by((): { of: ItemState | 'back'; label: string; means: string }[] => {
+        if (does === 'restore' || does === 'retract') {
+            return teaches[does] ? [{ of: 'back', ...back }] : [];
+        }
+        const states: readonly ItemState[] = does === 'clear' ? ['skipped', 'read'] : ['read'];
+        return states.filter((state) => teaches[state]).map((state) => ({ of: state, ...CLOSING[state] }));
+    });
 
     const gesture = swipe({
         link: () => link,
@@ -81,20 +98,20 @@
                 onclick={() => {
                     gesture.commit('skipped');
                 }}
-                title={teaches ? undefined : CLOSING.skipped.label}
+                title={teaches.skipped ? undefined : CLOSING.skipped.label}
                 type="button"
             >
                 <Icon name={CLOSING.skipped.icon} size={iconSize} />
             </button>
         {/if}
-        {#if does === 'restore'}
+        {#if does === 'restore' || does === 'retract'}
             <button
-                class="read"
-                aria-label="Restore"
+                class="back"
+                aria-label={back.label}
                 onclick={() => {
                     gesture.commit('read');
                 }}
-                title="Restore"
+                title={teaches[does] ? undefined : back.label}
                 type="button"
             >
                 ↩
@@ -106,7 +123,7 @@
                 onclick={() => {
                     gesture.commit('read');
                 }}
-                title={teaches ? undefined : CLOSING.read.label}
+                title={teaches.read ? undefined : CLOSING.read.label}
                 type="button"
             >
                 <Icon name={CLOSING.read.icon} size={iconSize} />
@@ -114,22 +131,23 @@
         {/if}
         <!-- What each button means, shown to the left of both while the mouse rests on it, so that neither moves. Past that, each
              has the browser's tooltip. -->
-        {#if teaches && does !== 'restore'}
-            {#each captions as state (state)}
-                <span class={['means', `of-${state}`]} aria-hidden="true">
-                    <strong>{CLOSING[state].label}</strong>
-                    {CLOSING[state].means}
-                </span>
-            {/each}
-        {/if}
+        {#each captions as caption (caption.of)}
+            <span class={['means', `of-${caption.of}`]} aria-hidden="true">
+                <strong>{caption.label}</strong>
+                {caption.means}
+            </span>
+        {/each}
     </div>
 {/if}
-<!-- Restoring an item is the same either way, so it keeps the one colour. -->
+<!-- Putting an item back is the same either way, so it keeps the one colour: grey, since it is neither way of closing. -->
 <!-- The colour covers the item early in a swipe. What marks where letting go would close it is the words, which grow. -->
 <div
     style:opacity={colour}
+    class:rightward={slide !== null && slide.moved > 0}
+    class:leftward={slide !== null && slide.moved < 0}
     class="overlay"
     class:past={slide?.past === true}
+    class:back={does === 'restore' || does === 'retract'}
     class:no={does === 'clear' && slide?.state === 'skipped'}
     aria-hidden="true"
     {@attach attach}
@@ -137,11 +155,12 @@
     {#if slide !== null}
         <div class="says">
             <!-- A swipe either way means the same when it restores an item. -->
-            {#if does === 'restore'}
-                ↩ Restore
+            {#if does === 'restore' || does === 'retract'}
+                <span>↩ {back.label}</span>
+                {#if teaches[does]}<small>{back.means}</small>{/if}
             {:else}
                 <span><Icon name={CLOSING[slide.state].icon} size={28} />{CLOSING[slide.state].label}</span>
-                {#if teaches}<small>{CLOSING[slide.state].means}</small>{/if}
+                {#if teaches[slide.state]}<small>{CLOSING[slide.state].means}</small>{/if}
             {/if}
         </div>
     {/if}
@@ -172,10 +191,19 @@
         line-height: 1;
         pointer-events: none;
         container-type: size;
+
+        /* The item breaks a long address anywhere. These are the app's own words, which break between them alone. */
+        overflow-wrap: normal;
     }
 
     .overlay.no {
         background: var(--no);
+    }
+
+    /* Neither way of closing, so no colour of its own: a surface a step off the page's, with the page's words. */
+    .overlay.back {
+        background: var(--tile);
+        color: var(--fg);
     }
 
     /* The icon and the label, with what they mean beside them. They grow, a little too far and back, at the step. */
@@ -184,6 +212,26 @@
         gap: 12px;
         align-items: center;
         scale: 0.8;
+    }
+
+    /* In a narrow window an item is as wide as it, and the end that leads goes off the screen. So they keep to the end
+       that stays, and to the room there is once the item has gone far enough. They move with the item, as its colour
+       does. */
+    @media (width < 700px) {
+        /* But for a card, which is narrower than the window and has no room to give up. */
+        @container (min-width: 320px) {
+            .rightward .says {
+                justify-self: start;
+            }
+
+            .leftward .says {
+                justify-self: end;
+            }
+
+            .says {
+                max-width: calc(100% - 96px);
+            }
+        }
     }
 
     .past .says {
@@ -321,7 +369,8 @@
     /* Only once the mouse has rested there, so that someone who knows the button never sees it. */
     @media (hover: hover) {
         .actions:has(.skipped:hover) .of-skipped,
-        .actions:has(.read:hover) .of-read {
+        .actions:has(.read:hover) .of-read,
+        .actions:has(.back:hover) .of-back {
             opacity: 1;
             transition: opacity 0.15s 0.35s;
         }
@@ -330,6 +379,11 @@
     .read,
     .of-read {
         --tint: var(--ok);
+    }
+
+    .back,
+    .of-back {
+        --tint: var(--mut);
     }
 
     .of-skipped {

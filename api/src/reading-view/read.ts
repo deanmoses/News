@@ -1,4 +1,12 @@
-import type { Day, ItemState, LeftOut, ReadingView, SourceKind } from '@news/shared';
+import {
+    type Day,
+    type ItemState,
+    type LeftOut,
+    type ReadingView,
+    type SourceKind,
+    TAUGHT_AFTER,
+    type TaughtAct,
+} from '@news/shared';
 import { type AnyColumn, type SQL, and, eq, gte, max, or, sql } from 'drizzle-orm';
 import { type Orm, isAmong, schema } from '../db';
 import { seenSince } from '../pipeline/cut';
@@ -100,7 +108,7 @@ export async function buildReadingView(
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
     // All at once, since each wait for the database is one the user sits through (api/test/integration/trips.test.ts).
-    const [said, { hasClosed, closedSoFar }, { rows, readBy, run, checkedAt }, iconFor, proposed] = await Promise.all([
+    const [said, { hasClosed, timesDone }, { rows, readBy, run, checkedAt }, iconFor, proposed] = await Promise.all([
         readSaid(database, username),
         allClosed(database, username),
         scoredRows(database, username, now, trialId),
@@ -112,7 +120,7 @@ export async function buildReadingView(
     const isNew = hasClosed.read.length === 0 && hasClosed.skipped.length === 0;
     const isComing = trialId === null && (await isNewsComing(database, username, run, now));
     if (trialId === null && isNew && (await isFirstComing(database, username, run, now))) {
-        return { items: [], leftOut: [], hasClosed, closedSoFar, setup, blank: 'checking', isComing };
+        return { items: [], leftOut: [], hasClosed, timesDone, setup, blank: 'checking', isComing };
     }
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
@@ -134,7 +142,7 @@ export async function buildReadingView(
             items,
             leftOut: low,
             hasClosed,
-            closedSoFar,
+            timesDone,
             setup: isBare && isNew ? setup : null,
             blank: null,
             isComing,
@@ -144,7 +152,7 @@ export async function buildReadingView(
         items,
         leftOut: low,
         hasClosed,
-        closedSoFar,
+        timesDone,
         blank: isBare && isNew ? await blankOf(database, username, now) : null,
         // A trial is the user saying something of their preferences.
         setup: trialId === null ? setup : null,
@@ -247,9 +255,33 @@ function agedOut(
 /**
  * Records that the user has read these items, or won't, replacing what was recorded before. Unknown ids are ignored.
  */
-export async function mark(database: Orm, username: string, ids: readonly string[], state: ItemState): Promise<void> {
+/**
+ * Counts one more time that the user has done something they are told the meaning of, no further than `TAUGHT_AFTER`.
+ */
+function countOne(database: Orm, username: string, act: TaughtAct) {
+    const { timesDone } = schema;
+    return database
+        .insert(timesDone)
+        .values({ username, act, times: 1 })
+        .onConflictDoUpdate({
+            target: [timesDone.username, timesDone.act],
+            set: { times: sql`min(${timesDone.times} + 1, ${TAUGHT_AFTER})`, updatedAt: schema.NOW },
+        });
+}
+
+/**
+ * Records that the user has read these items, or won't. It counts as a time they closed something so, unless it only
+ * takes a restore back.
+ */
+export async function mark(
+    database: Orm,
+    username: string,
+    ids: readonly string[],
+    state: ItemState,
+    isUndo = false,
+): Promise<void> {
     const { item, itemState } = schema;
-    await database
+    const marked = database
         .insert(itemState)
         .select(
             // Every column of the table, in its order, as Drizzle asks.
@@ -268,10 +300,22 @@ export async function mark(database: Orm, username: string, ids: readonly string
             target: [itemState.username, itemState.itemId],
             set: { state: sql`excluded.state`, updatedAt: schema.NOW },
         });
+    await (isUndo ? marked : database.batch([marked, countOne(database, username, state)]));
 }
 
-/** Forgets that the user cleared these items, so they show again. */
-export async function unmark(database: Orm, username: string, ids: readonly string[]): Promise<void> {
+/**
+ * Forgets that the user cleared these items, so they show again. It counts as a time they did `act`, restoring something
+ * or taking back that they read it, and as nothing when `act` is null, as when it only takes back a close.
+ */
+export async function unmark(
+    database: Orm,
+    username: string,
+    ids: readonly string[],
+    act: 'restore' | 'retract' | null = 'restore',
+): Promise<void> {
     const { itemState } = schema;
-    await database.delete(itemState).where(and(eq(itemState.username, username), isAmong(itemState.itemId, ids)));
+    const unmarked = database
+        .delete(itemState)
+        .where(and(eq(itemState.username, username), isAmong(itemState.itemId, ids)));
+    await (act === null ? unmarked : database.batch([unmarked, countOne(database, username, act)]));
 }

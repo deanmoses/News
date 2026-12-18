@@ -1,4 +1,4 @@
-import type { READING_VIEW, SourceKind } from '@news/shared';
+import { type READING_VIEW, type SourceKind, TAUGHT_AFTER } from '@news/shared';
 import { type Component, mount, unmount } from 'svelte';
 import type { InferInput } from 'valibot';
 import { onTestFinished } from 'vitest';
@@ -72,7 +72,7 @@ export const VIEW: View = {
     items: [...items('read', 40), ...items('watch', 4), ...items('listen', 2)],
     leftOut: LEFT_OUT,
     hasClosed: { read: ['read'], skipped: ['read'] },
-    closedSoFar: 20,
+    timesDone: { read: TAUGHT_AFTER, skipped: TAUGHT_AFTER, restore: TAUGHT_AFTER, retract: TAUGHT_AFTER },
     setup: null,
     blank: null,
     isComing: false,
@@ -82,7 +82,7 @@ export const EMPTY: View = {
     items: [],
     leftOut: [],
     hasClosed: { read: ['read'], skipped: ['read'] },
-    closedSoFar: 20,
+    timesDone: { read: TAUGHT_AFTER, skipped: TAUGHT_AFTER, restore: TAUGHT_AFTER, retract: TAUGHT_AFTER },
     setup: null,
     blank: null,
     isComing: false,

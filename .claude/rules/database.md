@@ -18,6 +18,7 @@ paths:
 - **No personal row is in a migration,** nor any user.
 - **Every rule about a single row is a check constraint,** tested in `api/test/db/constraints.test.ts`. The exception is
   a column added to a table that cannot be rebuilt: the code that writes it holds its rule, and its comment says so.
+  Another is which acts `times_done` counts, held by the column's type alone so that a new one needs no migration.
 
 SQLite cannot add a check to a table that exists, so drizzle-kit rebuilds the table, in a way D1 cannot run for a table
 others point at (`api/src/db/rebuild.ts` says why). Lint refuses it:

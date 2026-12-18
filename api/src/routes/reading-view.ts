@@ -79,7 +79,7 @@ export async function markItems(request: Request, env: ReadingViewEnv, username:
     if ('response' in body) {
         return body.response;
     }
-    await mark(orm(env.DB), username, body.output.ids, body.output.state);
+    await mark(orm(env.DB), username, body.output.ids, body.output.state, body.output.isUndo);
     return new Response(null, { status: 204 });
 }
 
@@ -88,7 +88,8 @@ export async function unmarkItems(request: Request, env: ReadingViewEnv, usernam
     if ('response' in body) {
         return body.response;
     }
-    await unmark(orm(env.DB), username, body.output.ids);
+    const { ids, as } = body.output;
+    await unmark(orm(env.DB), username, ids, as === 'undo' ? null : as);
     return new Response(null, { status: 204 });
 }
 

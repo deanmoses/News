@@ -61,14 +61,24 @@ export async function loadWhatWeRead(from = 0): Promise<WhatWeRead | null> {
     return getJson(`${API.whatWeRead}?from=${String(from)}`, WHAT_WE_READ);
 }
 
-/** Records that the user has read these items, or won't, so they are gone on every device. */
-export async function markItems(ids: readonly string[], state: ItemState): Promise<void> {
-    await made(await send('PUT', API.itemState, { ids, state }));
+/**
+ * Records that the user has read these items, or won't, so they are gone on every device. One that only takes a
+ * restore back says so, and is not counted as a time the user closed something.
+ */
+export async function markItems(ids: readonly string[], state: ItemState, isUndo = false): Promise<void> {
+    await made(await send('PUT', API.itemState, isUndo ? { ids, state, isUndo } : { ids, state }));
 }
 
-/** Undoes a mark, so the items show again. */
-export async function unmarkItems(ids: readonly string[]): Promise<void> {
-    await made(await send('DELETE', API.itemState, { ids }));
+/**
+ * Undoes a mark, so the items show again, which is counted as a time the user restored something. One that only takes
+ * a close back (`undo`) is not counted, and What We're Reading taking back that the user read them (`retract`) is
+ * counted apart.
+ */
+export async function unmarkItems(
+    ids: readonly string[],
+    as: 'restore' | 'retract' | 'undo' = 'restore',
+): Promise<void> {
+    await made(await send('DELETE', API.itemState, as === 'restore' ? { ids } : { ids, as }));
 }
 
 /** The pipeline's latest runs, or null when nobody is logged in. */

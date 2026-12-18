@@ -66,16 +66,35 @@ export type LeftOut = valibot.InferOutput<typeof LEFT_OUT>;
  * and what was left out. The reading view shows the top of each tab and brings the next ones in as the user clears
  * those above. `run` is the pipeline's latest run, whose day heads the reading view; null before there has been one.
  */
-/** How many items a user closes before they are no longer told what each way of closing means. */
-export const TAUGHT_AFTER = 20;
+/**
+ * What a user is told the meaning of until they have done it a few times: closing an item as `read`, closing one as
+ * `skipped`, restoring a closed one in the reading view (`restore`) and, on What We're Reading, taking back that they
+ * read one (`retract`). The last two are apart since they are said differently.
+ */
+export const TAUGHT_ACT = valibot.picklist(['read', 'skipped', 'restore', 'retract']);
+export type TaughtAct = valibot.InferOutput<typeof TAUGHT_ACT>;
+
+/** How many times a user does each of them before they are no longer told what it means. */
+export const TAUGHT_AFTER = 5;
+
+/**
+ * How many times the user has done each of them, counted no further than `TAUGHT_AFTER`. Taking back what they have
+ * just done, as the toast's Undo does, is none of them.
+ */
+export const TIMES_DONE = valibot.object({
+    read: valibot.number(),
+    skipped: valibot.number(),
+    restore: valibot.number(),
+    retract: valibot.number(),
+});
+export type TimesDone = valibot.InferOutput<typeof TIMES_DONE>;
 
 export const READING_VIEW = valibot.object({
     items: valibot.array(TAB_ITEM),
     leftOut: valibot.array(LEFT_OUT),
     /** The tabs in which the user has closed anything, in each way, so that a list with nothing in it is not offered. */
     hasClosed: valibot.object({ read: valibot.array(SOURCE_KIND), skipped: valibot.array(SOURCE_KIND) }),
-    /** How many items the user has closed, counted no further than `TAUGHT_AFTER`. */
-    closedSoFar: valibot.number(),
+    timesDone: TIMES_DONE,
     /**
      * What the user has yet to do to be set up: follow `sources`, or people, without which there is nothing to show, or say
      * anything of their `preferences`, without which the items are ranked for nobody in particular. Null once both are
@@ -98,12 +117,25 @@ export type ReadingView = valibot.InferOutput<typeof READING_VIEW>;
 
 const IDS = valibot.pipe(valibot.array(valibot.string()), valibot.minLength(1), valibot.maxLength(50));
 
+/**
+ * Whether a change takes back what the user has just done, so that it is not counted among the times they have closed
+ * or restored something (`timesDone`).
+ */
+const IS_UNDO = valibot.optional(valibot.boolean(), false);
+
 /** The body of `PUT /api/item-state`: the user has read these items, or won't. */
-export const MARK_BODY = valibot.object({ ids: IDS, state: ITEM_STATE });
+export const MARK_BODY = valibot.object({ ids: IDS, state: ITEM_STATE, isUndo: IS_UNDO });
 export type MarkBody = valibot.InferOutput<typeof MARK_BODY>;
 
 /** The body of `DELETE /api/item-state`: undo, so the items show again. */
-export const UNMARK_BODY = valibot.object({ ids: IDS });
+export const UNMARK_BODY = valibot.object({
+    ids: IDS,
+    /**
+     * What it is counted as a time of: restoring something, What We're Reading taking back that the user read it
+     * (`retract`), or nothing, when it only takes back a close the user has just made (`undo`).
+     */
+    as: valibot.optional(valibot.picklist(['restore', 'retract', 'undo']), 'restore'),
+});
 export type UnmarkBody = valibot.InferOutput<typeof UNMARK_BODY>;
 
 /** One item of a tab that the user closed, or one cluster of them: the version there they are likeliest to have seen. */

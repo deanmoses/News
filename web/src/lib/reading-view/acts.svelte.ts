@@ -1,4 +1,4 @@
-import type { ClosedItem } from '@news/shared';
+import type { ClosedItem, TaughtAct } from '@news/shared';
 
 /** One thing the user did: closed the versions of a cluster, or restored them. */
 export interface Act {
@@ -8,6 +8,8 @@ export interface Act {
     readonly ids: readonly string[];
     /** What the closed lists show for them now, one in each tab they were in; null when the act restored them. */
     readonly closed: readonly ClosedItem[] | null;
+    /** Which of the things the user is told the meaning of it was a time of; null when it only took another back. */
+    readonly taught: TaughtAct | null;
 }
 
 /**
@@ -31,10 +33,13 @@ export class Acts {
         ),
     );
 
-    /** Records that the user closed the items, as `closed` shows them, or restored them when it is null. */
-    add(ids: readonly string[], closed: readonly ClosedItem[] | null): Act {
+    /**
+     * Records that the user closed the items, as `closed` shows them, or restored them when it is null. `taught` says
+     * which of the things they are told the meaning of it was a time of, and is null for one that takes another back.
+     */
+    add(ids: readonly string[], closed: readonly ClosedItem[] | null, taught: TaughtAct | null = null): Act {
         this.latest += 1;
-        const act: Act = { number: this.latest, ids, closed };
+        const act: Act = { number: this.latest, ids, closed, taught };
         this.#kept = [...this.#kept, act];
         return act;
     }
@@ -62,9 +67,9 @@ export class Acts {
             .toReversed();
     }
 
-    /** How many times the user has closed something since `asOf`, whether or not it was restored again. */
-    closes(asOf: number): number {
-        return this.#kept.filter((act) => act.number > asOf && act.closed !== null).length;
+    /** How many times the user has done `taught` since `asOf`, whatever was done to the items afterwards. */
+    times(taught: TaughtAct, asOf: number): number {
+        return this.#kept.filter((act) => act.number > asOf && act.taught === taught).length;
     }
 
     /** The last act done to the item, or undefined when none was. */

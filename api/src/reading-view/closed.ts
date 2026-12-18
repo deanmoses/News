@@ -5,9 +5,10 @@ import {
     type Moment,
     SOURCE_KIND,
     type SourceKind,
-    TAUGHT_AFTER,
+    type TaughtAct,
+    type TimesDone,
 } from '@news/shared';
-import { and, count, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { versionIds, versionsIn } from './clusters';
@@ -70,31 +71,39 @@ function closedItems(database: Orm, username: string, state: ItemState, tab: Sou
 interface ClosedSoFar {
     /** The tabs in which each closed list has anything in it. */
     hasClosed: Record<ItemState, SourceKind[]>;
-    /** How many items they have closed, counted no further than `TAUGHT_AFTER`. */
-    closedSoFar: number;
+    /** How many times they have done each thing they are told the meaning of, counted no further than `TAUGHT_AFTER`. */
+    timesDone: TimesDone;
+}
+
+/** The rows that say how many times the user has done each thing they are told the meaning of. */
+export function timesDoneRows(database: Orm, username: string) {
+    const { timesDone } = schema;
+    return database
+        .select({ act: timesDone.act, times: timesDone.times })
+        .from(timesDone)
+        .where(eq(timesDone.username, username));
+}
+
+/** How many times that is of each, from its rows: none where there is no row. */
+export function timesDoneOf(rows: readonly { act: TaughtAct; times: number }[]): TimesDone {
+    const none = { read: 0, skipped: 0, restore: 0, retract: 0 };
+    return { ...none, ...Object.fromEntries(rows.map(({ act, times }) => [act, times])) };
 }
 
 /**
- * The tabs in which each closed list has anything in it, and how many items the user has closed. It is asked in one call,
+ * The tabs in which each closed list has anything in it, and how many times the user has closed and restored. It is asked in one call,
  * since a Worker has at most six waiting on the database at a time and the rest queue behind them.
  */
 export async function allClosed(database: Orm, username: string): Promise<ClosedSoFar> {
-    const { itemState } = schema;
     const any = (state: ItemState, tab: SourceKind) => closedItems(database, username, state, tab, null).limit(1);
-    const some = database
-        .select({ itemId: itemState.itemId })
-        .from(itemState)
-        .where(eq(itemState.username, username))
-        .limit(TAUGHT_AFTER)
-        .as('some');
-    const [articles, videos, episodes, notArticles, notVideos, notEpisodes, [counted]] = await database.batch([
+    const [articles, videos, episodes, notArticles, notVideos, notEpisodes, done] = await database.batch([
         any('read', 'read'),
         any('read', 'watch'),
         any('read', 'listen'),
         any('skipped', 'read'),
         any('skipped', 'watch'),
         any('skipped', 'listen'),
-        database.select({ closedSoFar: count() }).from(some),
+        timesDoneRows(database, username),
     ]);
     const tabs = (found: Record<SourceKind, readonly unknown[]>): SourceKind[] =>
         SOURCE_KIND.options.filter((tab) => found[tab].length > 0);
@@ -103,7 +112,7 @@ export async function allClosed(database: Orm, username: string): Promise<Closed
             read: tabs({ read: articles, watch: videos, listen: episodes }),
             skipped: tabs({ read: notArticles, watch: notVideos, listen: notEpisodes }),
         },
-        closedSoFar: counted?.closedSoFar ?? 0,
+        timesDone: timesDoneOf(done),
     };
 }
 

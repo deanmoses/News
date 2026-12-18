@@ -1,10 +1,13 @@
-import { API, type WHAT_WE_READ } from '@news/shared';
+import { API, TAUGHT_AFTER, type WHAT_WE_READ } from '@news/shared';
 import type { InferInput } from 'valibot';
 import { describe, expect, it } from 'vitest';
-import { CLOSING, DID } from '#lib/wording.ts';
+import { CLOSING, DID, RETRACTING } from '#lib/wording.ts';
 import { answering, button, draw, mark, missing, said, sent, swipe } from '#testing/pages.ts';
 import WhatWeReadPage from './+page.svelte';
 import { load as loadWhatWeReadPage } from './+page.ts';
+
+/** One who is told nothing more, having done each thing often enough. */
+const TAUGHT = { read: TAUGHT_AFTER, skipped: TAUGHT_AFTER, restore: TAUGHT_AFTER, retract: TAUGHT_AFTER };
 
 describe('the page of what we are reading', () => {
     type WhatWeRead = InferInput<typeof WHAT_WE_READ>;
@@ -28,7 +31,7 @@ describe('the page of what we are reading', () => {
     it('names everyone who read each thing, and the user once they say they have', async () => {
         const items = [CANAL, { ...BRIDGE, readBy: [], youRead: true }];
         answering({
-            [API.whatWeRead]: { items, next: null } satisfies WhatWeRead,
+            [API.whatWeRead]: { items, next: null, timesDone: TAUGHT } satisfies WhatWeRead,
             [`PUT ${API.itemState}`]: {},
             [`DELETE ${API.itemState}`]: {},
         });
@@ -54,13 +57,35 @@ describe('the page of what we are reading', () => {
         await expect.poll(missing(`Grace and Hedy ${DID} this`)).toStrictEqual([]);
         expect(sent()).toStrictEqual([
             [`PUT ${API.itemState}`, { ids: CANAL.ids, state: 'read' }],
-            [`DELETE ${API.itemState}`, { ids: CANAL.ids }],
+            [`DELETE ${API.itemState}`, { ids: CANAL.ids, as: 'retract' }],
         ]);
+    });
+
+    it('says what saying so and taking it back mean, until the user has done each enough', async () => {
+        const items = [CANAL, { ...BRIDGE, youRead: true }];
+        const timesDone = { ...TAUGHT, read: 0, retract: TAUGHT_AFTER - 1 };
+        answering({
+            [API.whatWeRead]: { items, next: null, timesDone } satisfies WhatWeRead,
+            [`DELETE ${API.itemState}`]: {},
+        });
+
+        await draw(WhatWeReadPage, loadWhatWeReadPage);
+
+        await expect.poll(missing(CLOSING.read.means, RETRACTING.means)).toStrictEqual([]);
+
+        mark(RETRACTING.label)?.click();
+
+        // The one left to take back is their own, just made, and they are told no more of it.
+        await expect.poll(missing(RETRACTING.means)).toHaveLength(1);
+        expect(missing(CLOSING.read.means)()).toStrictEqual([]);
     });
 
     it('takes a swipe to mean the user read it one way, and nothing the other', async () => {
         const path = `PUT ${API.itemState}`;
-        answering({ [API.whatWeRead]: { items: [CANAL], next: null } satisfies WhatWeRead, [path]: {} });
+        answering({
+            [API.whatWeRead]: { items: [CANAL], next: null, timesDone: TAUGHT } satisfies WhatWeRead,
+            [path]: {},
+        });
         await draw(WhatWeReadPage, loadWhatWeReadPage);
         const story = document.querySelector('a[href="https://paper.example/canal"]');
 
@@ -72,7 +97,7 @@ describe('the page of what we are reading', () => {
     });
 
     it('says why the user could not be said to have read one', async () => {
-        answering({ [API.whatWeRead]: { items: [CANAL], next: null } satisfies WhatWeRead });
+        answering({ [API.whatWeRead]: { items: [CANAL], next: null, timesDone: TAUGHT } satisfies WhatWeRead });
 
         await draw(WhatWeReadPage, loadWhatWeReadPage);
         mark(CLOSING.read.label)?.click();
@@ -81,11 +106,11 @@ describe('the page of what we are reading', () => {
     });
 
     it('fetches the rest in parts, and lists what comes twice once', async () => {
-        answering({ [API.whatWeRead]: { items: [CANAL], next: 50 } satisfies WhatWeRead });
+        answering({ [API.whatWeRead]: { items: [CANAL], next: 50, timesDone: TAUGHT } satisfies WhatWeRead });
         await draw(WhatWeReadPage, loadWhatWeReadPage);
         expect(said()).not.toContain('A bridge closes');
 
-        answering({ [API.whatWeRead]: { items: [CANAL, BRIDGE], next: null } satisfies WhatWeRead });
+        answering({ [API.whatWeRead]: { items: [CANAL, BRIDGE], next: null, timesDone: TAUGHT } satisfies WhatWeRead });
         button('More')?.click();
 
         await expect.poll(missing('A bridge closes')).toStrictEqual([]);
@@ -94,7 +119,7 @@ describe('the page of what we are reading', () => {
     });
 
     it('says so when nobody has read anything', async () => {
-        answering({ [API.whatWeRead]: { items: [], next: null } satisfies WhatWeRead });
+        answering({ [API.whatWeRead]: { items: [], next: null, timesDone: TAUGHT } satisfies WhatWeRead });
 
         await draw(WhatWeReadPage, loadWhatWeReadPage);
 

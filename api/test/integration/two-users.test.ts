@@ -8,6 +8,7 @@ import {
     SETTINGS_CHANGES,
     type Settings,
     SOURCE_KIND,
+    TAUGHT_AFTER,
 } from '@news/shared';
 import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
@@ -69,13 +70,41 @@ describe('what one user closes', () => {
         await expect(closed('ada', 'read')).resolves.toMatchObject([{ id: FIRST }]);
         expect((await found('ada')).read).toMatchObject([{ id: FIRST }]);
         expect((await readingView('ada')).hasClosed).toStrictEqual({ read: ['read'], skipped: [] });
-        expect((await readingView('ada')).closedSoFar).toBe(1);
+        expect((await readingView('ada')).timesDone).toStrictEqual({ read: 1, skipped: 0, restore: 0, retract: 0 });
 
         await expect(readingView('grace')).resolves.toStrictEqual(before.view);
         expect(before.view.hasClosed).toStrictEqual({ read: [], skipped: [] });
-        expect(before.view.closedSoFar).toBe(0);
+        expect(before.view.timesDone).toStrictEqual({ read: 0, skipped: 0, restore: 0, retract: 0 });
         await expect(closed('grace', 'read')).resolves.toStrictEqual([]);
         await expect(found('grace')).resolves.toStrictEqual(before.found);
+    });
+
+    it('is counted for them alone, each way and each restore, no further than they are taught', async () => {
+        // Once more than is counted.
+        for (let time = 0; time <= TAUGHT_AFTER; time += 1) {
+            await write('PUT', { ids: [FIRST], state: 'skipped' }, 'ada');
+        }
+        await write('PUT', { ids: [FIRST], state: 'read' }, 'ada');
+        await write('DELETE', { ids: [FIRST] }, 'ada');
+        await write('DELETE', { ids: [SECOND] }, 'grace');
+        await write('DELETE', { ids: [THIRD], as: 'retract' }, 'grace');
+
+        expect((await readingView('ada')).timesDone).toStrictEqual({
+            read: 1,
+            skipped: TAUGHT_AFTER,
+            restore: 1,
+            retract: 0,
+        });
+        expect((await readingView('grace')).timesDone).toStrictEqual({ read: 0, skipped: 0, restore: 1, retract: 1 });
+    });
+
+    it('is not counted when it only takes back what they did', async () => {
+        await write('PUT', { ids: [FIRST], state: 'read' }, 'ada');
+        await write('DELETE', { ids: [FIRST], as: 'undo' }, 'ada');
+        await write('PUT', { ids: [FIRST], state: 'read', isUndo: true }, 'ada');
+
+        await expect(closed('ada', 'read')).resolves.toMatchObject([{ id: FIRST }]);
+        expect((await readingView('ada')).timesDone).toStrictEqual({ read: 1, skipped: 0, restore: 0, retract: 0 });
     });
 
     it('is closed each in their own way, and listed once', async () => {

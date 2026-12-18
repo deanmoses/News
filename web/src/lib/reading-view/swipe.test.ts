@@ -100,9 +100,9 @@ describe('dragging an item', () => {
         drag(story, [dx / 2, 0], [dx, 0]);
 
         expect(story.slides).toStrictEqual([
-            { state, strength: 111 / 2 / 110, past: false },
-            { state, strength: 1, past: true },
-            { state, strength: 1, past: true },
+            { state, strength: 111 / 2 / 110, past: false, moved: dx / 2 },
+            { state, strength: 1, past: true, moved: dx },
+            { state, strength: 1, past: true, moved: dx },
         ]);
         expect(story.node.style.opacity).toBe('0');
         // Only once it has gone.
@@ -159,7 +159,7 @@ describe('dragging an item', () => {
         point(story, 'pointerup', [dx, 0]);
 
         // What it meant shows in full as it goes.
-        expect(story.slides.at(-1)).toStrictEqual({ state, strength: 1, past: true });
+        expect(story.slides.at(-1)).toStrictEqual({ state, strength: 1, past: true, moved: dx });
 
         await vi.advanceTimersByTimeAsync(GONE_MS);
 
@@ -359,7 +359,7 @@ describe('swiping an item on a trackpad', () => {
         const story = item();
 
         expect(wheel(story, deltaX)).toBe(false);
-        expect(story.slides).toStrictEqual([{ state, strength: 60 / 110, past: false }]);
+        expect(story.slides).toStrictEqual([{ state, strength: 60 / 110, past: false, moved: -deltaX }]);
 
         wheel(story, deltaX);
         await vi.advanceTimersByTimeAsync(GONE_MS);
@@ -419,7 +419,7 @@ describe('swiping an item on a trackpad', () => {
         wheel(second, -50);
 
         expect(first.slides.at(-1)).toBeNull();
-        expect(second.slides).toStrictEqual([{ state: 'read', strength: 50 / 110, past: false }]);
+        expect(second.slides).toStrictEqual([{ state: 'read', strength: 50 / 110, past: false, moved: 50 }]);
     });
 });
 

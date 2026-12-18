@@ -5,7 +5,7 @@
   people, not a list to get through, so nothing leaves it: an item the user says they have read too slides back, with their name on it
 -->
 <script lang="ts">
-    import type { SharedRead } from '@news/shared';
+    import { type SharedRead, TAUGHT_AFTER, type TaughtAct } from '@news/shared';
     import { errorText } from '#lib/http.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import Also from '#lib/reading-view/Also.svelte';
@@ -52,12 +52,21 @@
         loading = false;
     }
 
+    /** How many times the user has said so of an item here, and taken it back, since the page loaded. */
+    const done = $state({ read: 0, retract: 0 });
+
+    /** Whether the user is still told what saying they read an item means, and what taking that back does. */
+    function teaching(act: TaughtAct): boolean {
+        return (act === 'read' || act === 'retract') && data.timesDone[act] + done[act] < TAUGHT_AFTER;
+    }
+
     /** Says that the user has read an item, or takes it back. Answers false either way, so that the item slides back. */
     async function setRead({ id, ids }: SharedRead, read: boolean): Promise<false> {
         refusal = null;
         try {
-            await (read ? markItems(ids, 'read') : unmarkItems(ids));
+            await (read ? markItems(ids, 'read') : unmarkItems(ids, 'retract'));
             changed[id] = read;
+            done[read ? 'read' : 'retract'] += 1;
         } catch (error) {
             refusal = { id, text: errorText(error) };
         }
@@ -85,8 +94,9 @@
             {#if refusal?.id === item.id}<Note bad>{refusal.text}</Note>{/if}
             {#snippet swipe()}
                 <Swipe
-                    does={you ? 'restore' : 'read'}
+                    does={you ? 'retract' : 'read'}
                     link={item.link}
+                    {teaching}
                     onswipe={async () => setRead(item, !you)}
                     shape="row"
                 />

@@ -30,6 +30,12 @@ export const CLOSING = {
     },
 } as const satisfies Record<ItemState, Closing>;
 
+/** Putting a closed story back among the user's news: its name, and what it means in a few words, as `means` above. */
+export const RESTORING = { label: 'Restore', means: 'Put back in your news.' } as const;
+
+/** Taking back, on What We're Reading, that the user closed a story as `read`: the same name there, and what it means. */
+export const RETRACTING = { label: RESTORING.label, means: `Take back your ${CLOSING.read.label}.` } as const;
+
 /**
  * What someone who closed a story as `read` did, in a sentence: "Ada liked this". It has to fit after "have" too, as in
  * "haven't liked anything yet".

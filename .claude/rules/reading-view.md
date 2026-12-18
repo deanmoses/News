@@ -21,10 +21,18 @@ Moses likes how it behaves; change it only when asked to.
   or not.
 - **Those names and icons are in `web/src/lib/wording.ts` alone,** since Moses expects to change them again. Never write one out
   anywhere else, a test included, and never rename `read` and `skipped` in the API or the database to match.
-- **Until a user has closed twenty stories (`TAUGHT_AFTER`), each way says what it means** (`means` in `wording.ts`, Moses's words):
-  beside the button a mouse rests on, and under the label of a swipe. After that a button has only the browser's tooltip. It is said
-  at the control and before the act: Moses turned down a toast after it, a line over the stories, a practice row, and a box that the
-  first swipe opened in place of closing the story, which felt like a refusal. Pages outside the reading view never say it.
+- **Each way of closing, and Restore in the closed lists, says what it means until the user has done it five times (`TAUGHT_AFTER`)**
+  (`means` in `wording.ts`, Moses's words): beside the button a mouse rests on, and under the label of a swipe. After that a button has
+  only the browser's tooltip. It is said at the control and before the act: Moses turned down a toast after it, a line over the stories,
+  a practice row, and a box that the first swipe opened in place of closing the story, which felt like a refusal. Five was his choice,
+  since fewer may go unnoticed.
+- **`/what-we-read` says it too, of its own two:** marking `read`, which is the same act and count as in the reading view, and its
+  Restore, which takes back that the user read the story and so is said in other words and counted apart (`retract`). No other page
+  outside the reading view says anything.
+- **Putting a story back has no colour,** in both places, only the tone of `--tile`: green is `read` everywhere else, and a restore can
+  take that back. Moses turned down the grey of `--mut`, too light in dark mode, and a new grey for it.
+- **Each is counted apart, in `times_done`,** and no further than five. The marks themselves cannot say: a restore deletes one. The
+  toast's Undo is counted as nothing (`as: 'undo'`), or a user who undid five slips would never be told what Restore does.
 - **No ✓, which looks like a task ticked off, and no thumbs down,** which would judge the story and promise to change the ranking.
 - **A tab shows only while it has something in it,** be it only in its folded sections, and no tabs show when fewer than two would. So
   clearing the last story of a tab leaves it there, saying "That's everything.", with what was closed still in reach.

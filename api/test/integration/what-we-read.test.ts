@@ -97,12 +97,14 @@ describe('what we are reading', () => {
         await write('PUT', { ids: [FIRST, SECOND], state: 'skipped' }, 'hedy');
         await write('PUT', { ids: [FIRST, VIDEO], state: 'skipped' }, 'ada');
 
-        await expect(page('ada')).resolves.toStrictEqual(before);
+        // But that she has done so once herself, which only she is told.
+        const timesDone = { read: 0, skipped: 1, restore: 0, retract: 0 };
+        await expect(page('ada')).resolves.toStrictEqual({ ...before, timesDone });
 
         // What was read and then would not be is as if it had been restored.
         await write('PUT', { ids: [FIRST], state: 'skipped' }, 'grace');
 
-        await expect(page('ada')).resolves.toStrictEqual({ items: [], next: null });
+        await expect(page('ada')).resolves.toStrictEqual({ items: [], next: null, timesDone });
     });
 
     it('leaves out an episode that cannot be opened and one who was removed', async () => {

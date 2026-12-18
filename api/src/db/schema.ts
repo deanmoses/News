@@ -10,6 +10,7 @@ import {
     SOURCE_KIND,
     SOURCE_PRIORITY,
     type SourceKind,
+    TAUGHT_ACT,
     TOKEN_SCOPE,
 } from '@news/shared';
 import { sql } from 'drizzle-orm';
@@ -656,6 +657,31 @@ export const itemState = sqliteTable(
         primaryKey({ columns: [table.username, table.itemId] }),
         check('item_state_state_check', sql.raw(`state IN (${sqlList(ITEM_STATE.options)})`)),
         ...timestampChecks('item_state'),
+    ],
+);
+
+/**
+ * How many times a user has done each thing they are told the meaning of until they have done it a few times: closing an
+ * item either way, and restoring one. It is counted no further than that, which the code that writes it holds
+ * (`TAUGHT_AFTER`), and no row means never. It is one user's alone, so whatever reads or writes these names the user.
+ *
+ * Which acts there are is held by the column's type and by what the API takes, and by no check: SQLite cannot change a
+ * check, so each new thing to tell a user of would rebuild the table. So a new one needs no migration.
+ */
+export const timesDone = sqliteTable(
+    'times_done',
+    {
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        act: text('act', { enum: TAUGHT_ACT.options }).notNull(),
+        times: integer('times').notNull(),
+        ...timestamps,
+    },
+    (table) => [
+        primaryKey({ columns: [table.username, table.act] }),
+        check('times_done_times_check', sql.raw('times >= 1')),
+        ...timestampChecks('times_done'),
     ],
 );
 

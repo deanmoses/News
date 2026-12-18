@@ -1,4 +1,4 @@
-import { API } from '@news/shared';
+import { API, TAUGHT_AFTER } from '@news/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { KINDS } from '#lib/kinds.ts';
 import html from '../../app.html?raw';
@@ -8,7 +8,7 @@ const EMPTY = {
     items: [],
     leftOut: [],
     hasClosed: { read: [], skipped: [] },
-    closedSoFar: 20,
+    timesDone: { read: TAUGHT_AFTER, skipped: TAUGHT_AFTER, restore: TAUGHT_AFTER, retract: TAUGHT_AFTER },
     setup: null,
     blank: null,
     isComing: false,
