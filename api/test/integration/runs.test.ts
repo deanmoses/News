@@ -94,6 +94,11 @@ async function row(minutesAgo: number, fields: Partial<typeof schema.run.$inferI
         });
 }
 
+/** Holds back what is logged as an error, which is what notifies Moses, and answers with it. */
+function notified(): unknown[][] {
+    return vi.spyOn(console, 'error').mockReturnValue().mock.calls;
+}
+
 const GOOD = JSON.stringify({
     newItems: 0,
     scored: 0,
@@ -121,9 +126,11 @@ describe('the record of runs', () => {
 
     it('says a run in which everything worked was good', async () => {
         world();
+        const errors = notified();
 
         await scheduledRun();
 
+        expect(errors).toStrictEqual([]);
         const { runs, missed } = await listed();
         expect(runs).toMatchObject([{ startedBy: 'schedule', state: 'good', error: null, newItems: 1, scored: 1 }]);
         expect(runs[0]?.finishedAt).not.toBeNull();
@@ -146,20 +153,26 @@ describe('the record of runs', () => {
 
     it('says a run whose key the model refused failed, and why, though the Workflow completed', async () => {
         world({ key: false });
+        const errors = notified();
 
         await scheduledRun();
 
+        const error = 'Anthropic answered 401: invalid x-api-key';
+        expect(errors).toStrictEqual([[{ event: 'pipeline_unscored', error }]]);
         const [run] = (await listed()).runs;
         expect(run).toMatchObject({ state: 'failed', error: null, scored: 0, unscored: 1 });
-        expect(run?.stopped).toStrictEqual(['Anthropic answered 401: invalid x-api-key']);
+        expect(run?.stopped).toStrictEqual([error]);
         await expect(health()).resolves.toMatchObject({ health: 'failed' });
         expect(asked().filter((url) => url.startsWith('https://api.anthropic.com/'))).toHaveLength(1);
     });
 
     it('records why a run stopped, and what it had done by then', async () => {
         world();
+        const errors = notified();
 
         await scheduledRun({ usersEnding: 'errored', failing: 'choose what to score' });
+
+        expect(errors).toStrictEqual([[{ event: 'pipeline_failed', error: 'the database is away' }]]);
 
         expect((await listed()).runs).toMatchObject([
             { state: 'failed', error: 'the database is away', newItems: null, scored: null },
@@ -626,9 +639,11 @@ describe('a run that starts', () => {
         world();
         await row(60 * 24 * 91, { finishedAt: momentOf(new Date()), summary: GOOD });
         await row(60 * 24, { username: 'ada' });
+        const errors = notified();
 
         await scheduledRun();
 
+        expect(errors).toMatchObject([[{ event: 'pipeline_died' }]]);
         const { runs } = await listed();
         expect(runs).toHaveLength(2);
         expect(runs[1]).toMatchObject({ state: 'failed' });

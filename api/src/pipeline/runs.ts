@@ -36,10 +36,16 @@ async function settleSilent(env: Pick<Env, 'DB' | 'PIPELINE'>, which: SQL, now: 
     for (const row of silent) {
         const ending = await silentEnd(env, row, now);
         if (ending !== null) {
-            await database
+            const error = ending.error ?? 'The run did not record how it ended';
+            const ended = await database
                 .update(run)
-                .set({ finishedAt: momentOf(now), error: ending.error ?? 'The run did not record how it ended' })
-                .where(and(eq(run.id, row.id), isNull(run.finishedAt)));
+                .set({ finishedAt: momentOf(now), error })
+                .where(and(eq(run.id, row.id), isNull(run.finishedAt)))
+                .returning({ id: run.id });
+            // Of two that settle it at once, one says so.
+            if (ended.length > 0) {
+                console.error({ event: 'pipeline_died', error });
+            }
         }
     }
 }
@@ -234,10 +240,10 @@ export async function bringInSince(
  * The schedule of a daily run that is owed to the users: it did not start, or it ended before it got to starting theirs.
  * Null when there is none.
  */
-async function dailyOwed(database: Orm, now: Date): Promise<string | null> {
+async function dailyOwed(database: Orm, now: Date): Promise<{ cron: string; isMissed: boolean } | null> {
     const { run } = schema;
     const { cron, due } = await lastScheduled(database, undefined, now);
-    if (due === null) {
+    if (cron === null || due === null) {
         return null;
     }
     const since = await database
@@ -248,7 +254,7 @@ async function dailyOwed(database: Orm, now: Date): Promise<string | null> {
     const isDone = since.some(
         (row) => isGoing(row, now) || row.error === null || row.summary?.includes('"runsStarted"') === true,
     );
-    return isDone ? null : cron;
+    return isDone ? null : { cron, isMissed: since.length === 0 };
 }
 
 /** Whether a run for everyone is going. */
@@ -281,7 +287,11 @@ export async function startScheduledRun(
     }
     const owed = await dailyOwed(database, now);
     if (owed !== null) {
-        return launch(env, null, { startedBy: 'schedule', cron: owed }, {});
+        // One that started and failed has said so itself.
+        if (owed.isMissed) {
+            console.error({ event: 'daily_run_missed' });
+        }
+        return launch(env, null, { startedBy: 'schedule', cron: owed.cron }, {});
     }
     const [retry, podcasts] = await Promise.all([feedsToRetry(database, now), podcastsToAsk(database, null, now)]);
     return retry.length === 0 && podcasts.length === 0

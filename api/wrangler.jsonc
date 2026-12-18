@@ -11,7 +11,8 @@
     // an address anyone can choose, so a fetch must never reach this zone's own origin from inside. The OAuth library
     // refuses such apps without it.
     "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-    "observability": { "enabled": true },
+    // Issues groups what fails, and Cloudflare sends each new kind to Pushover (.claude/rules/notifications.md).
+    "observability": { "enabled": true, "issues": { "enabled": true } },
     // Requests and database calls that one run may make, five times the default. A run that brings in an import of 200 feeds
     // (ADD_SOURCES_MAX) can have 2,400 items, each of which takes several.
     "limits": { "subrequests": 50000 },

@@ -102,9 +102,14 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
                 );
             }
             console.log({ event: username === null ? 'pipeline_everyone' : 'pipeline_run', username, ...summary });
+            // The Workflow completes all the same, so nothing else would notify anyone.
+            if ('unscored' in summary && summary.unscored > 0) {
+                console.error({ event: 'pipeline_unscored', error: summary.stopped[0] });
+            }
             return summary;
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error);
+            console.error({ event: 'pipeline_failed', error: reason });
             await step.do('record the failure', async () => recordEnd(orm(this.env.DB), instanceId, done, reason));
             throw error;
         }

@@ -127,6 +127,69 @@ else
     exit 1
 fi
 
+# What notifies Moses: each new kind of failure that Cloudflare's Workers Issues finds in the Worker, and one that is back
+# after a quiet while, goes through a Pushover webhook (.claude/rules/notifications.md). The webhook's URL is a secret,
+# since whoever has it can send through it. Wrangler has no command for any of this. The Worker has to have been
+# deployed, and the token in .env needs to edit both Notifications and Workers Observability.
+account_api() {
+    local token path=$1
+    shift
+    token=$(sed -n 's/^CLOUDFLARE_API_TOKEN=//p' "$DIR/.env" | tr -d "\"'" | head -n 1)
+    curl --silent --show-error --header "Authorization: Bearer $token" --header 'Content-Type: application/json' \
+        "$@" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT$path"
+}
+# Evaluates an expression on the API's answer, `result`; stops with what the API said when it refused.
+answer() {
+    # shellcheck disable=SC2016 # the ${} is JavaScript's
+    node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => {
+        const { success, errors, result } = JSON.parse(text);
+        if (!success) { console.error("  Cloudflare refused:", JSON.stringify(errors)); process.exit(1); }
+        console.log(new Function("result", "name", `return ${process.argv[1]}`)(result, process.argv[2]) ?? "");
+    });' "$@"
+}
+PUSHOVER=Pushover
+echo "Notifications to \"$PUSHOVER\""
+pushover_url=$(sed -n 's/^PUSHOVER_WEBHOOK_URL=//p' "$DIR/.env" | tr -d "\"'" | head -n 1)
+webhook=$(account_api /alerting/v3/destinations/webhooks | answer 'result.find((each) => each.name === name)?.id' "$PUSHOVER")
+if [ -n "$webhook" ]; then
+    echo "  webhook already there"
+elif [ -z "$pushover_url" ]; then
+    echo "  no PUSHOVER_WEBHOOK_URL in .env; add it and run this again" >&2
+    exit 1
+else
+    # By stdin, so that the URL is in no process's arguments.
+    webhook=$(URL="$pushover_url" NAME="$PUSHOVER" node -e 'console.log(JSON.stringify({ name: process.env.NAME, url: process.env.URL }))' |
+        account_api /alerting/v3/destinations/webhooks --request POST --data @- | answer 'result.id')
+    echo "  webhook created"
+fi
+POLICY='Workers Issues: Pushover'
+policy=$(account_api /alerting/v3/policies | answer 'result.find((each) => each.name === name)?.id' "$POLICY")
+if [ -n "$policy" ]; then
+    echo "  policy already there"
+else
+    policy=$(account_api /alerting/v3/policies --request POST --data "{
+        \"name\": \"$POLICY\", \"enabled\": true, \"alert_type\": \"workers_observability_real_time_issue\",
+        \"mechanisms\": { \"webhooks\": [{ \"id\": \"$webhook\" }] }
+    }" | answer 'result.id')
+    echo "  policy created"
+fi
+# `automation <name> <trigger>`: the trigger is the API's field and its value.
+automation() {
+    local there
+    there=$(account_api /workers/observability/issues/automations | answer 'result.automations.find((each) => each.name === name)?.id' "$1")
+    if [ -n "$there" ]; then
+        echo "  \"$1\" already there"
+    else
+        account_api /workers/observability/issues/automations --request POST \
+            --data "{ \"name\": \"$1\", \"enabled\": true, \"service\": \"news\", \"policyId\": \"$policy\", $2 }" |
+            answer 'undefined' >/dev/null
+        echo "  \"$1\" created"
+    fi
+}
+automation 'A new failure' '"afterOccurrences": 1'
+# Twelve hours, so that what fails in every daily run notifies every day.
+automation 'A failure that is back' '"afterInactivitySeconds": 43200'
+
 # Pays for scoring. The key is made in the Anthropic console and kept in .env at the repo's root; this copies it to the
 # Worker and to local development, and never prints it.
 anthropic_key() {

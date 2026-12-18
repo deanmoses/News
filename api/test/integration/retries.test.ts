@@ -128,6 +128,26 @@ describe('the hourly run', () => {
         await expect(fired(HOURLY)).resolves.toStrictEqual([null, 'ada', 'grace']);
     });
 
+    it('does a daily run that never started, and logs that it was missed', async () => {
+        world();
+        const at = momentOf(minutesAgo(2 * DAY));
+        const { run } = schema;
+        await orm(env.DB).insert(run).values({
+            instanceId: 'daily',
+            startedBy: 'schedule',
+            cron: DAILY,
+            createdAt: at,
+            updatedAt: at,
+            finishedAt: at,
+            summary: '{"runsStarted":[]}',
+        });
+        const error = vi.spyOn(console, 'error').mockReturnValue();
+
+        await expect(fired(HOURLY)).resolves.toStrictEqual([null, 'ada', 'grace']);
+
+        expect(error.mock.calls).toStrictEqual([[{ event: 'daily_run_missed' }]]);
+    });
+
     it('is started by an episode Apple may list by now', async () => {
         world();
         await orm(env.DB)
