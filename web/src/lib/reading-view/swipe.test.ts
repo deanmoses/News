@@ -100,8 +100,9 @@ describe('dragging an item', () => {
         drag(story, [dx / 2, 0], [dx, 0]);
 
         expect(story.slides).toStrictEqual([
-            { state, strength: 111 / 2 / 110 },
-            { state, strength: 1 },
+            { state, strength: 111 / 2 / 110, past: false },
+            { state, strength: 1, past: true },
+            { state, strength: 1, past: true },
         ]);
         expect(story.node.style.opacity).toBe('0');
         // Only once it has gone.
@@ -143,6 +144,123 @@ describe('dragging an item', () => {
 
         expect(story.swiped).toStrictEqual([]);
         expect(story.node.style.transform).toBe('');
+    });
+
+    it.each<{ way: string; dx: number; state: ItemState }>([
+        { way: 'right', dx: 60, state: 'read' },
+        { way: 'left', dx: -60, state: 'skipped' },
+    ])('a short way to the $way, fast, flicks it away as $state', async ({ dx, state }) => {
+        const story = item();
+
+        point(story, 'pointerdown');
+        point(story, 'pointermove', [dx / 2, 0]);
+        await vi.advanceTimersByTimeAsync(50);
+        point(story, 'pointermove', [dx, 0]);
+        point(story, 'pointerup', [dx, 0]);
+
+        // What it meant shows in full as it goes.
+        expect(story.slides.at(-1)).toStrictEqual({ state, strength: 1, past: true });
+
+        await vi.advanceTimersByTimeAsync(GONE_MS);
+
+        expect(story.swiped).toStrictEqual([state]);
+    });
+
+    it('a short way, then resting there, springs it back', async () => {
+        const story = item();
+
+        point(story, 'pointerdown');
+        point(story, 'pointermove', [30, 0]);
+        await vi.advanceTimersByTimeAsync(50);
+        point(story, 'pointermove', [60, 0]);
+        await vi.advanceTimersByTimeAsync(81);
+        point(story, 'pointerup', [60, 0]);
+        await vi.advanceTimersByTimeAsync(GONE_MS);
+
+        expect(story.swiped).toStrictEqual([]);
+        expect(story.node.style.transform).toBe('');
+    });
+
+    it('far enough, then flicked back, changes the user’s mind', async () => {
+        const story = item();
+
+        point(story, 'pointerdown');
+        point(story, 'pointermove', [200, 0]);
+        await vi.advanceTimersByTimeAsync(50);
+        point(story, 'pointermove', [150, 0]);
+        point(story, 'pointerup', [150, 0]);
+        await vi.advanceTimersByTimeAsync(GONE_MS);
+
+        expect(story.swiped).toStrictEqual([]);
+        expect(story.node.style.transform).toBe('');
+    });
+
+    it('goes at the speed it was thrown, and no slower than one let go', async () => {
+        const story = item();
+        vi.spyOn(story.node, 'offsetWidth', 'get').mockReturnValue(400);
+
+        // 2 pixels a millisecond, with 240 of the 440 left to go.
+        point(story, 'pointerdown');
+        point(story, 'pointermove', [100, 0]);
+        await vi.advanceTimersByTimeAsync(50);
+        point(story, 'pointermove', [200, 0]);
+        point(story, 'pointerup', [200, 0]);
+
+        expect(story.node.style.transition).toBe('transform 120ms linear, opacity 120ms linear');
+
+        await vi.advanceTimersByTimeAsync(120);
+
+        expect(story.swiped).toStrictEqual(['read']);
+    });
+
+    it('takes up one that is springing back, to follow the pointer at once', async () => {
+        const story = item();
+
+        drag(story, [60, 0]);
+
+        expect(story.node.style.transition).not.toBe('');
+
+        point(story, 'pointerdown');
+        point(story, 'pointermove', [40, 0]);
+        // Past when the spring back would have tidied up after itself.
+        await vi.advanceTimersByTimeAsync(400);
+
+        expect(story.node.style.transition).toBe('');
+        expect(story.node.style.zIndex).toBe('1');
+    });
+
+    it('buzzes under a finger each time it goes far enough, on a phone that can', () => {
+        const buzz = vi.fn<(ms: number) => boolean>(() => true);
+        Object.defineProperty(navigator, 'vibrate', { value: buzz, configurable: true });
+        onTestFinished(() => {
+            Reflect.deleteProperty(navigator, 'vibrate');
+        });
+        const story = item();
+        const touch = (x: number): void => {
+            const at = { clientX: 500 + x, clientY: 500, pointerType: 'touch' };
+            story.node.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, ...at }));
+        };
+
+        point(story, 'pointerdown');
+        touch(100);
+
+        expect(buzz).not.toHaveBeenCalled();
+
+        touch(120);
+        touch(150);
+
+        expect(buzz).toHaveBeenCalledExactlyOnceWith(10);
+
+        touch(100);
+        touch(120);
+
+        expect(buzz).toHaveBeenCalledTimes(2);
+
+        // A mouse is not felt.
+        point(story, 'pointermove', [100, 0]);
+        point(story, 'pointermove', [120, 0]);
+
+        expect(buzz).toHaveBeenCalledTimes(2);
     });
 
     it('that the browser interrupts springs it back, however far it went', async () => {
@@ -241,7 +359,7 @@ describe('swiping an item on a trackpad', () => {
         const story = item();
 
         expect(wheel(story, deltaX)).toBe(false);
-        expect(story.slides).toStrictEqual([{ state, strength: 60 / 110 }]);
+        expect(story.slides).toStrictEqual([{ state, strength: 60 / 110, past: false }]);
 
         wheel(story, deltaX);
         await vi.advanceTimersByTimeAsync(GONE_MS);
@@ -301,7 +419,7 @@ describe('swiping an item on a trackpad', () => {
         wheel(second, -50);
 
         expect(first.slides.at(-1)).toBeNull();
-        expect(second.slides).toStrictEqual([{ state: 'read', strength: 50 / 110 }]);
+        expect(second.slides).toStrictEqual([{ state: 'read', strength: 50 / 110, past: false }]);
     });
 });
 

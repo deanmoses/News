@@ -1,4 +1,4 @@
-/** How long the items under a gap take to close it: as long as an item takes to slide away. */
+/** How long the items under a gap take to close it: as long as an item that nothing threw takes to slide away. */
 const CLOSE_MS = 180;
 
 /**

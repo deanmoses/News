@@ -36,6 +36,15 @@
     let slide = $state<Slide | null>(null);
     let iconSize = $derived(shape === 'line' ? 18 : 24);
 
+    /**
+     * How many times sooner than far enough the colour is full, so that the item under it is soon out of the way of
+     * the words.
+     */
+    const SOON = 3.5;
+
+    /** How much of the colour shows over the item. */
+    let colour = $derived(slide === null ? 0 : Math.min(1, slide.strength * SOON));
+
     const reading = hasReading() ? getReading() : null;
     /** Whether the user is still told what each way of closing means, which a page outside the reading view never does. */
     let teaches = $derived(reading?.teaches ?? false);
@@ -116,9 +125,11 @@
     </div>
 {/if}
 <!-- Restoring an item is the same either way, so it keeps the one colour. -->
+<!-- The colour covers the item early in a swipe. What marks where letting go would close it is the words, which grow. -->
 <div
-    style:opacity={slide?.strength ?? 0}
+    style:opacity={colour}
     class="overlay"
+    class:past={slide?.past === true}
     class:no={does === 'clear' && slide?.state === 'skipped'}
     aria-hidden="true"
     {@attach attach}
@@ -167,11 +178,26 @@
         background: var(--no);
     }
 
-    /* The icon and the label, with what they mean beside them. */
+    /* The icon and the label, with what they mean beside them. They grow, a little too far and back, at the step. */
     .says {
         display: flex;
         gap: 12px;
         align-items: center;
+        scale: 0.8;
+    }
+
+    .past .says {
+        scale: 1;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .overlay {
+            transition: opacity 0.09s;
+        }
+
+        .says {
+            transition: scale 0.18s cubic-bezier(0.3, 1.8, 0.5, 1);
+        }
     }
 
     /* They never wrap: what they mean takes the room that is left. */
