@@ -193,8 +193,9 @@ const WHY = valibot.optional(FILLED);
 // it does not know is refused instead of dropped.
 
 /**
- * Adds a source, which the user then follows; with `inactiveReason`, one they considered and turned down. A feed
- * another user added already keeps the name, section, kind, cadence and description it has.
+ * Adds a source, which the user then follows; with `inactiveReason`, one they considered and turned down; with
+ * `following` false, one for others to follow, which they say nothing of themselves. A feed another user added already
+ * keeps the name, section, kind, cadence and description it has.
  */
 export const ADD_SOURCE_BODY = valibot.strictObject({
     name: FILLED,
@@ -205,6 +206,7 @@ export const ADD_SOURCE_BODY = valibot.strictObject({
     applePodcastsId: valibot.optional(COUNT),
     description: valibot.optional(SOURCE_DESCRIPTION),
     inactiveReason: valibot.optional(FILLED),
+    following: valibot.optional(valibot.boolean()),
     why: WHY,
 });
 export type AddSourceBody = valibot.InferOutput<typeof ADD_SOURCE_BODY>;
@@ -217,7 +219,7 @@ export const ADD_SOURCES_MAX = 200;
 /** Adds the sources that `POST /api/sources/find` found for an import, which the user then follows. */
 export const ADD_SOURCES_BODY = valibot.strictObject({
     sources: valibot.pipe(
-        valibot.array(valibot.omit(ADD_SOURCE_BODY, ['inactiveReason', 'why'])),
+        valibot.array(valibot.omit(ADD_SOURCE_BODY, ['inactiveReason', 'following', 'why'])),
         valibot.minLength(1),
         valibot.maxLength(ADD_SOURCES_MAX),
     ),

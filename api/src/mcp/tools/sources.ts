@@ -12,8 +12,8 @@ import * as valibot from 'valibot';
 import { orm } from '../../db';
 import { userAgent } from '../../pipeline/http';
 import { bringIn } from '../../pipeline/runs';
-import { followers } from '../../settings/all-sources';
-import { feedsKnownTo, standingOn } from '../../settings/feeds';
+import { followers, listed } from '../../settings/all-sources';
+import { feedsOf, standingOn } from '../../settings/feeds';
 import { sourceNamed } from '../../settings/named';
 import * as operations from '../../settings/sources';
 import { tool } from '../tool';
@@ -73,7 +73,7 @@ export const listSources = tool({
     name: 'list_sources',
     title: 'List the sources',
     description:
-        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those only other users follow, which they could follow too. Each says who else here follows it, as followedBy. What anyone else thinks of a source, or that they stopped it or turned it down, is private, and nothing here can tell. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A publication with several feeds, such as the sections of a magazine, has one for each, called such as "The Daily: Europe", and each is a source of its own. One they follow that is a favorite or always shown says so as its priority; any other is normal.',
+        'Every feed the news knows, in three lists: those the person follows; those they stopped or turned down, with their reason; and those they have said nothing of, which they could follow too, whether or not anyone follows them yet. Each says who else here follows it, as followedBy. Use it when asked what they follow, and always before suggesting or adding a source: never suggest one they turned down, and learn from the reasons what they do not want. A publication with several feeds, such as the sections of a magazine, has one for each, called such as "The Daily: Europe", and each is a source of its own. One they follow that is a favorite or always shown says so as its priority; any other is normal.',
     access: 'read',
     input: valibot.strictObject({
         matching: valibot.optional(
@@ -88,20 +88,23 @@ export const listSources = tool({
     run: async ({ matching = '' }, { env, actor }) => {
         const asked = matching.toLowerCase();
         const database = orm(env.DB);
-        const byFeed = await followers(database);
-        const feeds = (await feedsKnownTo(database, actor.username)).filter((feed) =>
+        const [byFeed, offered] = await Promise.all([followers(database), listed(database)]);
+        const feeds = (await feedsOf(database, actor.username)).filter((feed) =>
             [titleOf(feed), feed.feedUrl].some((text) => text.toLowerCase().includes(asked)),
         );
-        const listed = (feed: Source): ReturnType<typeof described> & { followedBy?: string[] } => {
+        const told = (feed: Source): ReturnType<typeof described> & { followedBy?: string[] } => {
             const others = (byFeed.get(feed.id) ?? []).filter((username) => username !== actor.username);
             return { ...described(feed), ...(others.length === 0 ? {} : { followedBy: others }) };
         };
         const standing = (wanted: ReturnType<typeof standingOn>): Source[] =>
             feeds.filter((feed) => standingOn(feed) === wanted);
         return {
-            following: standing('followed').map((feed) => ({ ...listed(feed), ...priorityOf(feed) })),
-            stopped: standing('stopped').map((feed) => ({ ...listed(feed), because: feed.inactiveReason })),
-            notFollowed: standing('not followed').map((feed) => listed(feed)),
+            following: standing('followed').map((feed) => ({ ...told(feed), ...priorityOf(feed) })),
+            stopped: standing('stopped').map((feed) => ({ ...told(feed), because: feed.inactiveReason })),
+            // Only what is known to be a feed and is not dead: listed() says why.
+            notFollowed: standing('not followed')
+                .filter(({ id }) => offered.has(id))
+                .map((feed) => told(feed)),
         };
     },
 });
@@ -110,7 +113,7 @@ export const addSource = tool({
     name: 'add_source',
     title: 'Add a source',
     description:
-        "Adds a feed the news does not know yet and has the person follow it. Its latest stories are scored for them at once, at most 12 of them for a fraction of a cent, which takes a minute or so: there is no need for check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Never add a private feed, such as one made for a paying subscriber or one whose address holds a login or a secret, since every user can see the address: the plain cases are refused, but not all can be told, so when one looks paid or personal, ask the person first. Call list_sources first. Tell the person the name, section, kind, cadence and description you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one that is known but has moved to another address, change_source_address; for one they do not want, turn_down_source.",
+        "Adds a feed the news does not know yet and has the person follow it. Only when they ask for one to be added without following it, as for other users to find, set following to false: never ask them which, since someone who asks for a source wants to follow it. Its latest stories are scored for them at once, at most 12 of them for a fraction of a cent, which takes a minute or so: there is no need for check_now. The feed is asked for once, and refused if what answers is not an RSS or Atom feed: give the feed's own address, not the site's, and never look for a way around a site that refuses. Never add a private feed, such as one made for a paying subscriber or one whose address holds a login or a secret, since every user can see the address: the plain cases are refused, but not all can be told, so when one looks paid or personal, ask the person first. Call list_sources first. Tell the person the name, section, kind, cadence and description you mean to give it, since every user shares those. A feed another user already added keeps the ones it has, as the answer shows. For a feed the person follows or stopped before, use set_source_following; for one that is known but has moved to another address, change_source_address; for one they do not want, turn_down_source.",
     access: 'full',
     asksOutside: true,
     onlyAdds: true,
@@ -134,6 +137,14 @@ export const addSource = tool({
             ),
         ),
         description: DESCRIBED,
+        following: valibot.optional(
+            valibot.pipe(
+                valibot.boolean(),
+                valibot.description(
+                    'Leave it out, and the person follows the source. False only when they asked for it to be added without following it: every user can then follow it from the list of sources, nothing of it is fetched or scored until someone does, and it costs nothing.',
+                ),
+            ),
+        ),
         why: valibot.pipe(
             FILLED,
             valibot.description("The person's reason, in their own words. It is kept with the source. Ask if unsaid."),
@@ -142,7 +153,9 @@ export const addSource = tool({
     run: async ({ source, ...feed }, { env, actor }) => {
         const body = { ...feed, name: source };
         const added = await operations.addSource(orm(env.DB), actor, body, userAgent(env.SITE_ORIGIN));
-        await bringIn(env, actor.username);
+        if (added.active) {
+            await bringIn(env, actor.username);
+        }
         return changed(added);
     },
 });

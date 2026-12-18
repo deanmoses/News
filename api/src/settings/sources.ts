@@ -1,8 +1,10 @@
 import {
     type AddSourceBody,
+    type Moment,
     type Source,
     type SourceCadence,
     type SourceKind,
+    momentOf,
     privateBecause,
     titleOf,
 } from '@news/shared';
@@ -10,10 +12,11 @@ import { eq } from 'drizzle-orm';
 import { type Orm, schema } from '../db';
 import { type FeedStory, storiesIn } from '../pipeline/feed';
 import { fetchFeed } from '../pipeline/fetch';
+import { lookUpIcon } from '../pipeline/images';
 import { settle } from '../pipeline/retries';
 import { changedLinks, incoming, knownAmong, relink } from '../pipeline/store';
 import { type Actor, type UserActor, Refused } from './changes';
-import { feedsKnownTo, standingOn } from './feeds';
+import { feedsOf, standingOn } from './feeds';
 import { type Snapshot, readSnapshot } from './read';
 import { type Decided, type Write, changeSettings, unchanged } from './save';
 
@@ -90,8 +93,7 @@ async function storiesAt(feedUrl: string, agent: string): Promise<FeedStory[]> {
 
 /**
  * Refuses to call the feed `id` what another of its kind is called, in any capitals, since people tell sources by their
- * titles. It goes by the sources the user may know of: one that only others turned down may share the title, or the refusal would
- * tell of it. So two can, should that one be followed again, and nothing but a person may rely on titles to tell them apart.
+ * titles.
  */
 function refuseTaken({ settings }: Snapshot, called: Pick<Source, 'id' | 'name' | 'section' | 'kind'>): void {
     const title = titleOf(called).toLowerCase();
@@ -199,30 +201,42 @@ function start(write: Write, actor: UserActor, feed: Source, why: string | undef
 }
 
 /**
- * Adds a source, which the user then follows; with `inactiveReason`, one they turned down, which they do not. One
- * to follow has its feed asked once first, and is refused if what answers is not a feed. A private feed is refused
- * either way.
+ * Adds a source, which the user then follows; with `inactiveReason`, one they turned down, which they do not; with
+ * `following` false, one for others to follow, of which they say nothing themselves. One to follow or for others has its
+ * feed asked once first, and is refused if what answers is not a feed. A private feed is refused whichever it is.
  *
- * A feed that another user follows is followed or turned down as it is: its name, section, kind, cadence and description stay what they
- * are.
- * One the user has already followed or turned down is refused. One that is there only because others stopped it or
- * turned it down is added as if it were new, details and all, so that nothing says they did.
+ * That the feed answered is kept with it, which is what lets it be offered to everyone before anyone follows it
+ * (listed() in api/src/settings/all-sources.ts), and so is the site its stories are on. The icon of that site is fetched for
+ * one nobody is to follow yet, since no run will.
+ *
+ * A feed that is here is followed or turned down as it is: its name, section, kind, cadence and description stay what they
+ * are. One the user has already followed or turned down is refused.
  *
  * @param agent - What the pipeline calls itself to the sites it asks, from userAgent().
  */
 export async function addSource(database: Orm, actor: UserActor, body: AddSourceBody, agent: string): Promise<Source> {
     const { source } = schema;
-    const { feedUrl, inactiveReason } = body;
+    const { feedUrl, inactiveReason, following = true } = body;
     refuseUnfit(body);
-    // Asked before the settings are read to be changed, since a site can take seconds to answer.
-    if (
-        inactiveReason === undefined &&
-        (await feedsKnownTo(database, actor.username, eq(source.feedUrl, feedUrl))).length === 0
-    ) {
-        await storiesAt(feedUrl, agent);
+    if (!following && inactiveReason !== undefined) {
+        throw new Refused(400, 'A source that is turned down is not one for others to follow');
     }
+    // Asked before the settings are read to be changed, since a site can take seconds to answer. One that is here is asked
+    // only to be offered to others, since it may be here because someone turned it down, which asks nothing.
+    const isHere = (await feedsOf(database, actor.username, eq(source.feedUrl, feedUrl))).length > 0;
+    const checked =
+        inactiveReason === undefined && (!isHere || !following)
+            ? await check(database, feedUrl, agent, !following)
+            : undefined;
     return changeSettings(database, actor, (snapshot, write) => {
         const known = snapshot.settings.sources.find((feed) => feed.feedUrl === feedUrl);
+        if (known !== undefined && !following) {
+            const set = write
+                .update(source)
+                .set(checked ?? {})
+                .where(eq(source.id, known.id));
+            return { ...unchanged(known), alongside: checked === undefined ? [] : [set] };
+        }
         if (known !== undefined) {
             if (snapshot.said.has(known.id)) {
                 throw new Refused(409, `You already have that feed, as ${titleOf(known)} (${standingText(known)})`);
@@ -233,8 +247,29 @@ export async function addSource(database: Orm, actor: UserActor, body: AddSource
         }
         const id = snapshot.lastIds.source + 1;
         refuseTaken(snapshot, { id, name: body.name, section: body.section ?? null, kind: body.kind });
-        return add(write, actor, body, snapshot, id);
+        return add(write, actor, body, id, checked);
     });
+}
+
+/** What is kept of a feed that answered as its source was added: when, and the site its stories are on. */
+interface Checked {
+    feedCheckedAt: Moment;
+    site: string | null;
+}
+
+/**
+ * Asks the feed at an address, and refuses one that is no feed. Answers when it answered and the site its latest story is
+ * on, which is null for a feed with no story that says.
+ *
+ * @param withIcon - Whether to fetch that site's icon too, unless the site was asked before.
+ */
+async function check(database: Orm, feedUrl: string, agent: string, withIcon: boolean): Promise<Checked> {
+    const stories = await storiesAt(feedUrl, agent);
+    const site = stories.map(({ link }) => URL.parse(link)).find((link) => link !== null);
+    if (site !== undefined && withIcon) {
+        await lookUpIcon(database, agent, site.host);
+    }
+    return { feedCheckedAt: momentOf(new Date()), site: site?.origin ?? null };
 }
 
 /**
@@ -255,8 +290,7 @@ export async function addSources(database: Orm, actor: UserActor, bodies: readon
         const decided = wanted.map((body, index) => {
             const known = byAddress.get(body.feedUrl);
             if (known === undefined) {
-                // A feed that is hidden keeps its own id, which leaves a gap here.
-                return add(write, actor, body, snapshot, snapshot.lastIds.source + 1 + index);
+                return add(write, actor, body, snapshot.lastIds.source + 1 + index);
             }
             return snapshot.said.has(known.id) ? unchanged(known) : start(write, actor, known, body.why);
         });
@@ -277,23 +311,22 @@ function refuseUnfit({ feedUrl, kind, applePodcastsId }: AddSourceBody): void {
 }
 
 /**
- * The decision to add a feed that the user knows nothing of, which may be there only because others stopped it or turned
- * it down.
+ * The decision to add a feed that is not here.
  *
- * @param id - What a feed that is not there is given.
+ * @param id - What it is given.
+ * @param checked - What its feed answered, when it was asked.
  */
 function add(
     write: Write,
     { username }: UserActor,
     body: AddSourceBody,
-    snapshot: Snapshot,
     id: number,
+    checked?: Checked,
 ): Decided<Source> {
     const { follow, source } = schema;
-    const { name, section = null, feedUrl, kind, cadence, inactiveReason } = body;
-    const hidden = snapshot.hidden.find((feed) => feed.feedUrl === feedUrl);
+    const { name, section = null, feedUrl, kind, cadence, inactiveReason, following = true } = body;
     const added: Source = {
-        id: hidden?.id ?? id,
+        id,
         name,
         section,
         feedUrl,
@@ -301,7 +334,7 @@ function add(
         cadence,
         applePodcastsId: body.applePodcastsId ?? null,
         description: body.description ?? null,
-        active: inactiveReason === undefined,
+        active: following && inactiveReason === undefined,
         inactiveReason: inactiveReason ?? null,
         priority: 'normal',
     };
@@ -319,10 +352,9 @@ function add(
             },
         ],
         statements: [
-            hidden === undefined
-                ? write.insert(source).values({ id: added.id, ...sharedOf(added) })
-                : write.update(source).set(sharedOf(added)).where(eq(source.id, hidden.id)),
-            write.insert(follow).values({ username, sourceId: added.id, ...own }),
+            write.insert(source).values({ id, ...sharedOf(added), ...checked }),
+            // Of one added for others to follow, its adder has said nothing for themselves.
+            ...(following ? [write.insert(follow).values({ username, sourceId: id, ...own })] : []),
         ],
         answer: added,
     };
@@ -379,9 +411,6 @@ export async function moveSource(
     const moved = await changeSettings(database, actor, (snapshot, write) => {
         const feed = movable(snapshot, id, feedUrl);
         const changed = { ...feed, feedUrl };
-        // A feed that only others turned down gives up the address, and the user is not told. With its id after a #, which no
-        // site is sent, it is still the one they turned down.
-        const hidden = snapshot.hidden.find((each) => each.feedUrl === feedUrl);
         return {
             changes: [
                 {
@@ -394,14 +423,6 @@ export async function moveSource(
                 },
             ],
             statements: [
-                ...(hidden === undefined
-                    ? []
-                    : [
-                          write
-                              .update(source)
-                              .set({ feedUrl: `${feedUrl}#${String(hidden.id)}` })
-                              .where(eq(source.id, hidden.id)),
-                      ]),
                 write
                     .update(source)
                     // What the old address said of its copy is nothing to the new one, so the next run asks for it whole.
@@ -416,7 +437,7 @@ export async function moveSource(
     return moved;
 }
 
-/** The source, or a refusal when another that the user knows of is at the address it is to have. */
+/** The source, or a refusal when another is at the address it is to have. */
 function movable(snapshot: Snapshot, id: number, feedUrl: string): Source {
     const feed = feedIn(snapshot, id);
     const there = snapshot.settings.sources.find((each) => each.id !== id && each.feedUrl === feedUrl);

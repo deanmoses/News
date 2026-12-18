@@ -1,7 +1,7 @@
 import { type Source, type SourceKind, titleOf } from '@news/shared';
 import type { Orm } from '../db';
 import { Refused } from './changes';
-import { feedsKnownTo } from './feeds';
+import { feedsOf } from './feeds';
 import { standingText } from './sources';
 
 // Finds the source a person means by what they call it, for the tools of an AI. Everything else goes by a source's id.
@@ -30,7 +30,7 @@ export async function sourceNamed(
     { name, kind, feedUrl }: Called,
     among: 'all' | 'followed' = 'all',
 ): Promise<Source> {
-    const known = await feedsKnownTo(database, username);
+    const known = await feedsOf(database, username);
     const sources = kind === undefined ? known : known.filter((source) => source.kind === kind);
     const asked = name.toLowerCase();
     const titled = sources.filter((source) => titleOf(source).toLowerCase() === asked);

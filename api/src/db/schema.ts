@@ -176,6 +176,17 @@ export const source = sqliteTable(
          * Null until someone says.
          */
         description: text('description'),
+        /**
+         * When the feed answered as the source was added, to be followed or for others to follow, as
+         * `2001-06-15T12:34:56.789Z`. With `feed_collected_at`, it says the address is a feed: one that was only turned
+         * down is never asked. No run sets it, and it bears on nothing a run does.
+         */
+        feedCheckedAt: text('feed_checked_at').$type<Moment>(),
+        /**
+         * The site its stories are on, as `https://example.com`, from the feed as it was then. It says where the source
+         * is, and whose icon it has, until a story of its own does.
+         */
+        site: text('site'),
         ...timestamps,
     },
     (table) => [
@@ -196,6 +207,8 @@ export const source = sqliteTable(
             sql.raw(`apple_podcasts_id IS NULL OR (${wholeSql('apple_podcasts_id', 1)} AND kind = 'listen')`),
         ),
         check('source_description_check', sql.raw(filledOrNullSql('description'))),
+        check('source_feed_checked_at_format', sql.raw(timestampOrNullSql('feed_checked_at'))),
+        check('source_site_check', sql.raw(`site IS NULL OR site GLOB 'http://?*' OR site GLOB 'https://?*'`)),
         ...timestampChecks('source'),
     ],
 );

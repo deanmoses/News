@@ -189,6 +189,25 @@ async function siteIcon(host: string, agent: string): Promise<string | null> {
     return null;
 }
 
+/** Fetches a site's icon and keeps it, or that it has none, and answers whether it has one. */
+async function keepIcon(database: Orm, agent: string, host: string): Promise<boolean> {
+    const dataUrl = await siteIcon(host, agent);
+    await database.insert(schema.siteIcon).values({ host, dataUrl }).onConflictDoNothing();
+    return dataUrl !== null;
+}
+
+/**
+ * Fetches the icon of the site at `host` unless it was asked before, for a source that is offered and so is shown before
+ * any story of it is.
+ */
+export async function lookUpIcon(database: Orm, agent: string, host: string): Promise<void> {
+    const { siteIcon: icons } = schema;
+    const known = await database.select({ host: icons.host }).from(icons).where(eq(icons.host, host)).get();
+    if (known === undefined) {
+        await keepIcon(database, agent, host);
+    }
+}
+
 /** Fetches the icon of each site with an item that made the cut for `username`, and records a site that has none. */
 async function lookUpIcons(
     database: Orm,
@@ -208,11 +227,7 @@ async function lookUpIcons(
     ]);
     const have = new Set(known.map(({ host }) => host));
     const hosts = [...new Set(shown.map(({ link }) => new URL(link).host))].filter((host) => !have.has(host));
-    const found = await pooled(hosts, CONCURRENCY, async (host) => {
-        const dataUrl = await siteIcon(host, agent);
-        await database.insert(icons).values({ host, dataUrl }).onConflictDoNothing();
-        return dataUrl !== null;
-    });
+    const found = await pooled(hosts, CONCURRENCY, async (host) => keepIcon(database, agent, host));
     return { sitesAsked: hosts.length, iconsFound: found.filter(Boolean).length };
 }
 

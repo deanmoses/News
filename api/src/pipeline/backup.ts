@@ -3,7 +3,7 @@ import * as valibot from 'valibot';
 import { orm } from '../db';
 import { changesAfter } from '../settings/changes';
 import { users } from '../settings/feeds';
-import { readWholeSettings } from '../settings/read';
+import { readSettings } from '../settings/read';
 import { BACKUP, isUnset } from '../settings/restore';
 
 // The sources and preferences are the one part of the database nothing can rebuild, and D1 keeps its history only 30
@@ -48,7 +48,7 @@ async function changedFiles(env: Pick<Env, 'DB' | 'BACKUP'>): Promise<{ username
     const files = await Promise.all(
         (await users(database)).map(async (username) => {
             // Parsed, so a backup that restore would refuse fails the run instead of being kept.
-            const settings: Settings = valibot.parse(SETTINGS, await readWholeSettings(database, username));
+            const settings: Settings = valibot.parse(SETTINGS, await readSettings(database, username));
             const text = fileText(settings);
             const object = await env.BACKUP.get(`latest/${username}/${FILE}`);
             const latest = object === null ? null : await object.text();

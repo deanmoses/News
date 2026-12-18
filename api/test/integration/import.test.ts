@@ -72,14 +72,14 @@ describe('adding many sources at once', () => {
         ]);
     });
 
-    it('leaves one the user turned down as it is, and adds one only another turned down as if it were new', async () => {
+    it('leaves one the user turned down as it is, and follows one only another turned down as it is', async () => {
         await addFollows('ada', { sourceId: 1, active: false, inactiveReason: 'Too long' });
         await addFollows('grace', { sourceId: 2, active: false, inactiveReason: 'Too loud' });
 
         const response = await add(added('paper'), added('loud'), added('canal'));
 
         await expect(response.json()).resolves.toMatchObject({
-            sources: [{ active: false }, { name: 'From loud', active: true }, { active: true }],
+            sources: [{ active: false }, { id: 2, active: true }, { active: true }],
         });
         await expect(said('grace')).resolves.toStrictEqual({ 'https://loud.example/feed': false });
     });

@@ -53,7 +53,7 @@ describe('a new user', () => {
         await ask('save_about', { about: 'Makes pots.', why: 'Theirs.' });
         await ask('save_like', { name: 'Pottery', description: 'Any of it.', why: 'Theirs.' });
 
-        // What others follow can be followed too. The news of what they follow comes by itself.
+        // What is here already can be followed too. The news of what they follow comes by itself.
         const listed = await ask('list_sources');
         expect(listed).toMatchObject({ following: [], stopped: [], notFollowed: [{}, {}, {}] });
         await using runs = await watch(env.PIPELINE);

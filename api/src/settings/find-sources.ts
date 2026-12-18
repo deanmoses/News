@@ -16,7 +16,7 @@ import { attributeOf, webAddress } from '../pipeline/images';
 import { siteIcons } from '../reading-view/icons';
 import { followers, latestLinks, siteOf } from './all-sources';
 import { Refused } from './changes';
-import { feedsKnownTo, standingOn } from './feeds';
+import { feedsOf, standingOn } from './feeds';
 import { refusePrivate } from './sources';
 
 // Finds what there is to follow at a URL a user pasted: a feed, or a site, channel or show that names its own. It changes
@@ -229,8 +229,7 @@ function calledAs(
 }
 
 /**
- * The feeds to follow at `pasted`, as `username` may know them: one that somebody follows with who does, and one that is
- * there only because others stopped it or turned it down as if it were new.
+ * The feeds to follow at `pasted`, as `username` has them: one that is here as it is here, with who follows it.
  *
  * @param agent - What the pipeline calls itself to the sites it asks, from userAgent().
  */
@@ -248,7 +247,7 @@ export async function findSources(
 
     const answered = await feedsAt(start, agent);
     const [known, byFeed, latest, iconFor] = await Promise.all([
-        feedsKnownTo(database, username),
+        feedsOf(database, username),
         followers(database),
         latestLinks(database),
         siteIcons(database),

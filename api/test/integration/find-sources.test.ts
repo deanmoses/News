@@ -240,23 +240,13 @@ describe('a feed that is already here', () => {
         await expect(find(PAPER.feedUrl)).resolves.toMatchObject([{ source: { following: true } }]);
     });
 
-    it('is told as if it were new when only someone else turned it down', async () => {
-        const elsewhere = 'https://www.paper.example/other';
-        world({
-            [PAPER.feedUrl]: feedOf('Paper RSS'),
-            [elsewhere]: feedOf('Paper RSS'),
-        });
-        const [unknown] = await find(elsewhere);
+    it('is told as it is here when only someone else turned it down', async () => {
+        world({ [PAPER.feedUrl]: feedOf('Paper RSS') });
         await addFollows('grace', { sourceId: 1, active: false, inactiveReason: 'Too loud' });
 
         const [found] = await find(PAPER.feedUrl);
 
-        // But for its address, it is what a feed nobody ever heard of is.
-        expect(found).toStrictEqual({
-            ...unknown,
-            source: { ...unknown?.source, feedUrl: PAPER.feedUrl },
-            add: { ...unknown?.add, feedUrl: PAPER.feedUrl },
-        });
+        expect(found?.source).toMatchObject({ id: 1, name: PAPER.name });
     });
 
     it('can be followed again by one who turned it down', async () => {

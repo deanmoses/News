@@ -169,7 +169,6 @@ describe('what one user follows', () => {
         expect([added.status, again.status]).toStrictEqual([201, 409]);
         const { sources: graces } = await settingsOf('grace');
         expect(graces[0]).toMatchObject({ id: 1, name: 'Paper', kind: 'read', active: true, priority: 'normal' });
-        expect(graces).toHaveLength(1);
     });
 
     it('shares the name, which either can change', async () => {

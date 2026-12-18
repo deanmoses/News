@@ -84,16 +84,16 @@ describe('a feed two users add at once', () => {
 });
 
 describe('a source followed with its button', () => {
-    it('is refused when the last to follow it stops at that moment', async () => {
+    it('holds when the last to follow it stops at that moment', async () => {
         await orm(env.DB).insert(schema.source).values(FEED);
         await addFollows('grace', { sourceId: 1 });
         const DB = interrupted(async () => change('DELETE', 'sources/1/following', {}, { who: 'grace' }));
 
         await expect(change('PUT', 'sources/1/following', {}, { through: DB })).resolves.toMatchObject({
-            status: 404,
+            status: 200,
         });
 
-        await expect(settings('ada')).resolves.toMatchObject({ sources: [] });
+        await expect(settings('ada')).resolves.toMatchObject({ sources: [{ id: 1, active: true }] });
     });
 });
 

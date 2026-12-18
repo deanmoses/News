@@ -40,11 +40,17 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
     - The new address has to carry stories the source has brought, as it is everyone's feed that changes. They are known as a run knows them
       ("Telling items apart" in `.claude/rules/pipeline.md`), and take the links they have there. A feed that changed both its links and its
       guids is refused, and added as new.
-    - A feed that only others turned down gives up the address without the user being told: its own gets its id after a `#`.
-- **That a user follows a source is for every user to know; what they think of it is not:** its priority for them, that they
-  stopped it or turned it down, and why. A feed nobody follows gives the last away by being there, so a user is answered from
-  `feedsKnownTo()` or a snapshot's `settings`, which leave it out, and never from its `hidden`. The backup alone holds them
-  all. One added again is added as if new. `api/test/integration/all-sources.test.ts` holds this.
+- **Every user may know of every source. The only reason not to offer one is that its feed is broken or dead** (Moses's rule).
+  That someone stopped it or turned it down is their taste, and it may be good for someone else: never hide a source for it. A
+  user's reason and priority are in their own row of `follow`, which is all that keeps them theirs.
+    - A list of sources to follow offers those of `listed()` in `all-sources.ts`: somebody follows it, or its feed has answered, to a
+      run or as it was added, and it has not failed for 30 days. One that was only turned down was never asked, and may be no feed.
+    - A feed nobody follows is not asked, so one that dies then is found out when someone next follows it.
+- **A source can be added without being followed,** for others to find: `following` false on `POST /api/settings/sources`, and on
+  `add_source`, which any user may do. Its feed is asked once, and when it answered (`feed_checked_at`), its site and that site's icon
+  are kept, so that it is shown whole before it has a story. Nothing of it is fetched or scored until someone follows it. Moses adds
+  the common ones so, by asking Claude: no list of them is in the repo. The backup does not hold one that no user has said anything
+  of, so after a loss past D1's 30 days they are added again.
 - The button on `/sources` follows or stops one source, by its id. It asks for no reason, so one is
   kept that says so, `UNFOLLOWED`. A source stopped so stays on the page for that user alone, though nobody follows it, so that they can
   follow it again.
@@ -52,7 +58,7 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
   `add_source` asks the AI for one.
 - **What is at a URL a user pastes** is found by `find-sources.ts`: the feed itself, those a page names, or a show's in Apple Podcasts. It guesses
   no address. The name, section, kind, cadence and description are the feed's own or worked out from it, with no model, and the user is not asked
-  for any. A feed that is here is told as it is here, by `feedsKnownTo()`, so one that only others turned down looks new.
+  for any. A feed that is here is told as it is here.
 - **An import** asks `find-sources.ts` about each feed of the file, and `addSources()` then follows those the user picks, all in one change.
   200 feeds is the most at once: about 15 cents to bring in their news, and 65 at the worst. A feed's name comes from the feed and never from
   the file, since everyone here sees it.
@@ -63,8 +69,7 @@ priority for them are theirs (`follow`). `feedsOf()` reads the two as one. The r
   (`titleOf()`), which is what lists, the scorer and Claude are given. A story shows the publication alone, and the layout
   spaces stories out by it. Never put a section in the name, in brackets or otherwise.
 - **A title is what people call a source, never what identifies it.** Adding, renaming or a new kind is refused when another source of the kind
-  that the user may know of has the title. One that only others turned down may have it, since refusing would tell of it, so no
-  constraint in the database can hold this and two may come to share one. Only the tools of an AI take a title, and `sourceNamed()` asks
+  has the title. Sources from before December 2026 may share one. Only the tools of an AI take a title, and `sourceNamed()` asks
   which is meant. A feed found by URL or in a file whose name is taken is told apart by its site (`toldApart()`).
 - When in doubt about a cadence, and for evergreen writing, choose the slower: it decides how long an item stays.
 

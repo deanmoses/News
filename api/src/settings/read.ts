@@ -1,4 +1,4 @@
-import type { Dislike, Like, Moment, Settings, Source } from '@news/shared';
+import type { Dislike, Like, Moment, Settings } from '@news/shared';
 import { type SQL, asc, eq, sql } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { type Orm, schema } from '../db';
@@ -16,13 +16,8 @@ export interface Stored<Entry> {
 
 /** The settings at one moment, with what an operation needs to change them (api/src/settings/save.ts). */
 export interface Snapshot {
-    /** Its sources are those the user may know of. */
+    /** Its sources are every feed there is, as the user has each. */
     settings: Settings;
-    /**
-     * The feeds that are there only because others stopped them or turned them down, which the user is never to be told.
-     * feedsKnownTo() says why.
-     */
-    hidden: readonly Source[];
     /** The ids of the feeds the user has said something of: that they follow it, or do not, or its priority. */
     said: ReadonlySet<number>;
     stored: { likes: Stored<Like>[]; dislikes: Stored<Dislike>[] };
@@ -87,18 +82,15 @@ export async function readSnapshot(database: Orm, username: string | null): Prom
     if (ids === undefined) {
         throw new Error('The last ids were not read');
     }
-    const isHidden = ({ active, isFollowed }: (typeof feeds)[number]): boolean =>
-        username !== null && active === null && isFollowed === 0;
     const likes = likeRows.map((row) => storedOf(row));
     const dislikes = dislikeRows.map((row) => storedOf(row));
     return {
         settings: {
-            sources: feeds.filter((row) => !isHidden(row)).map((row) => sourceOf(row)),
+            sources: feeds.map((row) => sourceOf(row)),
             about: about?.body ?? null,
             likes: likes.map(({ entry }) => entry),
             dislikes: dislikes.map(({ entry }) => entry),
         },
-        hidden: feeds.filter((row) => isHidden(row)).map((row) => sourceOf(row)),
         said: new Set(feeds.filter(({ active }) => active !== null).map(({ id }) => id)),
         stored: { likes, dislikes },
         lastIds: ids,
@@ -106,15 +98,9 @@ export async function readSnapshot(database: Orm, username: string | null): Prom
 }
 
 /**
- * Every setting of `username` that they may know of: each source, the ones they do not follow included, and each list of
- * preferences in its order.
+ * Every setting of `username`: each source there is, the ones they do not follow included, and each list of preferences in
+ * its order.
  */
 export async function readSettings(database: Orm, username: string): Promise<Settings> {
     return (await readSnapshot(database, username)).settings;
-}
-
-/** The settings of `username` with every feed there is, for the backup alone. */
-export async function readWholeSettings(database: Orm, username: string): Promise<Settings> {
-    const { settings, hidden } = await readSnapshot(database, username);
-    return { ...settings, sources: [...settings.sources, ...hidden].toSorted((one, other) => one.id - other.id) };
 }

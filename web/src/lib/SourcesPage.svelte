@@ -2,7 +2,7 @@
   @component
 
   The sources page, at either of its two addresses: the sources the user follows, by kind and then by how they regard them,
-  or where they add more, by URL or from the rest of those that anyone here follows. Each list has its own search, and a
+  or where they add more, by URL or from the rest of those that anyone here follows or added for others. Each list has its own search, and a
   source is changed the same way wherever it shows. It stays where it is when it is changed, until the list is next opened,
   so that the change can be seen and undone
 -->
@@ -124,9 +124,9 @@
         </AddByUrl>
     {/if}
     {#if listed.length > 0}
-        {#if !following}<h2>Add what others follow</h2>{/if}
+        {#if !following}<h2>Add from sources already in system</h2>{/if}
         <div class="search">
-            <SearchBox label={following ? 'Search my sources' : "Search others' news sources"} bind:value={query} />
+            <SearchBox label={following ? 'Search my sources' : 'Search news sources'} bind:value={query} />
         </div>
         {#if kinds.length === 0}
             <Note>Nothing found.</Note>
