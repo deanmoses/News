@@ -131,6 +131,7 @@ fi
 # after a quiet while, goes through a Pushover webhook (.claude/rules/notifications.md). The webhook's URL is a secret,
 # since whoever has it can send through it. Wrangler has no command for any of this. The Worker has to have been
 # deployed, and the token in .env needs to edit both Notifications and Workers Observability.
+# Only this reads the URL, and only to make the webhook: Cloudflare keeps it, so it can go from .env afterwards.
 account_api() {
     local token path=$1
     shift
@@ -149,12 +150,12 @@ answer() {
 }
 PUSHOVER=Pushover
 echo "Notifications to \"$PUSHOVER\""
-pushover_url=$(sed -n 's/^PUSHOVER_WEBHOOK_URL=//p' "$DIR/.env" | tr -d "\"'" | head -n 1)
+pushover_url=$(sed -n 's/^PUSHOVER_4_MOSES_WEBHOOK=//p' "$DIR/.env" | tr -d "\"'" | head -n 1)
 webhook=$(account_api /alerting/v3/destinations/webhooks | answer 'result.find((each) => each.name === name)?.id' "$PUSHOVER")
 if [ -n "$webhook" ]; then
     echo "  webhook already there"
 elif [ -z "$pushover_url" ]; then
-    echo "  no PUSHOVER_WEBHOOK_URL in .env; add it and run this again" >&2
+    echo "  no PUSHOVER_4_MOSES_WEBHOOK in .env; add it and run this again" >&2
     exit 1
 else
     # By stdin, so that the URL is in no process's arguments.

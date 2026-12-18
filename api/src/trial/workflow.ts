@@ -27,6 +27,7 @@ export class TrialWorkflow extends WorkflowEntrypoint<Env> {
             return outcome;
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error);
+            console.error({ event: 'trial_failed', error: reason });
             await step.do('record the failure', async () => recordEnd(orm(this.env.DB), trialId, null, reason));
             throw error;
         }

@@ -4,6 +4,7 @@ import * as valibot from 'valibot';
 import { orm } from '../db';
 import { followedBy, users } from '../settings/feeds';
 import { backUpSettings } from './backup';
+import { faultOf } from './fault';
 import { type GroupingOutcome, NOT_GROUPED } from './grouping';
 import {
     type CollectOutcome,
@@ -80,6 +81,16 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
         event: Readonly<WorkflowEvent<unknown>>,
         step: WorkflowStep,
     ): Promise<RunSummary | SharedSummary> {
+        try {
+            return await this.#run(event, step);
+        } catch (error) {
+            // Cloudflare logs a Workflow that throws as one that went well, so nothing else would notify anyone.
+            console.error({ event: 'pipeline_failed', error: faultOf(error) });
+            throw error;
+        }
+    }
+
+    async #run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<RunSummary | SharedSummary> {
         const params = valibot.parse(PARAMS, event.payload);
         const { instanceId } = event;
         const going = { instanceId, step };
@@ -109,7 +120,6 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env> {
             return summary;
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error);
-            console.error({ event: 'pipeline_failed', error: reason });
             await step.do('record the failure', async () => recordEnd(orm(this.env.DB), instanceId, done, reason));
             throw error;
         }

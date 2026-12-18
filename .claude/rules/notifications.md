@@ -15,6 +15,8 @@ They are Moses's own, through Pushover, about this product failing. Anything a u
 - **So `console.error` notifies Moses.** Use it for what he should look into, and `console.warn` or `console.log` for the rest. One feed that fails is not
   that: the status page has it.
 - **Log an error as an `event` and why,** with no username and nothing of a user's: it leaves for Pushover.
+- **Issues does not see a Workflow that throws,** which Cloudflare logs as one that went well (tried in production on 18 December 2026). So each
+  Workflow logs its own failure, and a new one has to as well.
 - **A run that goes wrong without throwing logs it itself,** since the Workflow completes: `pipeline_unscored`. `pipeline_failed`,
   `pipeline_died` and `daily_run_missed` are the others.
 - **Everything goes at priority 0,** which keeps quiet hours: late news is not worth waking anyone. Issues cannot tell kinds of failure

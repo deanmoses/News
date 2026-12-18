@@ -196,10 +196,13 @@ describe('the record of runs', () => {
         await row(1, { username: 'ada' });
         await using runs = await watch(env.PIPELINE);
 
+        const errors = notified();
+
         await env.PIPELINE.create({ params: { username: 'ada' } });
         const [run] = await runs.get();
         await run?.waitForStatus('errored');
 
+        expect(errors).toStrictEqual([[{ event: 'pipeline_failed', error: 'ada has another run going' }]]);
         expect((await listed()).runs).toMatchObject([{ startedBy: 'schedule', state: 'running' }]);
         expect(asked()).toStrictEqual([]);
     });
