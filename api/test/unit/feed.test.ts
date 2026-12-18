@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { type Day, type Moment, momentOf } from '@news/shared';
 import { describe, expect, it } from 'vitest';
 import { parseFeed, taken } from '../../src/pipeline/feed';
@@ -27,6 +29,31 @@ function atom(entries: string): string {
 }
 
 describe(parseFeed, () => {
+    it('gives items that do not keep the text of the feed in memory', () => {
+        setFlagsFromString('--expose-gc');
+        const collectGarbage = runInNewContext('gc') as NodeJS.GCFunction;
+        const megabytesUsed = (): number => {
+            collectGarbage();
+            const { heapUsed, external } = process.memoryUsage();
+            return (heapUsed + external) / 1_000_000;
+        };
+        const images = Array.from(
+            { length: 10 },
+            (_unused, index) => `https://example.com/a-bridge-${String(index)}.jpg`,
+        );
+        const before = megabytesUsed();
+
+        const held = images.map((image) => {
+            const body = `<img src="${image}">${'A bridge. '.repeat(200_000)}`;
+            return parseFeed(rss(item({ rest: `<content:encoded><![CDATA[${body}]]></content:encoded>` })), NOW);
+        });
+        const kept = megabytesUsed() - before;
+
+        expect(held.flat().map(({ imageUrl }) => imageUrl)).toStrictEqual(images);
+        // The ten feeds are 20 MB.
+        expect(kept).toBeLessThan(5);
+    });
+
     it('reads an RSS item as plain text', () => {
         const xml = rss(
             item({

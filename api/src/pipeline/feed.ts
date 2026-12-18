@@ -356,12 +356,15 @@ export function storiesIn(xml: string): FeedStory[] {
  * The feed's items from the last MAX_AGE_DAYS days, newest first, of those readableItems() has but for YouTube's Shorts.
  * Which of them a run takes is for taken() to say. Throws as readableItems() does.
  *
+ * The items are copies. V8 makes a piece cut from a string a view of it, so one image's address would keep the whole feed in
+ * memory for as long as the item is held. In December 2026 that came to 125 MB for the 117 feeds of a run, in a Worker with 128.
+ *
  * @param xml - The feed as text. Space before the XML declaration, which some feeds have, is allowed.
  * @param now - The moment of the run.
  */
 export function parseFeed(xml: string, now: Date): FeedItem[] {
     const cutoff = now.getTime() - MAX_AGE_DAYS * DAY_MS;
-    return readableItems(xml)
+    const items = readableItems(xml)
         .filter((draft) => draft.published.at >= cutoff && !isShort(draft.link))
         .map((draft) => ({
             guid: draft.guid,
@@ -371,6 +374,7 @@ export function parseFeed(xml: string, now: Date): FeedItem[] {
             publishedOn: draft.published.day,
             imageUrl: isWebAddress(draft.image) ? draft.image : null,
         }));
+    return structuredClone(items);
 }
 
 /**
