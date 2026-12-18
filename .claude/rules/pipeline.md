@@ -201,8 +201,7 @@ What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle i
 - After a change to the parsing, or to what is stored of a feed, raise `PARSER_VERSION` in `feed.ts`. Otherwise feeds that have not
   changed are never read again.
 - Six feeds are read at once in a Worker with 128 MB, so the 10 MB limit on one is what keeps a run from failing whole.
-- **A run holds every feed's items at once, so nothing it holds may keep a feed's text alive** (`parseFeed()`): together the texts are more
-  than the memory there is. Steps died of that four times in December 2026.
+- A run holds every feed's items at once, so nothing it holds may keep a feed's text in memory (`parseFeed()`).
 
 ## Backups
 

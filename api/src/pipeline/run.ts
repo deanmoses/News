@@ -90,8 +90,8 @@ export function bothScored(one: RunScoringOutcome, other: RunScoringOutcome): Ru
 // be tried again on its own, which is how api/src/pipeline/workflow.ts runs them.
 
 /**
- * Asks for one feed and reads it, unless the site says the copy `known` names is still the feed. The text of the feed is not
- * in the answer: a run holds every feed's answer at once, and all their texts are more than a Worker's memory.
+ * Asks for one feed and reads it, unless the site says the copy `known` names is still the feed. Leaves out the feed's text,
+ * which parseFeed() says why not to hold.
  */
 async function pull(feedUrl: string, agent: string, known: Validators | undefined, now: Date): Promise<Copy> {
     const fetched = await fetchFeed(feedUrl, agent, known);
