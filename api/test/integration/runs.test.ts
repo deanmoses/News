@@ -202,7 +202,7 @@ describe('the record of runs', () => {
         const [run] = await runs.get();
         await run?.waitForStatus('errored');
 
-        expect(errors).toStrictEqual([[{ event: 'pipeline_failed', error: 'ada has another run going' }]]);
+        expect(errors).toStrictEqual([[{ event: 'pipeline_failed', error: 'The user has another run going' }]]);
         expect((await listed()).runs).toMatchObject([{ startedBy: 'schedule', state: 'running' }]);
         expect(asked()).toStrictEqual([]);
     });

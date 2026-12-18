@@ -310,6 +310,24 @@ describe('scoring a trial', () => {
         await scoring?.waitForStatus('complete');
         await expect(trial()).resolves.toMatchObject({ state: 'ready', scored: 2, unscored: 1, stopped: ['a fault'] });
     });
+
+    it('fails, and logs why, when it stops before it can score', async () => {
+        await item(STAYS, 1, 80);
+        const error = vi.spyOn(console, 'error').mockReturnValue();
+        await using scorings = await watch(env.TRIAL);
+        await scorings.modifyAll(async (modifier) => {
+            await modifier.disableRetryDelays();
+            await modifier.mockStepError({ name: 'choose what to score' }, new Error('a fault'));
+        });
+
+        const response = await send('POST', '/api/trial', { note: NOTE });
+        await response.body?.cancel();
+
+        const [scoring] = await scorings.get();
+        await scoring?.waitForStatus('errored');
+        expect(error.mock.calls).toStrictEqual([[{ event: 'trial_failed', error: 'a fault' }]]);
+        await expect(trial()).resolves.toMatchObject({ state: 'failed' });
+    });
 });
 
 describe('a trial that has been scored', () => {

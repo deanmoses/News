@@ -4,7 +4,7 @@
 
 const EXPECTED = [
     // Runs that are kept from going on, or from grouping, by another.
-    /(?:ada|grace|hedy) has another run going$/v,
+    /The user has another run going$/v,
     /Another run is grouping$/v,
     // Runs that a test wrote a row of, and never started.
     /Engine was never started$/v,

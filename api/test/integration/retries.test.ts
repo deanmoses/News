@@ -145,7 +145,7 @@ describe('the hourly run', () => {
 
         await expect(fired(HOURLY)).resolves.toStrictEqual([null, 'ada', 'grace']);
 
-        expect(error.mock.calls).toStrictEqual([[{ event: 'daily_run_missed' }]]);
+        expect(error.mock.calls).toStrictEqual([[{ event: 'daily_run_missed', error: 'The daily run did not start' }]]);
     });
 
     it('is started by an episode Apple may list by now', async () => {

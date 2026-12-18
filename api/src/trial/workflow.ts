@@ -1,6 +1,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import * as valibot from 'valibot';
 import { orm } from '../db';
+import { faultOf } from '../pipeline/fault';
 import { model } from '../pipeline/run';
 import { type ScoringOutcome, inSteps, scoreAll } from '../pipeline/scoring';
 import { planTrial, trialStore } from './score';
@@ -27,7 +28,7 @@ export class TrialWorkflow extends WorkflowEntrypoint<Env> {
             return outcome;
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error);
-            console.error({ event: 'trial_failed', error: reason });
+            console.error({ event: 'trial_failed', error: faultOf(error) });
             await step.do('record the failure', async () => recordEnd(orm(this.env.DB), trialId, null, reason));
             throw error;
         }

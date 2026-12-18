@@ -289,7 +289,7 @@ export async function startScheduledRun(
     if (owed !== null) {
         // One that started and failed has said so itself.
         if (owed.isMissed) {
-            console.error({ event: 'daily_run_missed' });
+            console.error({ event: 'daily_run_missed', error: 'The daily run did not start' });
         }
         return launch(env, null, { startedBy: 'schedule', cron: owed.cron }, {});
     }
@@ -318,7 +318,9 @@ export async function recordStart(
     await database.insert(run).values({ instanceId, username, startedBy: 'hand' }).onConflictDoNothing();
     const own = await database.select().from(run).where(eq(run.instanceId, instanceId)).get();
     if (own?.finishedAt !== null) {
-        throw new NonRetryableError(`${username ?? 'The run for everyone'} has another run going`);
+        throw new NonRetryableError(
+            username === null ? 'Another run for everyone is going' : 'The user has another run going',
+        );
     }
     await database.delete(run).where(lt(run.createdAt, momentOf(new Date(now.getTime() - KEPT_MS))));
     return { startedBy: own.startedBy, cron: own.cron, began: own.createdAt };
