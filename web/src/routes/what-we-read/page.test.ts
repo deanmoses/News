@@ -1,7 +1,7 @@
 import { API, TAUGHT_AFTER, type WHAT_WE_READ } from '@news/shared';
 import type { InferInput } from 'valibot';
 import { describe, expect, it } from 'vitest';
-import { CLOSING, DID, RETRACTING } from '#lib/wording.ts';
+import { CLOSING, DID, inALine, RETRACTING } from '#lib/wording.ts';
 import { answering, button, draw, mark, missing, said, sent, swipe } from '#testing/pages.ts';
 import WhatWeReadPage from './+page.svelte';
 import { load as loadWhatWeReadPage } from './+page.ts';
@@ -71,13 +71,13 @@ describe('the page of what we are reading', () => {
 
         await draw(WhatWeReadPage, loadWhatWeReadPage);
 
-        await expect.poll(missing(CLOSING.read.means, RETRACTING.means)).toStrictEqual([]);
+        await expect.poll(missing(inALine(CLOSING.read.means), inALine(RETRACTING.means))).toStrictEqual([]);
 
         mark(RETRACTING.label)?.click();
 
         // The one left to take back is their own, just made, and they are told no more of it.
-        await expect.poll(missing(RETRACTING.means)).toHaveLength(1);
-        expect(missing(CLOSING.read.means)()).toStrictEqual([]);
+        await expect.poll(missing(inALine(RETRACTING.means))).toHaveLength(1);
+        expect(missing(inALine(CLOSING.read.means))()).toStrictEqual([]);
     });
 
     it('takes a swipe to mean the user read it one way, and nothing the other', async () => {

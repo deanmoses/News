@@ -22,8 +22,9 @@ Moses likes how it behaves; change it only when asked to.
 - **Those names and icons are in `web/src/lib/wording.ts` alone,** since Moses expects to change them again. Never write one out
   anywhere else, a test included, and never rename `read` and `skipped` in the API or the database to match.
 - **Each way of closing, and Restore in the closed lists, says what it means until the user has done it five times (`TAUGHT_AFTER`)**
-  (`means` in `wording.ts`, Moses's words): beside the button a mouse rests on, and under the label of a swipe. After that a button has
-  only the browser's tooltip. It is said at the control and before the act: Moses turned down a toast after it, a line over the stories,
+  (`means` in `wording.ts`, Moses's words): beside the button a mouse rests on, and with the label of a swipe, on every item whatever its
+  height, a sentence to a line. It is for the start of a swipe, so in a narrow window it keeps to the end of the item that stays and the
+  end of the swipe may cut it off. After that a button has only the browser's tooltip. It is said at the control and before the act: Moses turned down a toast after it, a line over the stories,
   a practice row, and a box that the first swipe opened in place of closing the story, which felt like a refusal. Five was his choice,
   since fewer may go unnoticed.
 - **`/what-we-read` says it too, of its own two:** marking `read`, which is the same act and count as in the reading view, and its

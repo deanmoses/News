@@ -1,7 +1,7 @@
 import { API, type CLOSED, type FOUND, type SourceKind, TAUGHT_AFTER } from '@news/shared';
 import type { InferInput } from 'valibot';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { CLOSING, DID, RESTORING } from '#lib/wording.ts';
+import { CLOSING, DID, inALine, RESTORING } from '#lib/wording.ts';
 import { answering, button, draw, mark, missing, said, sent, swipe, visit } from '#testing/pages.ts';
 import { EMPTY, LEFT_OUT, LINE, VIEW, type View, current, drawReading, items, tabs } from '#testing/reading-view.ts';
 import PeoplePage from '../people/+page.svelte';
@@ -44,7 +44,7 @@ describe('the reading view', () => {
 
         await drawReading();
 
-        await expect.poll(missing(CLOSING.read.means, CLOSING.skipped.means)).toStrictEqual([]);
+        await expect.poll(missing(inALine(CLOSING.read.means), inALine(CLOSING.skipped.means))).toStrictEqual([]);
         expect(mark(CLOSING.read.label)?.title).toBe('');
     });
 
@@ -60,7 +60,7 @@ describe('the reading view', () => {
         mark(CLOSING.read.label)?.click();
 
         await expect.poll(closed).toContain('Title of read-0.');
-        expect(closed().includes(RESTORING.means)).toBe(says);
+        expect(closed().includes(inALine(RESTORING.means))).toBe(says);
     });
 
     it('names each way of closing in a tooltip, and no more, for one who has closed enough', async () => {
@@ -69,7 +69,7 @@ describe('the reading view', () => {
         await drawReading();
 
         await expect.poll(missing('Title of read-0.')).toStrictEqual([]);
-        expect(missing(CLOSING.read.means, CLOSING.skipped.means)()).toHaveLength(2);
+        expect(missing(inALine(CLOSING.read.means), inALine(CLOSING.skipped.means))()).toHaveLength(2);
         expect(mark(CLOSING.read.label)?.title).toBe(CLOSING.read.label);
     });
 

@@ -10,7 +10,7 @@
 <script lang="ts">
     import type { ItemState, TaughtAct } from '@news/shared';
     import Icon from '#lib/ui/Icon.svelte';
-    import { CLOSING, RESTORING, RETRACTING } from '#lib/wording.ts';
+    import { CLOSING, inALine, RESTORING, RETRACTING } from '#lib/wording.ts';
     import { hasReading, getReading } from './context.ts';
     import { type Slide, swipe } from './swipe.ts';
 
@@ -60,7 +60,7 @@
     /** What putting the item back is called and means, where a swipe does that. */
     let back = $derived(does === 'retract' ? RETRACTING : RESTORING);
     /** What the buttons that still say what they mean say, in the order they stand, each by the class of its button. */
-    let captions = $derived.by((): { of: ItemState | 'back'; label: string; means: string }[] => {
+    let captions = $derived.by((): { of: ItemState | 'back'; label: string; means: readonly string[] }[] => {
         if (does === 'restore' || does === 'retract') {
             return teaches[does] ? [{ of: 'back', ...back }] : [];
         }
@@ -86,6 +86,17 @@
         return gesture.attach(host);
     }
 </script>
+
+{#snippet lines(sentences: readonly string[])}
+    {#each sentences as sentence, at (sentence)}{#if at > 0}<br />{/if}{sentence}{/each}
+{/snippet}
+
+<!-- What a swipe means, a sentence to a line, so that it is no wider than its words and the label stands beside it: in
+     full, and in brief for where the full does not fit. -->
+{#snippet meaning(means: readonly string[], brief: readonly string[])}
+    <small class="full">{@render lines(means)}</small>
+    <small class="brief">{@render lines(brief)}</small>
+{/snippet}
 
 <!-- Once the item is being swiped the buttons are in the way of what the swipe shows. -->
 {#if slide === null}
@@ -134,7 +145,7 @@
         {#each captions as caption (caption.of)}
             <span class={['means', `of-${caption.of}`]} aria-hidden="true">
                 <strong>{caption.label}</strong>
-                {caption.means}
+                {inALine(caption.means)}
             </span>
         {/each}
     </div>
@@ -146,6 +157,7 @@
     class:rightward={slide !== null && slide.moved > 0}
     class:leftward={slide !== null && slide.moved < 0}
     class="overlay"
+    class:edge={shape !== 'card'}
     class:past={slide?.past === true}
     class:back={does === 'restore' || does === 'retract'}
     class:no={does === 'clear' && slide?.state === 'skipped'}
@@ -157,10 +169,12 @@
             <!-- A swipe either way means the same when it restores an item. -->
             {#if does === 'restore' || does === 'retract'}
                 <span>↩ {back.label}</span>
-                {#if teaches[does]}<small>{back.means}</small>{/if}
+                {#if teaches[does]}{@render meaning(back.means, back.means)}{/if}
             {:else}
                 <span><Icon name={CLOSING[slide.state].icon} size={28} />{CLOSING[slide.state].label}</span>
-                {#if teaches[slide.state]}<small>{CLOSING[slide.state].means}</small>{/if}
+                {#if teaches[slide.state]}
+                    {@render meaning(CLOSING[slide.state].means, CLOSING[slide.state].brief)}
+                {/if}
             {/if}
         </div>
     {/if}
@@ -215,22 +229,22 @@
     }
 
     /* In a narrow window an item is as wide as it, and the end that leads goes off the screen. So they keep to the end
-       that stays, and to the room there is once the item has gone far enough. They move with the item, as its colour
-       does. */
+       that stays, in the order they are read, and are for the start of a swipe: the end of one cuts them off. They move
+       with the item, as its colour does. But for a card, which is narrower than the window. */
     @media (width < 700px) {
-        /* But for a card, which is narrower than the window and has no room to give up. */
-        @container (min-width: 320px) {
-            .rightward .says {
-                justify-self: start;
-            }
+        .edge.rightward .says {
+            justify-self: start;
+            transform-origin: left;
+        }
 
-            .leftward .says {
-                justify-self: end;
-            }
+        .edge.leftward .says {
+            justify-self: end;
+            transform-origin: right;
+        }
 
-            .says {
-                max-width: calc(100% - 96px);
-            }
+        /* Beside the label, what they mean starts where it ends. */
+        .edge small {
+            text-align: left;
         }
     }
 
@@ -249,7 +263,7 @@
     }
 
     /* They never wrap: what they mean takes the room that is left. */
-    .says span {
+    .says > span {
         display: flex;
         flex: none;
         gap: 10px;
@@ -264,10 +278,19 @@
         text-wrap: balance;
     }
 
-    /* An item of one line has no room for what they mean. */
-    @container (max-height: 50px) {
-        small {
+    .brief {
+        display: none;
+    }
+
+    /* The longest sentence in full needs 262px. Beside the label, an item no wider than a phone has not that much,
+       and neither has a narrow card under it. */
+    @container ((height < 80px) and (width < 360px)) or (width < 270px) {
+        .full {
             display: none;
+        }
+
+        .brief {
+            display: initial;
         }
     }
 
@@ -279,8 +302,27 @@
         }
 
         small {
-            max-width: 260px;
+            max-width: 100%;
             text-align: center;
+        }
+    }
+
+    /* There, in a narrow window, what they mean keeps to the end that stays as they do. */
+    @media (width < 700px) {
+        @container (min-height: 80px) {
+            .edge.rightward .says {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .edge.leftward .says {
+                flex-direction: column;
+                align-items: flex-end;
+            }
+
+            .edge.leftward small {
+                text-align: right;
+            }
         }
     }
 
