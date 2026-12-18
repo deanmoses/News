@@ -38,6 +38,7 @@ export {
     type MarkBody,
     READING_VIEW,
     type ReadingView,
+    TAUGHT_AFTER,
     TAB_ITEM,
     type TabItem,
     UNMARK_BODY,

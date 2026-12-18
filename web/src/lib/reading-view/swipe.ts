@@ -93,6 +93,8 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
             return;
         }
         item.style.transform = `translateX(${String(dx)}px)`;
+        // Over the items beside it, which a later one would otherwise be drawn over.
+        item.style.zIndex = '1';
         onslide({ state: stateOf(dx), strength: Math.min(1, Math.abs(dx) / THRESHOLD) });
     }
 
@@ -109,6 +111,7 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
         node.style.opacity = '';
         setTimeout(() => {
             node.style.transition = '';
+            node.style.zIndex = '';
         }, SETTLE_MS + 20);
     }
 
@@ -124,6 +127,7 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
             return;
         }
         leaving = true;
+        item.style.zIndex = '1';
         item.style.transition = `transform ${String(SETTLE_MS)}ms, opacity ${String(SETTLE_MS)}ms`;
         item.style.transform = `translateX(${String(wayOf(state) * 110)}%)`;
         item.style.opacity = '0';

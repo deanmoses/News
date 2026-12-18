@@ -21,6 +21,10 @@ Moses likes how it behaves; change it only when asked to.
   or not.
 - **Those names and icons are in `web/src/lib/wording.ts` alone,** since Moses expects to change them again. Never write one out
   anywhere else, a test included, and never rename `read` and `skipped` in the API or the database to match.
+- **Until a user has closed twenty stories (`TAUGHT_AFTER`), each way says what it means** (`means` in `wording.ts`, Moses's words):
+  beside the button a mouse rests on, and under the label of a swipe. After that a button has only the browser's tooltip. It is said
+  at the control and before the act: Moses turned down a toast after it, a line over the stories, a practice row, and a box that the
+  first swipe opened in place of closing the story, which felt like a refusal. Pages outside the reading view never say it.
 - **No ✓, which looks like a task ticked off, and no thumbs down,** which would judge the story and promise to change the ranking.
 - **A tab shows only while it has something in it,** be it only in its folded sections, and no tabs show when fewer than two would. So
   clearing the last story of a tab leaves it there, saying "That's everything.", with what was closed still in reach.

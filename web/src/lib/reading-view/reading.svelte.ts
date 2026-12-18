@@ -1,13 +1,14 @@
-import type {
-    Closed,
-    ClosedItem,
-    Found,
-    FoundItem,
-    ItemState,
-    LeftOut,
-    ReadingView,
-    SourceKind,
-    TabItem,
+import {
+    type Closed,
+    type ClosedItem,
+    type Found,
+    type FoundItem,
+    type ItemState,
+    type LeftOut,
+    type ReadingView,
+    type SourceKind,
+    type TabItem,
+    TAUGHT_AFTER,
 } from '@news/shared';
 import { SvelteSet } from 'svelte/reactivity';
 import { errorText } from '#lib/http.ts';
@@ -236,6 +237,11 @@ export class Reading {
     /** The reading view as last fetched. */
     get view(): ReadingView {
         return this.#fresh ?? this.#loaded();
+    }
+
+    /** Whether the user is still told what each way of closing means: until they have closed `TAUGHT_AFTER` items. */
+    get teaches(): boolean {
+        return this.view.closedSoFar + this.#acts.closes(this.#viewAsOf) < TAUGHT_AFTER;
     }
 
     /** The items closed since the closed lists were last fetched with the reading view, the latest first. */

@@ -8,6 +8,7 @@ const EMPTY = {
     items: [],
     leftOut: [],
     hasClosed: { read: [], skipped: [] },
+    closedSoFar: 20,
     setup: null,
     blank: null,
     isComing: false,

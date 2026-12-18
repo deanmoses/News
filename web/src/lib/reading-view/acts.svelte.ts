@@ -62,6 +62,11 @@ export class Acts {
             .toReversed();
     }
 
+    /** How many times the user has closed something since `asOf`, whether or not it was restored again. */
+    closes(asOf: number): number {
+        return this.#kept.filter((act) => act.number > asOf && act.closed !== null).length;
+    }
+
     /** The last act done to the item, or undefined when none was. */
     #lastTo(id: string): Act | undefined {
         return this.#byId.get(id)?.at(-1)?.act;

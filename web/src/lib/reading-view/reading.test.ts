@@ -1,4 +1,13 @@
-import type { Closed, ClosedItem, Day, Found, Moment, ReadingView, TabItem } from '@news/shared';
+import {
+    type Closed,
+    type ClosedItem,
+    type Day,
+    type Found,
+    type Moment,
+    type ReadingView,
+    type TabItem,
+    TAUGHT_AFTER,
+} from '@news/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { LoggedOut } from './api.ts';
 import { Reading, type Server } from './reading.svelte.ts';
@@ -26,6 +35,7 @@ function viewOf(...ids: string[]): ReadingView {
         items: ids.map((id) => item(id)),
         leftOut: [],
         hasClosed: { read: ['read'], skipped: ['read'] },
+        closedSoFar: 20,
         setup: null,
         blank: null,
         isComing: false,
@@ -127,6 +137,15 @@ describe(Reading, () => {
         await reading.clear(item('low'), 'skipped');
 
         expect(reading.leftOut.read).toStrictEqual([]);
+    });
+
+    it('tells what closing means until the user has closed enough', async () => {
+        const { reading } = start({ ...viewOf('a'), closedSoFar: TAUGHT_AFTER - 1 });
+        expect(reading.teaches).toBe(true);
+
+        await reading.clear(item('a'), 'read');
+
+        expect(reading.teaches).toBe(false);
     });
 
     it('has something closed from the first item closed until it is restored', async () => {

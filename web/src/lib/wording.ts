@@ -10,12 +10,24 @@ interface Closing {
     label: string;
     /** Over the folded section of what was closed so. */
     section: string;
+    /** What doing it means for the user, in a few words: beside the button under a mouse, and under the label of a swipe. */
+    means: string;
     icon: IconName;
 }
 
 export const CLOSING = {
-    read: { label: 'Like', section: 'Liked', icon: 'like' },
-    skipped: { label: 'Nope', section: 'Nope', icon: 'reject' },
+    read: {
+        label: 'Like',
+        section: 'Liked',
+        means: "Recommend to your followers. Doesn't affect your own recommendations.",
+        icon: 'like',
+    },
+    skipped: {
+        label: 'Nope',
+        section: 'Nope',
+        means: "Clear from your news. Doesn't affect your recommendations.",
+        icon: 'reject',
+    },
 } as const satisfies Record<ItemState, Closing>;
 
 /**

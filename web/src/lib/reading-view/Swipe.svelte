@@ -11,6 +11,7 @@
     import type { ItemState } from '@news/shared';
     import Icon from '#lib/ui/Icon.svelte';
     import { CLOSING } from '#lib/wording.ts';
+    import { hasReading, getReading } from './context.ts';
     import { type Slide, swipe } from './swipe.ts';
 
     interface Props {
@@ -34,6 +35,12 @@
     /** Where the item is while it is swiped; null at rest. */
     let slide = $state<Slide | null>(null);
     let iconSize = $derived(shape === 'line' ? 18 : 24);
+
+    const reading = hasReading() ? getReading() : null;
+    /** Whether the user is still told what each way of closing means, which a page outside the reading view never does. */
+    let teaches = $derived(reading?.teaches ?? false);
+    /** The buttons that say what they mean, in the order they stand. */
+    let captions = $derived<readonly ItemState[]>(does === 'clear' ? ['skipped', 'read'] : ['read']);
 
     const gesture = swipe({
         link: () => link,
@@ -65,7 +72,7 @@
                 onclick={() => {
                     gesture.commit('skipped');
                 }}
-                title={CLOSING.skipped.label}
+                title={teaches ? undefined : CLOSING.skipped.label}
                 type="button"
             >
                 <Icon name={CLOSING.skipped.icon} size={iconSize} />
@@ -90,11 +97,21 @@
                 onclick={() => {
                     gesture.commit('read');
                 }}
-                title={CLOSING.read.label}
+                title={teaches ? undefined : CLOSING.read.label}
                 type="button"
             >
                 <Icon name={CLOSING.read.icon} size={iconSize} />
             </button>
+        {/if}
+        <!-- What each button means, shown to the left of both while the mouse rests on it, so that neither moves. Past that, each
+             has the browser's tooltip. -->
+        {#if teaches && does !== 'restore'}
+            {#each captions as state (state)}
+                <span class={['means', `of-${state}`]} aria-hidden="true">
+                    <strong>{CLOSING[state].label}</strong>
+                    {CLOSING[state].means}
+                </span>
+            {/each}
         {/if}
     </div>
 {/if}
@@ -107,12 +124,15 @@
     {@attach attach}
 >
     {#if slide !== null}
-        <!-- A swipe either way means the same when it restores an item. -->
-        {#if does === 'restore'}
-            ↩ Restore
-        {:else}
-            <Icon name={CLOSING[slide.state].icon} size={28} />{CLOSING[slide.state].label}
-        {/if}
+        <div class="says">
+            <!-- A swipe either way means the same when it restores an item. -->
+            {#if does === 'restore'}
+                ↩ Restore
+            {:else}
+                <span><Icon name={CLOSING[slide.state].icon} size={28} />{CLOSING[slide.state].label}</span>
+                {#if teaches}<small>{CLOSING[slide.state].means}</small>{/if}
+            {/if}
+        </div>
     {/if}
 </div>
 
@@ -130,10 +150,9 @@
     .overlay {
         position: absolute;
         inset: 0;
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        justify-content: center;
+        display: grid;
+        place-items: center;
+        padding: 0 16px;
         border-radius: inherit;
         background: var(--ok);
         color: #ffffff;
@@ -141,10 +160,54 @@
         font-size: var(--fs-display);
         line-height: 1;
         pointer-events: none;
+        container-type: size;
     }
 
     .overlay.no {
         background: var(--no);
+    }
+
+    /* The icon and the label, with what they mean beside them. */
+    .says {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+    }
+
+    /* They never wrap: what they mean takes the room that is left. */
+    .says span {
+        display: flex;
+        flex: none;
+        gap: 10px;
+        align-items: center;
+        white-space: nowrap;
+    }
+
+    small {
+        font-weight: 400;
+        font-size: var(--fs-meta);
+        line-height: 1.3;
+        text-wrap: balance;
+    }
+
+    /* An item of one line has no room for what they mean. */
+    @container (max-height: 50px) {
+        small {
+            display: none;
+        }
+    }
+
+    /* An item tall enough has what they mean under them. */
+    @container (min-height: 80px) {
+        .says {
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        small {
+            max-width: 260px;
+            text-align: center;
+        }
     }
 
     /* The buttons float at the right edge without taking layout space. Their backdrop lets clicks through, so a link
@@ -201,8 +264,50 @@
         }
     }
 
-    .read {
+    /* Out of the flow, so that the buttons stay where they are, and ending where the first of them starts. */
+    .means {
+        position: absolute;
+        right: 100%;
+        width: max-content;
+        max-width: 250px;
+        margin-right: -46px;
+        padding: 6px 12px;
+        border: 1.5px solid var(--tint);
+        border-radius: var(--radius-m);
+        background: var(--card);
+        color: var(--mut);
+        font-size: var(--fs-meta);
+        opacity: 0;
+    }
+
+    .means strong {
+        color: var(--tint);
+    }
+
+    /* A card is too narrow for it beside the buttons: it sits over them. */
+    .card .means {
+        right: 14px;
+        bottom: 100%;
+        margin-right: 0;
+        margin-bottom: -4px;
+    }
+
+    /* Only once the mouse has rested there, so that someone who knows the button never sees it. */
+    @media (hover: hover) {
+        .actions:has(.skipped:hover) .of-skipped,
+        .actions:has(.read:hover) .of-read {
+            opacity: 1;
+            transition: opacity 0.15s 0.35s;
+        }
+    }
+
+    .read,
+    .of-read {
         --tint: var(--ok);
+    }
+
+    .of-skipped {
+        --tint: var(--no);
     }
 
     .skipped {

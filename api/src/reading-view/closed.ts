@@ -1,5 +1,13 @@
-import { type Closed, type ItemState, MOMENT, type Moment, SOURCE_KIND, type SourceKind } from '@news/shared';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import {
+    type Closed,
+    type ItemState,
+    MOMENT,
+    type Moment,
+    SOURCE_KIND,
+    type SourceKind,
+    TAUGHT_AFTER,
+} from '@news/shared';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
 import { versionIds, versionsIn } from './clusters';
@@ -58,25 +66,44 @@ function closedItems(database: Orm, username: string, state: ItemState, tab: Sou
     );
 }
 
+/** What the reading view says of all the user has closed. */
+interface ClosedSoFar {
+    /** The tabs in which each closed list has anything in it. */
+    hasClosed: Record<ItemState, SourceKind[]>;
+    /** How many items they have closed, counted no further than `TAUGHT_AFTER`. */
+    closedSoFar: number;
+}
+
 /**
- * The tabs in which each closed list has anything in it. It is asked in one call, since a Worker has at most six waiting on
- * the database at a time and the rest queue behind them.
+ * The tabs in which each closed list has anything in it, and how many items the user has closed. It is asked in one call,
+ * since a Worker has at most six waiting on the database at a time and the rest queue behind them.
  */
-export async function tabsClosed(database: Orm, username: string): Promise<Record<ItemState, SourceKind[]>> {
+export async function allClosed(database: Orm, username: string): Promise<ClosedSoFar> {
+    const { itemState } = schema;
     const any = (state: ItemState, tab: SourceKind) => closedItems(database, username, state, tab, null).limit(1);
-    const [articles, videos, episodes, notArticles, notVideos, notEpisodes] = await database.batch([
+    const some = database
+        .select({ itemId: itemState.itemId })
+        .from(itemState)
+        .where(eq(itemState.username, username))
+        .limit(TAUGHT_AFTER)
+        .as('some');
+    const [articles, videos, episodes, notArticles, notVideos, notEpisodes, [counted]] = await database.batch([
         any('read', 'read'),
         any('read', 'watch'),
         any('read', 'listen'),
         any('skipped', 'read'),
         any('skipped', 'watch'),
         any('skipped', 'listen'),
+        database.select({ closedSoFar: count() }).from(some),
     ]);
     const tabs = (found: Record<SourceKind, readonly unknown[]>): SourceKind[] =>
         SOURCE_KIND.options.filter((tab) => found[tab].length > 0);
     return {
-        read: tabs({ read: articles, watch: videos, listen: episodes }),
-        skipped: tabs({ read: notArticles, watch: notVideos, listen: notEpisodes }),
+        hasClosed: {
+            read: tabs({ read: articles, watch: videos, listen: episodes }),
+            skipped: tabs({ read: notArticles, watch: notVideos, listen: notEpisodes }),
+        },
+        closedSoFar: counted?.closedSoFar ?? 0,
     };
 }
 

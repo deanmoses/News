@@ -39,6 +39,25 @@ describe('the reading view', () => {
         );
     });
 
+    it('says what each way of closing means to one who has closed little', async () => {
+        answering({ [API.readingView]: { ...VIEW, closedSoFar: 0 } });
+
+        await drawReading();
+
+        await expect.poll(missing(CLOSING.read.means, CLOSING.skipped.means)).toStrictEqual([]);
+        expect(mark(CLOSING.read.label)?.title).toBe('');
+    });
+
+    it('names each way of closing in a tooltip, and no more, for one who has closed enough', async () => {
+        answering({ [API.readingView]: VIEW });
+
+        await drawReading();
+
+        await expect.poll(missing('Title of read-0.')).toStrictEqual([]);
+        expect(missing(CLOSING.read.means, CLOSING.skipped.means)()).toHaveLength(2);
+        expect(mark(CLOSING.read.label)?.title).toBe(CLOSING.read.label);
+    });
+
     it.each<{ address: string; tab: SourceKind; label: string }>([
         { address: '/videos', tab: 'watch', label: 'Videos' },
         { address: '/podcasts', tab: 'listen', label: 'Podcasts' },

@@ -66,11 +66,16 @@ export type LeftOut = valibot.InferOutput<typeof LEFT_OUT>;
  * and what was left out. The reading view shows the top of each tab and brings the next ones in as the user clears
  * those above. `run` is the pipeline's latest run, whose day heads the reading view; null before there has been one.
  */
+/** How many items a user closes before they are no longer told what each way of closing means. */
+export const TAUGHT_AFTER = 20;
+
 export const READING_VIEW = valibot.object({
     items: valibot.array(TAB_ITEM),
     leftOut: valibot.array(LEFT_OUT),
     /** The tabs in which the user has closed anything, in each way, so that a list with nothing in it is not offered. */
     hasClosed: valibot.object({ read: valibot.array(SOURCE_KIND), skipped: valibot.array(SOURCE_KIND) }),
+    /** How many items the user has closed, counted no further than `TAUGHT_AFTER`. */
+    closedSoFar: valibot.number(),
     /**
      * What the user has yet to do to be set up: follow `sources`, or people, without which there is nothing to show, or say
      * anything of their `preferences`, without which the items are ranked for nobody in particular. Null once both are

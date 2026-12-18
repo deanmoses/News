@@ -69,9 +69,11 @@ describe('what one user closes', () => {
         await expect(closed('ada', 'read')).resolves.toMatchObject([{ id: FIRST }]);
         expect((await found('ada')).read).toMatchObject([{ id: FIRST }]);
         expect((await readingView('ada')).hasClosed).toStrictEqual({ read: ['read'], skipped: [] });
+        expect((await readingView('ada')).closedSoFar).toBe(1);
 
         await expect(readingView('grace')).resolves.toStrictEqual(before.view);
         expect(before.view.hasClosed).toStrictEqual({ read: [], skipped: [] });
+        expect(before.view.closedSoFar).toBe(0);
         await expect(closed('grace', 'read')).resolves.toStrictEqual([]);
         await expect(found('grace')).resolves.toStrictEqual(before.found);
     });

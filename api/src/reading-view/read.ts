@@ -5,7 +5,7 @@ import { seenSince } from '../pipeline/cut';
 import { scoreOf } from '../pipeline/scores';
 import { type Scored, layOut } from './layout';
 import { blankOf, isFirstComing, isNewsComing, latestRunQuery } from './blank';
-import { tabsClosed } from './closed';
+import { allClosed } from './closed';
 import { clustersOf, onePerCluster, versionIds } from './clusters';
 import { siteIcons } from './icons';
 import { canOpen, closedBy, opensAt } from './link';
@@ -100,19 +100,19 @@ export async function buildReadingView(
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
     // All at once, since each wait for the database is one the user sits through (api/test/integration/trips.test.ts).
-    const [said, closed, { rows, readBy, run, checkedAt }, iconFor, proposed] = await Promise.all([
+    const [said, { hasClosed, closedSoFar }, { rows, readBy, run, checkedAt }, iconFor, proposed] = await Promise.all([
         readSaid(database, username),
-        tabsClosed(database, username),
+        allClosed(database, username),
         scoredRows(database, username, now, trialId),
         siteIcons(database),
         trialId === null ? null : dislikesOf(database, username, trialId),
     ]);
     const { setup } = said;
     const dislikes = proposed ?? said.dislikes;
-    const isNew = closed.read.length === 0 && closed.skipped.length === 0;
+    const isNew = hasClosed.read.length === 0 && hasClosed.skipped.length === 0;
     const isComing = trialId === null && (await isNewsComing(database, username, run, now));
     if (trialId === null && isNew && (await isFirstComing(database, username, run, now))) {
-        return { items: [], leftOut: [], hasClosed: closed, setup, blank: 'checking', isComing };
+        return { items: [], leftOut: [], hasClosed, closedSoFar, setup, blank: 'checking', isComing };
     }
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
@@ -130,12 +130,21 @@ export async function buildReadingView(
     const isBare = items.length === 0 && low.length === 0;
     // One who has stopped following everything keeps what they had. Only one who never had anything is welcomed.
     if (setup === 'sources') {
-        return { items, leftOut: low, hasClosed: closed, setup: isBare && isNew ? setup : null, blank: null, isComing };
+        return {
+            items,
+            leftOut: low,
+            hasClosed,
+            closedSoFar,
+            setup: isBare && isNew ? setup : null,
+            blank: null,
+            isComing,
+        };
     }
     return {
         items,
         leftOut: low,
-        hasClosed: closed,
+        hasClosed,
+        closedSoFar,
         blank: isBare && isNew ? await blankOf(database, username, now) : null,
         // A trial is the user saying something of their preferences.
         setup: trialId === null ? setup : null,
