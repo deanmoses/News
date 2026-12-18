@@ -48,6 +48,18 @@ npm run db:restore -- <user> ../private/settings.json  # or db:restore:local
   of it, and in each run's log line, as `settingsBackedUp`.
 - Entries from before 15 December 2026 have no user in the path. Earlier ones still are two files, `feeds.json` and `preferences.json`, which only a script in the repository's history loads.
 
+## Notifications
+
+What notifies Moses, and why, is in `.claude/rules/notifications.md`.
+
+- **To look into one:** it names an issue of the Worker `news`, in its Issues tab in the Cloudflare dashboard, or over the Cloudflare MCP server at
+  `/accounts/<account>/workers/observability/issues`. An occurrence is kept for seven days.
+- **To test them:** `npx wrangler workflows trigger news-pipeline '{"test":true}'`. The run refuses its parameters before it touches anything.
+  Only the first notifies, and then one after twelve hours without another.
+- **To make the webhook again:** on the Pushover dashboard, under Your Webhooks, one that sends as the application Mo News, with the title
+  `🔴 Mo News` and the body `{{text}}`. Put its URL in `.env` as `PUSHOVER_4_MOSES_WEBHOOK`, delete the webhook `Pushover` and its policy in
+  Cloudflare, run `scripts/cloudflare-setup.sh`, and take the line out of `.env` again.
+
 ## Worktrees
 
 `scripts/worktree-setup.sh` installs, copies the main checkout's `api/.dev.vars` and local database, and gives the worktree ports of its
