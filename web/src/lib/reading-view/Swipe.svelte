@@ -92,10 +92,12 @@
 {/snippet}
 
 <!-- What a swipe means, a sentence to a line, so that it is no wider than its words and the label stands beside it: in
-     full, and in brief for where the full does not fit. -->
-{#snippet meaning(means: readonly string[], brief: readonly string[])}
-    <small class="full">{@render lines(means)}</small>
-    <small class="brief">{@render lines(brief)}</small>
+     full, and with its last sentence in brief, where it has one, for where the full does not fit. -->
+{#snippet meaning(means: readonly string[], lastInBrief?: string)}
+    <small class:full={lastInBrief !== undefined}>{@render lines(means)}</small>
+    {#if lastInBrief !== undefined}
+        <small class="brief">{@render lines([...means.slice(0, -1), lastInBrief])}</small>
+    {/if}
 {/snippet}
 
 <!-- Once the item is being swiped the buttons are in the way of what the swipe shows. -->
@@ -157,7 +159,7 @@
     class:rightward={slide !== null && slide.moved > 0}
     class:leftward={slide !== null && slide.moved < 0}
     class="overlay"
-    class:edge={shape !== 'card'}
+    class:stacked={shape === 'card'}
     class:past={slide?.past === true}
     class:back={does === 'restore' || does === 'retract'}
     class:no={does === 'clear' && slide?.state === 'skipped'}
@@ -169,11 +171,11 @@
             <!-- A swipe either way means the same when it restores an item. -->
             {#if does === 'restore' || does === 'retract'}
                 <span>↩ {back.label}</span>
-                {#if teaches[does]}{@render meaning(back.means, back.means)}{/if}
+                {#if teaches[does]}{@render meaning(back.means)}{/if}
             {:else}
                 <span><Icon name={CLOSING[slide.state].icon} size={28} />{CLOSING[slide.state].label}</span>
                 {#if teaches[slide.state]}
-                    {@render meaning(CLOSING[slide.state].means, CLOSING[slide.state].brief)}
+                    {@render meaning(CLOSING[slide.state].means, CLOSING[slide.state].lastInBrief)}
                 {/if}
             {/if}
         </div>
@@ -204,7 +206,7 @@
         font-size: var(--fs-display);
         line-height: 1;
         pointer-events: none;
-        container-type: size;
+        container-type: inline-size;
 
         /* The item breaks a long address anywhere. These are the app's own words, which break between them alone. */
         overflow-wrap: normal;
@@ -228,24 +230,24 @@
         scale: 0.8;
     }
 
-    /* In a narrow window an item is as wide as it, and the end that leads goes off the screen. So they keep to the end
-       that stays, in the order they are read, and are for the start of a swipe: the end of one cuts them off. They move
-       with the item, as its colour does. But for a card, which is narrower than the window. */
-    @media (width < 700px) {
-        .edge.rightward .says {
-            justify-self: start;
-            transform-origin: left;
-        }
+    /* They keep to the end of the item that stays, since in a narrow window the end that leads goes off the screen, and
+       are for the start of a swipe: the end of one may cut them off. They move with the item, as its colour does. */
+    .rightward .says {
+        justify-self: start;
+        transform-origin: left;
+    }
 
-        .edge.leftward .says {
-            justify-self: end;
-            transform-origin: right;
-        }
+    .leftward .says {
+        justify-self: end;
+        transform-origin: right;
+    }
 
-        /* Beside the label, what they mean starts where it ends. */
-        .edge small {
-            text-align: left;
-        }
+    /* A card is too narrow for them side by side: what they mean is under the label, in the middle. */
+    .stacked .says {
+        flex-direction: column;
+        gap: 8px;
+        justify-self: center;
+        transform-origin: center;
     }
 
     .past .says {
@@ -262,7 +264,7 @@
         }
     }
 
-    /* They never wrap: what they mean takes the room that is left. */
+    /* The label never wraps. */
     .says > span {
         display: flex;
         flex: none;
@@ -275,54 +277,25 @@
         font-weight: 400;
         font-size: var(--fs-meta);
         line-height: 1.3;
-        text-wrap: balance;
+    }
+
+    .stacked small {
+        text-align: center;
     }
 
     .brief {
         display: none;
     }
 
-    /* The longest sentence in full needs 262px. Beside the label, an item no wider than a phone has not that much,
-       and neither has a narrow card under it. */
-    @container ((height < 80px) and (width < 360px)) or (width < 270px) {
+    /* The longest sentence in full is 262px wide, and the label beside it 91px: an item no wider than a phone says it
+       in brief. */
+    @container (width < 360px) {
         .full {
             display: none;
         }
 
         .brief {
             display: initial;
-        }
-    }
-
-    /* An item tall enough has what they mean under them. */
-    @container (min-height: 80px) {
-        .says {
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        small {
-            max-width: 100%;
-            text-align: center;
-        }
-    }
-
-    /* There, in a narrow window, what they mean keeps to the end that stays as they do. */
-    @media (width < 700px) {
-        @container (min-height: 80px) {
-            .edge.rightward .says {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-
-            .edge.leftward .says {
-                flex-direction: column;
-                align-items: flex-end;
-            }
-
-            .edge.leftward small {
-                text-align: right;
-            }
         }
     }
 

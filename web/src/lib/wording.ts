@@ -15,8 +15,8 @@ interface Closing {
      * which gives each a line of its own.
      */
     means: readonly string[];
-    /** The same in fewer letters, for a swipe on an item too narrow for `means` beside the label. */
-    brief: readonly string[];
+    /** Its last sentence in fewer letters, for a swipe on an item too narrow for all of `means` beside the label. */
+    lastInBrief: string;
     icon: IconName;
 }
 
@@ -25,14 +25,14 @@ export const CLOSING = {
         label: 'Like',
         section: 'Liked',
         means: ['Recommend to your followers.', "Doesn't affect your own recommendations."],
-        brief: ['Recommend to your followers.', "Doesn't affect your own recs."],
+        lastInBrief: "Doesn't affect your own recs.",
         icon: 'like',
     },
     skipped: {
         label: 'Nope',
         section: 'Nope',
         means: ['Clear from your news.', "Doesn't affect your recommendations."],
-        brief: ['Clear from your news.', "Doesn't affect your recs."],
+        lastInBrief: "Doesn't affect your recs.",
         icon: 'reject',
     },
 } as const satisfies Record<ItemState, Closing>;
