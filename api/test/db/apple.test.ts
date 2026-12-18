@@ -10,7 +10,7 @@ import { addFollows } from '../helpers';
 const NOW = new Date('2001-07-01T12:00:00Z');
 const AGENT = 'NewsReader/1.0 (a personal feed reader; +https://news.deanmoses.com)';
 const SHOW = 'https://podcasts.apple.com/us/podcast/a-show/id1000000001';
-const LOOKUP = 'https://itunes.apple.com/lookup?id=1000000001&entity=podcastEpisode&limit=141';
+const LOOKUP = 'https://itunes.apple.com/lookup?id=1000000001&entity=podcastEpisode&limit=200';
 
 /** Apple's answer for the show, listing these episodes, and the requests made of it. */
 function apple(episodes: readonly { title: string; id: number; audio?: string }[], status = 200) {
@@ -24,15 +24,13 @@ function apple(episodes: readonly { title: string; id: number; audio?: string }[
             trackViewUrl: `${SHOW}?i=${String(id)}&uo=4`,
             episodeUrl: audio,
         }));
-        return request.url.startsWith(ANY_LOOKUP)
+        return request.url === LOOKUP
             ? Response.json({ resultCount: results.length, results }, { status })
             : new Response('', { status: 404 });
     });
     return asked;
 }
 
-/** The address of a lookup at any time, but for how many episodes it asks for. */
-const ANY_LOOKUP = LOOKUP.slice(0, LOOKUP.lastIndexOf('=') + 1);
 /** When what was asked at NOW is asked again, at the next hourly run. */
 const SOON = new Date(NOW.getTime() + 30 * 60_000);
 const TOMORROW = new Date(NOW.getTime() + 24 * 60 * 60_000);
@@ -138,17 +136,14 @@ describe(lookUpAppleLinks, () => {
         });
     });
 
-    it('words each lookup unlike those of the day before, whose answers Apple keeps', async () => {
+    it('words every lookup alike, since Apple answers a Worker only from a copy it holds', async () => {
         const asked = apple([{ title: 'Something else', id: 11 }]);
-        // Every half hour for a day, as an episode is looked for while it is new.
-        const times = Array.from({ length: 49 }, (_unused, index) => new Date(NOW.getTime() + index * 30 * 60_000));
 
-        for (const now of times) {
+        for (const now of [NOW, SOON, TOMORROW]) {
             await lookUpAppleLinks(orm(env.DB), AGENT, now, null, 0);
         }
 
-        expect(asked).toHaveLength(times.length);
-        expect(new Set(asked.map(({ url }) => url)).size).toBe(times.length);
+        expect(asked.map(({ url }) => url)).toStrictEqual([LOOKUP, LOOKUP, LOOKUP]);
     });
 
     it('looks for an episode that is two days old once a day, and at once when the show has a new one', async () => {
@@ -215,7 +210,7 @@ function directory(shows: Readonly<Record<number, readonly string[]>>, searchSta
 }
 
 function lookup(id: number): string {
-    return `https://itunes.apple.com/lookup?id=${String(id)}&entity=podcastEpisode&limit=141`;
+    return `https://itunes.apple.com/lookup?id=${String(id)}&entity=podcastEpisode&limit=200`;
 }
 
 async function appleIds(): Promise<Record<string, number | null>> {

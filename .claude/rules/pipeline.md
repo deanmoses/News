@@ -178,8 +178,12 @@ user, for under a cent. Clusters are everyone's. Two kinds of repeat count: one 
 replaced, so one set by hand stands. A podcast that is not found is looked for again once a day, and named on the status page after three. One
 that is not in Apple Podcasts at all can never be shown: its followers should turn it off, with that as the reason.
 
-- **Apple answers the same address from a copy for up to a day.** On 16 December 2026, of 24 popular shows, 9 had an episode of that day
-  missing from the copy, and the same lookup with another `limit` had nearly all of them. So each lookup of a day has a `limit` of its own.
+- **Apple refuses a Worker whatever it has no copy of.** Its CDN keeps each answer for up to a day, by the exact address. What has to go on
+  to Apple's own server gets an empty 403 when Cloudflare asks, whatever the pace or the User-Agent, while another network gets an answer. On
+  18 December 2026 all 9 such lookups of one show were refused, and `limit=200`, which others ask for too, was answered for 5 of 10 shows. Most
+  likely Apple counts requests by address and all Workers share theirs; Apple does not say.
+- **So never vary a lookup's address to get a fresher answer:** every one was refused while the pipeline did. A copy can lack the latest
+  episodes, and a show few others look up may have none.
 - **An episode it does not list is asked about each hour for two days, then once a day.** After the two days the reading view shows it
   anyway, and opens its show's page (`api/src/reading-view/link.ts`).
 - Requests are 3 seconds apart, since Apple asks for no more than about 20 a minute.

@@ -27,9 +27,6 @@ const COMPARED = 10;
 const ENOUGH = 2;
 /** The most episodes Apple's lookup lists. */
 const EPISODES = 200;
-/** For how long a lookup is worded alike, and in how many ways: together more than the day Apple keeps an answer. */
-const WORDED_MS = 25 * 60 * 1000;
-const WORDINGS = 100;
 /** How long between two requests: Apple allows about twenty a minute. */
 const PACE_MS = 3000;
 /** How long an episode that Apple does not list is looked for every hour. It is looked for once a day after that. */
@@ -133,12 +130,8 @@ export function matching(
     return around.length === 1 ? around[0]?.episode : undefined;
 }
 
-/** Asks Apple, one request at a time. */
-interface Asker {
-    /** What Apple answers at an address. Throws when it gives no answer. */
-    ask: (url: string) => Promise<unknown>;
-    now: Date;
-}
+/** Asks Apple what is at an address, one request at a time. Throws when it gives no answer. */
+type Ask = (url: string) => Promise<unknown>;
 
 /** Thrown when Apple answers and does not know the podcast, which another hour is unlikely to change. */
 class NotListed extends Error {}
@@ -147,39 +140,34 @@ class NotListed extends Error {}
  * @param agent - What the pipeline calls itself, from userAgent().
  * @param paceMs - How long to wait between two requests.
  */
-function askerOf(agent: string, now: Date, paceMs: number): Asker {
+function askerOf(agent: string, paceMs: number): Ask {
     let isFirst = true;
-    return {
-        now,
-        ask: async (url) => {
-            const wait = isFirst ? 0 : paceMs;
-            isFirst = false;
-            await new Promise((resolve) => {
-                setTimeout(resolve, wait);
-            });
-            const answered = await askSite(url, { agent, timeoutMs: TIMEOUT_MS, maxBytes: ANSWER_BYTES });
-            if (answered?.complete !== true) {
-                throw new Error(answered === null ? 'There was no answer' : 'The answer was too long');
-            }
-            const answer: unknown = JSON.parse(new TextDecoder().decode(answered.bytes));
-            return answer;
-        },
+    return async (url) => {
+        const wait = isFirst ? 0 : paceMs;
+        isFirst = false;
+        await new Promise((resolve) => {
+            setTimeout(resolve, wait);
+        });
+        const answered = await askSite(url, { agent, timeoutMs: TIMEOUT_MS, maxBytes: ANSWER_BYTES });
+        if (answered?.complete !== true) {
+            throw new Error(answered === null ? 'There was no answer' : 'The answer was too long');
+        }
+        const answer: unknown = JSON.parse(new TextDecoder().decode(answered.bytes));
+        return answer;
     };
 }
 
 /**
- * The address of Apple's lookup for a show's latest episodes. Apple's servers answer an address from a copy for up to a
- * day, so an episode that came out since is not in it, however often it is asked. So the address changes every 25 minutes, by
- * asking for a few episodes fewer, and is answered with what Apple lists now.
+ * The address of Apple's lookup for a show's latest episodes. Always the same one, and the one others ask for: Apple
+ * answers a Worker only from a copy somebody's request has left (.claude/rules/pipeline.md).
  */
-function lookupFor(appleId: number, now: Date): string {
-    const limit = EPISODES - (Math.floor(now.getTime() / WORDED_MS) % WORDINGS);
-    return `${LOOKUP}?id=${String(appleId)}&entity=podcastEpisode&limit=${String(limit)}`;
+function lookupFor(appleId: number): string {
+    return `${LOOKUP}?id=${String(appleId)}&entity=podcastEpisode&limit=${String(EPISODES)}`;
 }
 
 /** A show's latest episodes from Apple, none for an id that is not a show's. */
-async function latestEpisodes({ ask, now }: Asker, appleId: number): Promise<AppleEpisode[]> {
-    const episodes = episodesOf(await ask(lookupFor(appleId, now)));
+async function latestEpisodes(ask: Ask, appleId: number): Promise<AppleEpisode[]> {
+    const episodes = episodesOf(await ask(lookupFor(appleId)));
     if (episodes === null) {
         throw new Error('The answer was not a list of episodes');
     }
@@ -187,7 +175,7 @@ async function latestEpisodes({ ask, now }: Asker, appleId: number): Promise<App
 }
 
 /** The ids of the shows Apple's search finds by a name, best first. */
-async function showsNamed({ ask }: Asker, name: string): Promise<number[]> {
+async function showsNamed(ask: Ask, name: string): Promise<number[]> {
     const query = new URLSearchParams({ term: name, entity: 'podcast', limit: String(CANDIDATES) });
     const parsed = valibot.safeParse(FOUND, await ask(`${SEARCH}?${query.toString()}`));
     if (!parsed.success) {
@@ -210,14 +198,10 @@ interface AppleShow {
  *
  * @throws NotListed when there is none.
  */
-async function showOf(
-    asker: Asker,
-    name: string,
-    latest: readonly { title: string; link: string }[],
-): Promise<AppleShow> {
+async function showOf(ask: Ask, name: string, latest: readonly { title: string; link: string }[]): Promise<AppleShow> {
     let best: (AppleShow & { listed: number }) | undefined;
-    for (const appleId of await showsNamed(asker, name)) {
-        const episodes = await latestEpisodes(asker, appleId);
+    for (const appleId of await showsNamed(ask, name)) {
+        const episodes = await latestEpisodes(ask, appleId);
         const listed = latest.filter((row) => matching(row, episodes) !== undefined).length;
         if (listed > (best?.listed ?? 0)) {
             best = { appleId, episodes, listed };
@@ -310,12 +294,12 @@ export async function podcastsToAsk(database: Orm, username: string | null, now:
  */
 async function episodesFor(
     database: Orm,
-    asker: Asker,
+    ask: Ask,
     { id, name, appleId }: Podcast,
     outcome: AppleOutcome,
 ): Promise<AppleEpisode[] | null> {
     if (appleId !== null) {
-        const episodes = await latestEpisodes(asker, appleId);
+        const episodes = await latestEpisodes(ask, appleId);
         if (episodes.length === 0) {
             throw new NotListed(`Apple lists no episodes for id ${String(appleId)}`);
         }
@@ -329,7 +313,7 @@ async function episodesFor(
         .orderBy(desc(item.publishedOn), desc(item.createdAt))
         .limit(COMPARED)
         .all();
-    const show = await showOf(asker, name, latest);
+    const show = await showOf(ask, name, latest);
     if (!(await foundApplePodcastsId(database, id, show.appleId))) {
         return null;
     }
@@ -353,13 +337,13 @@ export async function lookUpAppleLinks(
     paceMs = PACE_MS,
 ): Promise<AppleOutcome> {
     const { item } = schema;
-    const asker = askerOf(agent, now, paceMs);
+    const ask = askerOf(agent, paceMs);
     const outcome: AppleOutcome = { appleIdsFound: 0, podcastsAsked: 0, appleLinksFound: 0, appleFailed: [] };
     for (const podcast of await podcastsToAsk(database, username, now)) {
         const { id: sourceId, name, unlinked } = podcast;
         outcome.podcastsAsked += 1;
         try {
-            const episodes = await episodesFor(database, asker, podcast, outcome);
+            const episodes = await episodesFor(database, ask, podcast, outcome);
             if (episodes === null) {
                 continue;
             }
@@ -385,7 +369,7 @@ export async function lookUpAppleLinks(
         } catch (error) {
             const said = error instanceof Error ? error.message : String(error);
             outcome.appleFailed.push({ source: name, error: said });
-            // Apple answers 403 to one that asks too often, which passes.
+            // Apple answers 403 to a Worker when it holds no copy of the answer, and later it may.
             const isPassing = !(error instanceof NotListed) && (mayPass(error) || said === 'HTTP 403');
             await keepFailure(database, { sourceId, subject: 'apple' }, { error: said, mayPass: isPassing, now });
         }
