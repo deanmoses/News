@@ -19,8 +19,8 @@ them, whoever started it. Its stages, in order:
 
 1. **Fetch** the sources they follow: items from the last 60 days. A feed that is new brings its 12 newest, so that nobody is flooded by its
    archive or pays for it; one read before brings all it has had since, up to 50 (`taken()` in `feed.ts`).
-2. **Store** new items only. One already seen keeps its scores and state, and takes the headline, summary and link its feed has for it
-   now. See Telling items apart.
+2. **Store** new items only. One already seen keeps its scores and state, and takes the headline, summary, link and the rest its feed
+   has for it now. See Telling items apart.
 3. **Score** for them what has no score of theirs, what the people they follow have read lately included. See Scoring.
 4. **Group** items that repeat one another into clusters. See Grouping.
 5. **Apple Podcasts**: find each new episode's page there, the only place the reading view links one.
@@ -202,6 +202,21 @@ What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle i
 - Some sites return 403 to automated requests. Show a plain tile; do not work around it. Every request goes through `askSite()`
   in `http.ts`, which gives an honest User-Agent and limits the time and the size; lint refuses a bare `fetch`.
 - To add a YouTube channel, take the channel id from its page's canonical link, for `/feeds/videos.xml?channel_id=...`.
+- **An item's authors, categories and length are kept for a user to be told of their own reading** (deanmoses/News#128), as its feed
+  gives them once cleaned (`clean.ts`). No screen shows them and the scorer is not told them: telling it is a change to the prompt,
+  which needs evidence. Null is an item whose feed has not been read since they were kept, in December 2026, and an empty list one whose
+  feed names none.
+- **Authors are kept for articles alone.** A video's feed names its channel and a podcast's mostly its show or its network. Of 78 article
+  feeds in December 2026, 58 named an author on most stories. Several in one are told apart at each comma, "and" and "&", which is
+  sometimes wrong: a title after a comma, or a firm with "&" in its name, comes out as a person.
+- **Categories and keywords are one list, as the feed spells them,** categories first and a dozen at most, since some podcasts list
+  hundreds of words to be found by. Under half the feeds have any, and one feed's "News" is not another's: whoever tallies them does it
+  within a source, and folds the spellings then. The scorer's topic is what is the same across sources.
+- **Not kept, on purpose:** the length of an article in words, which only about a third of feeds could give and by guesswork, and view
+  counts, comment counts, episode numbers and dates of updates. A folder of its own for reading feeds, with a reader for each format,
+  was turned down too: `feed.ts` has a reader for each already.
+- **To change the parsing safely,** save the feeds once and compare what the parser makes of them before and after. That found no
+  difference in 1,593 stories when these were added.
 - After a change to the parsing, or to what is stored of a feed, raise `PARSER_VERSION` in `feed.ts`. Otherwise feeds that have not
   changed are never read again.
 - Six feeds are read at once in a Worker with 128 MB, so the 10 MB limit on one is what keeps a run from failing whole.

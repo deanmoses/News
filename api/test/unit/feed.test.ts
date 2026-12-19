@@ -45,7 +45,11 @@ describe(parseFeed, () => {
 
         const held = images.map((image) => {
             const body = `<img src="${image}">${'A bridge. '.repeat(200_000)}`;
-            return parseFeed(rss(item({ rest: `<content:encoded><![CDATA[${body}]]></content:encoded>` })), NOW);
+            return parseFeed(
+                rss(item({ rest: `<content:encoded><![CDATA[${body}]]></content:encoded>` })),
+                NOW,
+                'read',
+            );
         });
         const kept = megabytesUsed() - before;
 
@@ -63,7 +67,7 @@ describe(parseFeed, () => {
             }),
         );
 
-        expect(parseFeed(xml, NOW)).toStrictEqual([
+        expect(parseFeed(xml, NOW, 'read')).toStrictEqual([
             {
                 guid: null,
                 title: 'Bridges & canals',
@@ -71,6 +75,9 @@ describe(parseFeed, () => {
                 summary: 'It opens in May .',
                 publishedOn: '2001-06-15',
                 imageUrl: null,
+                authors: [],
+                categories: [],
+                durationSeconds: null,
             },
         ]);
     });
@@ -81,7 +88,7 @@ describe(parseFeed, () => {
         ['a?UTM_Source=rss#part', 'a#part'],
         ['a?x=utm_source#?utm_source=rss', 'a?x=utm_source#?utm_source=rss'],
     ])('takes what tracks a reader off the link %s, and nothing else', (link, expected) => {
-        const [first] = parseFeed(rss(item({ link: `https://example.com/${link}` })), NOW);
+        const [first] = parseFeed(rss(item({ link: `https://example.com/${link}` })), NOW, 'read');
 
         expect(first?.link).toBe(`https://example.com/${expected}`);
     });
@@ -93,15 +100,15 @@ describe(parseFeed, () => {
             called('a', ' <![CDATA[ep-1]]> ') + called('b', 'same') + called('c', 'same') + called('d', ' '),
         );
 
-        expect(parseFeed(xml, NOW).map(({ guid }) => guid)).toStrictEqual(['ep-1', null, null, null]);
+        expect(parseFeed(xml, NOW, 'read').map(({ guid }) => guid)).toStrictEqual(['ep-1', null, null, null]);
     });
 
     it('allows space before the XML declaration', () => {
-        expect(parseFeed(`\n\n  ${rss(item({}))}`, NOW)).toHaveLength(1);
+        expect(parseFeed(`\n\n  ${rss(item({}))}`, NOW, 'read')).toHaveLength(1);
     });
 
     it('decodes the numeric entity WordPress puts in a link', () => {
-        const [first] = parseFeed(rss(item({ link: 'https://example.com/a?x=1&#038;y=2' })), NOW);
+        const [first] = parseFeed(rss(item({ link: 'https://example.com/a?x=1&#038;y=2' })), NOW, 'read');
 
         expect(first?.link).toBe('https://example.com/a?x=1&y=2');
     });
@@ -112,13 +119,13 @@ describe(parseFeed, () => {
     ])('cuts the footer "$footer"', ({ footer }) => {
         const xml = rss(item({ rest: `<description><![CDATA[<p>It opens.</p><p>${footer}</p>]]></description>` }));
 
-        expect(parseFeed(xml, NOW)[0]?.summary).toBe('It opens.');
+        expect(parseFeed(xml, NOW, 'read')[0]?.summary).toBe('It opens.');
     });
 
     it('cuts a long summary at a word', () => {
         const xml = rss(item({ rest: `<description>${'word '.repeat(100)}</description>` }));
 
-        const summary = parseFeed(xml, NOW)[0]?.summary ?? '';
+        const summary = parseFeed(xml, NOW, 'read')[0]?.summary ?? '';
 
         expect(summary).toHaveLength(320);
         expect(summary.endsWith(' word…')).toBe(true);
@@ -133,6 +140,7 @@ describe(parseFeed, () => {
                     item({ link: 'https://example.com/d', date: '2001-06-15T23:30:00' }),
             ),
             NOW,
+            'read',
         ).map(({ link, publishedOn }) => [link.at(-1), publishedOn]);
 
         expect(Object.fromEntries(days)).toStrictEqual({
@@ -152,7 +160,7 @@ describe(parseFeed, () => {
                 on('middle', 'Fri, 15 Jun 2001 10:00:00 GMT'),
         );
 
-        expect(parseFeed(xml, NOW).map(({ link }) => link.split('/').at(-1))).toStrictEqual([
+        expect(parseFeed(xml, NOW, 'read').map(({ link }) => link.split('/').at(-1))).toStrictEqual([
             'last',
             'middle',
             'first',
@@ -166,7 +174,7 @@ describe(parseFeed, () => {
         { name: 'no link', xml: item({ link: '' }) },
         { name: 'a link that is not a web address', xml: item({ link: 'mailto:a@example.com' }) },
     ])('leaves out an item with $name', ({ xml }) => {
-        expect(parseFeed(rss(xml + item({ link: 'https://example.com/whole' })), NOW)).toMatchObject([
+        expect(parseFeed(rss(xml + item({ link: 'https://example.com/whole' })), NOW, 'read')).toMatchObject([
             { link: 'https://example.com/whole' },
         ]);
     });
@@ -175,9 +183,9 @@ describe(parseFeed, () => {
         const unreadable = rss(item({ date: 'yesterday' }) + item({ date: 'the day before' }));
         const old = rss(item({ date: 'Tue, 01 May 2001 10:00:00 GMT' }));
 
-        expect(() => parseFeed(unreadable, NOW)).toThrow("None of the feed's 2 stories");
-        expect(parseFeed(old, NOW)).toStrictEqual([]);
-        expect(parseFeed(rss(''), NOW)).toStrictEqual([]);
+        expect(() => parseFeed(unreadable, NOW, 'read')).toThrow("None of the feed's 2 stories");
+        expect(parseFeed(old, NOW, 'read')).toStrictEqual([]);
+        expect(parseFeed(rss(''), NOW, 'read')).toStrictEqual([]);
     });
 
     it.each([
@@ -203,7 +211,7 @@ describe(parseFeed, () => {
         },
         { name: 'nothing when the address is not a web one', rest: '<media:thumbnail url="/t.jpg"/>', imageUrl: null },
     ])('takes $name', ({ rest, imageUrl }) => {
-        expect(parseFeed(rss(item({ rest })), NOW)[0]?.imageUrl).toBe(imageUrl);
+        expect(parseFeed(rss(item({ rest })), NOW, 'read')[0]?.imageUrl).toBe(imageUrl);
     });
 
     it('gives each podcast episode its audio file when the feed links every one to the show', () => {
@@ -223,7 +231,7 @@ describe(parseFeed, () => {
             '<itunes:image href="https://example.com/show.jpg"/>',
         );
 
-        const items = parseFeed(xml, NOW);
+        const items = parseFeed(xml, NOW, 'read');
 
         expect(items.map(({ link }) => link).toSorted()).toStrictEqual([
             'https://example.com/1.mp3',
@@ -244,7 +252,7 @@ describe(parseFeed, () => {
             <content type="html">&lt;p&gt;It opens.&lt;/p&gt;&lt;img src="https://example.com/i.jpg"&gt;</content>
         </entry>`);
 
-        expect(parseFeed(xml, NOW)).toStrictEqual([
+        expect(parseFeed(xml, NOW, 'read')).toStrictEqual([
             {
                 guid: 'tag:example.com,2001:a',
                 title: 'A & B',
@@ -252,6 +260,9 @@ describe(parseFeed, () => {
                 summary: 'It opens.',
                 publishedOn: '2001-06-15',
                 imageUrl: 'https://example.com/i.jpg',
+                authors: [],
+                categories: [],
+                durationSeconds: null,
             },
         ]);
     });
@@ -275,6 +286,7 @@ describe(parseFeed, () => {
                 'How the long bridge was built, and why it took so long.\n\nSubscribe: https://example.com/sub\nMore words',
             ),
             NOW,
+            'watch',
         );
 
         expect(first).toMatchObject({
@@ -284,31 +296,105 @@ describe(parseFeed, () => {
     });
 
     it('shows no summary when little of a video description is left', () => {
-        expect(parseFeed(video('New video!\nhttps://example.com/sub'), NOW)[0]?.summary).toBe('');
+        expect(parseFeed(video('New video!\nhttps://example.com/sub'), NOW, 'read')[0]?.summary).toBe('');
     });
 
     it('leaves out a YouTube Short, and keeps a full video', () => {
         const description = 'How the long bridge was built, and why it took so long.';
 
-        expect(parseFeed(video(description, 'https://www.youtube.com/shorts/abc123'), NOW)).toStrictEqual([]);
-        expect(parseFeed(video(description, 'https://www.youtube.com/watch?v=abc123'), NOW)).toHaveLength(1);
+        expect(parseFeed(video(description, 'https://www.youtube.com/shorts/abc123'), NOW, 'read')).toStrictEqual([]);
+        expect(parseFeed(video(description, 'https://www.youtube.com/watch?v=abc123'), NOW, 'read')).toHaveLength(1);
     });
 
     it('refuses text with no XML in it', () => {
-        expect(() => parseFeed('Forbidden', NOW)).toThrow('Not a feed');
+        expect(() => parseFeed('Forbidden', NOW, 'read')).toThrow('Not a feed');
     });
 
     it('refuses a web page answered in place of the feed', () => {
         const page = '<!DOCTYPE html><html><head><title>Moved</title></head><body><p>Moved.</p></body></html>';
 
-        expect(() => parseFeed(page, NOW)).toThrow('Not a feed: its root is <html>');
+        expect(() => parseFeed(page, NOW, 'read')).toThrow('Not a feed: its root is <html>');
     });
 
     it('reads an RSS 1.0 feed, whose items sit beside the channel', () => {
         const xml = `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/">
             <channel><title>Paper</title></channel>${item({})}</rdf:RDF>`;
 
-        expect(parseFeed(xml, NOW)).toMatchObject([{ link: 'https://example.com/a' }]);
+        expect(parseFeed(xml, NOW, 'read')).toMatchObject([{ link: 'https://example.com/a' }]);
+    });
+});
+
+describe('what else a feed says of an item', () => {
+    const said = (rest: string, kind: 'read' | 'watch' | 'listen' = 'read') => {
+        const [first] = parseFeed(rss(item({ rest })), NOW, kind);
+        return { authors: first?.authors, categories: first?.categories, durationSeconds: first?.durationSeconds };
+    };
+
+    it('is nothing when the feed says nothing', () => {
+        expect(said('')).toStrictEqual({ authors: [], categories: [], durationSeconds: null });
+    });
+
+    it.each([
+        ['<dc:creator>Ada Lovelace</dc:creator>', ['Ada Lovelace']],
+        ['<dc:creator><![CDATA[By Ada Lovelace and Grace Hopper]]></dc:creator>', ['Ada Lovelace', 'Grace Hopper']],
+        [
+            '<dc:creator>Ada Lovelace</dc:creator><dc:creator>Grace Hopper</dc:creator>',
+            ['Ada Lovelace', 'Grace Hopper'],
+        ],
+        ['<author>ada@example.com (Ada Lovelace)</author>', ['Ada Lovelace']],
+        ['<author>ada@example.com</author>', []],
+        ['<dc:creator>Ada Lovelace, Paper</dc:creator>', ['Ada Lovelace']],
+        ['<dc:creator>Ada Lovelace, PhD &amp; ada lovelace</dc:creator>', ['Ada Lovelace, PhD', 'ada lovelace']],
+        ['<dc:creator>Grace Hopper</dc:creator><author>desk@example.com (The Desk)</author>', ['Grace Hopper']],
+    ])('names the people an article is by: %s', (rest, authors) => {
+        expect(said(rest).authors).toStrictEqual(authors);
+    });
+
+    it('names nobody for a video or a podcast episode, whose feed names its channel or its show', () => {
+        expect(said('<dc:creator>Ada Lovelace</dc:creator>', 'watch').authors).toBeNull();
+        expect(said('<author>Ada Lovelace</author>', 'listen').authors).toBeNull();
+    });
+
+    it('lists its categories and then its keywords, each once, as the feed spells them', () => {
+        const rest = `<category><![CDATA[Bridges &amp; canals]]></category><category>Uncategorized</category>
+            <category domain="https://example.com/tags">Engineering</category><category> </category>
+            <itunes:keywords>locks, engineering,  Tolls</itunes:keywords>
+            <media:group><media:keywords>tolls,weirs</media:keywords></media:group>`;
+
+        expect(said(rest).categories).toStrictEqual(['Bridges & canals', 'Engineering', 'locks', 'Tolls', 'weirs']);
+    });
+
+    it('keeps the first dozen of them, which leaves out the words a feed is stuffed with', () => {
+        const stuffed = Array.from({ length: 30 }, (_unused, index) => `word ${String(index)}`).join(',');
+
+        const { categories } = said(`<itunes:keywords>${stuffed}</itunes:keywords><category>Locks</category>`);
+
+        expect(categories).toHaveLength(12);
+        expect(categories?.[0]).toBe('Locks');
+    });
+
+    it.each([
+        ['3624', 3624],
+        ['01:00:24', 3624],
+        ['1:00:24', 3624],
+        ['60:24', 3624],
+        ['3624.4', 3624],
+        ['0', null],
+        ['about an hour', null],
+        ['', null],
+    ])('reads how long an episode runs from %j', (duration, seconds) => {
+        expect(said(`<itunes:duration>${duration}</itunes:duration>`, 'listen').durationSeconds).toBe(seconds);
+    });
+
+    it('reads them of an Atom entry too', () => {
+        const xml = atom(`<title>Paper</title><entry><title>A bridge</title><link href="https://example.com/a"/>
+            <published>2001-06-15T10:00:00Z</published>
+            <author><name>Ada Lovelace</name><email>ada@example.com</email></author><author><name>Paper</name></author>
+            <category term="bridges" label="Bridges"/><category term="canals"/></entry>`);
+
+        expect(parseFeed(xml, NOW, 'read')).toMatchObject([
+            { authors: ['Ada Lovelace'], categories: ['Bridges', 'canals'], durationSeconds: null },
+        ]);
     });
 });
 

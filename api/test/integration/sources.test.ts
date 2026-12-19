@@ -450,6 +450,9 @@ describe('moving a source to a new address', () => {
             summary: '',
             publishedOn: '2026-12-07' as Day,
             imageUrl: null,
+            authors: [],
+            categories: [],
+            durationSeconds: null,
         }));
         await expect(storeItems(orm(env.DB), 1, brought)).resolves.toBe(2);
         // Another source that carries one of them is seen to, though its id is of the link it had.

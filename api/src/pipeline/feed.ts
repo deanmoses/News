@@ -1,8 +1,17 @@
-import { DAY, type Day, type Moment, dayOf, momentOf } from '@news/shared';
+import { DAY, type Day, type Moment, type SourceKind, dayOf, momentOf } from '@news/shared';
 import { decodeHTML, decodeXML } from 'entities';
 import { XMLParser } from 'fast-xml-parser';
 import * as valibot from 'valibot';
-import { type Raw, SUMMARY_LENGTH, TITLE_LENGTH, cleaned, isShort, plainText, videoSummary } from './clean';
+import {
+    type Cleaned,
+    type Raw,
+    SUMMARY_LENGTH,
+    TITLE_LENGTH,
+    cleaned,
+    isShort,
+    plainText,
+    videoSummary,
+} from './clean';
 
 // Reads an RSS or Atom feed into the items worth keeping, as the Python prototype did. Each oddity handled here is one a
 // real feed showed the prototype. Tag names are matched with the prefixes feeds
@@ -13,7 +22,7 @@ import { type Raw, SUMMARY_LENGTH, TITLE_LENGTH, cleaned, isShort, plainText, vi
  * last read: the next run then asks for every feed whole. Otherwise a site that says its feed is unchanged is taken at
  * its word.
  */
-export const PARSER_VERSION = 5;
+export const PARSER_VERSION = 6;
 
 /** How many of its newest items a feed brings when it is first read, so that nobody is flooded, or pays, for its archive. */
 export const FIRST_READ_ITEMS = 12;
@@ -37,6 +46,15 @@ export interface FeedItem {
     /** The day it was published where it was published. */
     publishedOn: Day;
     imageUrl: string | null;
+    /**
+     * The people it is by; empty when the feed names none. Null for a video or a podcast episode, whose feed names its channel
+     * or its show.
+     */
+    authors: string[] | null;
+    /** What its feed files it under and would have it found by, as one list; empty when the feed has none. */
+    categories: string[];
+    /** How long it runs, which a podcast's feed says; null when the feed does not. */
+    durationSeconds: number | null;
 }
 
 /** A parsed element: its attributes under `@_name`, its text under `#text`, each child tag as an array. */
@@ -173,10 +191,23 @@ function image(item: unknown, body: string): string | undefined {
 }
 
 /** An item as its feed gives it, its title and summary in markup, before it is cleaned and checked. */
-interface Draft extends Raw {
+interface Unread extends Raw {
     guid: string | null;
     published: { at: number; day: Day } | null;
     image: string | undefined;
+}
+
+/** An item cleaned, before it is checked. */
+type Draft = Cleaned<Unread>;
+
+/** The text of each of the item's children named `name`. */
+function texts(item: unknown, name: string): string[] {
+    return children(item, name).map((child) => text(child));
+}
+
+/** What a feed would have an item found by, wherever in it Media RSS says so. */
+function keywords(item: unknown): string[] {
+    return [...texts(item, 'itunes:keywords'), ...descendants(item, 'media:keywords').map((each) => text(each))];
 }
 
 /** What an item's child named `name` says the feed calls it; null when that is nothing. */
@@ -184,7 +215,7 @@ function guid(item: unknown, name: string): string | null {
     return (childText(item, name) ?? '').trim() || null;
 }
 
-function atomEntries(feed: unknown): Draft[] {
+function atomEntries(feed: unknown): Unread[] {
     return children(feed, 'entry').map((entry) => {
         const link = children(entry, 'link').find((each) => ['alternate', undefined].includes(attribute(each, 'rel')));
         const summary = childText(entry, 'summary') ?? '';
@@ -199,11 +230,17 @@ function atomEntries(feed: unknown): Draft[] {
             summary: summary || body,
             published: published(childText(entry, 'published')) ?? published(childText(entry, 'updated')),
             image: image(entry, body),
+            authors: children(entry, 'author').map((author) => childText(author, 'name') ?? ''),
+            categories: children(entry, 'category').map(
+                (category) => attribute(category, 'label') ?? attribute(category, 'term') ?? '',
+            ),
+            keywords: keywords(entry),
+            duration: childText(entry, 'itunes:duration'),
         };
     });
 }
 
-function rssItems(root: unknown): Draft[] {
+function rssItems(root: unknown): Unread[] {
     const artwork = attribute(children(children(root, 'channel')[0], 'itunes:image')[0], 'href');
     const items = descendants(root, 'item').map((item) => {
         const description = childText(item, 'description') ?? '';
@@ -216,6 +253,11 @@ function rssItems(root: unknown): Draft[] {
             published: published(childText(item, 'pubDate')),
             image: image(item, body) ?? ((artwork ?? '') || undefined),
             audio: attribute(children(item, 'enclosure')[0], 'url'),
+            // An RSS `author` is an email address by the standard, so `dc:creator` is where most feeds name a person.
+            authors: [texts(item, 'dc:creator'), texts(item, 'author')].find((named) => named.length > 0) ?? [],
+            categories: texts(item, 'category'),
+            keywords: keywords(item),
+            duration: childText(item, 'itunes:duration'),
         };
     });
     // Many podcast feeds give no page per episode: no link, or the show's home page on every one. The audio file
@@ -235,14 +277,20 @@ function isWebAddress(url: string | undefined): url is string {
 function drafts(rootName: string, root: unknown): Draft[] {
     const items = itemsOf(rootName, root);
     const timesUsed = Map.groupBy(items, (item) => item.guid);
+    const publication = plainText(childText(channelOf(rootName, root), 'title') ?? '', TITLE_LENGTH);
     return items.map((item) => ({
-        ...cleaned(item),
+        ...cleaned(item, publication),
         guid: (timesUsed.get(item.guid)?.length ?? 0) > 1 ? null : item.guid,
     }));
 }
 
+/** Where a feed says what it is: an Atom feed itself, or an RSS feed's channel. */
+function channelOf(rootName: string, root: unknown): unknown {
+    return rootName === 'feed' ? root : children(root, 'channel')[0];
+}
+
 /** A feed's items by the name of its root element, which says what kind of feed it is. */
-function itemsOf(rootName: string, root: unknown): Draft[] {
+function itemsOf(rootName: string, root: unknown): Unread[] {
     switch (rootName) {
         case 'feed': {
             return atomEntries(root);
@@ -302,7 +350,7 @@ export function aboutFeed(xml: string): FeedAbout {
     const audio = items.filter((item) =>
         children(item, 'enclosure').some((each) => attribute(each, 'type')?.startsWith('audio') === true),
     );
-    const channel = rootName === 'feed' ? root : children(root, 'channel')[0];
+    const channel = channelOf(rootName, root);
     const description = childText(channel, rootName === 'feed' ? 'subtitle' : 'description') ?? '';
     return {
         title: plainText(childText(channel, 'title') ?? '', TITLE_LENGTH),
@@ -361,8 +409,9 @@ export function storiesIn(xml: string): FeedStory[] {
  *
  * @param xml - The feed as text. Space before the XML declaration, which some feeds have, is allowed.
  * @param now - The moment of the run.
+ * @param kind - What the source is, since only an article's feed names the people it is by.
  */
-export function parseFeed(xml: string, now: Date): FeedItem[] {
+export function parseFeed(xml: string, now: Date, kind: SourceKind): FeedItem[] {
     const cutoff = now.getTime() - MAX_AGE_DAYS * DAY_MS;
     const items = readableItems(xml)
         .filter((draft) => draft.published.at >= cutoff && !isShort(draft.link))
@@ -373,6 +422,9 @@ export function parseFeed(xml: string, now: Date): FeedItem[] {
             summary: draft.summary,
             publishedOn: draft.published.day,
             imageUrl: isWebAddress(draft.image) ? draft.image : null,
+            authors: kind === 'read' ? draft.authors : null,
+            categories: draft.categories,
+            durationSeconds: draft.durationSeconds,
         }));
     return structuredClone(items);
 }

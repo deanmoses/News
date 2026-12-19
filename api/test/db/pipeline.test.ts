@@ -108,6 +108,9 @@ describe(storeItems, () => {
             summary: '',
             publishedOn: '2001-06-15' as Day,
             imageUrl: null,
+            authors: [],
+            categories: [],
+            durationSeconds: null,
         }));
 
         await expect(storeItems(database, 1, items.slice(0, 11))).resolves.toBe(11);
@@ -135,6 +138,9 @@ describe(storeItems, () => {
             summary: '',
             publishedOn: '2001-06-15' as Day,
             imageUrl: null,
+            authors: [],
+            categories: [],
+            durationSeconds: null,
         });
 
         await storeItems(database, 1, [piece('shared'), piece('first-only')]);
@@ -164,6 +170,9 @@ describe(storeItems, () => {
         summary: '',
         publishedOn: '2001-06-15' as Day,
         imageUrl: null,
+        authors: [],
+        categories: [],
+        durationSeconds: null,
     };
     const MOVED = { ...CANAL, link: 'https://paper.example/2001/canal' };
 
@@ -255,6 +264,9 @@ describe('a story whose feed has other words for it now', () => {
         summary: 'It opens.',
         publishedOn: '2001-06-15' as Day,
         imageUrl: null,
+        authors: [],
+        categories: [],
+        durationSeconds: null,
     };
 
     async function words(): Promise<{ title: string; summary: string }[]> {
@@ -278,6 +290,36 @@ describe('a story whose feed has other words for it now', () => {
         await expect(storeItems(database, 1, [{ ...CANAL, ...now }])).resolves.toBe(0);
 
         await expect(words()).resolves.toStrictEqual([expected]);
+    });
+
+    it('is given its authors, categories and length when it is stored, and what its feed has for them later', async () => {
+        const database = orm(env.DB);
+        const { authors, categories, durationSeconds } = schema.item;
+        const rest = async () => database.select({ authors, categories, durationSeconds }).from(schema.item).all();
+        const first = { authors: ['Ada Lovelace'], categories: ['Canals', 'Locks'], durationSeconds: 3624 };
+        const later = { authors: null, categories: [], durationSeconds: null };
+
+        await storeItems(database, 1, [{ ...CANAL, ...first }]);
+        await expect(rest()).resolves.toStrictEqual([first]);
+
+        await expect(storeItems(database, 1, [{ ...CANAL, ...later }])).resolves.toBe(0);
+        await expect(rest()).resolves.toStrictEqual([later]);
+    });
+
+    it('is given them when it was stored before they were kept, even if it is too old to be taken in', async () => {
+        const database = orm(env.DB);
+        const { authors, categories, durationSeconds } = schema.item;
+        await storeItems(database, 1, [CANAL]);
+        await database.update(schema.item).set({ authors: null, categories: null, durationSeconds: null });
+        const now = { ...CANAL, authors: ['Ada Lovelace'], categories: ['Canals'] };
+
+        await expect(storeItems(database, 1, [], [now])).resolves.toBe(0);
+        // Another feed that carries it changes nothing of it.
+        await storeItems(database, 2, [{ ...now, authors: ['Grace Hopper'] }]);
+
+        await expect(
+            database.select({ authors, categories, durationSeconds }).from(schema.item),
+        ).resolves.toStrictEqual([{ authors: ['Ada Lovelace'], categories: ['Canals'], durationSeconds: null }]);
     });
 
     it('keeps its score', async () => {

@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { type Day, dayOf, momentOf, titleOf } from '@news/shared';
+import { type Day, type SourceKind, dayOf, momentOf, titleOf } from '@news/shared';
 import { and, asc } from 'drizzle-orm';
 import { orm, isAmong, schema } from '../db';
 import { isFollowed } from '../settings/feeds';
@@ -93,10 +93,15 @@ export function bothScored(one: RunScoringOutcome, other: RunScoringOutcome): Ru
  * Asks for one feed and reads it, unless the site says the copy `known` names is still the feed. Leaves out the feed's text,
  * which parseFeed() says why not to hold.
  */
-async function pull(feedUrl: string, agent: string, known: Validators | undefined, now: Date): Promise<Copy> {
+async function pull(
+    { feedUrl, kind }: { feedUrl: string; kind: SourceKind },
+    agent: string,
+    known: Validators | undefined,
+    now: Date,
+): Promise<Copy> {
     const fetched = await fetchFeed(feedUrl, agent, known);
     return fetched.changed
-        ? { changed: true, items: parseFeed(fetched.xml, now), validators: fetched.validators }
+        ? { changed: true, items: parseFeed(fetched.xml, now, kind), validators: fetched.validators }
         : fetched;
 }
 
@@ -131,9 +136,9 @@ export async function collect(
 ): Promise<CollectOutcome> {
     const database = orm(env.DB);
     const agent = userAgent(env.SITE_ORIGIN);
-    const { id, name, section, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt } = schema.source;
+    const { id, name, section, kind, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt } = schema.source;
     const sources = await database
-        .select({ id, name, section, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt })
+        .select({ id, name, section, kind, feedUrl, feedEtag, feedLastModified, feedParser, feedCollectedAt })
         .from(schema.source)
         .where(and(isFollowed(database, username), only === undefined ? undefined : isAmong(id, only)))
         .orderBy(asc(id))
@@ -149,7 +154,7 @@ export async function collect(
                 source.feedParser === PARSER_VERSION
                     ? { etag: source.feedEtag, lastModified: source.feedLastModified }
                     : undefined;
-            return { source, feed: await pull(source.feedUrl, agent, known, now) };
+            return { source, feed: await pull(source, agent, known, now) };
         } catch (error) {
             return { source, feed: { error } };
         }

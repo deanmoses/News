@@ -308,6 +308,20 @@ export const item = sqliteTable(
          * cannot be rebuilt to check it.
          */
         appleLink: text('apple_link'),
+        /**
+         * What else its feed says of it (deanmoses/News#128), kept for a user to be told of their own reading: no screen shows
+         * these and the scorer is not told them. Each is null for an item whose feed has not been read since they were kept.
+         * api/src/pipeline/clean.ts makes them and api/src/pipeline/store.ts alone writes them: `item` cannot be rebuilt to
+         * check them.
+         *
+         * `authors` is the people it is by, as a JSON list, empty when the feed names none; it stays null for a video or a
+         * podcast episode, whose feed names its channel or its show.
+         */
+        authors: text('authors', { mode: 'json' }).$type<string[]>(),
+        /** Its feed's categories and keywords as one JSON list, as the feed spells them; empty when it has none. */
+        categories: text('categories', { mode: 'json' }).$type<string[]>(),
+        /** How long an episode runs. Null also when its feed does not say. */
+        durationSeconds: integer('duration_seconds'),
         ...timestamps,
     },
     (table) => [

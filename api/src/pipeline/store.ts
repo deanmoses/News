@@ -5,8 +5,8 @@ import { type FeedItem, type FeedStory, PARSER_VERSION, taken } from './feed';
 import type { Validators } from './fetch';
 import { chunks } from './pool';
 
-/** Rows per insert. D1 takes at most 100 bound values in a statement. */
-const ROWS_PER_INSERT = 10;
+/** Rows per insert. D1 takes at most 100 bound values in a statement, and an item is 13 of them. */
+const ROWS_PER_INSERT = 7;
 
 /**
  * The id of a new item: the first ten hex digits of the SHA-1 of its link, as the prototype made them. It keeps the id when
@@ -28,6 +28,9 @@ interface Known<Story extends FeedStory = FeedItem> {
     link: string;
     title: string;
     summary: string;
+    authors: string[] | null;
+    categories: string[] | null;
+    durationSeconds: number | null;
     /** Whether the feed's guid is already kept for it. */
     isCalled: boolean;
 }
@@ -41,7 +44,7 @@ export async function incoming<Story extends FeedStory>(stories: readonly Story[
 
 /**
  * Stores the items of one source that the database does not have, and answers how many those were. One already there that
- * this source brought is given the link, the headline and the summary that its feed has for it now, and keeps its scores. One
+ * this source brought is given the link, the headline, the summary and the rest that its feed has for it now, and keeps its scores. One
  * that another source brought is left as it is. What this source calls each is kept, and that it carries another's item too.
  *
  * @param older - Items the source has too that are not to be stored, only put right where they already are.
@@ -102,6 +105,9 @@ export async function knownAmong<Story extends FeedStory>(
             link: item.link,
             title: item.title,
             summary: item.summary,
+            authors: item.authors,
+            categories: item.categories,
+            durationSeconds: item.durationSeconds,
             publishedOn: item.publishedOn,
             sourceId: item.sourceId,
             guid: itemGuid.guid,
@@ -139,6 +145,9 @@ export async function knownAmong<Story extends FeedStory>(
                       link: one.link,
                       title: one.title,
                       summary: one.summary,
+                      authors: one.authors,
+                      categories: one.categories,
+                      durationSeconds: one.durationSeconds,
                       isCalled: called?.id === one.id,
                   },
               ];
@@ -177,21 +186,46 @@ async function putRight(database: Orm, sourceId: number, all: readonly Known[]):
     }
 }
 
-/**
- * The items that `sourceId` brought and has another headline or summary for now, each with those. A summary that is gone is no
- * better than the one there was, so that one stays.
- */
-function changedWords(sourceId: number, known: readonly Known[]): Pick<Incoming, 'id' | 'title' | 'summary'>[] {
-    return known
-        .filter(
-            ({ sourceId: of, title, summary, row }) =>
-                of === sourceId && (row.title !== title || (row.summary !== '' && row.summary !== summary)),
-        )
-        .map(({ id, summary, row }) => ({ id, title: row.title, summary: row.summary || summary }));
+/** What a feed says of an item that is taken from it again each time it is read. */
+type Said = Pick<Incoming, 'id' | 'title' | 'summary' | 'authors' | 'categories' | 'durationSeconds'>;
+
+/** What is stored beside the headline and the summary, as one value to compare. */
+function restOf({
+    authors,
+    categories,
+    durationSeconds,
+}: Pick<Known, 'authors' | 'categories' | 'durationSeconds'>): string {
+    return JSON.stringify([authors, categories, durationSeconds]);
 }
 
-/** Gives items other headlines and summaries. Their scores stay: most changes are a matter of wording, and a score costs money. */
-async function reword(database: Orm, items: readonly Pick<Incoming, 'id' | 'title' | 'summary'>[]): Promise<void> {
+/**
+ * The items that `sourceId` brought and has another headline, summary, authors, categories or length for now, each with
+ * those. A summary that is gone is no better than the one there was, so that one stays.
+ */
+function changedWords(sourceId: number, known: readonly Known[]): Said[] {
+    return known
+        .filter(
+            ({ sourceId: of, title, summary, row, ...stored }) =>
+                of === sourceId &&
+                (row.title !== title ||
+                    (row.summary !== '' && row.summary !== summary) ||
+                    restOf(row) !== restOf(stored)),
+        )
+        .map(({ id, summary, row: { title, authors, categories, durationSeconds, ...row } }) => ({
+            id,
+            title,
+            summary: row.summary || summary,
+            authors,
+            categories,
+            durationSeconds,
+        }));
+}
+
+/**
+ * Gives items what their feed says of them now. Their scores stay: most changes are a matter of wording, and a score costs
+ * money. It is also how an item stored before its authors, categories and length were kept is given them.
+ */
+async function reword(database: Orm, items: readonly Said[]): Promise<void> {
     const { item } = schema;
     const words = rowsOf(items);
     await database
@@ -199,6 +233,10 @@ async function reword(database: Orm, items: readonly Pick<Incoming, 'id' | 'titl
         .set({
             title: sql`(SELECT value ->> 'title' FROM ${words} WHERE value ->> 'id' = ${item.id})`,
             summary: sql`(SELECT value ->> 'summary' FROM ${words} WHERE value ->> 'id' = ${item.id})`,
+            // A list as JSON, as the column holds it, and a null as none.
+            authors: sql`(SELECT json_extract(value, '$.authors') FROM ${words} WHERE value ->> 'id' = ${item.id})`,
+            categories: sql`(SELECT json_extract(value, '$.categories') FROM ${words} WHERE value ->> 'id' = ${item.id})`,
+            durationSeconds: sql`(SELECT value ->> 'durationSeconds' FROM ${words} WHERE value ->> 'id' = ${item.id})`,
         })
         .where(sql`${item.id} IN (SELECT value ->> 'id' FROM ${words})`);
 }
