@@ -1,12 +1,12 @@
 import { type Moment, momentOf } from '@news/shared';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { type AnyColumn, and, eq, or, sql } from 'drizzle-orm';
 import { type Orm, rowsOf, schema } from '../db';
 import { type FeedItem, type FeedStory, PARSER_VERSION, taken } from './feed';
 import type { Validators } from './fetch';
 import { chunks } from './pool';
 
-/** Rows per insert. D1 takes at most 100 bound values in a statement, and an item is 13 of them. */
-const ROWS_PER_INSERT = 7;
+/** Rows per insert, of the small rows kept beside an item. D1 takes at most 100 bound values in a statement. */
+const ROWS_PER_INSERT = 10;
 
 /**
  * The id of a new item: the first ten hex digits of the SHA-1 of its link, as the prototype made them. It keeps the id when
@@ -59,17 +59,7 @@ export async function storeItems(
     const known = await knownAmong(database, sourceId, rows);
     const isKnown = new Set(known.map(({ row }) => row));
     const unknown = rows.filter((row) => !isKnown.has(row));
-    const stored = new Set<string>();
-    for (const chunk of chunks(unknown, ROWS_PER_INSERT)) {
-        const inserted = await database
-            .insert(schema.item)
-            .values(chunk.map(({ guid: _guid, ...row }) => ({ ...row, sourceId })))
-            .onConflictDoNothing()
-            .returning({ id: schema.item.id });
-        for (const { id } of inserted) {
-            stored.add(id);
-        }
-    }
+    const stored = new Set(await insertNew(database, sourceId, unknown));
     if (stored.size < unknown.length) {
         // Another run has stored the rest since.
         const rest = unknown.filter(({ id }) => !stored.has(id));
@@ -82,6 +72,37 @@ export async function storeItems(
         ...unknown.filter(({ id }) => stored.has(id)).map((row) => ({ row, id: row.id })),
     ]);
     return stored.size;
+}
+
+/**
+ * Stores items that are not there, and answers the ids of those it stored: one that another run has stored since is passed
+ * over. They go to the statement as one value, however many they are and whatever is kept of each, since D1 takes a hundred
+ * values in a statement and an item is more than ten of them. What is not named here has its default.
+ */
+async function insertNew(database: Orm, sourceId: number, items: readonly Incoming[]): Promise<string[]> {
+    if (items.length === 0) {
+        return [];
+    }
+    const { item } = schema;
+    const named = (column: AnyColumn) => sql.identifier(column.name);
+    const fed = rowsOf(items.map(({ guid: _guid, ...row }) => row));
+    // `WHERE true` is what lets SQLite tell the conflict clause from a join.
+    const inserted = await database.all<{ id: string }>(sql`
+        INSERT INTO ${item} (
+            ${named(item.id)}, ${named(item.sourceId)}, ${named(item.title)}, ${named(item.link)}, ${named(item.summary)},
+            ${named(item.publishedOn)}, ${named(item.imageUrl)}, ${named(item.authors)}, ${named(item.categories)},
+            ${named(item.durationSeconds)}
+        )
+        SELECT
+            value ->> 'id', ${sourceId}, value ->> 'title', value ->> 'link', value ->> 'summary',
+            value ->> 'publishedOn', value ->> 'imageUrl', json_extract(value, '$.authors'),
+            json_extract(value, '$.categories'), value ->> 'durationSeconds'
+        FROM ${fed}
+        WHERE true
+        ON CONFLICT DO NOTHING
+        RETURNING ${named(item.id)} AS id
+    `);
+    return inserted.map(({ id }) => id);
 }
 
 /** How far apart two days may be and still be one, as a feed may tell a story's day in another time zone. */

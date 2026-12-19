@@ -322,6 +322,36 @@ describe('a story whose feed has other words for it now', () => {
         ).resolves.toStrictEqual([{ authors: ['Ada Lovelace'], categories: ['Canals'], durationSeconds: null }]);
     });
 
+    it('stores as many as a feed can bring at once, whatever is kept of each', async () => {
+        const database = orm(env.DB);
+        const many = Array.from({ length: 50 }, (_unused, index) => ({
+            ...CANAL,
+            guid: null,
+            title: `"Canal" ${String(index)}`,
+            link: `https://paper.example/canal-${String(index)}`,
+            authors: ['Ada Lovelace', 'Grace Hopper'],
+            categories: ['Canals', 'Locks'],
+            durationSeconds: 3624,
+        }));
+
+        await expect(storeItems(database, 1, many)).resolves.toBe(50);
+        await expect(storeItems(database, 1, many)).resolves.toBe(0);
+
+        const stored = await database.select().from(schema.item).where(eq(schema.item.title, '"Canal" 49'));
+        expect(stored).toMatchObject([
+            {
+                sourceId: 1,
+                summary: 'It opens.',
+                publishedOn: '2001-06-15',
+                imageUrl: null,
+                imageLookedUp: false,
+                authors: ['Ada Lovelace', 'Grace Hopper'],
+                categories: ['Canals', 'Locks'],
+                durationSeconds: 3624,
+            },
+        ]);
+    });
+
     it('keeps its score', async () => {
         const database = orm(env.DB);
         await storeItems(database, 1, [CANAL]);
