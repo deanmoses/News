@@ -613,6 +613,8 @@ export default defineConfig(
             'regexp/sort-flags': 'off',
             'regexp/letter-case': 'off',
             'regexp/prefer-named-capture-group': 'off',
+            // It wants `\x26` where unicorn/prefer-unicode-code-point-escapes wants `\u{26}`, so no escape passed both.
+            'regexp/hexadecimal-escape': 'off',
             'svelte/sort-attributes': 'off',
             'svelte/require-optimized-style-attribute': 'off',
             'sort-imports': 'off',

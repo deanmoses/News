@@ -93,7 +93,8 @@ function authorsOf(named: readonly string[], publication: string): string[] {
         .map((raw) => plainText(raw, 1000).replace(/^by\s+/iv, ''))
         .map((raw) => withoutAddress(raw))
         // Plain text has one space between words.
-        .flatMap((raw) => raw.replaceAll('&', ',').split(/[,;]| and /iv))
+        // TypeScript refuses a bare `&` in a class under the `v` flag, and lint an escaped one.
+        .flatMap((raw) => raw.split(/[,;\u{26}]| and /iv))
         .map((name) => name.trim())
         .reduce<string[]>((kept, name) => {
             const last = kept.at(-1);
