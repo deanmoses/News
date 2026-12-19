@@ -109,7 +109,7 @@ describe(Reading, () => {
         const markItems = vi.fn<Server['markItems']>().mockResolvedValue();
         const { reading } = start(viewOf('a', 'b'), { markItems });
 
-        const isSaved = await reading.clear(item('a'), 'skipped');
+        const isSaved = await reading.clear(item('a'), 'skipped', 'tab');
 
         expect(isSaved).toBe(true);
         expect(idsOf(reading.live)).toStrictEqual(['b']);
@@ -123,7 +123,7 @@ describe(Reading, () => {
         const loaded = { ...viewOf(), items: [item('a', cluster), item('a-video', cluster), item('b')] };
         const { reading } = start(loaded);
 
-        await reading.clear(item('a', cluster), 'read');
+        await reading.clear(item('a', cluster), 'read', 'tab');
 
         expect(idsOf(reading.live)).toStrictEqual(['b']);
     });
@@ -134,7 +134,7 @@ describe(Reading, () => {
         const loaded = { ...viewOf('a'), leftOut: [{ reason: 'Lower ranked', items: [leftOut] }] };
         const { reading } = start(loaded);
 
-        await reading.clear(item('low'), 'skipped');
+        await reading.clear(item('low'), 'skipped', 'tab');
 
         expect(reading.leftOut.read).toStrictEqual([]);
     });
@@ -144,7 +144,7 @@ describe(Reading, () => {
         const { reading } = start({ ...viewOf('a'), timesDone });
         expect(reading.teaches('read')).toBe(true);
 
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         expect(reading.teaches('read')).toBe(false);
         expect(reading.teaches('skipped')).toBe(true);
@@ -155,7 +155,7 @@ describe(Reading, () => {
         const unmarkItems = vi.fn<Server['unmarkItems']>().mockResolvedValue();
         const { reading } = start({ ...viewOf('a', 'b'), timesDone }, { unmarkItems });
 
-        await reading.clear(item('a'), 'skipped');
+        await reading.clear(item('a'), 'skipped', 'tab');
         reading.note?.undo?.();
         await vi.waitFor(() => {
             expect(unmarkItems).toHaveBeenCalledExactlyOnceWith(['a'], 'undo');
@@ -169,7 +169,7 @@ describe(Reading, () => {
         const { reading } = start({ ...viewOf('a'), hasClosed: { read: [], skipped: [] } });
         expect([reading.hasClosed.read.read, reading.hasClosed.skipped.read]).toStrictEqual([false, false]);
 
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
         expect([reading.hasClosed.read.read, reading.hasClosed.skipped.read]).toStrictEqual([true, false]);
 
         reading.note?.undo?.();
@@ -181,7 +181,7 @@ describe(Reading, () => {
     it('puts an item back when closing it could not be saved, and says why', async () => {
         const { reading } = start(viewOf('a', 'b'), { markItems: OFFLINE });
 
-        const isSaved = await reading.clear(item('a'), 'read');
+        const isSaved = await reading.clear(item('a'), 'read', 'tab');
 
         expect(isSaved).toBe(false);
         expect(idsOf(reading.live)).toStrictEqual(['a', 'b']);
@@ -192,7 +192,7 @@ describe(Reading, () => {
     it('undoes a close from its note', async () => {
         const unmarkItems = vi.fn<Server['unmarkItems']>().mockResolvedValue();
         const { reading } = start(viewOf('a', 'b'), { unmarkItems });
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         reading.note?.undo?.();
         await vi.waitFor(() => {
@@ -207,7 +207,7 @@ describe(Reading, () => {
     it('takes its note down after a few seconds', async () => {
         vi.useFakeTimers();
         const { reading } = start(viewOf('a'));
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         vi.advanceTimersByTime(6000);
 
@@ -218,13 +218,13 @@ describe(Reading, () => {
     it('says for a moment who else has read what the user just read', async () => {
         vi.useFakeTimers();
         const { reading } = start(viewOf('a', 'b', 'c'));
-        await reading.clear({ ...item('a'), readBy: ['ada'] }, 'read');
+        await reading.clear({ ...item('a'), readBy: ['ada'] }, 'read', 'tab');
         expect(reading.together).toStrictEqual({ usernames: ['ada'] });
 
         vi.advanceTimersByTime(1500);
-        await reading.clear({ ...item('b'), readBy: ['grace'] }, 'read');
+        await reading.clear({ ...item('b'), readBy: ['grace'] }, 'read', 'tab');
         // One that nobody else has read leaves it up for the rest of its moment.
-        await reading.clear(item('c'), 'read');
+        await reading.clear(item('c'), 'read', 'tab');
         vi.advanceTimersByTime(1500);
         expect(reading.together).toStrictEqual({ usernames: ['grace'] });
 
@@ -236,8 +236,8 @@ describe(Reading, () => {
     it("says nothing of who else read what the user won't read, or what nobody else has read", async () => {
         const { reading } = start(viewOf('a', 'b'));
 
-        await reading.clear({ ...item('a'), readBy: ['ada'] }, 'skipped');
-        await reading.clear(item('b'), 'read');
+        await reading.clear({ ...item('a'), readBy: ['ada'] }, 'skipped', 'tab');
+        await reading.clear(item('b'), 'read', 'tab');
 
         expect(reading.together).toBeNull();
     });
@@ -245,19 +245,19 @@ describe(Reading, () => {
     it('stops saying who else read an item that is undone or could not be saved', async () => {
         const shared = { ...item('a'), readBy: ['ada'] };
         const { reading } = start(viewOf('a'));
-        await reading.clear(shared, 'read');
+        await reading.clear(shared, 'read', 'tab');
         reading.note?.undo?.();
         expect(reading.together).toBeNull();
 
         const { reading: offline } = start(viewOf('a'), { markItems: OFFLINE });
-        await offline.clear(shared, 'read');
+        await offline.clear(shared, 'read', 'tab');
         expect(offline.together).toBeNull();
     });
 
     it('puts back an item closed since the reading view loaded without fetching the reading view again', async () => {
         const loadReadingView = vi.fn<Server['loadReadingView']>();
         const { reading } = start(viewOf('a', 'b'), { loadReadingView });
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         const isRestored = await reading.restore(closedItem('a'));
 
@@ -281,7 +281,7 @@ describe(Reading, () => {
     it('shows a restore at once, before it is saved', async () => {
         const saved = Promise.withResolvers<undefined>();
         const { reading } = start(viewOf('a', 'b'), { unmarkItems: async () => saved.promise });
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         const restoring = reading.restore(closedItem('a'));
         const shown = { live: idsOf(reading.live), closed: listed(reading) };
@@ -293,8 +293,8 @@ describe(Reading, () => {
 
     it('closes a restored item again as it was, in its place, when the restore could not be saved', async () => {
         const { reading } = start(viewOf('a', 'b', 'c'), { unmarkItems: OFFLINE });
-        await reading.clear(item('a'), 'read');
-        await reading.clear(item('b'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
+        await reading.clear(item('b'), 'read', 'tab');
         const [, first] = reading.closed;
 
         await reading.restore(first ?? closedItem('a'));
@@ -323,7 +323,7 @@ describe(Reading, () => {
 
     it('takes an item whose close is undone out of a closed list the server answered it in', async () => {
         const { reading } = start(viewOf('a', 'b'), { loadClosed: async () => closedList('a') });
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
         reading.openClosed('read', 'read');
         await vi.waitFor(() => {
             expect(reading.lists.read.read.items).not.toBeNull();
@@ -339,7 +339,7 @@ describe(Reading, () => {
         const markItems = vi.fn<Server['markItems']>().mockResolvedValue();
         const { reading } = start(viewOf('a', 'b'), { markItems });
 
-        await Promise.all([reading.clear(item('a'), 'read'), reading.clear(item('a'), 'read')]);
+        await Promise.all([reading.clear(item('a'), 'read', 'tab'), reading.clear(item('a'), 'read', 'tab')]);
 
         expect(markItems).toHaveBeenCalledExactlyOnceWith(['a'], 'read', 'tab');
         expect(listed(reading)).toStrictEqual(['a']);
@@ -358,7 +358,7 @@ describe(Reading, () => {
             },
         });
 
-        const clearing = reading.clear(item('a'), 'read');
+        const clearing = reading.clear(item('a'), 'read', 'tab');
         reading.note?.undo?.();
         saved.resolve(undefined);
         await clearing;
@@ -374,7 +374,7 @@ describe(Reading, () => {
             },
         });
 
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         expect(onloggedout).toHaveBeenCalledExactlyOnceWith();
         expect(reading.note).toBeNull();
@@ -382,7 +382,7 @@ describe(Reading, () => {
 
     it('leaves an item closed when putting it back could not be saved', async () => {
         const { reading } = start(viewOf('a', 'b'), { unmarkItems: OFFLINE });
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         const isRestored = await reading.restore(closedItem('a'));
 
@@ -393,7 +393,7 @@ describe(Reading, () => {
 
     it('closes an item again when undoing its close could not be saved', async () => {
         const { reading } = start(viewOf('a', 'b'), { unmarkItems: OFFLINE });
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         reading.note?.undo?.();
 
@@ -408,7 +408,7 @@ describe(Reading, () => {
     it('closes an item again, as it was, when a restore is undone', async () => {
         const markItems = vi.fn<Server['markItems']>().mockResolvedValue();
         const { reading } = start(viewOf('a', 'b'), { markItems });
-        await reading.clear(item('a'), 'skipped');
+        await reading.clear(item('a'), 'skipped', 'tab');
         await reading.restore({ ...closedItem('a'), state: 'skipped' });
 
         reading.note?.undo?.();
@@ -424,7 +424,7 @@ describe(Reading, () => {
     it('says whether the list changed when the reading view is fetched again, which closing an item here is not', async () => {
         const answers = [viewOf('b'), viewOf('b', 'c')];
         const { reading } = start(viewOf('a', 'b'), { loadReadingView: async () => answers.shift() ?? null });
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         const changes = [await reading.refresh(), await reading.refresh()];
 
@@ -436,7 +436,7 @@ describe(Reading, () => {
         const saved = Promise.withResolvers<undefined>();
         const loadReadingView = vi.fn<Server['loadReadingView']>().mockResolvedValue(viewOf('b'));
         const { reading } = start(viewOf('a', 'b'), { loadReadingView, markItems: async () => saved.promise });
-        const clearing = reading.clear(item('a'), 'read');
+        const clearing = reading.clear(item('a'), 'read', 'tab');
 
         const refreshing = reading.refresh();
         await Promise.resolve();
@@ -460,7 +460,7 @@ describe(Reading, () => {
         await vi.waitFor(() => {
             expect(loadReadingView).toHaveBeenCalledExactlyOnceWith();
         });
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
         first.resolve(viewOf('a', 'b'));
         await refreshing;
 
@@ -577,7 +577,7 @@ describe('the search', () => {
         findItems.mockResolvedValue(found(['b'], ['a']));
         const reading = await searching('tea', { findItems, markItems: async () => saved.promise });
 
-        const clearing = reading.clear(item('a'), 'read');
+        const clearing = reading.clear(item('a'), 'read', 'tab');
         const during = idsOf(reading.found?.items ?? []);
         saved.resolve(undefined);
         await clearing;
@@ -593,7 +593,7 @@ describe('the search', () => {
     it('puts a found item back where it was when closing it could not be saved', async () => {
         const reading = await searching('tea', { findItems: async () => found(['a', 'b']), markItems: OFFLINE });
 
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
 
         expect(idsOf(reading.found?.items ?? [])).toStrictEqual(['a', 'b']);
     });
@@ -623,7 +623,7 @@ describe('the search', () => {
         await vi.advanceTimersByTimeAsync(250);
         vi.useRealTimers();
 
-        await reading.clear(item('a'), 'read');
+        await reading.clear(item('a'), 'read', 'tab');
         first.resolve(found(['a', 'b']));
         await vi.waitFor(() => {
             expect(reading.found).not.toBeNull();
@@ -646,7 +646,7 @@ describe('the search', () => {
                 .mockResolvedValueOnce(found(['a']))
                 .mockReturnValue(promise),
         });
-        await stalled.clear(item('a'), 'read');
+        await stalled.clear(item('a'), 'read', 'tab');
 
         expect(before).toBe(false);
         expect([stalled.found?.items, stalled.found?.isEmpty]).toStrictEqual([[], false]);

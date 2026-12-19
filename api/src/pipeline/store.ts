@@ -1,5 +1,5 @@
 import { type Moment, momentOf } from '@news/shared';
-import { type AnyColumn, and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { type Orm, rowsOf, schema } from '../db';
 import { type FeedItem, type FeedStory, PARSER_VERSION, taken } from './feed';
 import type { Validators } from './fetch';
@@ -18,22 +18,40 @@ export async function itemId(link: string): Promise<string> {
     return hex.slice(0, 10);
 }
 
+/**
+ * What a feed says of an item that is taken from it again each time it is read, by the column that holds each. What is to be
+ * kept of a feed besides is named in these two and nowhere else in this file, and the type check holds them to each other:
+ * storing, comparing and putting right all go by them.
+ */
+const SAID_KEYS = ['title', 'summary', 'authors', 'categories', 'durationSeconds'] as const;
+type SaidKey = (typeof SAID_KEYS)[number];
+const SAID = {
+    title: schema.item.title,
+    summary: schema.item.summary,
+    authors: schema.item.authors,
+    categories: schema.item.categories,
+    durationSeconds: schema.item.durationSeconds,
+} satisfies Record<SaidKey, unknown>;
+
+/** What is taken from a feed when an item is first stored, and never from it again. Its link is changed by relink() alone. */
+const SAID_ONCE = {
+    id: schema.item.id,
+    link: schema.item.link,
+    publishedOn: schema.item.publishedOn,
+    imageUrl: schema.item.imageUrl,
+} as const;
+
 /** An item as a feed has it now, with the id it would be stored under. */
 type Incoming<Story extends FeedStory = FeedItem> = Story & { id: string };
-/** A stored item that an incoming one is. */
-interface Known<Story extends FeedStory = FeedItem> {
+/** A stored item that an incoming one is, with what is stored of it. */
+type Known<Story extends FeedStory = FeedItem> = Pick<
+    typeof schema.item.$inferSelect,
+    'id' | 'sourceId' | 'link' | SaidKey
+> & {
     row: Incoming<Story>;
-    id: string;
-    sourceId: number;
-    link: string;
-    title: string;
-    summary: string;
-    authors: string[] | null;
-    categories: string[] | null;
-    durationSeconds: number | null;
     /** Whether the feed's guid is already kept for it. */
     isCalled: boolean;
-}
+};
 
 /** What a feed has, to be looked for in the database. Of those it gives one link, which cannot be told apart, the first. */
 export async function incoming<Story extends FeedStory>(stories: readonly Story[]): Promise<Incoming<Story>[]> {
@@ -84,23 +102,18 @@ async function insertNew(database: Orm, sourceId: number, items: readonly Incomi
         return [];
     }
     const { item } = schema;
-    const named = (column: AnyColumn) => sql.identifier(column.name);
-    const fed = rowsOf(items.map(({ guid: _guid, ...row }) => row));
+    const stored = Object.entries({ ...SAID_ONCE, ...SAID });
+    const columns = stored.map(([, column]) => sql.identifier(column.name));
+    // A list comes out as JSON, as its column holds it, and a null as none.
+    const values = stored.map(([key]) => sql`json_extract(value, ${`$.${key}`})`);
     // `WHERE true` is what lets SQLite tell the conflict clause from a join.
     const inserted = await database.all<{ id: string }>(sql`
-        INSERT INTO ${item} (
-            ${named(item.id)}, ${named(item.sourceId)}, ${named(item.title)}, ${named(item.link)}, ${named(item.summary)},
-            ${named(item.publishedOn)}, ${named(item.imageUrl)}, ${named(item.authors)}, ${named(item.categories)},
-            ${named(item.durationSeconds)}
-        )
-        SELECT
-            value ->> 'id', ${sourceId}, value ->> 'title', value ->> 'link', value ->> 'summary',
-            value ->> 'publishedOn', value ->> 'imageUrl', json_extract(value, '$.authors'),
-            json_extract(value, '$.categories'), value ->> 'durationSeconds'
-        FROM ${fed}
+        INSERT INTO ${item} (${sql.identifier(item.sourceId.name)}, ${sql.join(columns, sql`, `)})
+        SELECT ${sourceId}, ${sql.join(values, sql`, `)}
+        FROM ${rowsOf(items)}
         WHERE true
         ON CONFLICT DO NOTHING
-        RETURNING ${named(item.id)} AS id
+        RETURNING ${sql.identifier(item.id.name)} AS id
     `);
     return inserted.map(({ id }) => id);
 }
@@ -122,13 +135,9 @@ export async function knownAmong<Story extends FeedStory>(
     const asked = rowsOf(rows.map(({ id, link, guid }) => ({ id, link, guid })));
     const found = await database
         .select({
+            ...SAID,
             id: item.id,
             link: item.link,
-            title: item.title,
-            summary: item.summary,
-            authors: item.authors,
-            categories: item.categories,
-            durationSeconds: item.durationSeconds,
             publishedOn: item.publishedOn,
             sourceId: item.sourceId,
             guid: itemGuid.guid,
@@ -156,22 +165,7 @@ export async function knownAmong<Story extends FeedStory>(
             (called.title === row.title ||
                 Math.abs(Date.parse(called.publishedOn) - Date.parse(row.publishedOn)) <= DAY_MS);
         const one = byLink.get(row.link) ?? (isSame ? called : undefined) ?? byId.get(row.id);
-        return one === undefined
-            ? []
-            : [
-                  {
-                      row,
-                      id: one.id,
-                      sourceId: one.sourceId,
-                      link: one.link,
-                      title: one.title,
-                      summary: one.summary,
-                      authors: one.authors,
-                      categories: one.categories,
-                      durationSeconds: one.durationSeconds,
-                      isCalled: called?.id === one.id,
-                  },
-              ];
+        return one === undefined ? [] : [{ ...one, row, isCalled: called?.id === one.id }];
     });
 }
 
@@ -201,65 +195,44 @@ async function putRight(database: Orm, sourceId: number, all: readonly Known[]):
     if (links.length > 0) {
         await relink(database, links);
     }
-    const words = changedWords(sourceId, known);
-    if (words.length > 0) {
-        await reword(database, words);
+    const said = changedSaid(sourceId, known);
+    if (said.length > 0) {
+        await storeSaid(database, said);
     }
 }
 
-/** What a feed says of an item that is taken from it again each time it is read. */
-type Said = Pick<Incoming, 'id' | 'title' | 'summary' | 'authors' | 'categories' | 'durationSeconds'>;
-
-/** What is stored beside the headline and the summary, as one value to compare. */
-function restOf({
-    authors,
-    categories,
-    durationSeconds,
-}: Pick<Known, 'authors' | 'categories' | 'durationSeconds'>): string {
-    return JSON.stringify([authors, categories, durationSeconds]);
-}
+/** An item's id with what its feed says of it now. */
+type Said = Pick<Incoming, 'id' | SaidKey>;
 
 /**
- * The items that `sourceId` brought and has another headline, summary, authors, categories or length for now, each with
- * those. A summary that is gone is no better than the one there was, so that one stays.
+ * The items that `sourceId` brought and whose feed says something else of them now, each with all it says. A summary that is
+ * gone is no better than the one there was, so that one stays.
  */
-function changedWords(sourceId: number, known: readonly Known[]): Said[] {
-    return known
-        .filter(
-            ({ sourceId: of, title, summary, row, ...stored }) =>
-                of === sourceId &&
-                (row.title !== title ||
-                    (row.summary !== '' && row.summary !== summary) ||
-                    restOf(row) !== restOf(stored)),
-        )
-        .map(({ id, summary, row: { title, authors, categories, durationSeconds, ...row } }) => ({
-            id,
-            title,
-            summary: row.summary || summary,
-            authors,
-            categories,
-            durationSeconds,
-        }));
+function changedSaid(sourceId: number, known: readonly Known[]): Said[] {
+    return known.flatMap((stored) => {
+        const { id, row } = stored;
+        const now: Said = { ...row, id, summary: row.summary || stored.summary };
+        const isSame = SAID_KEYS.every((key) => JSON.stringify(now[key]) === JSON.stringify(stored[key]));
+        return stored.sourceId === sourceId && !isSame ? [now] : [];
+    });
 }
 
 /**
  * Gives items what their feed says of them now. Their scores stay: most changes are a matter of wording, and a score costs
  * money. It is also how an item stored before its authors, categories and length were kept is given them.
  */
-async function reword(database: Orm, items: readonly Said[]): Promise<void> {
+async function storeSaid(database: Orm, items: readonly Said[]): Promise<void> {
     const { item } = schema;
-    const words = rowsOf(items);
+    const said = rowsOf(
+        items.map((each) => ({ id: each.id, ...Object.fromEntries(SAID_KEYS.map((key) => [key, each[key]])) })),
+    );
+    // A list comes out as JSON, as its column holds it, and a null as none.
+    const now = (key: SaidKey) =>
+        sql`(SELECT json_extract(value, ${`$.${key}`}) FROM ${said} WHERE value ->> 'id' = ${item.id})`;
     await database
         .update(item)
-        .set({
-            title: sql`(SELECT value ->> 'title' FROM ${words} WHERE value ->> 'id' = ${item.id})`,
-            summary: sql`(SELECT value ->> 'summary' FROM ${words} WHERE value ->> 'id' = ${item.id})`,
-            // A list as JSON, as the column holds it, and a null as none.
-            authors: sql`(SELECT json_extract(value, '$.authors') FROM ${words} WHERE value ->> 'id' = ${item.id})`,
-            categories: sql`(SELECT json_extract(value, '$.categories') FROM ${words} WHERE value ->> 'id' = ${item.id})`,
-            durationSeconds: sql`(SELECT value ->> 'durationSeconds' FROM ${words} WHERE value ->> 'id' = ${item.id})`,
-        })
-        .where(sql`${item.id} IN (SELECT value ->> 'id' FROM ${words})`);
+        .set(Object.fromEntries(SAID_KEYS.map((key) => [key, now(key)])))
+        .where(sql`${item.id} IN (SELECT value ->> 'id' FROM ${said})`);
 }
 
 /** Records that a source carries those of `known` that are stored under another. */

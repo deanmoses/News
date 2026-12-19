@@ -282,7 +282,7 @@ export class Reading {
      * everywhere. A left-out item is closed the same way, as is one the search found; `place` says which it was, for the
      * record of it alone. Answers whether it was saved; if not, the item is back.
      */
-    readonly clear = async (item: Closable, state: ItemState, place: Place = 'tab'): Promise<boolean> => {
+    readonly clear = async (item: Closable, state: ItemState, place: Place): Promise<boolean> => {
         const { ids } = item;
         // Already on its way out, as when its button is clicked twice.
         if (ids.every((id) => this.#acts.isClosed(id, this.#viewAsOf))) {

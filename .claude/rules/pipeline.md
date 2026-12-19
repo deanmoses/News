@@ -215,8 +215,6 @@ What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle i
 - **Not kept, on purpose:** the length of an article in words, which only about a third of feeds could give and by guesswork, and view
   counts, comment counts, episode numbers and dates of updates. A folder of its own for reading feeds, with a reader for each format,
   was turned down too: `feed.ts` has a reader for each already.
-- **To change the parsing safely,** save the feeds once and compare what the parser makes of them before and after. That found no
-  difference in 1,593 stories when these were added.
 - After a change to the parsing, or to what is stored of a feed, raise `PARSER_VERSION` in `feed.ts`. Otherwise feeds that have not
   changed are never read again.
 - Six feeds are read at once in a Worker with 128 MB, so the 10 MB limit on one is what keeps a run from failing whole.

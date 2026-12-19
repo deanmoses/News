@@ -71,7 +71,7 @@
 
 {#snippet entries(items: TabItem[], shape: 'card' | 'row' | 'line')}
     {#each items as item (item.id)}
-        <Entry {item} onclear={async (state: ItemState) => reading.clear(item, state)} {shape} />
+        <Entry {item} onclear={async (state: ItemState) => reading.clear(item, state, 'tab')} {shape} />
     {/each}
 {/snippet}
 
