@@ -24,11 +24,13 @@
          * of them start unfolded.
          */
         unfolded?: Set<string> | undefined;
+        /** Whether the items are of every kind, as a search's are, so that each video and podcast is marked. */
+        mixed?: boolean;
         /** Called once an item has slid away, with what the user meant. It answers whether the item was closed. */
         onclear: (item: Closable, state: ItemState) => Promise<boolean>;
     }
 
-    let { groups, unfolded, onclear }: Props = $props();
+    let { groups, unfolded, mixed = false, onclear }: Props = $props();
 
     /**
      * Whether to draw the rows of the groups that are folded. There are hundreds, and nobody sees them yet, so they wait
@@ -63,6 +65,7 @@
                 {#each drawsFolded || (unfolded?.has(group.reason) ?? true) ? group.items : [] as item (item.id)}
                     <Line
                         does="clear"
+                        kind={mixed ? item.tab : undefined}
                         link={item.link}
                         onswipe={async (state: ItemState) => onclear(item, state)}
                         publishedOn={item.publishedOn}

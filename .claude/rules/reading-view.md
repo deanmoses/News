@@ -55,6 +55,11 @@ Moses likes how it behaves; change it only when asked to.
   behind the reading view, each by name, and of "Log out" (`SiteMenu.svelte`). It is ☰ and not a gear, since most of them are not settings.
 - **An icon stands alone only where everyone knows it,** as the search's does, since a phone shows no tooltip. Whatever else is
   added to the header goes in the menu, with its name.
+- **A video and a podcast carry their tab's icon, alone, where stories of every kind are together** (`Kind.svelte`): before the
+  source's name on each row of the search, and on a version of another kind after "Also:". An article has none, since most
+  stories are one. The icon is the one the tabs teach beside its name. Moses turned it down in What We're Reading, where the
+  source's own icon is often YouTube's and says it already, and chose it over a filter under the search's box and over
+  grouping what was found by kind.
 - **Each tab has its icon and its name.** On a phone, or any window too narrow for the names to fit in the header, the tabs are a bar
   along the foot of the window (`Tabs.svelte`), in reach of a thumb at the end of a list. The bar holds the tabs alone and stays put
   as the user scrolls; whatever else stays at the foot of the reading view goes in the same `.foot` of its

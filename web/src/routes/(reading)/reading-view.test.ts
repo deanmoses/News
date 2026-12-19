@@ -26,7 +26,7 @@ describe('the reading view', () => {
                     'Summary of read-0.',
                     'Title of read-39.',
                     'Paper · Dec 7, 2025',
-                    'Also: ▶ Channel',
+                    'Also: Channel',
                     `Ada and Grace ${DID} this`,
                     `A dull canal Paper · Dec 7 Ada ${DID} this`,
                     'Left out',
@@ -35,6 +35,14 @@ describe('the reading view', () => {
                 ),
             )
             .toStrictEqual([]);
+        // A version of another kind is marked as that, and no story of the tab is, which says the kind itself.
+        expect(
+            new Set(
+                [...document.querySelectorAll('[role="img"][aria-label="Video"]')].map((kind) =>
+                    kind.parentElement?.textContent.trim(),
+                ),
+            ),
+        ).toStrictEqual(new Set(['Channel']));
         expect(document.querySelector('a[href="/status"]')?.getAttribute('title')).toBe(
             'Something went wrong with the latest check, Monday, December 7',
         );
@@ -405,9 +413,18 @@ describe('the reading view', () => {
 
     it('shows what a search found, in each of its sections', async () => {
         const found: InferInput<typeof FOUND> = {
-            items: [{ ...LINE, id: 'found', title: 'A canal that made the cut' }],
+            items: [{ ...LINE, id: 'found', tab: 'watch', title: 'A canal that made the cut' }],
             leftOut: LEFT_OUT,
-            read: [{ ...LINE, id: 'r', title: 'A canal read', state: 'read', closedAt: '2026-12-08T12:00:00.000Z' }],
+            read: [
+                {
+                    ...LINE,
+                    id: 'r',
+                    tab: 'listen',
+                    title: 'A canal read',
+                    state: 'read',
+                    closedAt: '2026-12-08T12:00:00.000Z',
+                },
+            ],
             skipped: [
                 { ...LINE, id: 's', title: 'A canal skipped', state: 'skipped', closedAt: '2026-12-09T12:00:00.000Z' },
             ],
@@ -431,5 +448,14 @@ describe('the reading view', () => {
                 ),
             )
             .toStrictEqual([]);
+        // Of every kind together, so a video and a podcast are each marked, and an article is not.
+        expect(
+            [...document.querySelectorAll('li')].flatMap((row) => {
+                const kind = row.querySelector('[role="img"]')?.getAttribute('aria-label');
+                return kind === null || kind === undefined
+                    ? []
+                    : [`${kind}: ${row.querySelector('a')?.textContent ?? ''}`];
+            }),
+        ).toStrictEqual(['Video: A canal that made the cut', 'Podcast: A canal read']);
     });
 });

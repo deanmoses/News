@@ -70,6 +70,7 @@
                     {#each found.items as item (item.id)}
                         <Line
                             does="clear"
+                            kind={item.tab}
                             link={item.link}
                             onswipe={async (state: ItemState) => reading.clear(item, state, 'search')}
                             publishedOn={item.publishedOn}
@@ -86,13 +87,14 @@
             {#if found.leftOut.length > 0}
                 <LeftOut
                     groups={found.leftOut}
+                    mixed
                     onclear={async (item: Closable, state: ItemState) => reading.clear(item, state, 'search')}
                 />
             {/if}
             {#each CLOSED as { state, label } (state)}
                 {#if found[state].length > 0}
                     <Fold {label} place="closed">
-                        <ClosedDays days={closedDays([], found[state])} onrestore={reading.restore} />
+                        <ClosedDays days={closedDays([], found[state])} mixed onrestore={reading.restore} />
                     </Fold>
                 {/if}
             {/each}

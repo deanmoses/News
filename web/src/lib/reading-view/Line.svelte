@@ -7,10 +7,11 @@
 -->
 <script lang="ts">
     import { opening } from './opening.ts';
-    import type { Day, ItemState } from '@news/shared';
+    import type { Day, ItemState, SourceKind } from '@news/shared';
     import type { Snippet } from 'svelte';
     import { displayDate } from '#lib/dates.ts';
     import Meta from '#lib/ui/Meta.svelte';
+    import Kind from './Kind.svelte';
     import ReadBy from './ReadBy.svelte';
     import Swipe from './Swipe.svelte';
 
@@ -19,6 +20,8 @@
         title: string;
         source: string;
         publishedOn: Day;
+        /** Its kind, where the list holds every kind and so marks a video and a podcast; left out in a tab. */
+        kind?: SourceKind | undefined;
         /** The usernames of those the user follows who have read it. */
         readBy: readonly string[];
         /**
@@ -34,14 +37,18 @@
         children?: Snippet | undefined;
     }
 
-    let { link, title, source, publishedOn, readBy, does, onswipe, children }: Props = $props();
+    let { link, title, source, publishedOn, kind, readBy, does, onswipe, children }: Props = $props();
     let date = $derived(displayDate(publishedOn));
 </script>
 
 <li>
     <div>
         <a {...opening(link)}>{title}</a>
-        <span class="source"><Meta>{source} · {date}</Meta></span>
+        <span class="source">
+            <Meta>
+                {#if kind !== undefined}<Kind {kind} />{/if}{source} · {date}
+            </Meta>
+        </span>
         <ReadBy usernames={readBy} />
         {@render children?.()}
     </div>

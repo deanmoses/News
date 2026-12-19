@@ -14,11 +14,13 @@
 
     interface Props {
         days: ClosedDay[];
+        /** Whether the items are of every kind, as a search's are, so that each video and podcast is marked. */
+        mixed?: boolean;
         /** Restores an item, answering whether it did. */
         onrestore: (item: ClosedItem) => Promise<boolean>;
     }
 
-    let { days, onrestore }: Props = $props();
+    let { days, mixed = false, onrestore }: Props = $props();
 </script>
 
 {#each days as { day, items } (day)}
@@ -27,6 +29,7 @@
         {#each items as item (item.id)}
             <Line
                 does="restore"
+                kind={mixed ? item.tab : undefined}
                 link={item.link}
                 onswipe={async () => onrestore(item)}
                 publishedOn={item.publishedOn}
