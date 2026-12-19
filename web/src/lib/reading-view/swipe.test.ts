@@ -84,6 +84,8 @@ beforeEach(() => {
     clock += 60_000;
     vi.useFakeTimers({ now: clock });
     vi.spyOn(window, 'open').mockReturnValue(null);
+    // An open is recorded too, which is opening.ts's to test: without this each would be sent to whatever is listening.
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response()));
 });
 
 afterEach(() => {

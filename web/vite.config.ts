@@ -40,6 +40,8 @@ export default defineConfig({
                 },
             },
         ],
+        // A click on a link goes nowhere: happy-dom would otherwise ask the network for the page it leads to.
+        environmentOptions: { happyDOM: { settings: { navigation: { disableMainFrameNavigation: true } } } },
         // Undoes vi.spyOn() after each test, so no test needs an afterEach hook for it.
         restoreMocks: true,
         // Undoes vi.stubGlobal() after each test in the same way.
