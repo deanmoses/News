@@ -679,9 +679,10 @@ export const itemState = sqliteTable(
 );
 
 /**
- * Each time a user opened an item, and where they were: `created_at` is when. It is kept so that the user can be told
- * of their own reading when they ask, such as what they open and never close. Nothing is scored, ordered or left out by
- * it, and no screen shows it or counts it.
+ * That a user opened an item, and where they were: one row for a user and an item, however often they open it.
+ * `created_at` is when they first did, and `place` and `updated_at` are of the last time. It is kept so that the user can
+ * be told of their own reading when they ask, such as what they open and never close. Nothing is scored, ordered or left
+ * out by it, and no screen shows it or counts it.
  *
  * It is one user's alone, as what they marked `skipped` is: whatever reads or writes these names the user, and nothing
  * anyone else is answered may hint at it. An open is not a read, and some are missed: the app records a click or a tap,
@@ -690,7 +691,6 @@ export const itemState = sqliteTable(
 export const itemOpen = sqliteTable(
     'item_open',
     {
-        id: integer('id').primaryKey({ autoIncrement: true }),
         username: text('username')
             .notNull()
             .references(() => user.username),
@@ -701,7 +701,7 @@ export const itemOpen = sqliteTable(
         ...timestamps,
     },
     (table) => [
-        index('item_open_username_item_id').on(table.username, table.itemId),
+        primaryKey({ columns: [table.username, table.itemId] }),
         check('item_open_place_check', sql.raw(`place IN (${sqlList(PLACE.options)})`)),
         ...timestampChecks('item_open'),
     ],

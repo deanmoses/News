@@ -22,7 +22,7 @@ async function opens(): Promise<{ username: string; itemId: string; place: strin
     return orm(env.DB)
         .select({ username: itemOpen.username, itemId: itemOpen.itemId, place: itemOpen.place })
         .from(itemOpen)
-        .orderBy(itemOpen.id);
+        .orderBy(itemOpen.itemId, itemOpen.username);
 }
 
 /** All that a user is answered that could tell of another's reading. */
@@ -46,7 +46,7 @@ describe('POST /api/item-opens', () => {
         await item(EPISODE, 3, 80, { users });
     });
 
-    it('records each open of an item, by the link the user was given, and where they were', async () => {
+    it('records that an item was opened, by the link the user was given, and where they last were', async () => {
         const first = await callAsUser(
             '/api/item-opens',
             open({ link: `https://paper.example/${ARTICLE}`, place: 'tab' }),
@@ -56,9 +56,8 @@ describe('POST /api/item-opens', () => {
 
         expect(first.status).toBe(204);
         await expect(opens()).resolves.toStrictEqual([
-            { username: 'ada', itemId: ARTICLE, place: 'tab' },
-            { username: 'ada', itemId: EPISODE, place: 'left out' },
             { username: 'ada', itemId: ARTICLE, place: 'search' },
+            { username: 'ada', itemId: EPISODE, place: 'left out' },
         ]);
     });
 
@@ -75,7 +74,17 @@ describe('POST /api/item-opens', () => {
 
         await callAsUser('/api/item-opens', open({ link: `https://paper.example/${ARTICLE}`, place: 'tab' }), 'ada');
 
-        await expect(opens()).resolves.toStrictEqual([{ username: 'ada', itemId: ARTICLE, place: 'tab' }]);
+        await callAsUser(
+            '/api/item-opens',
+            open({ link: `https://paper.example/${ARTICLE}`, place: 'search' }),
+            'grace',
+        );
+        await callAsUser('/api/item-opens', open({ link: `https://paper.example/${ARTICLE}`, place: 'tab' }), 'ada');
+
+        await expect(opens()).resolves.toStrictEqual([
+            { username: 'ada', itemId: ARTICLE, place: 'tab' },
+            { username: 'grace', itemId: ARTICLE, place: 'search' },
+        ]);
         await expect(answered('ada')).resolves.toStrictEqual(before.ada);
         await expect(answered('grace')).resolves.toStrictEqual(before.grace);
     });

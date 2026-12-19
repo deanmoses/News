@@ -165,8 +165,9 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   another user's `item_state` anywhere else.
 - **What is marked `skipped` is private.** To everyone else it is the same as having done nothing, in every answer of the API and of MCP. So
   `people.ts` asks for `read` alone, and nothing may hint at the rest, such as by a count or a date.
-- **Each open of a story is recorded, with where the user was** (`item_open`, deanmoses/News#128), and so is where they were when
-  they closed one (`item_state.place`): a tab, "Left out", a closed list, the search or What We're Reading. It is for telling a user
+- **That a user opened a story is recorded once, with where they last were** (`item_open`, deanmoses/News#128), and how often
+  is not kept. So is where they were when they closed one (`item_state.place`). A place is a tab, "Left out", a closed list, the
+  search or What We're Reading. It is for telling a user
   of their own reading when they ask. Nothing is scored, ordered or left out by it, so what the site says of clicks stays true: never
   read either for a ranking. No screen shows or counts them, and nothing reminds a user of what they opened and left unclosed.
 - **What a user opened is private, as `skipped` is:** no answer to anyone else may hint at it.
