@@ -11,6 +11,8 @@
 
     interface Props {
         tab: SourceKind;
+        /** The item's id, by which an open of it is recorded. */
+        id: string;
         link: string;
         /** The thumbnail's address, or null for an item with none. */
         image: string | null;
@@ -20,11 +22,11 @@
         swipe?: Snippet | undefined;
     }
 
-    let { tab, link, image, children, swipe }: Props = $props();
+    let { tab, id, link, image, children, swipe }: Props = $props();
 </script>
 
 <div class="row" class:square={tab === 'listen'}>
-    <div class="picture"><Picture {link} src={image} /></div>
+    <div class="picture"><Picture {id} {link} src={image} /></div>
     <div>{@render children()}</div>
     {@render swipe?.()}
 </div>

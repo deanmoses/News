@@ -99,10 +99,12 @@ async function repeated(
     database: Orm,
     username: string,
     rows: readonly Match[],
-): Promise<Map<string, { link: string; title: string; source: string }>> {
+): Promise<Map<string, { id: string; link: string; title: string; source: string }>> {
     const ids = [...new Set(rows.map((row) => row.duplicateOf).filter((id) => id !== null))];
     const others = ids.length === 0 ? [] : await shownItems(database, username, isAmong(schema.item.id, ids)).all();
-    return new Map(others.map((other) => [other.id, { link: other.link, title: other.title, source: other.source }]));
+    return new Map(
+        others.map((other) => [other.id, { id: other.id, link: other.link, title: other.title, source: other.source }]),
+    );
 }
 
 /** A found item with what decided its place. */

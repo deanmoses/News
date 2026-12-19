@@ -4,7 +4,7 @@
   An item as a row with a thumbnail, as those under a tab's cards are, and on a phone the first few too
 -->
 <script lang="ts">
-    import type { ItemState, TabItem } from '@news/shared';
+    import type { ItemState, Place, TabItem } from '@news/shared';
     import Meta from '#lib/ui/Meta.svelte';
     import Also from './Also.svelte';
     import Headline from './Headline.svelte';
@@ -16,20 +16,20 @@
     interface Props {
         item: TabItem;
         /** Called once the item has slid away, with what the user meant. It answers whether the item was cleared. */
-        onclear: (state: ItemState) => Promise<boolean>;
+        onclear: (state: ItemState, place: Place) => Promise<boolean>;
     }
 
     let { item, onclear }: Props = $props();
 </script>
 
-<PictureRow image={item.image} link={item.link} tab={item.tab}>
+<PictureRow image={item.image} id={item.id} link={item.link} tab={item.tab}>
     <SourceLine icon={item.icon} publishedOn={item.publishedOn} source={item.source} />
-    <div class="headline"><Headline level={3} link={item.link} title={item.title} /></div>
+    <div class="headline"><Headline level={3} id={item.id} link={item.link} title={item.title} /></div>
     <Also versions={item.also} />
     {#if item.why !== ''}<Meta block>{item.why}</Meta>{/if}
     {#if item.readBy.length > 0}<div class="readers"><ReadBy usernames={item.readBy} /></div>{/if}
     {#snippet swipe()}
-        <Swipe does="clear" link={item.link} onswipe={onclear} shape="row" />
+        <Swipe does="clear" id={item.id} link={item.link} onswipe={onclear} shape="row" />
     {/snippet}
 </PictureRow>
 

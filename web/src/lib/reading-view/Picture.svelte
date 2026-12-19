@@ -9,15 +9,17 @@
     interface Props {
         /** The image's address, or null for an item with none. */
         src: string | null;
+        /** The item's id, by which an open of it is recorded. */
+        id: string;
         link: string;
     }
 
-    let { src, link }: Props = $props();
+    let { src, id, link }: Props = $props();
     /** Whether the image failed to load, as it does from a site that refuses requests from other pages. */
     let broken = $state(false);
 </script>
 
-<a {...opening(link)} tabindex="-1">
+<a {...opening(id, link)} tabindex="-1">
     {#if src !== null && !broken}
         <img
             alt=""

@@ -13,7 +13,7 @@
 
     interface Props {
         label: string;
-        /** Where its items are, for what is recorded of an open (opening.ts). */
+        /** Where its items are, for what is recorded of an open or a close (opening.ts). */
         place: Place;
         /**
          * The labels of the sections that are unfolded, which this adds its own to and takes it from, so that it is as

@@ -4,7 +4,7 @@
   An item as a card with a large image, as the first few of a tab are on anything wider than a phone
 -->
 <script lang="ts">
-    import type { ItemState, TabItem } from '@news/shared';
+    import type { ItemState, Place, TabItem } from '@news/shared';
     import Meta from '#lib/ui/Meta.svelte';
     import Also from './Also.svelte';
     import Headline from './Headline.svelte';
@@ -16,7 +16,7 @@
     interface Props {
         item: TabItem;
         /** Called once the item has slid away, with what the user meant. It answers whether the item was cleared. */
-        onclear: (state: ItemState) => Promise<boolean>;
+        onclear: (state: ItemState, place: Place) => Promise<boolean>;
     }
 
     let { item, onclear }: Props = $props();
@@ -24,17 +24,17 @@
 
 <div class="card">
     <div class="picture">
-        <Picture link={item.link} src={item.image} />
+        <Picture id={item.id} link={item.link} src={item.image} />
         <div class="readers"><ReadBy usernames={item.readBy} /></div>
     </div>
     <div class="pad">
         <SourceLine icon={item.icon} publishedOn={item.publishedOn} source={item.source} />
-        <div class="headline"><Headline level={2} link={item.link} title={item.title} /></div>
+        <div class="headline"><Headline level={2} id={item.id} link={item.link} title={item.title} /></div>
         <Also versions={item.also} />
         <p>{item.summary}</p>
         {#if item.why !== ''}<Meta block>{item.why}</Meta>{/if}
     </div>
-    <Swipe does="clear" link={item.link} onswipe={onclear} shape="card" />
+    <Swipe does="clear" id={item.id} link={item.link} onswipe={onclear} shape="card" />
 </div>
 
 <style>

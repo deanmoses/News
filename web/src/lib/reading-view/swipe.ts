@@ -1,5 +1,5 @@
-import type { ItemState } from '@news/shared';
-import { openLink } from './opening.ts';
+import type { ItemState, Place } from '@news/shared';
+import { openLink, placeOf } from './opening.ts';
 
 // How an item answers the pointer: a swipe one way closes it as `read`, the other way as `skipped`, and a click
 // anywhere on it opens the article. Ported from the prototype. This is the gesture alone: it moves the item and says
@@ -62,14 +62,19 @@ export interface Slide {
 }
 
 export interface SwipeOptions {
+    /** The item's id, by which an open of it is recorded. */
+    id: () => string;
     /** Where a click on the item goes; null for an item only its own links open. */
     link: () => string | null;
     /** Whether only the way that means `read` does anything. The item does not move the other way. */
     onlyRead: () => boolean;
     /** Called as the item moves, and with null once it is back at rest. */
     onslide: (slide: Slide | null) => void;
-    /** Called once the item has slid away, with what the user meant. An item it answers false for springs back. */
-    onswipe: (state: ItemState) => Promise<boolean>;
+    /**
+     * Called once the item has slid away, with what the user meant and where the item is (opening.ts). An item it
+     * answers false for springs back.
+     */
+    onswipe: (state: ItemState, place: Place) => Promise<boolean>;
 }
 
 export interface Swipe {
@@ -99,7 +104,7 @@ function wayOf(state: ItemState): number {
     return state === 'read' ? READ_WAY : -READ_WAY;
 }
 
-export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe {
+export function swipe({ id, link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe {
     let item: HTMLElement | null = null;
     /** Whether the item has slid away and what that means is being done, when it answers nothing more. */
     let leaving = false;
@@ -147,7 +152,8 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
     }
 
     async function finish(state: ItemState): Promise<void> {
-        if (!(await onswipe(state))) {
+        // It has slid away and is still where it was drawn.
+        if (!(await onswipe(state, item === null ? 'tab' : placeOf(item)))) {
             settle();
         }
     }
@@ -337,7 +343,7 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
                 const target = event.target instanceof Element ? event.target : null;
                 const to = link();
                 if (to !== null && target?.closest('a, button') === null) {
-                    openLink(to, node);
+                    openLink(id(), to, node);
                 }
             },
             { capture: true, signal },

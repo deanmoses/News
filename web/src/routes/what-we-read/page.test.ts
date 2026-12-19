@@ -22,7 +22,7 @@ describe('the page of what we are reading', () => {
         publishedOn: '2025-12-07',
         image: null,
         icon: null,
-        also: [{ source: 'Letter', link: 'https://letter.example/canal', tab: 'read' }],
+        also: [{ id: 'letter', source: 'Letter', link: 'https://letter.example/canal', tab: 'read' }],
         readBy: ['grace', 'hedy'],
         youRead: false,
     } satisfies WhatWeRead['items'][number];

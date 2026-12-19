@@ -6,7 +6,7 @@
   in each shape, does both.
 -->
 <script lang="ts">
-    import type { ItemState, TabItem } from '@news/shared';
+    import type { ItemState, Place, TabItem } from '@news/shared';
     import Meta from '#lib/ui/Meta.svelte';
     import Also from './Also.svelte';
     import ItemCard from './ItemCard.svelte';
@@ -17,7 +17,7 @@
         item: TabItem;
         shape: 'card' | 'row' | 'line';
         /** Called once the item has slid away, with what the user meant. It answers whether the item was cleared. */
-        onclear: (state: ItemState) => Promise<boolean>;
+        onclear: (state: ItemState, place: Place) => Promise<boolean>;
     }
 
     let { item, shape, onclear }: Props = $props();
@@ -30,6 +30,7 @@
 {:else}
     <Line
         does="clear"
+        id={item.id}
         link={item.link}
         onswipe={onclear}
         publishedOn={item.publishedOn}

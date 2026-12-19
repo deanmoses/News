@@ -7,8 +7,8 @@
   A section with nothing found is not shown, and the others start open, whatever was folded in the search before.
 -->
 <script lang="ts">
-    import type { ItemState } from '@news/shared';
-    import { CLOSED, type Closable, closedDays } from '#lib/reading-view/closed.ts';
+    import type { ItemState, Place as Where } from '@news/shared';
+    import { CLOSED, closedDays } from '#lib/reading-view/closed.ts';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import ClosedDays from '#lib/reading-view/ClosedDays.svelte';
     import Fold from '#lib/reading-view/Fold.svelte';
@@ -71,8 +71,9 @@
                         <Line
                             does="clear"
                             kind={item.tab}
+                            id={item.id}
                             link={item.link}
-                            onswipe={async (state: ItemState) => reading.clear(item, state, 'search')}
+                            onswipe={async (state: ItemState, place: Where) => reading.clear(item, state, place)}
                             publishedOn={item.publishedOn}
                             readBy={item.readBy}
                             source={item.source}
@@ -85,11 +86,7 @@
                 <hr />
             {/if}
             {#if found.leftOut.length > 0}
-                <LeftOut
-                    groups={found.leftOut}
-                    mixed
-                    onclear={async (item: Closable, state: ItemState) => reading.clear(item, state, 'search')}
-                />
+                <LeftOut groups={found.leftOut} mixed onclear={reading.clear} />
             {/if}
             {#each CLOSED as { state, label } (state)}
                 {#if found[state].length > 0}

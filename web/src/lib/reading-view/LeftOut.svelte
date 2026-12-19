@@ -9,7 +9,7 @@
     import { onMount } from 'svelte';
     import { afterPaint } from '#lib/afterPaint.ts';
     import { opening } from './opening.ts';
-    import type { ItemState, LeftOut } from '@news/shared';
+    import type { ItemState, LeftOut, Place } from '@news/shared';
     import type { Closable } from '#lib/reading-view/closed.ts';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import Fold from '#lib/reading-view/Fold.svelte';
@@ -26,8 +26,11 @@
         unfolded?: Set<string> | undefined;
         /** Whether the items are of every kind, as a search's are, so that each video and podcast is marked. */
         mixed?: boolean;
-        /** Called once an item has slid away, with what the user meant. It answers whether the item was closed. */
-        onclear: (item: Closable, state: ItemState) => Promise<boolean>;
+        /**
+         * Called once an item has slid away, with what the user meant and where the item is. It answers whether the item
+         * was closed.
+         */
+        onclear: (item: Closable, state: ItemState, place: Place) => Promise<boolean>;
     }
 
     let { groups, unfolded, mixed = false, onclear }: Props = $props();
@@ -66,8 +69,9 @@
                     <Line
                         does="clear"
                         kind={mixed ? item.tab : undefined}
+                        id={item.id}
                         link={item.link}
-                        onswipe={async (state: ItemState) => onclear(item, state)}
+                        onswipe={async (state: ItemState, place: Place) => onclear(item, state, place)}
                         publishedOn={item.publishedOn}
                         readBy={item.readBy}
                         source={item.source}
@@ -76,7 +80,7 @@
                         {#if item.duplicateOf !== null}
                             <div class="why">
                                 <Meta block>
-                                    Same story as <a {...opening(item.duplicateOf.link)}>
+                                    Same story as <a {...opening(item.duplicateOf.id, item.duplicateOf.link)}>
                                         {item.duplicateOf.title}
                                     </a>
                                     {item.duplicateOf.source}

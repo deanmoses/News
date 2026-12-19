@@ -5,7 +5,7 @@
   people, not a list to get through, so nothing leaves it: an item the user says they have read too slides back, with their name on it
 -->
 <script lang="ts">
-    import { type SharedRead, TAUGHT_AFTER, type TaughtAct } from '@news/shared';
+    import { type ItemState, type Place as Where, type SharedRead, TAUGHT_AFTER, type TaughtAct } from '@news/shared';
     import { errorText } from '#lib/http.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import Also from '#lib/reading-view/Also.svelte';
@@ -62,10 +62,10 @@
     }
 
     /** Says that the user has read an item, or takes it back. Answers false either way, so that the item slides back. */
-    async function setRead({ id, ids }: SharedRead, read: boolean): Promise<false> {
+    async function setRead({ id, ids }: SharedRead, read: boolean, place: Where): Promise<false> {
         refusal = null;
         try {
-            await (read ? markItems(ids, 'read', 'what we read') : unmarkItems(ids, 'retract'));
+            await (read ? markItems(ids, 'read', place) : unmarkItems(ids, 'retract'));
             changed[id] = read;
             done[read ? 'read' : 'retract'] += 1;
         } catch (error) {
@@ -88,18 +88,19 @@
     <Place place="what we read">
         {#each items as item (item.id)}
             {@const you = changed[item.id] ?? item.youRead}
-            <PictureRow image={item.image} link={item.link} tab={item.tab}>
+            <PictureRow id={item.id} image={item.image} link={item.link} tab={item.tab}>
                 <SourceLine icon={item.icon} publishedOn={item.publishedOn} source={item.source} />
-                <div class="headline"><Headline level={3} link={item.link} title={item.title} /></div>
+                <div class="headline"><Headline id={item.id} level={3} link={item.link} title={item.title} /></div>
                 <Also versions={item.also} />
                 <ReadBy usernames={item.readBy} {you} />
                 {#if refusal?.id === item.id}<Note bad>{refusal.text}</Note>{/if}
                 {#snippet swipe()}
                     <Swipe
                         does={you ? 'retract' : 'read'}
+                        id={item.id}
                         link={item.link}
                         {teaching}
-                        onswipe={async () => setRead(item, !you)}
+                        onswipe={async (_state: ItemState, place: Where) => setRead(item, !you, place)}
                         shape="row"
                     />
                 {/snippet}

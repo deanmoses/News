@@ -211,7 +211,9 @@ function leftOut(
                 publishedOn,
                 why,
                 duplicateOf:
-                    other === undefined ? null : { link: other.link, title: other.title, source: other.source },
+                    other === undefined
+                        ? null
+                        : { id: other.id, link: other.link, title: other.title, source: other.source },
                 readBy: readBy(id),
             };
         });
@@ -306,12 +308,11 @@ export async function mark(
 }
 
 /**
- * Records that the user opened the item that `link` leads to, from `place`: once for an item, so opening it again only
- * says where and when they last did. It is theirs alone, and nothing is ranked by it or shown of it (`item_open`). A link
- * that is no item's records nothing: a show's page in Apple Podcasts, which stands in for an episode Apple does not list,
- * is that of every such episode.
+ * Records that the user opened an item, from `place`: once for an item, so opening it again only says where and when
+ * they last did. It is theirs alone, and nothing is ranked by it or shown of it (`item_open`). An id that is no item's
+ * records nothing.
  */
-export async function recordOpen(database: Orm, username: string, link: string, place: Place): Promise<void> {
+export async function recordOpen(database: Orm, username: string, id: string, place: Place): Promise<void> {
     const { item, itemOpen } = schema;
     await database
         .insert(itemOpen)
@@ -326,8 +327,7 @@ export async function recordOpen(database: Orm, username: string, link: string, 
                     updatedAt: schema.NOW.as('updated_at'),
                 })
                 .from(item)
-                .where(or(eq(item.link, link), eq(item.appleLink, link)))
-                .limit(1),
+                .where(eq(item.id, id)),
         )
         .onConflictDoUpdate({
             target: [itemOpen.username, itemOpen.itemId],

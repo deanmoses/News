@@ -72,7 +72,7 @@ describe('what we are reading', () => {
                 {
                     id: FIRST,
                     ids: [FIRST, SECOND, VIDEO],
-                    also: [{ source: 'Paper', link: `https://paper.example/${SECOND}` }],
+                    also: [{ id: SECOND, source: 'Paper', link: `https://paper.example/${SECOND}` }],
                     readBy: ['grace', 'hedy'],
                 },
             ],

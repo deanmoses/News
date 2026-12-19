@@ -39,7 +39,12 @@ export const LEFT_OUT: View['leftOut'] = [
                 id: 'again',
                 title: 'The bridge once more',
                 why: '',
-                duplicateOf: { link: 'https://paper.example/first', title: 'The bridge first', source: 'Letter' },
+                duplicateOf: {
+                    id: 'first',
+                    link: 'https://paper.example/first',
+                    title: 'The bridge first',
+                    source: 'Letter',
+                },
             },
         ],
     },
@@ -61,7 +66,7 @@ export function items(tab: SourceKind, count: number): View['items'] {
             publishedOn: '2025-12-07',
             image: 'https://paper.example/image.jpg',
             icon: '/api/icon/paper.example',
-            also: [{ source: 'Channel', link: `https://channel.example/${id}`, tab: 'watch' }],
+            also: [{ id: `${id}-also`, source: 'Channel', link: `https://channel.example/${id}`, tab: 'watch' }],
             readBy: ['ada', 'grace'],
         };
     });

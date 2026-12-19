@@ -132,6 +132,7 @@ describe('GET /api/reading-view', () => {
             {
                 why: '',
                 duplicateOf: {
+                    id: 'aaaaaaaaa1',
                     link: 'https://paper.example/aaaaaaaaa1',
                     title: 'Title of aaaaaaaaa1',
                     source: 'Paper',

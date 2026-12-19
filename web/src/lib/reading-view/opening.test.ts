@@ -5,11 +5,12 @@ import { PLACED, openLink, opening, placeOf, watchOpens } from './opening.ts';
 
 const EPISODE = 'https://podcasts.apple.com/us/podcast/a-show/id1000000001?i=1000000002';
 const ARTICLE = 'https://paper.example/bridges';
+const ID = 'aaaaaaaaa1';
 
 /** A link to the article in the document, inside each of `places`, the outermost first. */
 function linked(...places: string[]): HTMLAnchorElement {
     const anchor = document.createElement('a');
-    const { href, 'data-opens': opens } = opening(ARTICLE, true);
+    const { href, 'data-opens': opens } = opening(ID, ARTICLE, true);
     anchor.setAttribute('href', href);
     anchor.dataset['opens'] = opens;
     // It opens nothing here.
@@ -42,19 +43,19 @@ afterEach(() => {
 
 describe(opening, () => {
     it('hands an Apple Podcasts episode to the Podcasts app on a Mac, in place', () => {
-        expect(opening(EPISODE, true)).toStrictEqual({
+        expect(opening(ID, EPISODE, true)).toStrictEqual({
             href: 'podcasts://podcasts.apple.com/us/podcast/a-show/id1000000001?i=1000000002',
             target: undefined,
-            'data-opens': EPISODE,
+            'data-opens': ID,
         });
     });
 
     it('opens it as it is on an iPad or iPhone, which hands it to the app itself', () => {
-        expect(opening(EPISODE, false)).toStrictEqual({ href: EPISODE, target: '_blank', 'data-opens': EPISODE });
+        expect(opening(ID, EPISODE, false)).toStrictEqual({ href: EPISODE, target: '_blank', 'data-opens': ID });
     });
 
     it('opens anything else in a tab of its own', () => {
-        expect(opening(ARTICLE, true)).toStrictEqual({ href: ARTICLE, target: '_blank', 'data-opens': ARTICLE });
+        expect(opening(ID, ARTICLE, true)).toStrictEqual({ href: ARTICLE, target: '_blank', 'data-opens': ID });
     });
 });
 
@@ -82,7 +83,7 @@ describe(watchOpens, () => {
         stop();
         anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
-        const once = [API.itemOpens, 'POST', { link: ARTICLE, place: 'left out' }];
+        const once = [API.itemOpens, 'POST', { id: ID, place: 'left out' }];
         expect(told()).toStrictEqual([once, once]);
     });
 
@@ -106,9 +107,9 @@ describe(openLink, () => {
         const opened = vi.fn<typeof open>();
         vi.stubGlobal('open', opened);
 
-        openLink(ARTICLE, linked('search'));
+        openLink(ID, ARTICLE, linked('search'));
 
-        const once = [API.itemOpens, 'POST', { link: ARTICLE, place: 'search' }];
+        const once = [API.itemOpens, 'POST', { id: ID, place: 'search' }];
         expect(told()).toStrictEqual([once]);
         expect(opened).toHaveBeenCalledExactlyOnceWith(ARTICLE, '_blank', 'noopener');
     });

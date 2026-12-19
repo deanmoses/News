@@ -6,14 +6,14 @@ import * as valibot from 'valibot';
 // address instead, in place, which leaves no empty tab behind. An iPad or iPhone opens the `https:` address in the
 // app itself, and would ask first for a `podcasts:` one.
 //
-// Each open is told to the Worker, with where the user was (`item_open`), so that they can be told of their own reading
-// when they ask. The link stays the publisher's own, never one of ours that sends the user on, so what a user sees,
-// copies and shares is the real address. That is why some opens are missed: a link opened from the browser's own menu,
-// or dragged to a tab, is no click.
+// Each open is told to the Worker, by the item's id and with where the user was (`item_open`), so that they can be told
+// of their own reading when they ask. The link stays the publisher's own, never one of ours that sends the user on, so
+// what a user sees, copies and shares is the real address. That is why some opens are missed: a link opened from the
+// browser's own menu, or dragged to a tab, is no click.
 
 const APPLE_PODCASTS = 'https://podcasts.apple.com/';
 
-/** The attribute that marks a link as an item's, and holds the link as the Worker gave it. */
+/** The attribute that marks a link as an item's, and holds the item's id. */
 const OPENS = 'data-opens';
 /** The attribute by which Place.svelte says where the items inside it are. */
 export const PLACED = 'data-place';
@@ -33,14 +33,17 @@ function isDesktop(): boolean {
     return typeof navigator !== 'undefined' && navigator.maxTouchPoints === 0;
 }
 
-/** How to open `link`. */
-export function opening(link: string, desktop = isDesktop()): Opening {
+/** How to open `link`, which is that of the item `id`. */
+export function opening(id: string, link: string, desktop = isDesktop()): Opening {
     return desktop && link.startsWith(APPLE_PODCASTS)
-        ? { href: `podcasts://${link.slice('https://'.length)}`, target: undefined, [OPENS]: link }
-        : { href: link, target: '_blank', [OPENS]: link };
+        ? { href: `podcasts://${link.slice('https://'.length)}`, target: undefined, [OPENS]: id }
+        : { href: link, target: '_blank', [OPENS]: id };
 }
 
-/** Where the user is when they act on `element`: the outermost place it is in, since the search has sections of its own. */
+/**
+ * Where the user is when they act on `element`, be it to open an item or to close one: the outermost place it is in,
+ * since the search has sections of its own.
+ */
 export function placeOf(element: Element): Place {
     let place: Place = 'tab';
     let within = element.closest(IN_A_PLACE);
@@ -55,12 +58,12 @@ export function placeOf(element: Element): Place {
 }
 
 /** Tells the Worker of an open. Nothing waits for it, and one that fails is lost: the user is opening an article. */
-async function record(link: string, place: Place): Promise<void> {
+async function record(id: string, place: Place): Promise<void> {
     try {
         await fetch(API.itemOpens, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ link, place }),
+            body: JSON.stringify({ id, place }),
             // So that it is sent even if the page is left for the article.
             keepalive: true,
         });
@@ -69,10 +72,10 @@ async function record(link: string, place: Place): Promise<void> {
     }
 }
 
-/** Opens `link` as a click on its `<a>` would, for a click on `within`, the item it is of. */
-export function openLink(link: string, within: Element): void {
-    void record(link, placeOf(within));
-    const { href, target } = opening(link);
+/** Opens `link` as a click on its `<a>` would, for a click on `within`, the item `id` that it is of. */
+export function openLink(id: string, link: string, within: Element): void {
+    void record(id, placeOf(within));
+    const { href, target } = opening(id, link);
     if (target === undefined) {
         location.assign(href);
     } else {
@@ -88,17 +91,17 @@ export function watchOpens(): () => void {
     const stop = new AbortController();
     const opened = (event: MouseEvent): void => {
         const link = event.target instanceof Element ? event.target.closest(AN_ITEMS_LINK) : null;
-        const to = link?.getAttribute(OPENS) ?? null;
+        const id = link?.getAttribute(OPENS) ?? null;
         // The middle button alone opens a link among those that are not the first.
         if (
             link === null ||
-            to === null ||
+            id === null ||
             event.defaultPrevented ||
             (event.type === 'auxclick' && event.button !== 1)
         ) {
             return;
         }
-        void record(to, placeOf(link));
+        void record(id, placeOf(link));
     };
     document.addEventListener('click', opened, { signal: stop.signal });
     document.addEventListener('auxclick', opened, { signal: stop.signal });

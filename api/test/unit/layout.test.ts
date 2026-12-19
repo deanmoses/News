@@ -119,8 +119,8 @@ describe(layOut, () => {
 
         expect(ids(placed)).toStrictEqual(['best', 'video']);
         expect(best?.also).toStrictEqual([
-            { source: 'Magazine', link: 'https://example.com/second', tab: 'read' },
-            { source: 'Channel', link: 'https://example.com/video', tab: 'watch' },
+            { id: 'second', source: 'Magazine', link: 'https://example.com/second', tab: 'read' },
+            { id: 'video', source: 'Channel', link: 'https://example.com/video', tab: 'watch' },
         ]);
         expect(best?.ids).toStrictEqual(['best', 'second', 'video']);
         expect(video?.ids).toStrictEqual(['best', 'second', 'video']);

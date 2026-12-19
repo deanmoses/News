@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
     import { opening } from './opening.ts';
-    import type { Day, ItemState, SourceKind } from '@news/shared';
+    import type { Day, ItemState, Place, SourceKind } from '@news/shared';
     import type { Snippet } from 'svelte';
     import { displayDate } from '#lib/dates.ts';
     import Meta from '#lib/ui/Meta.svelte';
@@ -16,6 +16,8 @@
     import Swipe from './Swipe.svelte';
 
     interface Props {
+        /** The item's id, by which an open of it is recorded. */
+        id: string;
         link: string;
         title: string;
         source: string;
@@ -32,18 +34,18 @@
          * Called once the item has slid away, with the direction's meaning, `read` or `skipped`, which swipe.ts
          * decides. It answers whether it did what was asked; a line it did not springs back.
          */
-        onswipe: (state: ItemState) => Promise<boolean>;
+        onswipe: (state: ItemState, place: Place) => Promise<boolean>;
         /** What else the line says under its title. */
         children?: Snippet | undefined;
     }
 
-    let { link, title, source, publishedOn, kind, readBy, does, onswipe, children }: Props = $props();
+    let { id, link, title, source, publishedOn, kind, readBy, does, onswipe, children }: Props = $props();
     let date = $derived(displayDate(publishedOn));
 </script>
 
 <li>
     <div>
-        <a {...opening(link)}>{title}</a>
+        <a {...opening(id, link)}>{title}</a>
         <span class="source">
             <Meta>
                 {#if kind !== undefined}<Kind {kind} />{/if}{source} · {date}
@@ -52,7 +54,7 @@
         <ReadBy usernames={readBy} />
         {@render children?.()}
     </div>
-    <Swipe {does} {link} {onswipe} shape="line" />
+    <Swipe {does} {id} {link} {onswipe} shape="line" />
 </li>
 
 <style>

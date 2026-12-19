@@ -25,7 +25,7 @@
             Also:
             {#each versions as version, index (version.link)}
                 {#if index > 0}<span class="dot">·</span>{/if}
-                <a {...opening(version.link)}><Kind kind={version.tab} />{version.source}</a>
+                <a {...opening(version.id, version.link)}><Kind kind={version.tab} />{version.source}</a>
             {/each}
         </Meta>
     </div>

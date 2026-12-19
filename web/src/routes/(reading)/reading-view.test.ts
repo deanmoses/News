@@ -404,7 +404,7 @@ describe('the reading view', () => {
         row?.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
         row?.querySelector<HTMLButtonElement>(`[aria-label="${CSS.escape(CLOSING.read.label)}"]`)?.click();
 
-        const opened = { link: 'https://paper.example/line', place };
+        const opened = { id: 'low', place };
         await expect.poll(sent).toStrictEqual([
             [`POST ${API.itemOpens}`, opened],
             [`PUT ${API.itemState}`, { ids: LINE.ids, state: 'read', place }],

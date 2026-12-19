@@ -91,7 +91,7 @@ export async function openItem(request: Request, env: ReadingViewEnv, username: 
     if ('response' in body) {
         return body.response;
     }
-    await recordOpen(orm(env.DB), username, body.output.link, body.output.place);
+    await recordOpen(orm(env.DB), username, body.output.id, body.output.place);
     return new Response(null, { status: 204 });
 }
 

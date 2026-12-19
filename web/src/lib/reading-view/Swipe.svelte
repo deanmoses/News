@@ -8,13 +8,15 @@
   Put it as a direct child of the item's own element, which needs nothing else to take part.
 -->
 <script lang="ts">
-    import type { ItemState, TaughtAct } from '@news/shared';
+    import type { ItemState, Place, TaughtAct } from '@news/shared';
     import Icon from '#lib/ui/Icon.svelte';
     import { CLOSING, inALine, RESTORING, RETRACTING } from '#lib/wording.ts';
     import { hasReading, getReading } from './context.ts';
     import { type Slide, swipe } from './swipe.ts';
 
     interface Props {
+        /** The item's id, by which an open of it is recorded. */
+        id: string;
         /** Where a click on the item goes; null for an item only its own links open. */
         link: string | null;
         /**
@@ -32,12 +34,13 @@
         shape: 'card' | 'row' | 'line';
         /**
          * Called once the item has slid away, with the direction's meaning, `read` or `skipped`, which swipe.ts
-         * decides. It answers whether it did what was asked; an item it did not springs back.
+         * decides, and where the item is, which what it is drawn in says (opening.ts). It answers whether it did what
+         * was asked; an item it did not springs back.
          */
-        onswipe: (state: ItemState) => Promise<boolean>;
+        onswipe: (state: ItemState, place: Place) => Promise<boolean>;
     }
 
-    let { link, does, teaching, shape, onswipe }: Props = $props();
+    let { id, link, does, teaching, shape, onswipe }: Props = $props();
     /** Where the item is while it is swiped; null at rest. */
     let slide = $state<Slide | null>(null);
     let iconSize = $derived(shape === 'line' ? 18 : 24);
@@ -69,12 +72,13 @@
     });
 
     const gesture = swipe({
+        id: () => id,
         link: () => link,
         onlyRead: () => does === 'read',
         onslide: (next) => {
             slide = next;
         },
-        onswipe: async (state) => onswipe(state),
+        onswipe: async (state, place) => onswipe(state, place),
     });
 
     function attach(overlay: HTMLElement): (() => void) | undefined {

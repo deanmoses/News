@@ -103,7 +103,7 @@ export function layOut(scored: readonly Scored[], now: Date): Omit<TabItem, 'rea
             icon: item.icon,
             also: members
                 .filter((member) => member !== item)
-                .map((member) => ({ source: member.source, link: member.link, tab: member.tab })),
+                .map((member) => ({ id: member.id, source: member.source, link: member.link, tab: member.tab })),
         };
     });
 }

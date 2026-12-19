@@ -279,7 +279,7 @@ export class Reading {
 
     /**
      * Takes the item, and every version of its cluster in every tab, out of the reading view, here at once and then
-     * everywhere. A left-out item is closed the same way, as is one the search found; `place` says which it was, for the
+     * everywhere. A left-out item is closed the same way, as is one the search found; `place` says where it was drawn, for the
      * record of it alone. Answers whether it was saved; if not, the item is back.
      */
     readonly clear = async (item: Closable, state: ItemState, place: Place): Promise<boolean> => {

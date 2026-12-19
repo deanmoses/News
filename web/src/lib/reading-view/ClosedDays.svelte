@@ -30,6 +30,7 @@
             <Line
                 does="restore"
                 kind={mixed ? item.tab : undefined}
+                id={item.id}
                 link={item.link}
                 onswipe={async () => onrestore(item)}
                 publishedOn={item.publishedOn}

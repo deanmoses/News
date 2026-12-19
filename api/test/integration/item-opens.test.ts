@@ -4,7 +4,7 @@ import * as valibot from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { orm, schema } from '../../src/db';
 import { ORIGIN, call, callAsUser } from '../helpers';
-import { APPLE_SHOW, item, readingView, sources, write } from '../reading-view';
+import { item, readingView, sources, write } from '../reading-view';
 
 const ARTICLE = 'aaaaaaaaa1';
 const EPISODE = 'aaaaaaaaa2';
@@ -46,13 +46,10 @@ describe('POST /api/item-opens', () => {
         await item(EPISODE, 3, 80, { users });
     });
 
-    it('records that an item was opened, by the link the user was given, and where they last were', async () => {
-        const first = await callAsUser(
-            '/api/item-opens',
-            open({ link: `https://paper.example/${ARTICLE}`, place: 'tab' }),
-        );
-        await callAsUser('/api/item-opens', open({ link: `${APPLE_SHOW}?i=${EPISODE}`, place: 'left out' }));
-        await callAsUser('/api/item-opens', open({ link: `https://paper.example/${ARTICLE}`, place: 'search' }));
+    it('records that an item was opened, and where they last were', async () => {
+        const first = await callAsUser('/api/item-opens', open({ id: ARTICLE, place: 'tab' }));
+        await callAsUser('/api/item-opens', open({ id: EPISODE, place: 'left out' }));
+        await callAsUser('/api/item-opens', open({ id: ARTICLE, place: 'search' }));
 
         expect(first.status).toBe(204);
         await expect(opens()).resolves.toStrictEqual([
@@ -61,8 +58,8 @@ describe('POST /api/item-opens', () => {
         ]);
     });
 
-    it('records nothing for a link that is no item’s, as a show’s page is', async () => {
-        const response = await callAsUser('/api/item-opens', open({ link: APPLE_SHOW, place: 'tab' }));
+    it('records nothing for an id that is no item’s', async () => {
+        const response = await callAsUser('/api/item-opens', open({ id: 'aaaaaaaaa9', place: 'tab' }));
 
         expect(response.status).toBe(204);
         await expect(opens()).resolves.toStrictEqual([]);
@@ -72,14 +69,10 @@ describe('POST /api/item-opens', () => {
         await write('PUT', { ids: [EPISODE], state: 'read' }, 'grace');
         const before = { ada: await answered('ada'), grace: await answered('grace') };
 
-        await callAsUser('/api/item-opens', open({ link: `https://paper.example/${ARTICLE}`, place: 'tab' }), 'ada');
+        await callAsUser('/api/item-opens', open({ id: ARTICLE, place: 'tab' }), 'ada');
 
-        await callAsUser(
-            '/api/item-opens',
-            open({ link: `https://paper.example/${ARTICLE}`, place: 'search' }),
-            'grace',
-        );
-        await callAsUser('/api/item-opens', open({ link: `https://paper.example/${ARTICLE}`, place: 'tab' }), 'ada');
+        await callAsUser('/api/item-opens', open({ id: ARTICLE, place: 'search' }), 'grace');
+        await callAsUser('/api/item-opens', open({ id: ARTICLE, place: 'tab' }), 'ada');
 
         await expect(opens()).resolves.toStrictEqual([
             { username: 'ada', itemId: ARTICLE, place: 'tab' },
@@ -90,9 +83,8 @@ describe('POST /api/item-opens', () => {
     });
 
     it('refuses anything else, and anyone not logged in', async () => {
-        const link = `https://paper.example/${ARTICLE}`;
-        const nowhere = await callAsUser('/api/item-opens', open({ link, place: 'the moon' }));
-        const stranger = await call('/api/item-opens', open({ link, place: 'tab' }));
+        const nowhere = await callAsUser('/api/item-opens', open({ id: ARTICLE, place: 'the moon' }));
+        const stranger = await call('/api/item-opens', open({ id: ARTICLE, place: 'tab' }));
 
         expect(nowhere.status).toBe(400);
         expect(stranger.status).toBe(401);

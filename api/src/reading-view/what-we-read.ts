@@ -72,7 +72,12 @@ export async function readWhatWeRead(database: Orm, username: string, from: numb
                 ids: idsOf({ id: first.id, clusterId }),
                 link: opens,
                 icon: iconFor(link),
-                also: others.map((other) => ({ source: other.source, link: other.opens, tab: other.tab })),
+                also: others.map((other) => ({
+                    id: other.id,
+                    source: other.source,
+                    link: other.opens,
+                    tab: other.tab,
+                })),
                 readBy: readers.filter((reader) => reader !== username),
                 youRead: readers.includes(username),
             },

@@ -8,16 +8,18 @@
 
     interface Props {
         title: string;
+        /** The item's id, by which an open of it is recorded. */
+        id: string;
         link: string;
         /** 2 for a card's, which is the larger, and 3 for a row's. */
         level: 2 | 3;
     }
 
-    let { title, link, level }: Props = $props();
+    let { title, id, link, level }: Props = $props();
 </script>
 
 {#snippet words()}
-    <a {...opening(link)}>{title}</a>
+    <a {...opening(id, link)}>{title}</a>
 {/snippet}
 
 {#if level === 2}

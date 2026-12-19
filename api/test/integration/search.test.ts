@@ -61,6 +61,7 @@ describe('GET /api/search', () => {
             ['Opinion or column', [['aaaaaaaaa5', 'A column.']]],
         ]);
         expect(leftOut[2]?.items[0]?.duplicateOf).toStrictEqual({
+            id: 'aaaaaaaaa4',
             link: 'https://paper.example/aaaaaaaaa4',
             title: 'Canal open, higher',
             source: 'Paper',

@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
-import type { ItemState } from '@news/shared';
+import type { ItemState, Place } from '@news/shared';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { PLACED } from './opening.ts';
 import { type Slide, type Swipe, type SwipeOptions, swipe } from './swipe.ts';
 
 const LINK = 'https://paper.example/canal';
+const ID = 'aaaaaaaaa1';
 /** How long an item takes to slide away. */
 const GONE_MS = 180;
 
@@ -14,6 +16,8 @@ interface Item {
     stop: () => void;
     /** What it was swiped away as, each time. */
     swiped: ItemState[];
+    /** Where it was said to be, each time. */
+    places: Place[];
     /** What it showed as it moved, null for at rest. */
     slides: (Slide | null)[];
 }
@@ -24,15 +28,18 @@ function item({ link = LINK, onlyRead = false, isDone = true }: Partial<Shape> =
     node.innerHTML = '<p>A canal</p><a href="#also">Also</a><button type="button">Nope</button>';
     document.body.append(node);
     const swiped: ItemState[] = [];
+    const places: Place[] = [];
     const slides: (Slide | null)[] = [];
     const options: SwipeOptions = {
+        id: () => ID,
         link: () => link,
         onlyRead: () => onlyRead,
         onslide: (slide) => {
             slides.push(slide);
         },
-        onswipe: async (state) => {
+        onswipe: async (state, place) => {
             swiped.push(state);
+            places.push(place);
             return isDone;
         },
     };
@@ -42,7 +49,7 @@ function item({ link = LINK, onlyRead = false, isDone = true }: Partial<Shape> =
         stop();
         node.remove();
     });
-    return { node, gesture, stop, swiped, slides };
+    return { node, gesture, stop, swiped, places, slides };
 }
 
 interface Shape {
@@ -313,6 +320,25 @@ describe('dragging an item', () => {
         await vi.advanceTimersByTimeAsync(GONE_MS);
 
         expect(story.swiped).toStrictEqual(['read']);
+    });
+
+    it('says where the item is, which what it is drawn in names, and a tab for one in nothing', async () => {
+        const inTab = item();
+        const leftOut = item();
+        const within = document.createElement('div');
+        within.setAttribute(PLACED, 'left out');
+        document.body.append(within);
+        within.append(leftOut.node);
+        onTestFinished(() => {
+            within.remove();
+        });
+
+        inTab.gesture.commit('read');
+        leftOut.gesture.commit('skipped');
+        await vi.advanceTimersByTimeAsync(GONE_MS);
+
+        expect(inTab.places).toStrictEqual(['tab']);
+        expect(leftOut.places).toStrictEqual(['left out']);
     });
 
     it('brings it back when what it means could not be done, to be swiped again', async () => {

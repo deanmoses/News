@@ -5,13 +5,13 @@
   list, and under it the folded sections, with what was left out or closed of that kind
 -->
 <script lang="ts">
-    import type { ItemState, TabItem } from '@news/shared';
+    import type { ItemState, Place, TabItem } from '@news/shared';
     import { MediaQuery } from 'svelte/reactivity';
     import { newcomer } from '#lib/newcomer.svelte.ts';
     import Closed from '#lib/reading-view/Closed.svelte';
     import Blank from '#lib/reading-view/Blank.svelte';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
-    import { CLOSED, type Closable } from '#lib/reading-view/closed.ts';
+    import { CLOSED } from '#lib/reading-view/closed.ts';
     import { getReading } from '#lib/reading-view/context.ts';
     import Entry from '#lib/reading-view/Entry.svelte';
     import LeftOut from '#lib/reading-view/LeftOut.svelte';
@@ -71,7 +71,7 @@
 
 {#snippet entries(items: TabItem[], shape: 'card' | 'row' | 'line')}
     {#each items as item (item.id)}
-        <Entry {item} onclear={async (state: ItemState) => reading.clear(item, state, 'tab')} {shape} />
+        <Entry {item} onclear={async (state: ItemState, place: Place) => reading.clear(item, state, place)} {shape} />
     {/each}
 {/snippet}
 
@@ -103,11 +103,7 @@
             {#if hasFolds}
                 <hr />
                 {#if leftOut.length > 0}
-                    <LeftOut
-                        groups={leftOut}
-                        onclear={async (item: Closable, state: ItemState) => reading.clear(item, state, 'left out')}
-                        unfolded={reading.unfolded[tab]}
-                    />
+                    <LeftOut groups={leftOut} onclear={reading.clear} unfolded={reading.unfolded[tab]} />
                 {/if}
                 {#each closed as { state, label } (state)}
                     <Closed {label} {reading} {tab} which={state} />

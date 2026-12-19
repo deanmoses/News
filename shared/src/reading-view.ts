@@ -4,7 +4,12 @@ import { RUN_HEALTH } from './runs.ts';
 import { ITEM_STATE, PLACE, SOURCE_KIND } from './vocabulary.ts';
 
 /** Another version of an item's cluster, linked from its "Also:" line. */
-const ALSO = valibot.object({ source: valibot.string(), link: valibot.string(), tab: SOURCE_KIND });
+const ALSO = valibot.object({
+    id: valibot.string(),
+    source: valibot.string(),
+    link: valibot.string(),
+    tab: SOURCE_KIND,
+});
 
 /**
  * The usernames of those the user follows who have read the item or another version of its cluster, in order of name. It
@@ -53,7 +58,12 @@ const LEFT_OUT = valibot.object({
             why: valibot.string(),
             /** For a duplicate, the item that covers the same news better, when it made the cut or was left out. */
             duplicateOf: valibot.nullable(
-                valibot.object({ link: valibot.string(), title: valibot.string(), source: valibot.string() }),
+                valibot.object({
+                    id: valibot.string(),
+                    link: valibot.string(),
+                    title: valibot.string(),
+                    source: valibot.string(),
+                }),
             ),
             readBy: READ_BY,
         }),
@@ -147,11 +157,10 @@ export const UNMARK_BODY = valibot.object({
 export type UnmarkBody = valibot.InferOutput<typeof UNMARK_BODY>;
 
 /**
- * The body of `POST /api/item-opens`: the user opened what `link` leads to, an item's as the Worker gave it, from
- * `place`.
+ * The body of `POST /api/item-opens`: the user opened the item `id`, from `place`.
  */
 export const OPEN_BODY = valibot.object({
-    link: valibot.pipe(valibot.string(), valibot.minLength(1), valibot.maxLength(2000)),
+    id: valibot.pipe(valibot.string(), valibot.minLength(1), valibot.maxLength(50)),
     place: PLACE,
 });
 export type OpenBody = valibot.InferOutput<typeof OPEN_BODY>;
