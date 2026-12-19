@@ -1,14 +1,45 @@
+import type { SourceKind } from '@news/shared';
 import { type SQL, and, sql } from 'drizzle-orm';
 import { type Orm, isAmong, schema } from '../db';
 
 // What every list shares of clusters: which versions one has, and how it is shown as one. Where a cluster stands once a version of
-// it is closed is in standing.ts. Which version shows is each list's own to say, by the order it gives its rows.
+// it is closed is in standing.ts. Which version shows is each list's own to say, by the order it gives its rows, but for a closed
+// cluster's, which isListedVersion() says.
 
 /** An item as a version of a cluster. */
 interface Version {
     id: string;
     /** The cluster it is a version of, when it shares one with other items. */
     clusterId: number | null;
+}
+
+/**
+ * Whether the closed item a query is at is the one its cluster is listed by, of the versions `username` closed: the one
+ * closed last and, of those closed together, the best scored, which is the one that showed while it was open. With
+ * `tab`, of the versions of that kind alone, since each tab lists a cluster by its own. An item in no cluster always
+ * is. The query joins `item_state`, `score` and `story_item` to the item.
+ */
+export function isListedVersion(username: string, tab?: SourceKind): SQL {
+    const { itemState, score, clusterItem } = schema;
+    const ofTab =
+        tab === undefined
+            ? sql`1`
+            : sql`EXISTS (
+                SELECT 1 FROM item other_item
+                JOIN source other_source ON other_source.id = other_item.source_id
+                WHERE other_item.id = other.item_id AND other_source.kind = ${tab}
+            )`;
+    return sql`NOT EXISTS (
+        SELECT 1 FROM item_state other
+        JOIN story_item other_version ON other_version.item_id = other.item_id
+        JOIN score other_score ON other_score.item_id = other.item_id
+            AND other_score.username = other.username
+        WHERE other_version.story_id = ${clusterItem.clusterId}
+        AND other.username = ${username}
+        AND ${ofTab}
+        AND (other.updated_at, other_score.score, other.item_id)
+            > (${itemState.updatedAt}, ${score.score}, ${itemState.itemId})
+    )`;
 }
 
 /** The clusters that `rows` are versions of, each once. */

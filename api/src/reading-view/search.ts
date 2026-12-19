@@ -109,6 +109,8 @@ async function repeated(
 export interface Explained {
     title: string;
     source: string;
+    /** Whether it is read, watched or listened to. */
+    kind: SourceKind;
     link: string;
     publishedOn: Day;
     is: Standing;
@@ -156,6 +158,7 @@ export async function explain(
                 {
                     title: row.title,
                     source: row.source,
+                    kind: row.tab,
                     link: row.link,
                     publishedOn: row.publishedOn,
                     is: stand.is,

@@ -153,9 +153,10 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   the rest. Nothing expires outright: a score fades with age. What was closed before the user's latest check holds no place
   (`isGone`), or what is shared would bunch up at the top as they read.
 - **Where an item stands** is `api/src/reading-view/standing.ts`, which the reading view and the search both ask. A cluster closes as
-  one. Add no second answer. Two places still work part of it out themselves and must change with it: `search.ts`, for lower ranked
-  against aged out, and `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed.
-- **What lists share of clusters** is `api/src/reading-view/clusters.ts`: which versions one has, and how it is listed once. The `ids` of a
+  one. Add no second answer. Three places still work part of it out themselves and must change with it: `search.ts`, for lower ranked
+  against aged out, `rescored()` in `api/src/pipeline/scoring.ts`, for what is closed, and `record.ts`, which asks what became of a
+  story over time and so goes by its score alone, whatever its age and whoever read it.
+- **What lists share of clusters** is `api/src/reading-view/clusters.ts`: which versions one has, how it is listed once, and which version a closed one is listed by (`isListedVersion`). The `ids` of a
   row are what its button acts on, so they differ on purpose: every version of the user's where it closes them, only those they closed where it
   restores them, and everyone's on `/what-we-read`.
 - **What a user closes is theirs alone.** Everything that reads `item_state` joins by `closedBy(username)` in `link.ts` or names the
@@ -170,6 +171,11 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   search or What We're Reading. It is for telling a user
   of their own reading when they ask. Nothing is scored, ordered or left out by it, so what the site says of clicks stays true: never
   read either for a ranking. No screen shows or counts them, and nothing reminds a user of what they opened and left unclosed.
+- **A user's own record is read by `record.ts`,** for the MCP tools `tally_stories`, `list_closed_stories` and `list_opened_stories`
+  alone: counts by source, like, dislike, subject, form, author and category, and the stories closed or opened. It answers only of whoever asks, and no
+  screen shows any of it. The score it gives is the one a story has now, not the one it was closed at, and a match that was not kept
+  (`likes` null) is said apart from matching nothing. A cluster's close is counted once. What all three tools need told of closing,
+  places and opens is said once, in the server's instructions (`api/src/mcp/server.ts`), not in each description.
 - **What a user opened is private, as `skipped` is:** no answer to anyone else may hint at it.
   `api/test/integration/item-opens.test.ts` holds that by comparing all that both users are answered.
 - **An open is not a read, and some are missed.** The app records a click, a tap, a key or the middle button on a story's link

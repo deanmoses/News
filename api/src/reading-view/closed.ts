@@ -11,7 +11,7 @@ import {
 import { and, desc, eq, sql } from 'drizzle-orm';
 import * as valibot from 'valibot';
 import { type Orm, schema } from '../db';
-import { versionIds, versionsIn } from './clusters';
+import { isListedVersion, versionIds, versionsIn } from './clusters';
 import { shownItems } from './link';
 import { readers } from './people';
 
@@ -40,7 +40,7 @@ export function parsedCursor(before: string): Cursor | undefined {
  * what was done with that one. Only a scored item is ever shown to be closed, so only those are read.
  */
 function closedItems(database: Orm, username: string, state: ItemState, tab: SourceKind, before: Cursor | null) {
-    const { itemState, score, source, clusterItem } = schema;
+    const { itemState, source } = schema;
     return shownItems(
         database,
         username,
@@ -50,19 +50,7 @@ function closedItems(database: Orm, username: string, state: ItemState, tab: Sou
             before === null
                 ? undefined
                 : sql`(${itemState.updatedAt}, ${itemState.itemId}) < (${before.closedAt}, ${before.id})`,
-            sql`NOT EXISTS (
-                    SELECT 1 FROM item_state other
-                    JOIN story_item other_version ON other_version.item_id = other.item_id
-                    JOIN score other_score ON other_score.item_id = other.item_id
-                        AND other_score.username = other.username
-                    JOIN item other_item ON other_item.id = other.item_id
-                    JOIN source other_source ON other_source.id = other_item.source_id
-                    WHERE other_version.story_id = ${clusterItem.clusterId}
-                    AND other.username = ${username}
-                    AND other_source.kind = ${tab}
-                    AND (other.updated_at, other_score.score, other.item_id)
-                        > (${itemState.updatedAt}, ${score.score}, ${itemState.itemId})
-                )`,
+            isListedVersion(username, tab),
         ),
     );
 }

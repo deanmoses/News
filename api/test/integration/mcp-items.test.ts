@@ -28,7 +28,14 @@ describe('finding items', () => {
         expect(JSON.parse(text)).toMatchObject({
             items: [
                 { title: 'Canal aged out', place: 'aged out', score: 99 },
-                { title: 'Canal shown', place: 'made the cut', score: 70, fadedScore: 70, why: 'On a canal.' },
+                {
+                    title: 'Canal shown',
+                    kind: 'read',
+                    place: 'made the cut',
+                    score: 70,
+                    fadedScore: 70,
+                    why: 'On a canal.',
+                },
                 {
                     place: 'left out',
                     leftOutAs: 'Duplicate',
