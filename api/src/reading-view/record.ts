@@ -98,7 +98,7 @@ function mine(username: string): SQL {
         JOIN ${source} ON ${source.id} = ${item.sourceId}
         LEFT JOIN ${itemState} ON ${closedBy(username)}
         LEFT JOIN ${clusterItem} ON ${clusterItem.itemId} = ${item.id}
-        -- A story has one row for a user: when they first opened it, and when and from where they last did.
+        -- A story has one row for a user: when and from where they first opened it, and when they last did.
         LEFT JOIN (
             SELECT item_id, 1 AS opens, updated_at AS opened_at, place AS opened_from
             FROM item_open WHERE username = ${username}
@@ -422,7 +422,7 @@ export async function closedStories(
 
 /** A story the user opened. */
 export interface OpenedStory extends Story {
-    /** When they last opened it, and where they were then. How often they opened it is not kept. */
+    /** When they last opened it, and where they were when they first did. How often they opened it is not kept. */
     openedOn: Day;
     openedFrom: Place;
     /** How they closed it, or that a story it repeats was closed; not there when neither. */
@@ -437,7 +437,7 @@ export interface OpenedAsked {
     /** The days they were last opened on, either of which may be left open. */
     since?: Day | undefined;
     until?: Day | undefined;
-    /** Only those last opened from here. */
+    /** Only those first opened from here. */
     openedFrom?: Place | undefined;
     before?: Cursor | undefined;
 }

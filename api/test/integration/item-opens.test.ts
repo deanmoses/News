@@ -46,14 +46,14 @@ describe('POST /api/item-opens', () => {
         await item(EPISODE, 3, 80, { users });
     });
 
-    it('records that an item was opened, and where they last were', async () => {
+    it('records that an item was opened, and where they were the first time', async () => {
         const first = await callAsUser('/api/item-opens', open({ id: ARTICLE, place: 'tab' }));
         await callAsUser('/api/item-opens', open({ id: EPISODE, place: 'left out' }));
         await callAsUser('/api/item-opens', open({ id: ARTICLE, place: 'search' }));
 
         expect(first.status).toBe(204);
         await expect(opens()).resolves.toStrictEqual([
-            { username: 'ada', itemId: ARTICLE, place: 'search' },
+            { username: 'ada', itemId: ARTICLE, place: 'tab' },
             { username: 'ada', itemId: EPISODE, place: 'left out' },
         ]);
     });

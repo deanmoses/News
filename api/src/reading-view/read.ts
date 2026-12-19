@@ -308,8 +308,9 @@ export async function mark(
 }
 
 /**
- * Records that the user opened an item, from `place`: once for an item, so opening it again only says where and when
- * they last did. It is theirs alone, and nothing is ranked by it or shown of it (`item_open`). An id that is no item's
+ * Records that the user opened an item, from `place`: once for an item, so opening it again only says when they last
+ * did. Where they first opened it from stays: that is where they found it, and a later open is mostly from the search or
+ * a closed list. It is theirs alone, and nothing is ranked by it or shown of it (`item_open`). An id that is no item's
  * records nothing.
  */
 export async function recordOpen(database: Orm, username: string, id: string, place: Place): Promise<void> {
@@ -331,7 +332,7 @@ export async function recordOpen(database: Orm, username: string, id: string, pl
         )
         .onConflictDoUpdate({
             target: [itemOpen.username, itemOpen.itemId],
-            set: { place, updatedAt: schema.NOW },
+            set: { updatedAt: schema.NOW },
         });
 }
 

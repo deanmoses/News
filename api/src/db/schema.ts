@@ -680,7 +680,7 @@ export const itemState = sqliteTable(
 
 /**
  * That a user opened an item, and where they were: one row for a user and an item, however often they open it.
- * `created_at` is when they first did, and `place` and `updated_at` are of the last time. It is kept so that the user can
+ * `created_at` and `place` are of the first time, which is where they found it, and `updated_at` is when they last did. It is kept so that the user can
  * be told of their own reading when they ask, such as what they open and never close. Nothing is scored, ordered or left
  * out by it, and no screen shows it or counts it.
  *

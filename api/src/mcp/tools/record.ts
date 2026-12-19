@@ -103,7 +103,7 @@ export const listClosedStories = tool({
 export const listOpenedStories = tool({
     name: 'list_opened_stories',
     title: 'List the stories opened',
-    description: `The stories the person is known to have opened, the latest opened first, each with its source, when and from where it was last opened, how it was closed if it was, its score, its subject and form, the line the scoring gave on what it is about, the likes and dislikes it matched, and its authors and categories and an episode's minutes where its feed says. Use it when asked what they have opened, what they open and never close, or what they open from the list of what was left out. It answers fifty at a time, and next is what to give as before for the fifty after.`,
+    description: `The stories the person is known to have opened, the latest opened first, each with its source, when it was last opened and from where it was first, how it was closed if it was, its score, its subject and form, the line the scoring gave on what it is about, the likes and dislikes it matched, and its authors and categories and an episode's minutes where its feed says. Use it when asked what they have opened, what they open and never close, or what they open from the list of what was left out. It answers fifty at a time, and next is what to give as before for the fifty after.`,
     access: 'read',
     input: valibot.strictObject({
         neverClosed: valibot.optional(
@@ -112,7 +112,7 @@ export const listOpenedStories = tool({
         source: SOURCE,
         since: day('Only stories last opened on this day or later'),
         until: day('Only stories last opened on this day or earlier'),
-        openedFrom: valibot.optional(valibot.pipe(PLACE, valibot.description('Only those last opened from here.'))),
+        openedFrom: valibot.optional(valibot.pipe(PLACE, valibot.description('Only those first opened from here.'))),
         before: BEFORE,
     }),
     run: async ({ source, before, ...asked }, { env, actor }) => {
