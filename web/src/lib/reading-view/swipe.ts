@@ -337,7 +337,7 @@ export function swipe({ link, onlyRead, onslide, onswipe }: SwipeOptions): Swipe
                 const target = event.target instanceof Element ? event.target : null;
                 const to = link();
                 if (to !== null && target?.closest('a, button') === null) {
-                    openLink(to);
+                    openLink(to, node);
                 }
             },
             { capture: true, signal },

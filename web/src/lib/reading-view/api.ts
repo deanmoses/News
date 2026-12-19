@@ -5,6 +5,7 @@ import {
     FOUND,
     type Found,
     type ItemState,
+    type Place,
     READING_VIEW,
     type ReadingView,
     RUNS,
@@ -62,11 +63,18 @@ export async function loadWhatWeRead(from = 0): Promise<WhatWeRead | null> {
 }
 
 /**
- * Records that the user has read these items, or won't, so they are gone on every device. One that only takes a
- * restore back says so, and is not counted as a time the user closed something.
+ * Records that the user has read these items, or won't, so they are gone on every device, and where they were when
+ * they said so, when that is known. One that only takes a restore back says so, and is not counted as a time the user
+ * closed something.
  */
-export async function markItems(ids: readonly string[], state: ItemState, isUndo = false): Promise<void> {
-    await made(await send('PUT', API.itemState, isUndo ? { ids, state, isUndo } : { ids, state }));
+export async function markItems(
+    ids: readonly string[],
+    state: ItemState,
+    place: Place | null = null,
+    isUndo = false,
+): Promise<void> {
+    const body = { ids, state, ...(place === null ? {} : { place }), ...(isUndo ? { isUndo } : {}) };
+    await made(await send('PUT', API.itemState, body));
 }
 
 /**

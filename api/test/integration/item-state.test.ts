@@ -22,6 +22,21 @@ describe('PUT and DELETE /api/item-state', () => {
         expect(stored).toMatchObject([{ itemId: 'aaaaaaaaa1', state }]);
     });
 
+    it('keeps where the user was when they closed it, the latest time, when that is said', async () => {
+        await write('PUT', { ids: ['aaaaaaaaa1'], state: 'read', place: 'left out' });
+        await write('PUT', { ids: ['aaaaaaaaa2'], state: 'skipped', place: 'tab' });
+        await write('PUT', { ids: ['aaaaaaaaa2'], state: 'skipped', isUndo: true });
+        const refused = await write('PUT', { ids: ['aaaaaaaaa3'], state: 'read', place: 'the moon' });
+        const { itemState } = schema;
+        const stored = await orm(env.DB).select().from(itemState).orderBy(itemState.itemId);
+
+        expect(refused.status).toBe(400);
+        expect(stored).toMatchObject([
+            { itemId: 'aaaaaaaaa1', place: 'left out' },
+            { itemId: 'aaaaaaaaa2', place: null },
+        ]);
+    });
+
     it('takes every version of a cluster out of the tabs when one is marked', async () => {
         await orm(env.DB).insert(schema.cluster).values({ id: 1, label: 'A story' });
         await orm(env.DB)

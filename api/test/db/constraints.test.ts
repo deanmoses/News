@@ -169,6 +169,20 @@ describe('the rows about an item', () => {
         await expect(insert).rejects.toMatchObject(refusedBy('item_state_state_check'));
     });
 
+    it('refuse a place that is none, for a close and for an open', async () => {
+        const db = await withItem();
+        await addUser();
+        const nowhere = 'the moon' as unknown as schema.NewItemState['place'];
+
+        const close = db
+            .insert(schema.itemState)
+            .values({ username: 'ada', itemId: ITEM.id, state: 'read', place: nowhere });
+        const open = db.insert(schema.itemOpen).values({ username: 'ada', itemId: ITEM.id, place: nowhere ?? 'tab' });
+
+        await expect(close).rejects.toMatchObject(refusedBy('item_state_place_check'));
+        await expect(open).rejects.toMatchObject(refusedBy('item_open_place_check'));
+    });
+
     it('refuse a count of no times', async () => {
         const db = await withItem();
         await addUser();

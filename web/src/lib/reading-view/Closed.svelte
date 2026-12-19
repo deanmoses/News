@@ -31,6 +31,7 @@
     onopen={() => {
         reading.openClosed(which, tab);
     }}
+    place="closed"
     unfolded={reading.unfolded[tab]}
 >
     <ClosedDays {days} onrestore={reading.restore} />

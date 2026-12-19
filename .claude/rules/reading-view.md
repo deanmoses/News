@@ -160,6 +160,18 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   another user's `item_state` anywhere else.
 - **What is marked `skipped` is private.** To everyone else it is the same as having done nothing, in every answer of the API and of MCP. So
   `people.ts` asks for `read` alone, and nothing may hint at the rest, such as by a count or a date.
+- **Each open of a story is recorded, with where the user was** (`item_open`, deanmoses/News#128), and so is where they were when
+  they closed one (`item_state.place`): a tab, "Left out", a closed list, the search or What We're Reading. It is for telling a user
+  of their own reading when they ask. Nothing is scored, ordered or left out by it, so what the site says of clicks stays true: never
+  read either for a ranking. No screen shows or counts them, and nothing reminds a user of what they opened and left unclosed.
+- **What a user opened is private, as `skipped` is:** no answer to anyone else may hint at it.
+  `api/test/integration/item-opens.test.ts` holds that by comparing all that both users are answered.
+- **An open is not a read, and some are missed.** The app records a click, a tap, a key or the middle button on a story's link
+  (`watchOpens` in `opening.ts`), which stays the publisher's own address and never one of ours that sends the user on. So a link
+  opened from the browser's own menu, or by a long press on an iPhone, is not recorded. The Worker knows the story by the link it gave,
+  so an episode that opens its show's page in Apple Podcasts is not recorded either.
+- **Where a story is, is said by what it is drawn in:** `Fold.svelte` and `Place.svelte` name their place, the outermost counts, and
+  whatever is in neither is in a tab. A new list of stories outside the tabs needs one, and a new word in `PLACE`.
 - **Who follows whom is known only to the two of them:** a user is told whom they follow and who follows them, never who follows
   anyone else. `api/test/integration/people.test.ts` and `shared-reading.test.ts` hold both rules, by comparing all that a user is answered.
 - **Every list reads its items through `shownItems()`** in `link.ts`, which leaves out an episode with no page in Apple Podcasts. After two

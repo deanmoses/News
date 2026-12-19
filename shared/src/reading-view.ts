@@ -1,7 +1,7 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
 import { RUN_HEALTH } from './runs.ts';
-import { ITEM_STATE, SOURCE_KIND } from './vocabulary.ts';
+import { ITEM_STATE, PLACE, SOURCE_KIND } from './vocabulary.ts';
 
 /** Another version of an item's cluster, linked from its "Also:" line. */
 const ALSO = valibot.object({ source: valibot.string(), link: valibot.string(), tab: SOURCE_KIND });
@@ -123,8 +123,16 @@ const IDS = valibot.pipe(valibot.array(valibot.string()), valibot.minLength(1), 
  */
 const IS_UNDO = valibot.optional(valibot.boolean(), false);
 
-/** The body of `PUT /api/item-state`: the user has read these items, or won't. */
-export const MARK_BODY = valibot.object({ ids: IDS, state: ITEM_STATE, isUndo: IS_UNDO });
+/**
+ * The body of `PUT /api/item-state`: the user has read these items, or won't. `place` is where they were when they
+ * closed them, left out by whatever cannot say, as a close that only takes a restore back.
+ */
+export const MARK_BODY = valibot.object({
+    ids: IDS,
+    state: ITEM_STATE,
+    isUndo: IS_UNDO,
+    place: valibot.optional(PLACE),
+});
 export type MarkBody = valibot.InferOutput<typeof MARK_BODY>;
 
 /** The body of `DELETE /api/item-state`: undo, so the items show again. */
@@ -137,6 +145,16 @@ export const UNMARK_BODY = valibot.object({
     as: valibot.optional(valibot.picklist(['restore', 'retract', 'undo']), 'restore'),
 });
 export type UnmarkBody = valibot.InferOutput<typeof UNMARK_BODY>;
+
+/**
+ * The body of `POST /api/item-opens`: the user opened what `link` leads to, an item's as the Worker gave it, from
+ * `place`.
+ */
+export const OPEN_BODY = valibot.object({
+    link: valibot.pipe(valibot.string(), valibot.minLength(1), valibot.maxLength(2000)),
+    place: PLACE,
+});
+export type OpenBody = valibot.InferOutput<typeof OPEN_BODY>;
 
 /** One item of a tab that the user closed, or one cluster of them: the version there they are likeliest to have seen. */
 export const CLOSED_ITEM = valibot.object({

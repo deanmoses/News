@@ -21,6 +21,8 @@ export const API = {
     loadTime: '/api/load-time',
     /** PUT marks items read or skipped; DELETE undoes it. */
     itemState: '/api/item-state',
+    /** POST: the user opened an item. It answers nothing, and nothing is ranked by it. */
+    itemOpens: '/api/item-opens',
     /**
      * GET, with `state`: what the user read, or would not, latest first, a hundred at a time; `before` asks for the
      * next hundred.

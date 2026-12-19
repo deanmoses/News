@@ -4,6 +4,7 @@ import {
     type Day,
     ITEM_STATE,
     type Moment,
+    PLACE,
     RETRY_SUBJECT,
     RUN_STARTER,
     SOURCE_CADENCE,
@@ -651,12 +652,44 @@ export const itemState = sqliteTable(
             .notNull()
             .references(() => item.id, { onDelete: 'cascade' }),
         state: text('state', { enum: ITEM_STATE.options }).notNull(),
+        /** Where they were when they closed it. Null when that is not known, as for one closed before December 2026. */
+        place: text('place', { enum: PLACE.options }),
         ...timestamps,
     },
     (table) => [
         primaryKey({ columns: [table.username, table.itemId] }),
         check('item_state_state_check', sql.raw(`state IN (${sqlList(ITEM_STATE.options)})`)),
+        check('item_state_place_check', sql.raw(`place IS NULL OR place IN (${sqlList(PLACE.options)})`)),
         ...timestampChecks('item_state'),
+    ],
+);
+
+/**
+ * Each time a user opened an item, and where they were: `created_at` is when. It is kept so that the user can be told
+ * of their own reading when they ask, such as what they open and never close. Nothing is scored, ordered or left out by
+ * it, and no screen shows it or counts it.
+ *
+ * It is one user's alone, as what they marked `skipped` is: whatever reads or writes these names the user, and nothing
+ * anyone else is answered may hint at it. An open is not a read, and some are missed: the app records a click or a tap,
+ * not a link opened from the browser's own menu.
+ */
+export const itemOpen = sqliteTable(
+    'item_open',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        username: text('username')
+            .notNull()
+            .references(() => user.username),
+        itemId: text('item_id')
+            .notNull()
+            .references(() => item.id, { onDelete: 'cascade' }),
+        place: text('place', { enum: PLACE.options }).notNull(),
+        ...timestamps,
+    },
+    (table) => [
+        index('item_open_username_item_id').on(table.username, table.itemId),
+        check('item_open_place_check', sql.raw(`place IN (${sqlList(PLACE.options)})`)),
+        ...timestampChecks('item_open'),
     ],
 );
 

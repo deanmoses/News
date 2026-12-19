@@ -46,7 +46,7 @@
     });
 </script>
 
-<Fold label="Left out" {unfolded}>
+<Fold label="Left out" place="left out" {unfolded}>
     {#each groups as group (group.reason)}
         <details
             open={unfolded?.has(group.reason) ?? true}

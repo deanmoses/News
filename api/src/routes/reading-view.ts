@@ -4,6 +4,7 @@ import {
     ITEM_STATE,
     LOAD_TIME_BODY,
     MARK_BODY,
+    OPEN_BODY,
     type ReadingView,
     SOURCE_KIND,
     UNMARK_BODY,
@@ -15,7 +16,7 @@ import { failure, json } from '../http/responses';
 import { parsedCursor, readClosed } from '../reading-view/closed';
 import { parsedQuery, search } from '../reading-view/search';
 import { readIcon } from '../reading-view/icons';
-import { mark, buildReadingView, unmark } from '../reading-view/read';
+import { buildReadingView, mark, recordOpen, unmark } from '../reading-view/read';
 import { readHealth } from '../pipeline/health';
 
 type ReadingViewEnv = Pick<Env, 'DB'>;
@@ -79,7 +80,18 @@ export async function markItems(request: Request, env: ReadingViewEnv, username:
     if ('response' in body) {
         return body.response;
     }
-    await mark(orm(env.DB), username, body.output.ids, body.output.state, body.output.isUndo);
+    const { ids, state, isUndo, place = null } = body.output;
+    await mark(orm(env.DB), username, ids, state, { isUndo, place });
+    return new Response(null, { status: 204 });
+}
+
+/** Records that the user opened an item, which answers nothing and changes nothing they are shown. */
+export async function openItem(request: Request, env: ReadingViewEnv, username: string): Promise<Response> {
+    const body = await parsedBody(request, OPEN_BODY);
+    if ('response' in body) {
+        return body.response;
+    }
+    await recordOpen(orm(env.DB), username, body.output.link, body.output.place);
     return new Response(null, { status: 204 });
 }
 

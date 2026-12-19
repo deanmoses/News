@@ -12,6 +12,7 @@
     import { loadWhatWeRead, markItems, unmarkItems } from '#lib/reading-view/api.ts';
     import Headline from '#lib/reading-view/Headline.svelte';
     import PictureRow from '#lib/reading-view/PictureRow.svelte';
+    import Place from '#lib/reading-view/Place.svelte';
     import ReadBy from '#lib/reading-view/ReadBy.svelte';
     import SourceLine from '#lib/reading-view/SourceLine.svelte';
     import Swipe from '#lib/reading-view/Swipe.svelte';
@@ -64,7 +65,7 @@
     async function setRead({ id, ids }: SharedRead, read: boolean): Promise<false> {
         refusal = null;
         try {
-            await (read ? markItems(ids, 'read') : unmarkItems(ids, 'retract'));
+            await (read ? markItems(ids, 'read', 'what we read') : unmarkItems(ids, 'retract'));
             changed[id] = read;
             done[read ? 'read' : 'retract'] += 1;
         } catch (error) {
@@ -84,25 +85,27 @@
     {#if items.length === 0}
         <Note>Nobody has {DID} anything yet.</Note>
     {/if}
-    {#each items as item (item.id)}
-        {@const you = changed[item.id] ?? item.youRead}
-        <PictureRow image={item.image} link={item.link} tab={item.tab}>
-            <SourceLine icon={item.icon} publishedOn={item.publishedOn} source={item.source} />
-            <div class="headline"><Headline level={3} link={item.link} title={item.title} /></div>
-            <Also versions={item.also} />
-            <ReadBy usernames={item.readBy} {you} />
-            {#if refusal?.id === item.id}<Note bad>{refusal.text}</Note>{/if}
-            {#snippet swipe()}
-                <Swipe
-                    does={you ? 'retract' : 'read'}
-                    link={item.link}
-                    {teaching}
-                    onswipe={async () => setRead(item, !you)}
-                    shape="row"
-                />
-            {/snippet}
-        </PictureRow>
-    {/each}
+    <Place place="what we read">
+        {#each items as item (item.id)}
+            {@const you = changed[item.id] ?? item.youRead}
+            <PictureRow image={item.image} link={item.link} tab={item.tab}>
+                <SourceLine icon={item.icon} publishedOn={item.publishedOn} source={item.source} />
+                <div class="headline"><Headline level={3} link={item.link} title={item.title} /></div>
+                <Also versions={item.also} />
+                <ReadBy usernames={item.readBy} {you} />
+                {#if refusal?.id === item.id}<Note bad>{refusal.text}</Note>{/if}
+                {#snippet swipe()}
+                    <Swipe
+                        does={you ? 'retract' : 'read'}
+                        link={item.link}
+                        {teaching}
+                        onswipe={async () => setRead(item, !you)}
+                        shape="row"
+                    />
+                {/snippet}
+            </PictureRow>
+        {/each}
+    </Place>
     {#if refusal !== null && refusal.id === null}<Note bad>{refusal.text}</Note>{/if}
     {#if next !== null}
         <div class="more"><Button disabled={loading} onclick={() => void more(next)}>More</Button></div>

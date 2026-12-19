@@ -2,6 +2,7 @@ import {
     type Day,
     type ItemState,
     type LeftOut,
+    type Place,
     type ReadingView,
     type SourceKind,
     TAUGHT_AFTER,
@@ -270,15 +271,15 @@ function countOne(database: Orm, username: string, act: TaughtAct) {
 }
 
 /**
- * Records that the user has read these items, or won't. It counts as a time they closed something so, unless it only
- * takes a restore back.
+ * Records that the user has read these items, or won't, and where they were when they said so; null when that is not
+ * known. It counts as a time they closed something so, unless it only takes a restore back.
  */
 export async function mark(
     database: Orm,
     username: string,
     ids: readonly string[],
     state: ItemState,
-    isUndo = false,
+    { isUndo = false, place = null }: { isUndo?: boolean; place?: Place | null } = {},
 ): Promise<void> {
     const { item, itemState } = schema;
     const marked = database
@@ -290,6 +291,7 @@ export async function mark(
                     username: sql<string>`${username}`.as('username'),
                     itemId: item.id,
                     state: sql<ItemState>`${state}`.as('state'),
+                    place: sql<Place | null>`${place}`.as('place'),
                     createdAt: schema.NOW.as('created_at'),
                     updatedAt: schema.NOW.as('updated_at'),
                 })
@@ -298,9 +300,33 @@ export async function mark(
         )
         .onConflictDoUpdate({
             target: [itemState.username, itemState.itemId],
-            set: { state: sql`excluded.state`, updatedAt: schema.NOW },
+            set: { state: sql`excluded.state`, place: sql`excluded.place`, updatedAt: schema.NOW },
         });
     await (isUndo ? marked : database.batch([marked, countOne(database, username, state)]));
+}
+
+/**
+ * Records that the user opened the item that `link` leads to, from `place`. It is theirs alone, and nothing is ranked by
+ * it or shown of it (`item_open`). A link that is no item's records nothing: a show's page in Apple Podcasts, which
+ * stands in for an episode Apple does not list, is that of every such episode.
+ */
+export async function recordOpen(database: Orm, username: string, link: string, place: Place): Promise<void> {
+    const { item, itemOpen } = schema;
+    await database.insert(itemOpen).select(
+        // Every column of the table, in its order, as Drizzle asks.
+        database
+            .select({
+                id: sql<number>`NULL`.as('id'),
+                username: sql<string>`${username}`.as('username'),
+                itemId: item.id,
+                place: sql<Place>`${place}`.as('place'),
+                createdAt: schema.NOW.as('created_at'),
+                updatedAt: schema.NOW.as('updated_at'),
+            })
+            .from(item)
+            .where(or(eq(item.link, link), eq(item.appleLink, link)))
+            .limit(1),
+    );
 }
 
 /**

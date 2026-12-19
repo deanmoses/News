@@ -1,6 +1,7 @@
 import { API, type CLOSED, type FOUND, type SourceKind, TAUGHT_AFTER } from '@news/shared';
 import type { InferInput } from 'valibot';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { watchOpens } from '#lib/reading-view/opening.ts';
 import { CLOSING, DID, inALine, RESTORING } from '#lib/wording.ts';
 import { answering, button, draw, mark, missing, said, sent, swipe, visit } from '#testing/pages.ts';
 import { EMPTY, LEFT_OUT, LINE, VIEW, type View, current, drawReading, items, tabs } from '#testing/reading-view.ts';
@@ -99,7 +100,7 @@ describe('the reading view', () => {
         mark(CLOSING.read.label)?.click();
 
         await expect.poll(missing(`You, Ada, and Grace all ${DID} this`)).toStrictEqual([]);
-        expect(sent()).toStrictEqual([[`PUT ${API.itemState}`, { ids: ['read-0'], state: 'read' }]]);
+        expect(sent()).toStrictEqual([[`PUT ${API.itemState}`, { ids: ['read-0'], state: 'read', place: 'tab' }]]);
     });
 
     it('closes a story that is swiped, and puts it back', async () => {
@@ -116,7 +117,7 @@ describe('the reading view', () => {
 
         await expect.poll(missing('Summary of read-0.')).toStrictEqual([]);
         await expect.poll(sent).toStrictEqual([
-            [closed, { ids: ['read-0'], state: 'skipped' }],
+            [closed, { ids: ['read-0'], state: 'skipped', place: 'tab' }],
             [restored, { ids: ['read-0'], as: 'undo' }],
         ]);
     });
@@ -137,8 +138,8 @@ describe('the reading view', () => {
         expect(status?.textContent).toContain('Removed');
         expect(status?.isConnected).toBe(true);
         expect(sent()).toStrictEqual([
-            [`PUT ${API.itemState}`, { ids: ['read-0'], state: 'skipped' }],
-            [`PUT ${API.itemState}`, { ids: ['read-1'], state: 'skipped' }],
+            [`PUT ${API.itemState}`, { ids: ['read-0'], state: 'skipped', place: 'tab' }],
+            [`PUT ${API.itemState}`, { ids: ['read-1'], state: 'skipped', place: 'tab' }],
         ]);
     });
 
@@ -164,7 +165,7 @@ describe('the reading view', () => {
         expect(said().split('Title of read-0.')).toHaveLength(2);
         expect(said()).toContain('Title of read-1.');
         expect(said()).not.toContain('Title of watch-0.');
-        expect(sent()).toStrictEqual([[`PUT ${API.itemState}`, { ids, state: 'read' }]]);
+        expect(sent()).toStrictEqual([[`PUT ${API.itemState}`, { ids, state: 'read', place: 'tab' }]]);
     });
 
     it('leaves a folded section as the user left it when they come back to its tab, and opens it in no other', async () => {
@@ -374,6 +375,32 @@ describe('the reading view', () => {
             ?.toggleAttribute('open', true);
 
         await expect.poll(missing('Dec 8', 'A line Paper · Dec 7')).toStrictEqual([]);
+    });
+
+    it.each([
+        { from: 'what was left out under a tab', address: '/', place: 'left out' },
+        { from: 'a search, whichever section of it', address: '/search?q=canal', place: 'search' },
+    ])('says where the user was when they open or close a story from $from', async ({ address, place }) => {
+        const found: InferInput<typeof FOUND> = { items: [], leftOut: LEFT_OUT, read: [], skipped: [], more: false };
+        visit(address);
+        answering({ [`PUT ${API.itemState}`]: {}, [API.readingView]: VIEW, [API.search]: found });
+        onTestFinished(watchOpens());
+        await drawReading();
+        await expect.poll(() => fold('Left out')).toBeDefined();
+        fold('Left out')?.toggleAttribute('open', true);
+        const dull = (): HTMLLIElement | undefined =>
+            [...(fold('Left out')?.querySelectorAll('li') ?? [])].find((one) => said(one).includes('A dull canal'));
+        await expect.poll(dull).toBeDefined();
+        const row = dull();
+
+        row?.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        row?.querySelector<HTMLButtonElement>(`[aria-label="${CSS.escape(CLOSING.read.label)}"]`)?.click();
+
+        const opened = { link: 'https://paper.example/line', place };
+        await expect.poll(sent).toStrictEqual([
+            [`POST ${API.itemOpens}`, opened],
+            [`PUT ${API.itemState}`, { ids: LINE.ids, state: 'read', place }],
+        ]);
     });
 
     it('shows what a search found, in each of its sections', async () => {

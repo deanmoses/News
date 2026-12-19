@@ -26,6 +26,14 @@ export const ITEM_STATE = valibot.picklist(['read', 'skipped']);
 export type ItemState = valibot.InferOutput<typeof ITEM_STATE>;
 
 /**
+ * Where a user was when they opened or closed an item: a `tab`'s own stories, its "Left out", its lists of what was
+ * `closed`, the `search`, whatever section of it, or What We're Reading. It is recorded for the user to be told of
+ * their own reading, and nothing is ranked by it.
+ */
+export const PLACE = valibot.picklist(['tab', 'left out', 'closed', 'search', 'what we read']);
+export type Place = valibot.InferOutput<typeof PLACE>;
+
+/**
  * What started a run of the pipeline: the cron trigger, the user's button on the status page, or a command given
  * by hand, which the run itself records when it finds nobody has.
  */

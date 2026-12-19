@@ -5,12 +5,16 @@
   they would not. Under the tabs it starts folded; the search, which shows the same sections, starts it open.
 -->
 <script lang="ts">
+    import type { Place } from '@news/shared';
     import type { Snippet } from 'svelte';
     import Summary from '#lib/ui/Summary.svelte';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
+    import { PLACED } from './opening.ts';
 
     interface Props {
         label: string;
+        /** Where its items are, for what is recorded of an open (opening.ts). */
+        place: Place;
         /**
          * The labels of the sections that are unfolded, which this adds its own to and takes it from, so that it is as
          * the user left it when it is drawn again. Without it, it starts unfolded.
@@ -21,7 +25,7 @@
         children: Snippet;
     }
 
-    let { label, unfolded, onopen, children }: Props = $props();
+    let { label, place, unfolded, onopen, children }: Props = $props();
 </script>
 
 <details
@@ -35,6 +39,7 @@
         }
     }}
     {@attach closeUp}
+    {...{ [PLACED]: place }}
 >
     <Summary><span>{label}</span></Summary>
     {@render children()}

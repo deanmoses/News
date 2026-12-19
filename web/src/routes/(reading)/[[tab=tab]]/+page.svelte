@@ -11,7 +11,7 @@
     import Closed from '#lib/reading-view/Closed.svelte';
     import Blank from '#lib/reading-view/Blank.svelte';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
-    import { CLOSED } from '#lib/reading-view/closed.ts';
+    import { CLOSED, type Closable } from '#lib/reading-view/closed.ts';
     import { getReading } from '#lib/reading-view/context.ts';
     import Entry from '#lib/reading-view/Entry.svelte';
     import LeftOut from '#lib/reading-view/LeftOut.svelte';
@@ -103,7 +103,11 @@
             {#if hasFolds}
                 <hr />
                 {#if leftOut.length > 0}
-                    <LeftOut groups={leftOut} onclear={reading.clear} unfolded={reading.unfolded[tab]} />
+                    <LeftOut
+                        groups={leftOut}
+                        onclear={async (item: Closable, state: ItemState) => reading.clear(item, state, 'left out')}
+                        unfolded={reading.unfolded[tab]}
+                    />
                 {/if}
                 {#each closed as { state, label } (state)}
                     <Closed {label} {reading} {tab} which={state} />

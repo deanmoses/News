@@ -16,7 +16,7 @@ import { tokenAccess } from '../auth/tokens';
 import { SITE_HEADERS } from '../http/headers';
 import { failure, json } from '../http/responses';
 import { connections, disconnect, mcpRoutes } from './mcp';
-import { closed, icon, loadTime, markItems, readingView, searchItems, unmarkItems } from './reading-view';
+import { closed, icon, loadTime, markItems, openItem, readingView, searchItems, unmarkItems } from './reading-view';
 import { followPerson, people, whatWeRead } from './people';
 import { ROOT_DOMAIN, rootDomain } from './root-domain';
 import { rescoreCount, runNow, runs } from './runs';
@@ -186,6 +186,7 @@ export function createApp(): Hono<App> {
     app.delete(API.itemState, async (context) =>
         unmarkItems(context.req.raw, context.env, context.get('actor').username),
     );
+    app.post(API.itemOpens, async (context) => openItem(context.req.raw, context.env, context.get('actor').username));
     app.get(API.people, async (context) => people(context.env, context.get('actor').username));
     app.put(`${API.people}/:name/following`, async (context) =>
         followPerson(context.env, context.get('actor').username, context.req.param('name'), true),

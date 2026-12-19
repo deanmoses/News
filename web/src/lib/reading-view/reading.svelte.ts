@@ -5,6 +5,7 @@ import {
     type FoundItem,
     type ItemState,
     type LeftOut,
+    type Place,
     type ReadingView,
     type SourceKind,
     type TabItem,
@@ -278,10 +279,10 @@ export class Reading {
 
     /**
      * Takes the item, and every version of its cluster in every tab, out of the reading view, here at once and then
-     * everywhere. A left-out item is closed the same way, as is one the search found. Answers whether it was saved; if
-     * not, the item is back.
+     * everywhere. A left-out item is closed the same way, as is one the search found; `place` says which it was, for the
+     * record of it alone. Answers whether it was saved; if not, the item is back.
      */
-    readonly clear = async (item: Closable, state: ItemState): Promise<boolean> => {
+    readonly clear = async (item: Closable, state: ItemState, place: Place = 'tab'): Promise<boolean> => {
         const { ids } = item;
         // Already on its way out, as when its button is clicked twice.
         if (ids.every((id) => this.#acts.isClosed(id, this.#viewAsOf))) {
@@ -294,7 +295,7 @@ export class Reading {
         return this.#save(
             ids,
             this.#everyTab(item).map((each) => justClosed(each, state)),
-            async () => this.#server.markItems(ids, state),
+            async () => this.#server.markItems(ids, state, place),
             "Couldn't save that",
             state,
         );
@@ -367,7 +368,8 @@ export class Reading {
         await this.#save(
             ids,
             its.map((each) => justClosed(each, state)),
-            async () => this.#server.markItems(ids, state, true),
+            // Where it was first closed is not known here.
+            async () => this.#server.markItems(ids, state, null, true),
             "Couldn't undo that",
         );
     }

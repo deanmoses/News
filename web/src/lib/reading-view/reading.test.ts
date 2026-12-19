@@ -115,7 +115,7 @@ describe(Reading, () => {
         expect(idsOf(reading.live)).toStrictEqual(['b']);
         expect(reading.closed.map((each) => [each.id, each.state])).toStrictEqual([['a', 'skipped']]);
         expect(reading.note?.message).toBe('Removed');
-        expect(markItems).toHaveBeenCalledExactlyOnceWith(['a'], 'skipped');
+        expect(markItems).toHaveBeenCalledExactlyOnceWith(['a'], 'skipped', 'tab');
     });
 
     it('takes every version of a cluster with it', async () => {
@@ -341,7 +341,7 @@ describe(Reading, () => {
 
         await Promise.all([reading.clear(item('a'), 'read'), reading.clear(item('a'), 'read')]);
 
-        expect(markItems).toHaveBeenCalledExactlyOnceWith(['a'], 'read');
+        expect(markItems).toHaveBeenCalledExactlyOnceWith(['a'], 'read', 'tab');
         expect(listed(reading)).toStrictEqual(['a']);
     });
 
@@ -418,7 +418,7 @@ describe(Reading, () => {
 
         expect(idsOf(reading.live)).toStrictEqual(['b']);
         expect(reading.closed.map((each) => [each.id, each.state])).toStrictEqual([['a', 'skipped']]);
-        expect(markItems).toHaveBeenLastCalledWith(['a'], 'skipped', true);
+        expect(markItems).toHaveBeenLastCalledWith(['a'], 'skipped', null, true);
     });
 
     it('says whether the list changed when the reading view is fetched again, which closing an item here is not', async () => {

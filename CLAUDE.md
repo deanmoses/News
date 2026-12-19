@@ -24,7 +24,7 @@ to read, regardless of how new it is, and then stops.
 Users are invited by Moses.
 
 - **Per-user:** which sources they follow and the priority of each, which other users they follow, preferences, scores,
-  trials, what they closed and the record of their changes.
+  trials, what they opened and closed and the record of their changes.
 - **Globally shared:** the feeds and their details, the stories, their clusters, the pictures and the runs.
 
 ## Words

@@ -56,7 +56,7 @@ describe('the page of what we are reading', () => {
         mark('Restore')?.click();
         await expect.poll(missing(`Grace and Hedy ${DID} this`)).toStrictEqual([]);
         expect(sent()).toStrictEqual([
-            [`PUT ${API.itemState}`, { ids: CANAL.ids, state: 'read' }],
+            [`PUT ${API.itemState}`, { ids: CANAL.ids, state: 'read', place: 'what we read' }],
             [`DELETE ${API.itemState}`, { ids: CANAL.ids, as: 'retract' }],
         ]);
     });
@@ -93,7 +93,7 @@ describe('the page of what we are reading', () => {
         swipe(story, 200);
 
         await expect.poll(missing(`You, Grace, and Hedy ${DID} this`)).toStrictEqual([]);
-        expect(sent()).toStrictEqual([[path, { ids: CANAL.ids, state: 'read' }]]);
+        expect(sent()).toStrictEqual([[path, { ids: CANAL.ids, state: 'read', place: 'what we read' }]]);
     });
 
     it('says why the user could not be said to have read one', async () => {

@@ -8,12 +8,13 @@
 -->
 <script lang="ts">
     import type { ItemState } from '@news/shared';
-    import { CLOSED, closedDays } from '#lib/reading-view/closed.ts';
+    import { CLOSED, type Closable, closedDays } from '#lib/reading-view/closed.ts';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import ClosedDays from '#lib/reading-view/ClosedDays.svelte';
     import Fold from '#lib/reading-view/Fold.svelte';
     import LeftOut from '#lib/reading-view/LeftOut.svelte';
     import Line from '#lib/reading-view/Line.svelte';
+    import Place from '#lib/reading-view/Place.svelte';
     import type { Reading } from '#lib/reading-view/reading.svelte.ts';
 
     interface Props {
@@ -60,38 +61,43 @@
     {#if found.isEmpty}
         <p>Nothing found.</p>
     {/if}
-    <!-- Drawn afresh for each search, so that every section starts open; a close or a restore searches for the same
-         words again, and leaves what the user folded as it is. -->
-    {#key found.words}
-        {#if found.items.length > 0}
-            <ul {@attach closeUp}>
-                {#each found.items as item (item.id)}
-                    <Line
-                        does="clear"
-                        link={item.link}
-                        onswipe={async (state: ItemState) => reading.clear(item, state)}
-                        publishedOn={item.publishedOn}
-                        readBy={item.readBy}
-                        source={item.source}
-                        title={item.title}
-                    />
-                {/each}
-            </ul>
-        {/if}
-        {#if found.items.length > 0 && hasSections}
-            <hr />
-        {/if}
-        {#if found.leftOut.length > 0}
-            <LeftOut groups={found.leftOut} onclear={reading.clear} />
-        {/if}
-        {#each CLOSED as { state, label } (state)}
-            {#if found[state].length > 0}
-                <Fold {label}>
-                    <ClosedDays days={closedDays([], found[state])} onrestore={reading.restore} />
-                </Fold>
+    <Place place="search">
+        <!-- Drawn afresh for each search, so that every section starts open; a close or a restore searches for the same
+             words again, and leaves what the user folded as it is. -->
+        {#key found.words}
+            {#if found.items.length > 0}
+                <ul {@attach closeUp}>
+                    {#each found.items as item (item.id)}
+                        <Line
+                            does="clear"
+                            link={item.link}
+                            onswipe={async (state: ItemState) => reading.clear(item, state, 'search')}
+                            publishedOn={item.publishedOn}
+                            readBy={item.readBy}
+                            source={item.source}
+                            title={item.title}
+                        />
+                    {/each}
+                </ul>
             {/if}
-        {/each}
-    {/key}
+            {#if found.items.length > 0 && hasSections}
+                <hr />
+            {/if}
+            {#if found.leftOut.length > 0}
+                <LeftOut
+                    groups={found.leftOut}
+                    onclear={async (item: Closable, state: ItemState) => reading.clear(item, state, 'search')}
+                />
+            {/if}
+            {#each CLOSED as { state, label } (state)}
+                {#if found[state].length > 0}
+                    <Fold {label} place="closed">
+                        <ClosedDays days={closedDays([], found[state])} onrestore={reading.restore} />
+                    </Fold>
+                {/if}
+            {/each}
+        {/key}
+    </Place>
     {#if found.more}
         <p>There are more. Add a word to narrow it.</p>
     {/if}
