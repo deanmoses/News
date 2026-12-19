@@ -206,7 +206,9 @@ What real feeds do, beyond what `feed.ts` and `fetch.ts` say where they handle i
   gives them once cleaned (`clean.ts`). No screen shows them and the scorer is not told them: telling it is a change to the prompt,
   which needs evidence. Null is an item whose feed has not been read since they were kept, in December 2026, and an empty list one whose
   feed names none.
-- **Authors are kept for articles alone.** A video's feed names its channel and a podcast's mostly its show or its network. Of 78 article
+- **Authors are kept for articles alone,** which `pull()` in `run.ts` sees to: the parser does not know what kind of source it reads.
+  A video's feed names its channel and a podcast's mostly its show or its network. An Atom entry that names nobody is by whom its
+  feed names. Of 78 article
   feeds in December 2026, 58 named an author on most stories. Several in one are told apart at each comma, "and" and "&", which is
   sometimes wrong: a title after a comma, or a firm with "&" in its name, comes out as a person.
 - **Categories and keywords are one list, as the feed spells them,** categories first and a dozen at most, since some podcasts list

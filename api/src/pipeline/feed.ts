@@ -1,4 +1,4 @@
-import { DAY, type Day, type Moment, type SourceKind, dayOf, momentOf } from '@news/shared';
+import { DAY, type Day, type Moment, dayOf, momentOf } from '@news/shared';
 import { decodeHTML, decodeXML } from 'entities';
 import { XMLParser } from 'fast-xml-parser';
 import * as valibot from 'valibot';
@@ -22,7 +22,7 @@ import {
  * last read: the next run then asks for every feed whole. Otherwise a site that says its feed is unchanged is taken at
  * its word.
  */
-export const PARSER_VERSION = 6;
+export const PARSER_VERSION = 7;
 
 /** How many of its newest items a feed brings when it is first read, so that nobody is flooded, or pays, for its archive. */
 export const FIRST_READ_ITEMS = 12;
@@ -48,7 +48,7 @@ export interface FeedItem {
     imageUrl: string | null;
     /**
      * The people it is by; empty when the feed names none. Null for a video or a podcast episode, whose feed names its channel
-     * or its show.
+     * or its show: whoever reads the feed knows which it is (`pull()` in run.ts), and parseFeed() never answers null.
      */
     authors: string[] | null;
     /** What its feed files it under and would have it found by, as one list; empty when the feed has none. */
@@ -215,8 +215,18 @@ function guid(item: unknown, name: string): string | null {
     return (childText(item, name) ?? '').trim() || null;
 }
 
+/** The name of each author an Atom feed, or an entry of one, names. */
+function atomAuthors(of: unknown): string[] {
+    return children(of, 'author')
+        .map((author) => childText(author, 'name') ?? '')
+        .filter((name) => name.trim() !== '');
+}
+
 function atomEntries(feed: unknown): Unread[] {
+    // An entry that names no author is by the feed's, by the standard: a blog by one person names them once.
+    const feedAuthors = atomAuthors(feed);
     return children(feed, 'entry').map((entry) => {
+        const authors = atomAuthors(entry);
         const link = children(entry, 'link').find((each) => ['alternate', undefined].includes(attribute(each, 'rel')));
         const summary = childText(entry, 'summary') ?? '';
         const [video] = descendants(entry, 'media:description');
@@ -230,7 +240,7 @@ function atomEntries(feed: unknown): Unread[] {
             summary: summary || body,
             published: published(childText(entry, 'published')) ?? published(childText(entry, 'updated')),
             image: image(entry, body),
-            authors: children(entry, 'author').map((author) => childText(author, 'name') ?? ''),
+            authors: authors.length > 0 ? authors : feedAuthors,
             categories: children(entry, 'category').map(
                 (category) => attribute(category, 'label') ?? attribute(category, 'term') ?? '',
             ),
@@ -253,8 +263,12 @@ function rssItems(root: unknown): Unread[] {
             published: published(childText(item, 'pubDate')),
             image: image(item, body) ?? ((artwork ?? '') || undefined),
             audio: attribute(children(item, 'enclosure')[0], 'url'),
-            // An RSS `author` is an email address by the standard, so `dc:creator` is where most feeds name a person.
-            authors: [texts(item, 'dc:creator'), texts(item, 'author')].find((named) => named.length > 0) ?? [],
+            // An RSS `author` is an email address by the standard, so `dc:creator` is where most feeds name a person. One
+            // that is there and empty names nobody.
+            authors:
+                [texts(item, 'dc:creator'), texts(item, 'author')]
+                    .map((named) => named.filter((name) => name.trim() !== ''))
+                    .find((named) => named.length > 0) ?? [],
             categories: texts(item, 'category'),
             keywords: keywords(item),
             duration: childText(item, 'itunes:duration'),
@@ -409,9 +423,8 @@ export function storiesIn(xml: string): FeedStory[] {
  *
  * @param xml - The feed as text. Space before the XML declaration, which some feeds have, is allowed.
  * @param now - The moment of the run.
- * @param kind - What the source is, since only an article's feed names the people it is by.
  */
-export function parseFeed(xml: string, now: Date, kind: SourceKind): FeedItem[] {
+export function parseFeed(xml: string, now: Date): (FeedItem & { authors: string[] })[] {
     const cutoff = now.getTime() - MAX_AGE_DAYS * DAY_MS;
     const items = readableItems(xml)
         .filter((draft) => draft.published.at >= cutoff && !isShort(draft.link))
@@ -422,7 +435,7 @@ export function parseFeed(xml: string, now: Date, kind: SourceKind): FeedItem[] 
             summary: draft.summary,
             publishedOn: draft.published.day,
             imageUrl: isWebAddress(draft.image) ? draft.image : null,
-            authors: kind === 'read' ? draft.authors : null,
+            authors: draft.authors,
             categories: draft.categories,
             durationSeconds: draft.durationSeconds,
         }));

@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { orm, schema } from '../../src/db';
-import { picture, runPipeline } from '../../src/pipeline/run';
+import { collect, picture, runPipeline } from '../../src/pipeline/run';
 import type { FeedItem } from '../../src/pipeline/feed';
 import { itemId, storeItems } from '../../src/pipeline/store';
 import { addFollows, addUser } from '../helpers';
@@ -396,6 +396,43 @@ describe('a story whose feed has other words for it now', () => {
                 { title: 'A canal', link: moved.link },
             ]);
         }
+    });
+});
+
+describe(collect, () => {
+    beforeEach(seed);
+
+    it('keeps the authors of an article alone: a video’s feed names its channel, a podcast’s its show', async () => {
+        const database = orm(env.DB);
+        await database
+            .insert(schema.source)
+            .values({ id: 4, name: 'Channel', feedUrl: 'https://channel.example/feed', kind: 'watch' });
+        await addFollows('ada', { sourceId: 4 });
+        const feed = (host: string) => ({
+            type: 'application/rss+xml',
+            body: rss(host, [
+                {
+                    title: `From ${host}`,
+                    link: `https://${host}/piece`,
+                    at: 'Fri, 15 Jun 2001 10:00:00 GMT',
+                    rest: '<dc:creator>Ada Lovelace</dc:creator>',
+                },
+            ]),
+        });
+        site({
+            'https://paper.example/feed': feed('paper.example'),
+            'https://channel.example/feed': feed('channel.example'),
+        });
+
+        await collect(env, 'ada', NOW);
+
+        const { title, authors } = schema.item;
+        await expect(database.select({ title, authors }).from(schema.item).orderBy(title).all()).resolves.toStrictEqual(
+            [
+                { title: 'From channel.example', authors: null },
+                { title: 'From paper.example', authors: ['Ada Lovelace'] },
+            ],
+        );
     });
 });
 

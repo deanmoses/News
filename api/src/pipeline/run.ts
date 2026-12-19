@@ -4,7 +4,7 @@ import { and, asc } from 'drizzle-orm';
 import { orm, isAmong, schema } from '../db';
 import { isFollowed } from '../settings/feeds';
 import { type AppleOutcome, lookUpAppleLinks } from './apple';
-import { PARSER_VERSION, parseFeed } from './feed';
+import { type FeedItem, PARSER_VERSION, parseFeed } from './feed';
 import { type Validators, fetchFeed } from './fetch';
 import { type GroupingOutcome, groupItems } from './grouping';
 import { mayPass, userAgent } from './http';
@@ -100,9 +100,16 @@ async function pull(
     now: Date,
 ): Promise<Copy> {
     const fetched = await fetchFeed(feedUrl, agent, known);
-    return fetched.changed
-        ? { changed: true, items: parseFeed(fetched.xml, now, kind), validators: fetched.validators }
-        : fetched;
+    if (!fetched.changed) {
+        return fetched;
+    }
+    const items: FeedItem[] = parseFeed(fetched.xml, now);
+    // Only an article's feed names the people it is by: a video's names its channel, a podcast's its show.
+    return {
+        changed: true,
+        items: kind === 'read' ? items : items.map((item) => ({ ...item, authors: null })),
+        validators: fetched.validators,
+    };
 }
 
 /**

@@ -120,8 +120,7 @@ function read(asked: string, { xml, url }: Answer): Answered | null {
         return null;
     }
     try {
-        // Whatever kind it is: this only asks whether it can be read.
-        parseFeed(xml, new Date(), 'read');
+        parseFeed(xml, new Date());
         return { feedUrl: sameAs(asked) === sameAs(url) ? url : asked, about: aboutFeed(xml) };
     } catch {
         return null;
