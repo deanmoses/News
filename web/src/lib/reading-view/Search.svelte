@@ -7,14 +7,14 @@
   A section with nothing found is not shown, and the others start open, whatever was folded in the search before.
 -->
 <script lang="ts">
-    import type { ItemState, Place as Where } from '@news/shared';
+    import type { ItemState, Place } from '@news/shared';
     import { CLOSED, closedDays } from '#lib/reading-view/closed.ts';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import ClosedDays from '#lib/reading-view/ClosedDays.svelte';
     import Fold from '#lib/reading-view/Fold.svelte';
     import LeftOut from '#lib/reading-view/LeftOut.svelte';
     import Line from '#lib/reading-view/Line.svelte';
-    import Place from '#lib/reading-view/Place.svelte';
+    import InPlace from '#lib/reading-view/InPlace.svelte';
     import type { Reading } from '#lib/reading-view/reading.svelte.ts';
 
     interface Props {
@@ -61,7 +61,7 @@
     {#if found.isEmpty}
         <p>Nothing found.</p>
     {/if}
-    <Place place="search">
+    <InPlace place="search">
         <!-- Drawn afresh for each search, so that every section starts open; a close or a restore searches for the same
              words again, and leaves what the user folded as it is. -->
         {#key found.words}
@@ -73,7 +73,7 @@
                             kind={item.tab}
                             id={item.id}
                             link={item.link}
-                            onswipe={async (state: ItemState, place: Where) => reading.clear(item, state, place)}
+                            onswipe={async (state: ItemState, place: Place) => reading.clear(item, state, place)}
                             publishedOn={item.publishedOn}
                             readBy={item.readBy}
                             source={item.source}
@@ -96,7 +96,7 @@
                 {/if}
             {/each}
         {/key}
-    </Place>
+    </InPlace>
     {#if found.more}
         <p>There are more. Add a word to narrow it.</p>
     {/if}

@@ -15,7 +15,7 @@ const APPLE_PODCASTS = 'https://podcasts.apple.com/';
 
 /** The attribute that marks a link as an item's, and holds the item's id. */
 const OPENS = 'data-opens';
-/** The attribute by which Place.svelte says where the items inside it are. */
+/** The attribute by which InPlace.svelte says where the items inside it are. */
 export const PLACED = 'data-place';
 
 const AN_ITEMS_LINK = 'a[data-opens]';

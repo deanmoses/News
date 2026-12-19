@@ -183,7 +183,7 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   opened from the browser's own menu, or by a long press on an iPhone, is not recorded. The app tells the Worker the story's id, which
   each link carries beside its address, so an episode that opens its show's page in Apple Podcasts is recorded as that episode.
 - **Where a story is, is said by what it is drawn in,** for an open and a close alike (`placeOf` in `opening.ts`): `Fold.svelte` and
-  `Place.svelte` name their place, the outermost counts, and whatever is in neither is in a tab. A new list of stories outside the
+  `InPlace.svelte` name their place, the outermost counts, and whatever is in neither is in a tab. A new list of stories outside the
   tabs needs one, and a new word in `PLACE`. Never hand a place to a close in any other way.
 - **Who follows whom is known only to the two of them:** a user is told whom they follow and who follows them, never who follows
   anyone else. `api/test/integration/people.test.ts` and `shared-reading.test.ts` hold both rules, by comparing all that a user is answered.

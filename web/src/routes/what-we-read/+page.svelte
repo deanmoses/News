@@ -5,14 +5,14 @@
   people, not a list to get through, so nothing leaves it: an item the user says they have read too slides back, with their name on it
 -->
 <script lang="ts">
-    import { type ItemState, type Place as Where, type SharedRead, TAUGHT_AFTER, type TaughtAct } from '@news/shared';
+    import { type ItemState, type Place, type SharedRead, TAUGHT_AFTER, type TaughtAct } from '@news/shared';
     import { errorText } from '#lib/http.ts';
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import Also from '#lib/reading-view/Also.svelte';
     import { loadWhatWeRead, markItems, unmarkItems } from '#lib/reading-view/api.ts';
     import Headline from '#lib/reading-view/Headline.svelte';
     import PictureRow from '#lib/reading-view/PictureRow.svelte';
-    import Place from '#lib/reading-view/Place.svelte';
+    import InPlace from '#lib/reading-view/InPlace.svelte';
     import ReadBy from '#lib/reading-view/ReadBy.svelte';
     import SourceLine from '#lib/reading-view/SourceLine.svelte';
     import Swipe from '#lib/reading-view/Swipe.svelte';
@@ -62,7 +62,7 @@
     }
 
     /** Says that the user has read an item, or takes it back. Answers false either way, so that the item slides back. */
-    async function setRead({ id, ids }: SharedRead, read: boolean, place: Where): Promise<false> {
+    async function setRead({ id, ids }: SharedRead, read: boolean, place: Place): Promise<false> {
         refusal = null;
         try {
             await (read ? markItems(ids, 'read', place) : unmarkItems(ids, 'retract'));
@@ -85,7 +85,7 @@
     {#if items.length === 0}
         <Note>Nobody has {DID} anything yet.</Note>
     {/if}
-    <Place place="what we read">
+    <InPlace place="what we read">
         {#each items as item (item.id)}
             {@const you = changed[item.id] ?? item.youRead}
             <PictureRow id={item.id} image={item.image} link={item.link} tab={item.tab}>
@@ -100,13 +100,13 @@
                         id={item.id}
                         link={item.link}
                         {teaching}
-                        onswipe={async (_state: ItemState, place: Where) => setRead(item, !you, place)}
+                        onswipe={async (_state: ItemState, place: Place) => setRead(item, !you, place)}
                         shape="row"
                     />
                 {/snippet}
             </PictureRow>
         {/each}
-    </Place>
+    </InPlace>
     {#if refusal !== null && refusal.id === null}<Note bad>{refusal.text}</Note>{/if}
     {#if next !== null}
         <div class="more"><Button disabled={loading} onclick={() => void more(next)}>More</Button></div>
