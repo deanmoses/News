@@ -2,7 +2,8 @@
   @component
 
   The bar along the foot of the preferences page once something was changed: a way to undo a removal, and a button that has
-  the stories the user already has scored again, which no change does by itself since it takes a while and costs money
+  the stories the user already has scored again, which no change does by itself since it takes a while and costs money.
+  It says how long, and not the cost, which is Moses's alone and would read to anyone else as a charge
 -->
 <script lang="ts">
     import { API, RESCORE_COUNT } from '@news/shared';
@@ -13,17 +14,20 @@
     import Note from '#lib/ui/Note.svelte';
     import { changed } from './changed.svelte.ts';
 
-    /** About how many articles are scored in a minute. */
-    const A_MINUTE = 60;
+    /**
+     * About how many stories are scored in a minute. The one large run on record, on 16 December 2026, scored 927 in 442
+     * seconds, fetching and grouping included, which is 126.
+     */
+    const A_MINUTE = 120;
 
     let progress = $state<'idle' | 'starting' | 'started'>('idle');
     let refusal = $state<string | null>(null);
     /** Whether a removal is being undone. */
     let isUndoing = $state(false);
-    /** What scoring them again would take. Nothing is offered when it cannot be told, or there is nothing to score. */
-    let cost = $derived(changed.isBehind ? askCost() : null);
+    /** How many stories there are to score again. Nothing is offered when it cannot be told, or there are none. */
+    let toScore = $derived(changed.isBehind ? askCount() : null);
 
-    async function askCost(): Promise<{ items: number; cents: number } | null> {
+    async function askCount(): Promise<{ items: number } | null> {
         try {
             const answer = await getJson(`${API.rescore}?scope=readingView`, RESCORE_COUNT);
             return answer === null || answer.items === 0 ? null : answer;
@@ -32,8 +36,10 @@
         }
     }
 
+    /** How long scoring `items` takes, no more exactly than it is known: to the nearest five minutes from ten on. */
     function minutes(items: number): string {
-        const count = Math.ceil(items / A_MINUTE);
+        const exact = items / A_MINUTE;
+        const count = exact < 10 ? Math.ceil(exact) : Math.round(exact / 5) * 5;
         return count === 1 ? 'a minute' : `${String(count)} minutes`;
     }
 
@@ -67,7 +73,7 @@
 {/snippet}
 
 {#if changed.isBehind}
-    {#await cost}
+    {#await toScore}
         {#if changed.removed !== null}<aside class={{ floating: !changed.isEditing }} aria-label="Changes">
                 {@render removed()}
             </aside>{/if}
@@ -80,11 +86,11 @@
                         <span>
                             New stories will follow your changes.
                             <Meta block>
-                                Updating the ones you have takes about {minutes(known.items)} and costs {known.cents}¢.
+                                Updating existing stories takes about {minutes(known.items)}.
                             </Meta>
                         </span>
                         <Button disabled={progress === 'starting'} look="primary" onclick={() => void update()}>
-                            Update the stories I have now
+                            Update existing stories
                         </Button>
                     </div>
                 {/if}

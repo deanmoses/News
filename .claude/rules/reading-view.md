@@ -69,8 +69,8 @@ Moses likes how it behaves; change it only when asked to.
 - **`/prefs` is where a user says what they want** (`web/src/lib/prefs/`). Every change is saved as it is made and is live for what is
   scored next: no draft, and no trial, which Moses found could not be made obvious there. Trials are for the AI. Leave out a like's
   note and how scoring works: the page is about the information, not the mechanics.
-- **A change there rescores nothing by itself.** A bar then offers to update the stories the user has, saying how long it takes and what it
-  costs, so that they ask once, when they are done.
+- **A change there rescores nothing by itself.** A bar then offers to update the stories the user has, saying about how long it takes, so
+  that they ask once, when they are done. It names no cost: Moses pays, and to anyone else a price reads as a charge.
 - **A row there has a pencil, at most dimmed until a hover, and no menu:** an iPad has no hover to reveal it, and removing is in
   the form. The arrow keys on a row's handle move it, for whoever cannot drag.
 - **Dislikes are put in order there too,** since Moses wants to order the reasons in "Left out". It bears on nothing else, so it

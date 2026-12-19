@@ -78,7 +78,7 @@ describe('the preferences page', () => {
                 missing(
                     'Sports Scores, but not chess',
                     'New stories will follow your changes',
-                    'about 3 minutes and costs 4¢',
+                    'takes about 2 minutes.',
                 ),
             )
             .toStrictEqual([]);
@@ -245,18 +245,20 @@ describe('the preferences page', () => {
     it('scores the stories the user has again only when they ask, and says where to see it', async () => {
         answering({
             [API.settings]: NONE,
-            [API.rescore]: { items: 130, cents: 4 },
+            [API.rescore]: { items: 1260, cents: 34 },
             [`POST ${API.runs}`]: () => Response.json({}, { status: 202 }),
         });
         changed.record();
         await draw(PrefsPage, loadPrefsPage);
-        await expect.poll(missing('costs 4¢')).toStrictEqual([]);
+        // 1,260 at 120 a minute is ten and a half, said to the nearest five, and the cost is not said.
+        await expect.poll(missing('takes about 10 minutes.')).toStrictEqual([]);
+        expect(said()).not.toContain('¢');
         expect(sent()).toStrictEqual([]);
 
-        button('Update the stories I have now')?.click();
+        button('Update existing stories')?.click();
 
         await expect.poll(missing('Your stories are being updated. See how it is going.')).toStrictEqual([]);
-        expect(button('Update the stories I have now')).toBeUndefined();
+        expect(button('Update existing stories')).toBeUndefined();
         expect(sent()).toStrictEqual([[`POST ${API.runs}`, { rescore: 'readingView' }]]);
     });
 });
