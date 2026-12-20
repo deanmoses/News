@@ -204,7 +204,8 @@ him. Measure before and after any change meant to make it faster, in Firefox, wh
   later acts are laid over it; one that fails to save is dropped. Never record a close or a restore anywhere else, or clear
   the list when an answer comes.
 - **Every row that is not a card is drawn by `Line.svelte`,** in the tabs' compact list, the folded sections and the search, so that each
-  swipes, hovers and opens the same way. Keep it so.
+  swipes, hovers and opens the same way. Keep it so. A trial's page draws its rows with it too, without the swipe
+  (`.claude/rules/trials.md`).
 - **Every link and click on an item goes through `opening.ts`,** which opens an episode in the Podcasts app on a computer.
 - **Each tab, and the search, has an address of its own** (`place.ts`), under one layout, `web/src/routes/(reading)/+layout.svelte`, which
   loads the reading view and makes the one `Reading` they all show (`context.ts`). Never load or hold a second copy in a tab, and

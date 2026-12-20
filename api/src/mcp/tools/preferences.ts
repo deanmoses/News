@@ -16,9 +16,9 @@ const PROBLEMS = 10;
 /** The groups of items a trial changes, by what get_trial calls each. */
 const GROUPS = { wouldComeIn: 'joins', wouldGo: 'leaves', wouldMove: 'moved' } as const;
 
-/** Where the person sees the reading view under a trial, and accepts or rejects it. */
+/** The trial's own page, where the person sees what it would change, and accepts or rejects it. */
 function previewOf(env: Env, id: number): string {
-    return `${env.SITE_ORIGIN}/?trial=${String(id)}`;
+    return `${env.SITE_ORIGIN}/trial/${String(id)}`;
 }
 
 /** The first items of a group a trial changes, with how many there are. */

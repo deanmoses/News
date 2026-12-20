@@ -22,6 +22,7 @@ import { AGED_OUT, type LeftOutItem, byReason, dislikesOf } from './left-out';
 import { isInRecentlyRead, readersWhere, recentlyRead } from './people';
 import { readSaid } from './setup';
 import { type Standing, standings } from './standing';
+import { stateOf } from '../trial/state';
 
 /** What a trial made of an item where it judged it, and what the live score holds where it did not. */
 function either<Value>(ofTrial: AnyColumn, live: AnyColumn): SQL<Value> {
@@ -78,9 +79,11 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
         .select({ checkedAt: max(schema.run.finishedAt) })
         .from(schema.run)
         .where(eq(schema.run.username, username));
-    const [[[run], found, [checked]], shared, readBy] = await Promise.all([
+    // The user's trial, whichever scores are read, since their own reading view says that they have one.
+    const tried = database.select().from(schema.trial).where(eq(schema.trial.username, username));
+    const [[[run], found, [checked], [trial]], shared, readBy] = await Promise.all([
         // Drizzle reads a batch's columns by name, so no two here may have the same one.
-        database.batch([latestRunQuery(database, username), items, ended]),
+        database.batch([latestRunQuery(database, username), items, ended, tried]),
         recentlyRead(database, username, now),
         readersWhere(database, username, isWanted),
     ]);
@@ -91,7 +94,13 @@ export async function scoredRows(database: Orm, username: string, now: Date, tri
         ownLink: link,
         sharedBy: shared.get(row.id) ?? [],
     }));
-    return { rows, readBy: (id: string): string[] => readBy.get(id) ?? [], run, checkedAt: checked?.checkedAt ?? null };
+    return {
+        rows,
+        readBy: (id: string): string[] => readBy.get(id) ?? [],
+        run,
+        checkedAt: checked?.checkedAt ?? null,
+        trial: trial === undefined ? null : { id: trial.id, note: trial.note, state: stateOf(trial, now) },
+    };
 }
 
 /**
@@ -109,19 +118,20 @@ export async function buildReadingView(
 ): Promise<Omit<ReadingView, 'run'>> {
     const now = new Date();
     // All at once, since each wait for the database is one the user sits through (api/test/integration/trips.test.ts).
-    const [said, { hasClosed, timesDone }, { rows, readBy, run, checkedAt }, iconFor, proposed] = await Promise.all([
-        readSaid(database, username),
-        allClosed(database, username),
-        scoredRows(database, username, now, trialId),
-        siteIcons(database),
-        trialId === null ? null : dislikesOf(database, username, trialId),
-    ]);
+    const [said, { hasClosed, timesDone }, { rows, readBy, run, checkedAt, trial }, iconFor, proposed] =
+        await Promise.all([
+            readSaid(database, username),
+            allClosed(database, username),
+            scoredRows(database, username, now, trialId),
+            siteIcons(database),
+            trialId === null ? null : dislikesOf(database, username, trialId),
+        ]);
     const { setup } = said;
     const dislikes = proposed ?? said.dislikes;
     const isNew = hasClosed.read.length === 0 && hasClosed.skipped.length === 0;
     const isComing = trialId === null && (await isNewsComing(database, username, run, now));
     if (trialId === null && isNew && (await isFirstComing(database, username, run, now))) {
-        return { items: [], leftOut: [], hasClosed, timesDone, setup, blank: 'checking', isComing };
+        return { items: [], leftOut: [], hasClosed, timesDone, setup, blank: 'checking', isComing, trial };
     }
     const stands = standings(rows, now);
     const isAt = (id: string, where: Standing): boolean => stands.get(id)?.is === where;
@@ -147,6 +157,7 @@ export async function buildReadingView(
             setup: isBare && isNew ? setup : null,
             blank: null,
             isComing,
+            trial,
         };
     }
     return {
@@ -158,6 +169,7 @@ export async function buildReadingView(
         // A trial is the user saying something of their preferences.
         setup: trialId === null ? setup : null,
         isComing,
+        trial,
     };
 }
 

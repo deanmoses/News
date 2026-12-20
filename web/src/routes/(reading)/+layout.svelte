@@ -1,19 +1,21 @@
 <!--
   @component
 
-  What the tabs and the search have in common: the header, the note with its Undo, the bar of a trial, and the one
-  `Reading` they all show, which is here so that going between them neither fetches anything nor makes a second copy
+  What the tabs and the search have in common: the header, the note with its Undo, the bar of a trial, be it the one
+  the reading view is shown under or one the user has and is not looking at, and the one `Reading` they all show, which is here so that going between them neither fetches anything nor makes a second copy
 -->
 <script lang="ts">
+    import { onMount } from 'svelte';
     import { afterNavigate, goto } from '$app/navigation';
     import { page } from '$app/state';
     import { MediaQuery } from 'svelte/reactivity';
-    import { acceptTrial, loadTrialReadingView, rejectTrial } from '#lib/reading-view/api.ts';
+    import { loadTrialReadingView } from '#lib/reading-view/api.ts';
+    import { takeArrival } from '#lib/reading-view/arriving.ts';
     import { closeUp } from '#lib/reading-view/closeUp.ts';
     import { setReading } from '#lib/reading-view/context.ts';
     import Header from '#lib/reading-view/Header.svelte';
     import { reportLoadTime } from '#lib/reading-view/loadTime.ts';
-    import { tabShown, trialOf } from '#lib/reading-view/place.ts';
+    import { tabShown, trialHref, trialOf } from '#lib/reading-view/place.ts';
     import { Reading, SERVER } from '#lib/reading-view/reading.svelte.ts';
     import { onReturn } from '#lib/reading-view/return.ts';
     import { leaveSearch, openSearch } from '#lib/reading-view/steps.ts';
@@ -21,26 +23,22 @@
     import Together from '#lib/reading-view/Together.svelte';
     import Toast from '#lib/reading-view/Toast.svelte';
     import TrialBar from '#lib/reading-view/TrialBar.svelte';
+    import { watchTrial } from '#lib/trial/watch.ts';
     import type { LayoutProps } from './$types';
 
     let { data, params, children }: LayoutProps = $props();
 
-    /** Whether the trial has been accepted or rejected here, so that the reading view is again the user's own. */
-    let isDecided = $state(false);
-    /** Whether the trial's bar has done its work. */
+    /** Whether the user has read that the trial is gone. */
     let isBarDone = $state(false);
 
     const reading = new Reading({
         loaded: () => data,
         onloggedout: () => void goto('/login'),
-        // Under a trial the reading view is asked for as the trial has it, each time it is asked for again, until the
-        // trial is decided.
+        // Under a trial the reading view is asked for as the trial has it, each time it is asked for again.
         server: {
             ...SERVER,
             loadReadingView: async () =>
-                data.preview === null || data.preview === 'gone' || isDecided
-                    ? SERVER.loadReadingView()
-                    : loadTrialReadingView(),
+                data.preview === null || data.preview === 'gone' ? SERVER.loadReadingView() : loadTrialReadingView(),
         },
     });
     setReading(reading);
@@ -48,6 +46,41 @@
     let searching = $derived(page.route.id === '/(reading)/search');
     let tab = $derived(searching ? null : tabShown(reading.tabs, params.tab));
     let trial = $derived(trialOf(page.url));
+
+    /** How the user's trial was last said to stand, by its id, since the reading view was fetched. */
+    let told = $state.raw<{ id: number; state: 'scoring' | 'ready' | 'failed' | 'gone' } | null>(null);
+    /**
+     * The trial the user has while they look at their own reading view, which a bar says and leads to. Asking how it
+     * stands changes nothing of the stories, as fetching the reading view again would.
+     */
+    let own = $derived.by(() => {
+        const has = reading.view.trial;
+        if (data.preview !== null || has === null) {
+            return null;
+        }
+        const state = told?.id === has.id ? told.state : has.state;
+        return state === 'gone' ? null : { ...has, state };
+    });
+    let isOwnScoring = $derived(own?.state === 'scoring');
+    let ownId = $derived(own?.id ?? null);
+
+    $effect(() => {
+        const id = isOwnScoring ? ownId : null;
+        const stop =
+            id === null
+                ? null
+                : watchTrial(id, (now) => {
+                      told = { id, state: now === 'gone' ? 'gone' : now.state };
+                  });
+        return () => stop?.();
+    });
+
+    onMount(() => {
+        const arrival = takeArrival();
+        if (arrival !== null) {
+            reading.say(arrival);
+        }
+    });
 
     /** Whether the window is too narrow for the header to hold the tabs with their names. */
     const narrow = new MediaQuery('(width < 640px)');
@@ -70,34 +103,6 @@
         });
     }
 
-    /**
-     * Accepts the trial. What is showing is already what the trial's scores make of it, so it stays as it is, and is
-     * only brought up to date behind the user's back.
-     */
-    async function accept(): Promise<void> {
-        await acceptTrial();
-        isDecided = true;
-        leaveTrial();
-        reading.say('Your new preferences are saved');
-        void reading.refresh();
-    }
-
-    /** Rejects the trial, and puts the reading view as it is in the place of the trial's. */
-    async function reject(): Promise<void> {
-        await rejectTrial();
-        isDecided = true;
-        const refreshed = await reading.refresh();
-        if (refreshed === 'failed') {
-            // The trial's reading view is still showing, and must not pass for the user's own.
-            location.assign('/');
-            return;
-        }
-        leaveTrial();
-        if (refreshed === 'changed') {
-            window.scrollTo(0, 0);
-        }
-    }
-
     afterNavigate(({ type }) => {
         if (type === 'enter') {
             reportLoadTime();
@@ -118,8 +123,15 @@
 <svelte:head><title>Mo News</title></svelte:head>
 
 <div class="window">
-    {#if data.preview !== null && !isBarDone}
-        <TrialBar onaccept={accept} onclose={leaveTrial} onreject={reject} preview={data.preview} />
+    {#if data.preview === 'gone'}
+        {#if !isBarDone}<TrialBar onclose={leaveTrial} trial="gone" />{/if}
+    {:else if data.preview !== null}
+        <TrialBar
+            open={{ href: trialHref(data.preview.id), label: 'Back to trial', look: 'primary' }}
+            trial={data.preview}
+        />
+    {:else if own !== null}
+        <TrialBar open={{ href: trialHref(own.id), label: 'See trial' }} stands trial={own} />
     {/if}
 
     <main {@attach closeUp}>

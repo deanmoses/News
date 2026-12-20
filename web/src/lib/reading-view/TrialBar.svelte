@@ -1,49 +1,32 @@
 <!--
   @component
 
-  The bar over the reading view while it is shown under a trial of the preferences: what is being tried, and the two
-  ways out. Once one is chosen, what is being done takes their place until it is done, and the bar then slides away
+  The bar of a trial of the preferences, over a reading view: what is being tried, and the way to the trial's own page,
+  where alone it is decided. It is over the reading view as the trial would have it, and over the user's own while they
+  have a trial, which it also says the state of
 -->
 <script lang="ts">
     import { slide } from 'svelte/transition';
     import Button from '#lib/ui/Button.svelte';
     import Icon from '#lib/ui/Icon.svelte';
-    import { errorText } from '#lib/http.ts';
 
     interface Props {
-        /** The trial the reading view is shown under, or `gone` when the address names one that is no longer there. */
-        preview: { note: string | null; state: 'scoring' | 'ready' | 'failed' } | 'gone';
-        /** Accepts the trial, or throws why it was not. */
-        onaccept: () => Promise<void>;
-        /** Rejects the trial, or throws why it was not. */
-        onreject: () => Promise<void>;
+        /** The trial, or `gone` when the address names one that is no longer there. */
+        trial: { note: string | null; state: 'scoring' | 'ready' | 'failed' } | 'gone';
+        /** The trial's own page, and what the button that leads there says. */
+        open?: { href: string; label: string; look?: 'primary' } | undefined;
+        /** Whether to say how the trial stands, where that is not plain from what is under the bar. */
+        stands?: boolean | undefined;
         /** Called when the user has read that the trial is gone. */
-        onclose: () => void;
+        onclose?: (() => void) | undefined;
     }
 
-    let { preview, onaccept, onreject, onclose }: Props = $props();
+    let { trial, open, stands = false, onclose }: Props = $props();
 
-    const STATES = { scoring: 'Still scoring', ready: null, failed: 'The scoring failed' } as const;
+    const STATES = { scoring: 'Scoring', ready: 'Ready', failed: 'The scoring failed' } as const;
 
-    /** What the bar says while the server does what the user chose. */
-    const DOING = { accept: 'Saving your new preferences…', reject: 'Discarding the trial…' } as const;
     /** How long the bar takes to slide away: as long as an item does. */
     const LEAVE_MS = 180;
-
-    let doing = $state<keyof typeof DOING | null>(null);
-    let problem = $state<string | null>(null);
-
-    /** Accepts or rejects the trial, and offers both again if it could not be done. */
-    async function leave(how: keyof typeof DOING): Promise<void> {
-        doing = how;
-        problem = null;
-        try {
-            await (how === 'accept' ? onaccept() : onreject());
-        } catch (error) {
-            problem = errorText(error);
-            doing = null;
-        }
-    }
 
     function leaveMs(): number {
         return matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : LEAVE_MS;
@@ -52,36 +35,32 @@
 
 <aside aria-label="Trial" out:slide={{ duration: leaveMs() }}>
     <div class="inner">
-        {#if preview === 'gone'}
+        {#if trial === 'gone'}
             <p class="said">That trial is no longer there. This is the reading view as it is.</p>
             <div class="ways-out"><Button onclick={onclose}>Close</Button></div>
         {:else}
             <div class="said">
-                <p class="note"><strong>Trial</strong> {preview.note ?? 'The reading view as it would be.'}</p>
-                {#if STATES[preview.state] !== null}
-                    <p class={['state', { bad: preview.state === 'failed' }]}>{STATES[preview.state]}.</p>
-                {/if}
-                {#if problem !== null}<p class="bad" role="alert">{problem}</p>{/if}
-            </div>
-            <div class="ways-out">
-                <p class="doing" role="status">{doing === null ? '' : DOING[doing]}</p>
-                {#if doing === null}
-                    <Button onclick={() => void leave('reject')}>
-                        <span class="no"><Icon name="reject" size={16} /></span>
-                        Reject
-                    </Button>
-                    <Button disabled={preview.state !== 'ready'} look="primary" onclick={() => void leave('accept')}>
-                        <Icon name="accept" size={16} />
-                        Accept
-                    </Button>
+                <p class="note">
+                    <strong>Trial</strong>
+                    {trial.note ?? (stands ? 'A change to your preferences' : 'The reading view as it would be.')}
+                </p>
+                {#if stands}
+                    <p class={['state', { bad: trial.state === 'failed' }]}>{STATES[trial.state]}</p>
                 {/if}
             </div>
+            {#if open !== undefined}
+                <div class="ways-out">
+                    <Button href={open.href} look={open.look ?? 'secondary'}>
+                        <Icon name="trial" size={18} />{open.label}
+                    </Button>
+                </div>
+            {/if}
         {/if}
     </div>
 </aside>
 
 <style>
-    /* It stays in reach however far the user scrolls, since the way out of a trial is here alone. */
+    /* It stays in reach however far the user scrolls, since the way back to the trial is here alone. */
     aside {
         position: sticky;
         top: 0;
@@ -133,22 +112,6 @@
         display: flex;
         gap: 8px;
         align-items: center;
-
-        /* A button's height, so that the bar keeps its own when the buttons give way to what is being done. */
-        min-height: calc(1lh + 14px);
         margin-left: auto;
-    }
-
-    .doing {
-        font-weight: 600;
-    }
-
-    .doing:empty {
-        display: none;
-    }
-
-    /* Green and red are what they are on an item's own buttons. */
-    .no {
-        color: var(--no);
     }
 </style>

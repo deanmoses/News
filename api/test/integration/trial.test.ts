@@ -82,6 +82,7 @@ const LEAVES = '0000000002';
 const JOINS = '0000000003';
 const RISES = '0000000004';
 const CLOSED = '0000000005';
+const BACK = '0000000006';
 
 const DULL = { name: 'Columns', description: 'One writer on the week.' };
 
@@ -348,7 +349,8 @@ describe('a trial that has been scored', () => {
 
         expect(asked.prompts).toHaveLength(4);
         expect(asked.prompts[0]).toContain('**Columns**: One writer on the week.');
-        await expect(readingView()).resolves.toStrictEqual(before);
+        // Nothing of it but that there is now a trial.
+        await expect(readingView()).resolves.toStrictEqual({ ...before, trial: expect.anything() as unknown });
         const database = orm(env.DB);
         await expect(database.select().from(schema.userDislike).all()).resolves.toHaveLength(1);
         await expect(database.select().from(schema.settingsChange).all()).resolves.toStrictEqual([]);
@@ -405,45 +407,57 @@ describe('a trial that has been scored', () => {
     });
 
     it('says what would now make the cut, what no longer would and what would move', async () => {
+        // Left out for a dislike now, and scored 80 by the trial.
+        await item(BACK, 1, 30, { category: 'Sport' });
         model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
 
-        await tried({ dislikes: [DULL] });
+        await tried({ dislikes: [{ id: 1, name: 'Sport', description: 'Any of it.' }, DULL] });
 
-        const { comparison, ...rest } = await trial();
-        expect(rest).toMatchObject({ state: 'ready', error: null, scored: 4, unscored: 0, stopped: [] });
-        expect(comparison).toStrictEqual({
-            madeCut: { now: 3, trial: 3 },
-            joins: [
-                {
-                    id: JOINS,
-                    title: `Title of ${JOINS}`,
-                    source: 'Paper',
-                    publishedOn: '2026-12-07',
-                    now: { score: 30, category: 'Other', reason: `Reason for ${JOINS}` },
-                    trial: { score: 85, category: 'keep', reason: `Tried ${JOINS}.` },
-                },
-            ],
-            leaves: [
-                {
-                    id: LEAVES,
-                    title: `Title of ${LEAVES}`,
-                    source: 'Paper',
-                    publishedOn: '2026-12-07',
-                    now: { score: 75, category: 'keep', reason: `Reason for ${LEAVES}` },
-                    trial: { score: 20, category: 'Columns', reason: `Tried ${LEAVES}.` },
-                },
-            ],
-            moved: [
-                {
-                    id: RISES,
-                    title: `Title of ${RISES}`,
-                    source: 'Paper',
-                    publishedOn: '2026-12-07',
-                    now: { score: 60, category: 'keep', reason: `Reason for ${RISES}` },
-                    trial: { score: 95, category: 'keep', reason: `Tried ${RISES}.` },
-                },
-            ],
+        const compared = (id: string, now: [number, string], under: [number, string]): object => ({
+            id,
+            tab: 'read',
+            link: `https://paper.example/${id}`,
+            title: `Title of ${id}`,
+            source: 'Paper',
+            publishedOn: '2026-12-07',
+            now: { score: now[0], category: now[1], reason: `Reason for ${id}` },
+            trial: { score: under[0], category: under[1], reason: `Tried ${id}.` },
         });
+        const joins = compared(JOINS, [30, 'Other'], [85, 'keep']);
+        const back = compared(BACK, [30, 'Sport'], [80, 'keep']);
+        const leaves = compared(LEAVES, [75, 'keep'], [20, 'Columns']);
+        const rises = compared(RISES, [60, 'keep'], [95, 'keep']);
+        const { comparison, ...rest } = await trial();
+        expect(rest).toMatchObject({ state: 'ready', error: null, scored: 5, unscored: 0, stopped: [] });
+        expect(comparison).toStrictEqual({
+            madeCut: { now: 3, trial: 4 },
+            joins: [joins, back],
+            leaves: [leaves],
+            moved: [rises],
+            // The same changes as the trial's page lists them, each in one list: what a dislike decides goes by the
+            // dislike, and the rest by how far it moved, whether or not it crosses the cut.
+            nowLeftOut: [leaves],
+            noLongerLeftOut: [back],
+            movedUp: [joins, rises],
+            movedDown: [],
+        });
+    });
+
+    it('names only the ten that moved most each way, and none that moved less than ten', async () => {
+        const falls = Array.from({ length: 12 }, (_unused, index) => `1${String(index).padStart(9, '0')}`);
+        const scores: Record<string, number> = { [STAYS]: 61, [LEAVES]: 75, [JOINS]: 30, [RISES]: 60 };
+        for (const [index, id] of falls.entries()) {
+            await item(id, 1, 95);
+            scores[id] = 80 - index;
+        }
+        model(scores);
+
+        await tried({});
+
+        const { comparison } = await trial();
+        // The furthest fallen first, and STAYS, which fell nine, nowhere.
+        expect(comparison?.movedDown.map(({ id }) => id)).toStrictEqual(falls.toReversed().slice(0, 10));
+        expect(comparison?.movedUp).toStrictEqual([]);
     });
 
     it('shows the reading view as it would be', async () => {
@@ -514,7 +528,7 @@ describe('accepting a trial', () => {
 
         await expect(refused('POST', '/api/trial/accept')).resolves.toBe(204);
 
-        await expect(readingView()).resolves.toStrictEqual(shown);
+        await expect(readingView()).resolves.toStrictEqual({ ...shown, trial: null });
         await expect(refused('GET', '/api/trial')).resolves.toBe(404);
         const database = orm(env.DB);
         const dislikes = await database.select().from(schema.userDislike).orderBy(schema.userDislike.position).all();
@@ -573,6 +587,10 @@ describe('accepting a trial', () => {
         };
 
         await expect(asGrace('GET', '/api/trial')).resolves.toBe(404);
+        // Their own reading view says that they have it, and how it stands; nobody else's says anything of it.
+        const { id } = await trial();
+        await expect(readingView()).resolves.toMatchObject({ trial: { id, note: NOTE, state: 'ready' } });
+        await expect(readingView('grace')).resolves.toMatchObject({ trial: null });
         await expect(asGrace('GET', '/api/trial/reading-view')).resolves.toBe(404);
         await expect(asGrace('POST', '/api/trial/accept')).resolves.toBe(404);
         await expect(asGrace('DELETE', '/api/trial')).resolves.toBe(404);

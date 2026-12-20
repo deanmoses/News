@@ -1,6 +1,7 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
 import { RUN_HEALTH } from './runs.ts';
+import { TRIAL_STATE } from './trial.ts';
 import { ITEM_STATE, PLACE, SOURCE_KIND } from './vocabulary.ts';
 
 /** Another version of an item's cluster, linked from its "Also:" line. */
@@ -121,6 +122,13 @@ export const READING_VIEW = valibot.object({
     blank: valibot.nullable(valibot.picklist(['waiting', 'checking', 'failed', 'nothing', 'unread'])),
     /** Whether the news of what the user has just followed is on its way, so that it is worth asking again for it. */
     isComing: valibot.boolean(),
+    /**
+     * The user's trial of a change to their preferences, while they have one, so that the reading view can lead to
+     * it; null when they have none.
+     */
+    trial: valibot.nullable(
+        valibot.object({ id: valibot.number(), note: valibot.nullable(valibot.string()), state: TRIAL_STATE }),
+    ),
     run: valibot.nullable(RUN_HEALTH),
 });
 export type ReadingView = valibot.InferOutput<typeof READING_VIEW>;

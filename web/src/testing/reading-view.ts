@@ -81,6 +81,7 @@ export const VIEW: View = {
     setup: null,
     blank: null,
     isComing: false,
+    trial: null,
     run: { at: '2026-12-07T12:00:00.000Z', health: 'failed' },
 };
 export const EMPTY: View = {
@@ -91,6 +92,7 @@ export const EMPTY: View = {
     setup: null,
     blank: null,
     isComing: false,
+    trial: null,
     run: null,
 };
 

@@ -1,5 +1,6 @@
 import * as valibot from 'valibot';
 import { DAY, MOMENT } from './dates.ts';
+import { SOURCE_KIND } from './vocabulary.ts';
 import { ABOUT, DISLIKE_EDIT, DISLIKE_ROW, FILLED, ID, LIKE_EDIT, LIKE_ROW } from './settings.ts';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). The proposal is the text about
@@ -82,6 +83,8 @@ const JUDGMENT = valibot.object({
 /** An item that stands differently under a trial. */
 const COMPARED = valibot.object({
     id: valibot.string(),
+    tab: SOURCE_KIND,
+    link: valibot.string(),
     title: valibot.string(),
     source: valibot.string(),
     publishedOn: DAY,
@@ -103,14 +106,29 @@ export const COMPARISON = valibot.object({
     leaves: valibot.array(COMPARED),
     /** What makes the cut both ways with scores at least ten apart, the largest change first. */
     moved: valibot.array(COMPARED),
+    /**
+     * The same changes as the trial's own page lists them, an item in one list at most. What makes the cut now and
+     * that the trial would leave out for a dislike, which `trial.category` names, the best scored now first.
+     */
+    nowLeftOut: valibot.array(COMPARED),
+    /** What a dislike leaves out now, which `now.category` names, and that would make the cut, the best scored first. */
+    noLongerLeftOut: valibot.array(COMPARED),
+    /**
+     * Of the rest that makes the cut either way, the few whose scores are furthest apart, at least ten, the largest
+     * change first: those that would score more, and those that would score less.
+     */
+    movedUp: valibot.array(COMPARED),
+    movedDown: valibot.array(COMPARED),
 });
 export type Comparison = valibot.InferOutput<typeof COMPARISON>;
+
+/** How a trial stands: `scoring` until every item has been asked about; `failed` when that stopped, or scored nothing. */
+export const TRIAL_STATE = valibot.picklist(['scoring', 'ready', 'failed']);
 
 /** What `GET /api/trial` answers, as does starting one. */
 export const TRIAL = valibot.object({
     id: ID,
-    /** `scoring` until every item has been asked about; `failed` when that stopped, or scored nothing. */
-    state: valibot.picklist(['scoring', 'ready', 'failed']),
+    state: TRIAL_STATE,
     startedAt: MOMENT,
     /** Null only for a trial from before a note was needed. */
     note: valibot.nullable(valibot.string()),

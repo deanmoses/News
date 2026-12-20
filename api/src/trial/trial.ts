@@ -13,12 +13,10 @@ import { scoringPreferences } from '../settings/scoring';
 import { latestVersionId, versionStatement } from '../settings/version';
 import { compare } from './compare';
 import { basis, proposalOf, proposed } from './proposal';
+import { stateOf } from './state';
 
 // A trial: a change to the preferences tried before it is made (deanmoses/News#96). A user has at most one. Starting
 // one stores what it proposes and has a Workflow score it; nothing here changes a setting or a live score.
-
-/** How long a trial's scoring gets before its silence is a failure. */
-const GRACE_MS = 60 * 60 * 1000;
 
 const NO_TRIAL = 'There is no trial';
 const STILL_SCORING = 'A trial is still scoring';
@@ -35,13 +33,6 @@ const OUTCOME = valibot.object({
 
 function parsed<Shape extends valibot.GenericSchema>(shape: Shape, json: string): valibot.InferOutput<Shape> {
     return valibot.parse(valibot.pipe(valibot.string(), valibot.parseJson(), shape), json);
-}
-
-function stateOf(row: Row, now: Date): Trial['state'] {
-    if (row.finishedAt === null) {
-        return now.getTime() - Date.parse(row.createdAt) < GRACE_MS ? 'scoring' : 'failed';
-    }
-    return row.error === null ? 'ready' : 'failed';
 }
 
 /** The Workflow instance that scores the trial with `id`. */

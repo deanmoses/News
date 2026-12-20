@@ -3,7 +3,8 @@
 
   One item as a line of a compact list: the tabs' own list, what was left out, what was closed and what a search found.
   Each answers the same way, which Swipe.svelte sees to: a swipe, or the round buttons a mouse's hover shows, does what
-  the list is for, and a click anywhere opens the article.
+  the list is for, and a click anywhere opens the article. A trial's page lists what it would change the same way, but
+  nothing there can be closed, and an open from there is not recorded: looking a trial over is not reading.
 -->
 <script lang="ts">
     import { opening } from './opening.ts';
@@ -28,24 +29,30 @@
         readBy: readonly string[];
         /**
          * What a swipe does: `clear` marks the item read or not, by its direction; `restore` restores it either way.
+         * Without it the line only opens the article, by its headline.
          */
-        does: 'clear' | 'restore';
+        does?: 'clear' | 'restore' | undefined;
         /**
          * Called once the item has slid away, with the direction's meaning, `read` or `skipped`, which swipe.ts
          * decides. It answers whether it did what was asked; a line it did not springs back.
          */
-        onswipe: (state: ItemState, place: Place) => Promise<boolean>;
+        onswipe?: ((state: ItemState, place: Place) => Promise<boolean>) | undefined;
         /** What else the line says under its title. */
         children?: Snippet | undefined;
     }
 
     let { id, link, title, source, publishedOn, kind, readBy, does, onswipe, children }: Props = $props();
     let date = $derived(displayDate(publishedOn));
+    let opens = $derived(opening(id, link));
 </script>
 
 <li>
     <div>
-        <a {...opening(id, link)}>{title}</a>
+        {#if does === undefined || onswipe === undefined}
+            <a href={opens.href} target={opens.target}>{title}</a>
+        {:else}
+            <a {...opens}>{title}</a>
+        {/if}
         <span class="source">
             <Meta>
                 {#if kind !== undefined}<Kind {kind} />{/if}{source} · {date}
@@ -54,7 +61,9 @@
         <ReadBy usernames={readBy} />
         {@render children?.()}
     </div>
-    <Swipe {does} {id} {link} {onswipe} shape="line" />
+    {#if does !== undefined && onswipe !== undefined}
+        <Swipe {does} {id} {link} {onswipe} shape="line" />
+    {/if}
 </li>
 
 <style>

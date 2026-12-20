@@ -24,8 +24,8 @@ One whose effect is plain, such as two likes made one or a date moved, needs no 
    what would now make the cut, no longer make it, and move.
 6. **Read the result with care.** The model does not score twice alike, so items near 50 move by chance. Look for what the change was
    meant to do, and for good pieces lost.
-7. **Give the user the preview's address,** which it prints. Accepting is theirs: run `-- accept` only when they have looked and said
-   so. `-- reject` removes it, and `-- show` prints it again.
+7. **Give the user the trial's address,** which it prints: its page lists what would change and leads to the reading view as it
+   would be. Accepting is theirs: run `-- accept` only when they have looked and said so. `-- reject` removes it, and `-- show` prints it again.
 
 It talks to production with `NEWS_TOKEN`, an access token, from the environment or `.env`; `--local` talks to the local Worker. Over MCP,
-`get_preferences`, `try_preferences` and `get_trial` do the same without a token, and the user accepts or rejects in the preview.
+`get_preferences`, `try_preferences` and `get_trial` do the same without a token, and the user accepts or rejects on the trial's page.

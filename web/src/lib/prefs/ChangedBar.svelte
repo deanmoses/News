@@ -8,17 +8,12 @@
 <script lang="ts">
     import { API, RESCORE_COUNT } from '@news/shared';
     import { errorText, getJson, ok, post } from '#lib/http.ts';
+    import { minutesToScore } from '#lib/scoringTime.ts';
     import Button from '#lib/ui/Button.svelte';
     import InlineLink from '#lib/ui/InlineLink.svelte';
     import Meta from '#lib/ui/Meta.svelte';
     import Note from '#lib/ui/Note.svelte';
     import { changed } from './changed.svelte.ts';
-
-    /**
-     * About how many stories are scored in a minute. The one large run on record, on 16 December 2026, scored 927 in 442
-     * seconds, fetching and grouping included, which is 126.
-     */
-    const A_MINUTE = 120;
 
     let progress = $state<'idle' | 'starting' | 'started'>('idle');
     let refusal = $state<string | null>(null);
@@ -34,13 +29,6 @@
         } catch {
             return null;
         }
-    }
-
-    /** How long scoring `items` takes, no more exactly than it is known: to the nearest five minutes from ten on. */
-    function minutes(items: number): string {
-        const exact = items / A_MINUTE;
-        const count = exact < 10 ? Math.ceil(exact) : Math.round(exact / 5) * 5;
-        return count === 1 ? 'a minute' : `${String(count)} minutes`;
     }
 
     async function update(): Promise<void> {
@@ -86,7 +74,7 @@
                         <span>
                             New stories will follow your changes.
                             <Meta block>
-                                Updating existing stories takes about {minutes(known.items)}.
+                                Updating existing stories takes about {minutesToScore(known.items)}.
                             </Meta>
                         </span>
                         <Button disabled={progress === 'starting'} look="primary" onclick={() => void update()}>

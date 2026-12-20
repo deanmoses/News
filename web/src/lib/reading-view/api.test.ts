@@ -12,6 +12,7 @@ const EMPTY = {
     setup: null,
     blank: null,
     isComing: false,
+    trial: null,
     run: null,
 };
 

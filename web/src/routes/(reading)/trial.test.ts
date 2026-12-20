@@ -2,8 +2,9 @@ import { API, type TRIAL } from '@news/shared';
 import type { InferInput } from 'valibot';
 import { describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
-import { answering, button, missing, said, sent, visit } from '#testing/pages.ts';
+import { answering, button, loaded, missing, visit } from '#testing/pages.ts';
 import { EMPTY, VIEW, drawReading } from '#testing/reading-view.ts';
+import { load as loadReadingView } from './+layout.ts';
 
 describe('under a trial', () => {
     const TRIED: InferInput<typeof TRIAL> = {
@@ -18,68 +19,54 @@ describe('under a trial', () => {
         stopped: [],
         comparison: null,
     };
-    const ACCEPT = `POST ${API.trialAccept}`;
-    const REJECT = `DELETE ${API.trial}`;
-
-    /** Draws the trial's reading view, which differs from the one there is, with `decisions` answering what is pressed. */
-    async function tried(decisions: Record<string, () => Response | Promise<Response>>): Promise<void> {
+    it("shows the trial's reading view under a bar that only leads back to the trial", async () => {
         visit('/?trial=3');
-        answering({ [API.trial]: TRIED, [API.trialReadingView]: VIEW, [API.readingView]: EMPTY, ...decisions });
+        answering({ [API.trial]: TRIED, [API.trialReadingView]: VIEW, [API.readingView]: EMPTY });
+
         await drawReading();
-        await expect.poll(missing('Trial More canals', 'Accept', 'Title of read-0.')).toStrictEqual([]);
-    }
 
-    it('says it is saving the moment the trial is accepted, and then that it has', async () => {
-        const { promise, resolve } = Promise.withResolvers<Response>();
-        await tried({ [ACCEPT]: async () => promise });
-
-        button('Accept')?.click();
-
-        await expect.poll(missing('Saving your new preferences…')).toStrictEqual([]);
+        await expect.poll(missing('Trial More canals Back to trial', 'Title of read-0.')).toStrictEqual([]);
+        expect(document.querySelector('aside a')?.getAttribute('href')).toBe('/trial/3');
         expect(button('Accept')).toBeUndefined();
-
-        resolve(new Response(null, { status: 204 }));
-
-        await expect.poll(missing('Your new preferences are saved')).toStrictEqual([]);
-        await expect.poll(() => document.querySelector('aside')).toBeNull();
-        expect(sent()).toStrictEqual([[ACCEPT]]);
-        expect(goto).toHaveBeenLastCalledWith('/', expect.objectContaining({ replace: true }));
+        expect(button('Reject')).toBeUndefined();
     });
 
-    it('offers both again, and says why, when the trial could not be accepted', async () => {
-        const refused = { errorMessage: 'The preferences have changed' };
-        await tried({ [ACCEPT]: () => Response.json(refused, { status: 409 }) });
-
-        button('Accept')?.click();
-
-        await expect.poll(missing('The preferences have changed', 'Reject', 'Accept')).toStrictEqual([]);
-        expect(said()).toContain('Title of read-0.');
-    });
-
-    it('goes back to the reading view as it is when the trial is rejected', async () => {
-        await tried({ [REJECT]: () => new Response(null, { status: 204 }) });
-
-        button('Reject')?.click();
-
-        await expect.poll(missing("That's everything.")).toStrictEqual([]);
-        await expect.poll(() => document.querySelector('aside')).toBeNull();
-        expect(said()).not.toContain('Title of read-0.');
-        expect(sent()).toStrictEqual([[REJECT]]);
-    });
-
-    it('loads the page afresh when the trial is rejected and the reading view as it is cannot be fetched', async () => {
-        const assign = vi.spyOn(location, 'assign').mockReturnValue();
+    it("sends whoever asks for the reading view of a trial that is not scored to the trial's own page", async () => {
         visit('/?trial=3');
+        answering({ [API.trial]: { ...TRIED, state: 'scoring' }, [API.trialReadingView]: VIEW });
+
+        await expect(loaded(loadReadingView)).rejects.toMatchObject({ status: 307, location: '/trial/3' });
+    });
+
+    it.for(['scoring', 'ready'] as const)(
+        "says over the user's own reading view that they have a trial that is %s, and leads to it",
+        async (state) => {
+            visit('/');
+            answering({ [API.readingView]: { ...VIEW, trial: { id: 3, note: 'More canals', state } } });
+
+            await drawReading();
+
+            const stands = state === 'scoring' ? 'Scoring' : 'Ready';
+            await expect.poll(missing(`Trial More canals ${stands} See trial`, 'Title of read-0.')).toStrictEqual([]);
+            expect(document.querySelector('aside a')?.getAttribute('href')).toBe('/trial/3');
+            expect(button('Accept')).toBeUndefined();
+        },
+    );
+
+    it("notices by itself when the user's trial has been scored", async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        visit('/');
         answering({
+            [API.readingView]: { ...VIEW, trial: { id: 3, note: 'More canals', state: 'scoring' } },
             [API.trial]: TRIED,
-            [REJECT]: () => new Response(null, { status: 204 }),
-            [API.trialReadingView]: VIEW,
         });
         await drawReading();
+        await expect.poll(missing('Trial More canals Scoring')).toStrictEqual([]);
 
-        button('Reject')?.click();
+        await vi.advanceTimersByTimeAsync(5000);
 
-        await expect.poll(() => assign.mock.calls).toStrictEqual([['/']]);
+        await expect.poll(missing('Trial More canals Ready')).toStrictEqual([]);
+        vi.useRealTimers();
     });
 
     it('says when the trial its address names is gone', async () => {

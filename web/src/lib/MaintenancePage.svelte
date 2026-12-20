@@ -12,8 +12,8 @@
     import SiteMenu from '#lib/SiteMenu.svelte';
 
     interface Props {
-        /** The page showing. */
-        current: PageHref;
+        /** The page showing, when the menu leads to it. One that it does not has a `title`. */
+        current?: PageHref | undefined;
         /** Its name, where that is not the menu's: a page that another of them leads to. */
         title?: string | undefined;
         /** What the page is for, in a sentence or two, where its sections do not say. */

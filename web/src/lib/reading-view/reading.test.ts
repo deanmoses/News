@@ -39,6 +39,7 @@ function viewOf(...ids: string[]): ReadingView {
         setup: null,
         blank: null,
         isComing: false,
+        trial: null,
         run: null,
     };
 }

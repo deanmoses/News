@@ -38,3 +38,8 @@ function hrefOf(path: string, query: Record<string, string>): string {
     const params = new URLSearchParams(query);
     return params.size === 0 ? path : `${path}?${params.toString()}`;
 }
+
+/** The address of a trial's own page: how it is going, and then what it would change. */
+export function trialHref(trial: number): string {
+    return `/trial/${String(trial)}`;
+}

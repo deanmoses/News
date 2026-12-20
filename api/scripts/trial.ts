@@ -127,7 +127,7 @@ function described(trial: Trial): string {
         ...lines('Would no longer make the cut', leaves, left),
         ...lines('Would move', moved, (item) => item.trial.reason),
         '',
-        `See it: ${origin}/?trial=${String(trial.id)}`,
+        `See it: ${origin}/trial/${String(trial.id)}`,
         'Then: npm run trial --workspace api -- accept, or reject',
     ].join('\n');
 }

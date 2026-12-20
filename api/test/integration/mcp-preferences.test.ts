@@ -63,7 +63,7 @@ describe('trying a change to the preferences', () => {
         const [scoring] = await scorings.get();
         await scoring?.waitForStatus('complete');
         const [row] = await orm(env.DB).select().from(schema.trial).all();
-        const preview = `${env.SITE_ORIGIN}/?trial=${String(row?.id)}`;
+        const preview = `${env.SITE_ORIGIN}/trial/${String(row?.id)}`;
         expect(started).toStrictEqual({
             changes: {
                 about: 'added',
