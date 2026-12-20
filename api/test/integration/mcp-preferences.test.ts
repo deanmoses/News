@@ -63,7 +63,7 @@ describe('trying a change to the preferences', () => {
         const [scoring] = await scorings.get();
         await scoring?.waitForStatus('complete');
         const [row] = await orm(env.DB).select().from(schema.trial).all();
-        const preview = `${env.SITE_ORIGIN}/trial/${String(row?.id)}`;
+        const page = `${env.SITE_ORIGIN}/trial/${String(row?.id)}`;
         expect(started).toStrictEqual({
             changes: {
                 about: 'added',
@@ -71,15 +71,17 @@ describe('trying a change to the preferences', () => {
             },
             items: 2,
             costInCents: 1,
-            preview,
+            page,
         });
         expect(row).toMatchObject({ username: 'ada', note: 'Fewer columns' });
         await expect(ask(ada, 'get_trial')).resolves.toMatchObject({
             state: 'ready',
-            preview,
+            page,
             scored: 2,
-            wouldComeIn: { count: 0, items: [] },
-            wouldGo: { count: 2, items: [{ now: { score: 80 }, trial: { score: 20, category: 'Columns' } }, {}] },
+            noLongerLeftOut: { count: 0, items: [] },
+            nowLeftOut: { count: 2, items: [{ now: { score: 80 }, trial: { score: 20, category: 'Columns' } }, {}] },
+            mostMovedUp: { count: 0, items: [] },
+            mostMovedDown: { count: 0, items: [] },
         });
         await expect(useTool(grace, 'get_trial')).resolves.toStrictEqual({
             text: 'There is no trial. try_preferences starts one.',
@@ -88,18 +90,18 @@ describe('trying a change to the preferences', () => {
         await expect(orm(env.DB).select().from(schema.userDislike).all()).resolves.toStrictEqual([]);
     });
 
-    it('answers one group of items alone, with the reasons, from where it is asked to', async () => {
+    it('answers one list of items alone, with the reasons, from where it is asked to', async () => {
         await using scorings = await watch(env.TRIAL);
         await ask(ada, 'try_preferences', { ...PROPOSAL, agreedCents: 1 });
         const [scoring] = await scorings.get();
         await scoring?.waitForStatus('complete');
 
         const brief = await useTool(ada, 'get_trial');
-        const rest = await ask(ada, 'get_trial', { group: 'wouldGo', after: 1 });
+        const rest = await ask(ada, 'get_trial', { group: 'nowLeftOut', after: 1 });
 
         expect(brief.text).not.toContain('Dull.');
         expect(rest).toMatchObject({
-            group: 'wouldGo',
+            group: 'nowLeftOut',
             count: 2,
             items: [{ now: { score: 70 }, trial: { score: 20, reason: 'Dull.' } }],
         });

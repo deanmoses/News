@@ -86,6 +86,8 @@ export interface ReadingOptions {
     /** Called when the server answers that nobody is logged in. */
     onloggedout: () => void;
     server?: Server;
+    /** Whether nothing can be closed or put back: the reading view is a trial's, which is only looked at. */
+    frozen?: () => boolean;
 }
 
 function emptyList(): ClosedList {
@@ -230,10 +232,18 @@ export class Reading {
         };
     });
 
-    constructor({ loaded, onloggedout, server = SERVER }: ReadingOptions) {
+    readonly #frozen: () => boolean;
+
+    constructor({ loaded, onloggedout, server = SERVER, frozen = () => false }: ReadingOptions) {
         this.#loaded = loaded;
         this.#onloggedout = onloggedout;
         this.#server = server;
+        this.#frozen = frozen;
+    }
+
+    /** Whether nothing can be closed or put back, as in a trial's reading view, which is only looked at. */
+    get isFrozen(): boolean {
+        return this.#frozen();
     }
 
     /** The reading view as last fetched. */

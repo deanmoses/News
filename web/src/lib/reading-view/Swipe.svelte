@@ -75,6 +75,7 @@
         id: () => id,
         link: () => link,
         onlyRead: () => does === 'read',
+        frozen: () => reading?.isFrozen === true,
         onslide: (next) => {
             slide = next;
         },
@@ -105,7 +106,7 @@
 {/snippet}
 
 <!-- Once the item is being swiped the buttons are in the way of what the swipe shows. -->
-{#if slide === null}
+{#if slide === null && reading?.isFrozen !== true}
     <div class={['actions', shape]}>
         <!-- Each on the side its swipe goes. -->
         {#if does === 'clear'}

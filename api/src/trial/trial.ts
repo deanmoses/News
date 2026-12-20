@@ -125,7 +125,7 @@ export async function startTrial(
             `An earlier trial${named} is ready and not yet accepted or rejected. This would remove it.`,
         );
     }
-    // The trial's preview shows what has a score, beside that score.
+    // A trial compares with the scores there are, so there must be some.
     if ((await database.$count(schema.score, eq(schema.score.username, username))) === 0) {
         throw new Refused(409, 'Nothing has been scored yet to try it on. Save the preferences, then check for news.');
     }

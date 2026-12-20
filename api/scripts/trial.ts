@@ -117,15 +117,19 @@ function described(trial: Trial): string {
     if (trial.comparison === null) {
         return head.join('\n');
     }
-    const { madeCut, joins, leaves, moved } = trial.comparison;
+    const { madeCut, nowLeftOut, noLongerLeftOut, movedUp, movedDown } = trial.comparison;
     const left = (item: Compared): string =>
         [item.trial.category, item.trial.reason].filter((part) => part !== '').join(': ');
+    const back = (item: Compared): string =>
+        [`was ${item.now.category}`, item.trial.reason].filter((part) => part !== '').join(': ');
     return [
         ...head,
         `Made the cut: ${String(madeCut.now)} now, ${String(madeCut.trial)} under the trial.`,
-        ...lines('Would now make the cut', joins, (item) => item.trial.reason),
-        ...lines('Would no longer make the cut', leaves, left),
-        ...lines('Would move', moved, (item) => item.trial.reason),
+        // The trial's page lists the same four, under the same headings.
+        ...lines('Now Left Out', nowLeftOut, left),
+        ...lines('No Longer Left Out', noLongerLeftOut, back),
+        ...lines('Most Moved Up', movedUp, (item) => item.trial.reason),
+        ...lines('Most Moved Down', movedDown, (item) => item.trial.reason),
         '',
         `See it: ${origin}/trial/${String(trial.id)}`,
         'Then: npm run trial --workspace api -- accept, or reject',
@@ -165,7 +169,7 @@ if (first === 'settings' && second !== undefined && rest.length === 0) {
     );
     const note = values.note ?? proposal.note ?? '';
     if (note.trim() === '') {
-        throw new Error("Say what is being tried, in a few words, with --note='<why>': the preview shows it");
+        throw new Error("Say what is being tried, in a few words, with --note='<why>': the trial's page shows it");
     }
     let trial = valibot.parse(TRIAL, await ask('POST', API.trial, { ...proposal, note }));
     console.log(`Trial ${String(trial.id)} is scoring. This takes up to a quarter of an hour.`);

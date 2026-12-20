@@ -9,7 +9,7 @@ import TrialPage from './+page.svelte';
 import { load as loadTrialPage } from './+page.ts';
 
 type Trial = InferInput<typeof TRIAL>;
-type Compared = NonNullable<Trial['comparison']>['joins'][number];
+type Compared = NonNullable<Trial['comparison']>['movedUp'][number];
 
 describe("a trial's own page", () => {
     const SCORING: Trial = {
@@ -46,9 +46,6 @@ describe("a trial's own page", () => {
         unscored: 0,
         comparison: {
             madeCut: { now: 4, trial: 4 },
-            joins: [],
-            leaves: [],
-            moved: [],
             nowLeftOut: [story('race', { trial: { score: 20, category: 'Regattas', reason: 'About race.' } })],
             noLongerLeftOut: [story('lock', { tab: 'watch', now: { score: 20, category: 'Weather', reason: '' } })],
             movedUp: [story('barge')],
@@ -78,12 +75,12 @@ describe("a trial's own page", () => {
             .poll(
                 missing(
                     'Please wait, your trial is processing…',
-                    "What's being tried",
-                    'More canals',
+                    'Trial More canals',
                     'The trial is currently re-scoring your stories. It takes about 2 minutes.',
                     "Your live news won't change unless you accept the results of the trial.",
                     'Cancel trial',
-                    'Back home',
+                    // The strip leads home, and there is no reading view of the trial to lead to yet.
+                    'Live news Trial details',
                 ),
             )
             .toStrictEqual([]);
@@ -102,9 +99,7 @@ describe("a trial's own page", () => {
         await expect
             .poll(
                 missing(
-                    "What's being tried",
-                    'More canals',
-                    'See the reading view',
+                    'Live news Trial news Trial details Trial More canals',
                     'Now Left Out Stories that used to be in your news but are now in Left Out. Title of race',
                     'About race. Left out as: Regattas',
                     'No Longer Left Out Stories that used to be in Left Out but are now in your news. Title of lock',
@@ -119,6 +114,7 @@ describe("a trial's own page", () => {
         expect(mark(CLOSING.skipped.label)).toBeNull();
         expect(said()).not.toMatch(/70/v);
         expect(document.querySelector('a[href="/?trial=3"]')).not.toBeNull();
+        expect(document.querySelector('a[aria-current="page"]')?.textContent.trim()).toBe('Trial details');
         // Looking a trial over is not reading: no link here is recorded as an open.
         expect(document.querySelector('a[data-opens]')).toBeNull();
     });

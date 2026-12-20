@@ -97,9 +97,6 @@
         <path d="m5 12.5 4.5 4.5L19 7.5" />
     {:else if name === 'reject'}
         <path d="m6.5 6.5 11 11m0-11-11 11" />
-    {:else if name === 'trial'}
-        <!-- A flask: something is being tried. -->
-        <path d="M8.5 3h7M10 3v6.5L4.8 18.4A1.7 1.7 0 0 0 6.3 21h11.4a1.7 1.7 0 0 0 1.5-2.6L14 9.5V3M7.6 14.5h8.8" />
     {:else if name === 'edit'}
         <path d="m4 20 1-4.5L16.5 4 20 7.5 8.5 19z" />
     {:else if name === 'remove'}

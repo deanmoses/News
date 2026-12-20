@@ -55,8 +55,8 @@ export const TRIAL_BODY = valibot.strictObject({
             valibot.description('What they want left out, the most disliked last.'),
         ),
     ),
-    /** The preview shows it, and accepting makes it the changes' `why`. */
-    note: valibot.pipe(FILLED, valibot.description('What is being tried, in a few words, shown over the preview.')),
+    /** The trial's page shows it, and accepting makes it the changes' `why`. */
+    note: valibot.pipe(FILLED, valibot.description("What is being tried, in a few words, shown on the trial's page.")),
 });
 export type TrialBody = valibot.InferOutput<typeof TRIAL_BODY>;
 
@@ -94,21 +94,16 @@ const COMPARED = valibot.object({
 export type Compared = valibot.InferOutput<typeof COMPARED>;
 
 /**
- * What a trial would change of the reading view. Scoring one prompt twice already moves about one item in five of those
- * near the cut, so a few of `joins` and `leaves` are not the proposal's doing.
+ * What a trial would change of the reading view, as the trial's own page lists it, an item in one list at most.
+ * Scoring one prompt twice already moves about one item in five of those near the cut, so some of every list is not
+ * the proposal's doing, and what moved less than ten is in none.
  */
 export const COMPARISON = valibot.object({
     /** How many items make the cut now, and how many would. */
     madeCut: valibot.object({ now: valibot.number(), trial: valibot.number() }),
-    /** What makes the cut under the trial and not now, the best scored first. */
-    joins: valibot.array(COMPARED),
-    /** What makes the cut now and not under the trial, the best scored now first. */
-    leaves: valibot.array(COMPARED),
-    /** What makes the cut both ways with scores at least ten apart, the largest change first. */
-    moved: valibot.array(COMPARED),
     /**
-     * The same changes as the trial's own page lists them, an item in one list at most. What makes the cut now and
-     * that the trial would leave out for a dislike, which `trial.category` names, the best scored now first.
+     * What makes the cut now and that the trial would leave out for a dislike, which `trial.category` names, the best
+     * scored now first.
      */
     nowLeftOut: valibot.array(COMPARED),
     /** What a dislike leaves out now, which `now.category` names, and that would make the cut, the best scored first. */

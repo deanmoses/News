@@ -3,7 +3,7 @@
 
   A trial's own page, where the address Claude gives leads. While the trial is scored it shows no story, since there is
   nothing of the trial to look at yet, and becomes by itself what the trial would change once there is. From there the
-  trial is accepted or rejected, or looked at as the reading view it would make
+  trial is accepted or rejected; the strip under the header leads to the reading view it would make, and to the live one
 -->
 <script lang="ts">
     import { goto } from '$app/navigation';
@@ -11,13 +11,13 @@
     import MaintenancePage from '#lib/MaintenancePage.svelte';
     import { acceptTrial, rejectTrial } from '#lib/reading-view/api.ts';
     import { sayOnArrival } from '#lib/reading-view/arriving.ts';
-    import { tabHref } from '#lib/reading-view/place.ts';
+    import { tabHref, trialHref } from '#lib/reading-view/place.ts';
     import { minutesToScore } from '#lib/scoringTime.ts';
     import Changes from '#lib/trial/Changes.svelte';
     import Decide from '#lib/trial/Decide.svelte';
+    import TrialTabs from '#lib/trial/TrialTabs.svelte';
     import { watchTrial } from '#lib/trial/watch.ts';
     import Button from '#lib/ui/Button.svelte';
-    import Meta from '#lib/ui/Meta.svelte';
     import Note from '#lib/ui/Note.svelte';
     import type { PageProps } from './$types';
 
@@ -67,19 +67,22 @@
     }
 </script>
 
-<svelte:head><title>Trial · Mo News</title></svelte:head>
+<svelte:head><title>Trial Details · Mo News</title></svelte:head>
 
-<MaintenancePage title="Trial">
+<MaintenancePage title="Trial Details">
+    {#if trial !== 'gone'}
+        <TrialTabs
+            hrefs={{ live: '/', trial: tabHref('read', data.id), details: trialHref(data.id) }}
+            showing="details"
+            {trial}
+        />
+    {/if}
     {#if trial === 'gone'}
         <div class="waiting">
             <p>That trial is no longer there.</p>
             <div class="ways-out"><Button href="/" look="primary"><span class="m"></span>Back home</Button></div>
         </div>
     {:else if trial.state === 'ready'}
-        <p class="tried first"><Meta block>What's being tried</Meta>{trial.note ?? 'A change to your preferences'}</p>
-        <div class="look">
-            <Button href={tabHref('read', trial.id)}><span class="m plain"></span>See the reading view</Button>
-        </div>
         {#if trial.comparison !== null}<Changes comparison={trial.comparison} />{/if}
         <div class="decide"><Decide onaccept={accept} onreject={reject} /></div>
     {:else}
@@ -91,8 +94,6 @@
                     Your trial failed
                 {/if}
             </h2>
-            <!-- Named as what is tried, since a note alone reads as something the page says of itself. -->
-            <p class="tried"><Meta block>What's being tried</Meta>{trial.note ?? 'A change to your preferences'}</p>
             {#if trial.state === 'scoring'}
                 <Note>
                     The trial is currently re-scoring your stories.
@@ -109,7 +110,6 @@
                 <button class="quiet" disabled={isRemoving} onclick={() => void remove()} type="button">
                     {trial.state === 'scoring' ? 'Cancel trial' : 'Discard trial'}
                 </button>
-                <Button href="/" look="primary"><span class="m"></span>Back home</Button>
             </div>
         </div>
     {/if}
@@ -156,28 +156,6 @@
         }
     }
 
-    /* Set apart as one thing, between lines, with its label over it. */
-    .tried {
-        margin-bottom: 20px;
-        padding: 12px 0;
-        border-block: 1px solid var(--line);
-        text-align: center;
-        text-wrap: balance;
-    }
-
-    /* Where it opens the page it has no lines: the header is over it, and the other look at the trial under it. */
-    .first {
-        margin-bottom: 0;
-        padding-top: 0;
-        border: 0;
-    }
-
-    .look {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 36px;
-    }
-
     /* The two ways out stay at the foot of the window, and the lists go under them: they are long, and the way out of a
        trial is here alone. */
     .decide {
@@ -189,12 +167,10 @@
         background: var(--bg);
     }
 
-    /* The way home at the right, as the buttons of a trial are, and the way to end it quiet at the left. */
+    /* The one thing to do where there is no trial to look at, in the middle: the strip leads everywhere else. */
     .ways-out {
         display: flex;
-        gap: 12px;
-        align-items: center;
-        justify-content: space-between;
+        justify-content: center;
         margin-top: 28px;
     }
 
@@ -215,12 +191,7 @@
         mask: url('/favicon.svg') center / 20px no-repeat;
     }
 
-    /* On a plain button the M is in that button's colour. */
-    .plain {
-        --in: var(--card);
-    }
-
-    /* A link in all but name: it changes something, so it is a button, and stays out of the way of the one that does not. */
+    /* A link in all but name: it changes something, so it is a button, and a quiet one, since it throws the trial away. */
     .quiet {
         padding: 6px 0;
         border: 0;

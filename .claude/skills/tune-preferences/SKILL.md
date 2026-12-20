@@ -21,8 +21,8 @@ One whose effect is plain, such as two likes made one or a date moved, needs no 
     - Say what kind of coverage a dislike means. A bare list of nouns gets pieces left out because a word comes up in them.
 4. **Say what the trial will cost** and get a yes. `.claude/rules/pipeline.md` has the figure, under Scoring.
 5. **Start it:** `npm run trial --workspace api -- private/proposal.json --note='<why>'`. It waits, up to a quarter of an hour, and prints
-   what would now make the cut, no longer make it, and move.
-6. **Read the result with care.** The model does not score twice alike, so items near 50 move by chance. Look for what the change was
+   the four lists the trial's page shows: Now Left Out, No Longer Left Out, Most Moved Up and Most Moved Down.
+6. **Read the result with care.** The model does not score twice alike, so some of every list is chance, and what moved less than ten is in none. Look for what the change was
    meant to do, and for good pieces lost.
 7. **Give the user the trial's address,** which it prints: its page lists what would change and leads to the reading view as it
    would be. Accepting is theirs: run `-- accept` only when they have looked and said so. `-- reject` removes it, and `-- show` prints it again.

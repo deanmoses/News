@@ -10,13 +10,10 @@ const MOVED = 10;
 const MOST = 10;
 
 /**
- * What the trial would change of the reading view: which items would join those that made the cut, which would leave
- * them and which would move, by where each stands under the live scores and under the trial's. Only what the user can
- * open is counted, as in the reading view itself.
- *
- * The trial's own page is answered the same changes sorted otherwise, by what a user can judge: what a dislike would
- * newly leave out; what one no longer would; and of all else only what moved most, since a small move cannot be told
- * from chance.
+ * What the trial would change of the reading view, by where each item stands under the live scores and under the
+ * trial's, sorted by what a user can judge: what a dislike would newly leave out; what one no longer would; and of all
+ * else only what moved most, since a small move cannot be told from chance. Only what the user can open is counted, as
+ * in the reading view itself. The trial's page, the MCP tool and the command all say it in these lists.
  */
 export async function compare(database: Orm, username: string, trialId: number, now: Date): Promise<Comparison> {
     const [{ rows }, disliked, wouldDislike] = await Promise.all([
@@ -31,9 +28,6 @@ export async function compare(database: Orm, username: string, trialId: number, 
     );
     const comparison: Comparison = {
         madeCut: { now: 0, trial: 0 },
-        joins: [],
-        leaves: [],
-        moved: [],
         nowLeftOut: [],
         noLongerLeftOut: [],
         movedUp: [],
@@ -55,13 +49,6 @@ export async function compare(database: Orm, username: string, trialId: number, 
             now: row.live,
             trial: { score: row.score, category: row.category, reason: row.why },
         };
-        if (isInUnder && !isInNow) {
-            comparison.joins.push(compared);
-        } else if (isInNow && !isInUnder) {
-            comparison.leaves.push(compared);
-        } else if (isInNow && Math.abs(change(compared)) >= MOVED) {
-            comparison.moved.push(compared);
-        }
         if (isInNow && under.get(row.id)?.is === 'leftOut' && wouldDislike.includes(row.category)) {
             comparison.nowLeftOut.push(compared);
         } else if (isInUnder && live.get(row.id)?.is === 'leftOut' && disliked.includes(row.live.category)) {
@@ -77,9 +64,6 @@ export async function compare(database: Orm, username: string, trialId: number, 
         second.trial.score - first.trial.score || byId(first, second);
     const mostMoved = (first: Compared, second: Compared): number =>
         Math.abs(change(second)) - Math.abs(change(first)) || byId(first, second);
-    comparison.joins.sort(bestUnder);
-    comparison.leaves.sort(bestNow);
-    comparison.moved.sort(mostMoved);
     comparison.nowLeftOut.sort(bestNow);
     comparison.noLongerLeftOut.sort(bestUnder);
     comparison.movedUp = comparison.movedUp.toSorted(mostMoved).slice(0, MOST);

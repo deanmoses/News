@@ -369,8 +369,8 @@ describe('a trial that has been scored', () => {
         expect(asked.prompts.every((prompt) => prompt.includes('You will be given one item'))).toBe(true);
         const { comparison, ...rest } = await trial();
         expect(rest).toMatchObject({ state: 'ready', scored: 4, unscored: 0, stopped: [] });
-        expect(comparison?.joins.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[JOINS, 85]]);
-        expect(comparison?.leaves.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[LEAVES, 20]]);
+        expect(comparison?.movedUp.map(({ id, trial: under }) => [id, under.score])).toContainEqual([JOINS, 85]);
+        expect(comparison?.movedDown.map(({ id, trial: under }) => [id, under.score])).toStrictEqual([[LEAVES, 20]]);
     });
 
     it('scores by the text about the user and their own likes and dislikes once it proposes one', async () => {
@@ -406,7 +406,7 @@ describe('a trial that has been scored', () => {
         ).resolves.toStrictEqual([{ category: 'Columns', dislikes: ['Columns'] }]);
     });
 
-    it('says what would now make the cut, what no longer would and what would move', async () => {
+    it('says what a dislike would newly leave out, what one no longer would, and what would move most', async () => {
         // Left out for a dislike now, and scored 80 by the trial.
         await item(BACK, 1, 30, { category: 'Sport' });
         model({ [STAYS]: 72, [LEAVES]: 20, [JOINS]: 85, [RISES]: 95 });
@@ -431,11 +431,8 @@ describe('a trial that has been scored', () => {
         expect(rest).toMatchObject({ state: 'ready', error: null, scored: 5, unscored: 0, stopped: [] });
         expect(comparison).toStrictEqual({
             madeCut: { now: 3, trial: 4 },
-            joins: [joins, back],
-            leaves: [leaves],
-            moved: [rises],
-            // The same changes as the trial's page lists them, each in one list: what a dislike decides goes by the
-            // dislike, and the rest by how far it moved, whether or not it crosses the cut.
+            // Each in one list: what a dislike decides goes by the dislike, and the rest by how far it moved, whether
+            // or not it crosses the cut.
             nowLeftOut: [leaves],
             noLongerLeftOut: [back],
             movedUp: [joins, rises],

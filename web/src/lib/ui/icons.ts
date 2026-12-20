@@ -28,7 +28,6 @@ export type IconName =
     | 'warning'
     | 'accept'
     | 'reject'
-    | 'trial'
     | 'edit'
     | 'remove'
     | 'handle';

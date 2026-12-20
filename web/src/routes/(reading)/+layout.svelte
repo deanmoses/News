@@ -1,8 +1,8 @@
 <!--
   @component
 
-  What the tabs and the search have in common: the header, the note with its Undo, the bar of a trial, be it the one
-  the reading view is shown under or one the user has and is not looking at, and the one `Reading` they all show, which is here so that going between them neither fetches anything nor makes a second copy
+  What the tabs and the search have in common: the header, the note with its Undo, the strip of a trial under the header, be it
+  the one the reading view is shown under or one the user has and is not looking at, and the one `Reading` they all show, which is here so that going between them neither fetches anything nor makes a second copy
 -->
 <script lang="ts">
     import { onMount } from 'svelte';
@@ -22,18 +22,20 @@
     import Tabs from '#lib/reading-view/Tabs.svelte';
     import Together from '#lib/reading-view/Together.svelte';
     import Toast from '#lib/reading-view/Toast.svelte';
-    import TrialBar from '#lib/reading-view/TrialBar.svelte';
+    import TrialTabs from '#lib/trial/TrialTabs.svelte';
     import { watchTrial } from '#lib/trial/watch.ts';
     import type { LayoutProps } from './$types';
 
     let { data, params, children }: LayoutProps = $props();
 
     /** Whether the user has read that the trial is gone. */
-    let isBarDone = $state(false);
+    let isGoneRead = $state(false);
 
     const reading = new Reading({
         loaded: () => data,
         onloggedout: () => void goto('/login'),
+        // A trial's reading view is for looking at: a story closed there would be closed for good.
+        frozen: () => data.preview !== null && data.preview !== 'gone',
         // Under a trial the reading view is asked for as the trial has it, each time it is asked for again.
         server: {
             ...SERVER,
@@ -50,7 +52,7 @@
     /** How the user's trial was last said to stand, by its id, since the reading view was fetched. */
     let told = $state.raw<{ id: number; state: 'scoring' | 'ready' | 'failed' | 'gone' } | null>(null);
     /**
-     * The trial the user has while they look at their own reading view, which a bar says and leads to. Asking how it
+     * The trial the user has while they look at their own reading view, which a strip says and leads to. Asking how it
      * stands changes nothing of the stories, as fetching the reading view again would.
      */
     let own = $derived.by(() => {
@@ -89,13 +91,23 @@
     /** Whether the tabs are a bar along the foot of the window. */
     let hasBar = $derived(hasTabs && narrow.current);
 
-    /** Takes the trial's bar away, and the trial out of the address. */
-    function leaveTrial(): void {
-        isBarDone = true;
+    /** The address of where the user is, in the live reading view or, for an id, in that trial's. */
+    function here(id: number | null): string {
         const { pathname, searchParams } = page.url;
-        const rest = [...searchParams].filter(([name]) => name !== 'trial');
-        const query = new URLSearchParams(rest).toString();
-        void goto(query === '' ? pathname : `${pathname}?${query}`, {
+        const kept = [...searchParams].filter(([name]) => name !== 'trial');
+        const query = new URLSearchParams(id === null ? kept : [...kept, ['trial', String(id)]]).toString();
+        return query === '' ? pathname : `${pathname}?${query}`;
+    }
+
+    /** Where the trial's strip leads: this place in each reading view, and the trial's own page. */
+    function hrefsOf(id: number): { live: string; trial: string; details: string } {
+        return { live: here(null), trial: here(id), details: trialHref(id) };
+    }
+
+    /** Takes the trial's strip away, and the trial out of the address. */
+    function leaveTrial(): void {
+        isGoneRead = true;
+        void goto(here(null), {
             replace: true,
             reset: false,
             state: page.state,
@@ -123,17 +135,6 @@
 <svelte:head><title>Mo News</title></svelte:head>
 
 <div class="window">
-    {#if data.preview === 'gone'}
-        {#if !isBarDone}<TrialBar onclose={leaveTrial} trial="gone" />{/if}
-    {:else if data.preview !== null}
-        <TrialBar
-            open={{ href: trialHref(data.preview.id), label: 'Back to trial', look: 'primary' }}
-            trial={data.preview}
-        />
-    {:else if own !== null}
-        <TrialBar open={{ href: trialHref(own.id), label: 'See trial' }} stands trial={own} />
-    {/if}
-
     <main {@attach closeUp}>
         <Header
             hasTabs={hasTabs && !hasBar}
@@ -143,6 +144,13 @@
             tabs={reading.tabs}
             {trial}
         />
+        {#if data.preview === 'gone'}
+            {#if !isGoneRead}<TrialTabs onclose={leaveTrial} trial="gone" />{/if}
+        {:else if data.preview !== null}
+            <TrialTabs hrefs={hrefsOf(data.preview.id)} showing="trial" trial={data.preview} />
+        {:else if own !== null}
+            <TrialTabs hrefs={hrefsOf(own.id)} showing="live" trial={own} />
+        {/if}
         {@render children()}
     </main>
 

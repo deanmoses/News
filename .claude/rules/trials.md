@@ -6,7 +6,7 @@ paths:
     - 'api/scripts/trial.ts'
     - 'api/test/integration/trial.test.ts'
     - 'shared/src/trial.ts'
-    - 'web/src/lib/reading-view/TrialBar.svelte'
+    - 'web/src/lib/trial/TrialTabs.svelte'
     - 'web/src/lib/trial/**'
     - 'web/src/routes/trial/**'
 ---
@@ -39,17 +39,25 @@ score changes until it is accepted. deanmoses/News#96 is the design and holds wh
   since he judges the story first and wants the reason only when he disagrees; and "Most Moved Up" and "Most Moved Down",
   the ten furthest each way, whether or not they cross the cut. A smaller move is shown nowhere: it cannot be told from
   chance, which both of those lists say. No score, no count, no like, and nothing can be closed there.
-- **What is tried is in the trial's page,** over the lists, not in a bar, which Moses found tacked on there. The two ways out
-  stay at the foot of the window, with the lists going under them.
-- **The preview, `/?trial=<id>`, is the reading view as it would be,** one link from the trial's page and back. It is only for a
-  trial that is ready: any other is sent to the trial's page.
-- **The user's own reading view says that they have a trial,** in a bar like the preview's that leads to its page and decides
-  nothing. This changed what deanmoses/News#96 decided, since the address was otherwise the only way back to a trial.
-  `GET /api/reading-view` answers it as `trial`, read in the batch it already makes.
+- **What is tried is said in the strip's box, on the trial's page and over its reading view, and never over the live
+  news:** Moses would not have it on the front door, where it describes nothing. On the trial's page the two ways out stay
+  at the foot of the window, with the lists going under them.
+- **A trial gives the user three places, and a strip of three tabs under the header of each leads between them**
+  (`web/src/lib/trial/TrialTabs.svelte`): "Live news", the user's own reading view; "Trial news", `/?trial=<id>`, the
+  reading view as it would be; and "Trial details", the trial's page. Moses wanted to go back and forth between the live
+  news and the trial's. A bar over the top of the window, with the trial's note and "Ready" over live news that showed
+  neither, read as being about the stories under it; and a switch beside a "See trial" button left it unclear which did
+  what. The strip is part of the page and scrolls with it. Going between the two reading views keeps the tab and the search.
+- **A trial that is not ready has no reading view:** its strip has no middle tab and says how it stands, and
+  `/?trial=<id>` is sent to the trial's page.
+- **The user's own reading view says that they have a trial,** in that strip. This changed what deanmoses/News#96 decided,
+  since the address was otherwise the only way back to a trial. `GET /api/reading-view` answers it as `trial`, read in the
+  batch it already makes.
 - **Whatever shows a trial that is scoring asks every few seconds how it stands** (`web/src/lib/trial/watch.ts`), and never
   fetches the reading view again for it, which would move the stories under the user.
-- **A trial is decided on its own page alone.** The bar over the preview only leads back there, as the one over the user's
-  own reading view does: Moses chose one place to decide over a second pair of buttons.
+- **A trial is decided on its own page alone:** Moses chose one place to decide over a second pair of buttons.
+- **Nothing can be closed or put back in the trial's reading view** (`frozen` in `web/src/lib/reading-view/reading.svelte.ts`): it is somewhere to
+  look, and a story closed there would be closed for good.
 
 Traps:
 
@@ -57,7 +65,6 @@ Traps:
 - A story opened from the trial's page is not recorded as an open: looking a trial over is not reading, and a place for it
   would mean rebuilding `item_state` and `item_open` for their checks.
 - A cluster's versions are listed apart on the trial's page, as in the comparison.
-- In the preview, `/?trial=<id>`, only the reading view's scores are the trial's. Closing an item there is real, and the search
-  and the closed lists show live data.
+- In the trial's reading view only the scores are the trial's: the search and the closed lists show live data.
 - Comparing with the stored scores overstates a change: a trial that proposed nothing still moved about one item in eight
   across the cut.
