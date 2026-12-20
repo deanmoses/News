@@ -21,6 +21,8 @@ They are Moses's own, through Pushover, about this product failing. Anything a u
   Workflow logs its own failure, and a new one has to as well.
 - **A run that goes wrong without throwing logs it itself,** since the Workflow completes: `pipeline_unscored`. So does whatever finds a run that
   died without a word (`pipeline_died`) or a daily one that never started (`daily_run_missed`).
+- **Bots' scans are marked ignored, by hand.** Issues also reports each kind of "Potential vulnerability scan", and no automation or policy can
+  leave a type out. A new kind notifies once: if its requests got nothing, set its status to `ignored` through Cloudflare's API.
 - **Everything goes at priority 0,** which keeps quiet hours: late news is not worth waking anyone. Issues cannot tell kinds of failure
   apart, so another priority would need the Worker to call Pushover.
 - **Nothing tells of the Worker being down altogether,** or of its schedule not firing at all. That would need a check from outside, as the
