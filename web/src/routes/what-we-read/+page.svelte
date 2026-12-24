@@ -107,7 +107,7 @@
             </PictureRow>
         {/each}
     </InPlace>
-    {#if refusal !== null && refusal.id === null}<Note bad>{refusal.text}</Note>{/if}
+    {#if refusal?.id === null}<Note bad>{refusal.text}</Note>{/if}
     {#if next !== null}
         <div class="more"><Button disabled={loading} onclick={() => void more(next)}>More</Button></div>
     {/if}
