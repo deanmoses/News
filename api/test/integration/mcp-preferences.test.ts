@@ -118,6 +118,7 @@ describe('trying a change to the preferences', () => {
         const refused = await useTool(ada, 'try_preferences', again);
         const waiting = await ask(ada, 'get_preferences');
         const replaced = await useTool(ada, 'try_preferences', { ...again, replacesWaiting: true });
+        await (await scorings.get())[1]?.waitForStatus('complete');
 
         expect(refused).toStrictEqual({
             text: 'An earlier trial, "Fewer columns", is ready and not yet accepted or rejected. This would remove it.',
