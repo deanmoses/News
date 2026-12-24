@@ -2,8 +2,7 @@
 # Installs the system tools scripts/lint.sh needs, for a Linux amd64 CI runner: each a release binary pinned to the
 # version Homebrew has locally and checked against the checksum published with the release, so a compromised upstream
 # cannot put a different binary into the job that gates merges. shellcheck is already on GitHub's Ubuntu runners.
-# Dependabot does not see these versions; when `brew upgrade` moves one, move it here too. The bump skill checks them
-# monthly (.claude/skills/bump/SKILL.md).
+# Dependabot does not see these versions; when `brew upgrade` moves one, move it here too.
 #
 # Usage: scripts/install-lint-tools.sh [directory on PATH, default /usr/local/bin]
 

@@ -165,8 +165,8 @@ A push to `main` is the only way to deploy (`.github/workflows/deploy.yml`): it 
 Worker. It runs beside CI, not after it, and a push of only markdown deploys nothing. Never deploy by hand.
 
 Dependabot's minor and patch pull requests, and its GitHub Actions ones, merge themselves when CI passes on a branch that
-holds `main`, which is often not until the weekly session asks Dependabot to catch up, and go out with the next push. A major, a minor of a package at 0.x, or one that fails, waits for the `bump` skill, which a weekly session runs: it reads each update's release notes against the code.
-Use it for any dependency update.
+holds `main`, which is often not until Dependabot's next weekly run, and go out with the next push. A major, a minor of
+a package at 0.x, or one that fails, stays open until a session is asked to take it.
 
 ## Docs
 

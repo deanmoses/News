@@ -1,7 +1,7 @@
 name: Dependabot auto-merge
 
-# Dependabot's minor and patch updates merge themselves once `merge-ok` passes, and are read afterwards. A major waits
-# for a session to read its release notes against the code first: the /bump skill, .claude/skills/bump/SKILL.md. So
+# Dependabot's minor and patch updates merge themselves once `merge-ok` passes. A major stays open until a session is
+# asked to take it, having read its release notes against the code. So
 # does a minor of a package still at 0.x, which is where such a package puts its breaking changes. GitHub Actions'
 # updates merge at any size: each is pinned to a commit and a week old. This only asks GitHub to merge when the
 # required check is green; the rulesets of scripts/github-setup.sh still decide whether it may.
@@ -11,7 +11,7 @@ name: Dependabot auto-merge
 #
 # main takes only a branch that holds it, and sessions move main many times a day. Dependabot catches its branch up when
 # it conflicts and when it next runs; asking it sooner takes a comment of `@dependabot rebase` from someone with push
-# access, which this workflow's token is not, so the /bump skill asks.
+# access, which this workflow's token is not.
 on:
     pull_request:
         branches: [main]

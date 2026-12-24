@@ -1,8 +1,6 @@
 # Weekly dependency updates. Each pull request runs CI like any other. .github/workflows/dependabot-auto-merge.yml
 # merges a minor or patch update, and any update of a GitHub Action, when `merge-ok` passes; a major, and a minor of a
-# package still at 0.x, waits for the /bump skill, .claude/skills/bump/SKILL.md, which reads every update's release
-# notes against the code and also updates what Dependabot cannot see, such as the versions in
-# scripts/install-lint-tools.sh.
+# package still at 0.x, stays open until a session is asked to take it.
 version: 2
 updates:
     - package-ecosystem: npm
