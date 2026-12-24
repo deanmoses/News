@@ -1,6 +1,6 @@
-# Weekly dependency updates, grouped so a week's bumps arrive as a few pull requests rather than a dozen. Each pull
-# request runs CI like any other. .github/workflows/dependabot-auto-merge.yml merges a minor or patch update when
-# `merge-ok` passes; a major waits for the /bump skill, .claude/skills/bump/SKILL.md, which reads every update's release
+# Weekly dependency updates. Each pull request runs CI like any other. .github/workflows/dependabot-auto-merge.yml
+# merges a minor or patch update, and any update of a GitHub Action, when `merge-ok` passes; a major, and a minor of a
+# package still at 0.x, waits for the /bump skill, .claude/skills/bump/SKILL.md, which reads every update's release
 # notes against the code and also updates what Dependabot cannot see, such as the versions in
 # scripts/install-lint-tools.sh.
 version: 2
@@ -14,13 +14,56 @@ updates:
       # never lands here.
       cooldown:
           default-days: 7
+      # Minor and patch updates only: a major comes alone, since each is its own migration to review. A package joins
+      # the first group that names it. The groups are small so that one failing package holds back only its own.
       groups:
-          # Majors come one per pull request, since each is its own migration to review.
-          minor-and-patch:
+          # Judged by running them, and a failure here stops nothing a user runs.
+          tooling:
               update-types: [minor, patch]
+              patterns:
+                  - eslint*
+                  - '@eslint/*'
+                  - '@eslint-community/*'
+                  - '@vitest/eslint-plugin'
+                  - typescript-eslint
+                  - stylelint*
+                  - postcss-html
+                  - prettier*
+                  - knip
+                  - svelte-check
+                  - husky
+                  - lint-staged
+                  - globals
+                  - jiti
+          # Families whose packages only work at matching versions.
+          svelte:
+              update-types: [minor, patch]
+              patterns: [svelte, '@sveltejs/*']
+          cloudflare:
+              update-types: [minor, patch]
+              patterns: [wrangler, '@cloudflare/*']
+          vitest:
+              update-types: [minor, patch]
+              patterns: [vitest, '@vitest/*']
+          # The rest, apart from the packages that shape the app and the ones still at 0.x, which each get a pull
+          # request of their own. A 0.x package breaks in its minors, so the auto-merge workflow holds those, and can
+          # only tell for a package that comes alone: add any new 0.x package here.
+          other:
+              update-types: [minor, patch]
+              patterns: ['*']
+              exclude-patterns:
+                  - vite
+                  - hono
+                  - valibot
+                  - '@simplewebauthn/*'
+                  - '@anthropic-ai/sdk'
+                  - typescript
+                  - 'drizzle-*'
+                  - '@levischuck/tiny-cbor'
+                  - markdownlint-cli2
       commit-message:
           prefix: chore(deps)
-      open-pull-requests-limit: 5
+      open-pull-requests-limit: 10
 
     - package-ecosystem: github-actions
       # The root covers only .github/workflows, so a composite action's own directory is listed beside it.

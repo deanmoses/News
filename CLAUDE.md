@@ -164,8 +164,8 @@ Several Claude sessions work at once, each in its own worktree under `.claude/wo
 A push to `main` is the only way to deploy (`.github/workflows/deploy.yml`): it applies new migrations, then deploys the
 Worker. It runs beside CI, not after it, and a push of only markdown deploys nothing. Never deploy by hand.
 
-Dependabot's minor and patch pull requests merge themselves when CI passes and go out with the next push. A major, or one
-that fails, waits for the `bump` skill, which a weekly session runs: it reads each update's release notes against the code.
+Dependabot's minor and patch pull requests, and its GitHub Actions ones, merge themselves when CI passes and go out with
+the next push. A major, a minor of a package at 0.x, or one that fails, waits for the `bump` skill, which a weekly session runs: it reads each update's release notes against the code.
 Use it for any dependency update.
 
 ## Docs

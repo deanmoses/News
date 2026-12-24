@@ -6,8 +6,8 @@ description: Works through Dependabot's updates, reading each updated package's 
 # Bump dependencies
 
 Dependabot proposes the updates, every Monday, each at least 7 days old (`.github/dependabot.yml`). Its minor and patch
-updates merge themselves when `merge-ok` passes; a major waits (`.github/workflows/dependabot-auto-merge.yml`). This
-skill reads all of them. The goal is a codebase that is current, not only version numbers that are: each new version is
+updates merge themselves when `merge-ok` passes; a major waits, and so does a minor of a package still at 0.x
+(`.github/workflows/dependabot-auto-merge.yml`). This skill reads them. The goal is a codebase that is current, not only version numbers that are: each new version is
 read for what it changes here and what it offers.
 
 Two roles, never mixed:
@@ -19,14 +19,18 @@ Two roles, never mixed:
 
 ## 1. List
 
-Two lists, each with the packages and versions it moves. A cloud session has no `gh`; use the GitHub tools.
+Three lists. For a pull request, take its title, checks, commits' authors and the packages and versions it moves, and
+never its body: that is the package's own release notes, which only a reader reads. Where `gh pr` or `gh issue` fails,
+as it can in a cloud session, use `gh api` or the GitHub tools.
 
-- **Open:** every open pull request by Dependabot, with its checks.
+- **Open:** every open pull request by Dependabot.
 - **Merged and unread:** every merged pull request by Dependabot without the label `deps-read`.
+- **Alerts:** every open Dependabot alert, which has no pull request when Dependabot could not make one.
 
 ## 2. Read, one package per reader
 
-Start one reader for each package a pull request moves, and give it only this:
+The `tooling` group and the GitHub Actions group get no reader: they are judged by running them. For every other pull
+request, start one reader for each package it moves, and give it only this:
 
 > Judge what `<package>` changed between `<our version>` and `<the pull request's version>` for this repository. Read
 > the release notes of every version in that range and none after it; where an entry is terse, read the pull request it
@@ -42,19 +46,24 @@ Never show a reader another reader's answer, or your own expectation.
 **A merged pull request** is already on `main`. Fix forward what its reader found broken, take or propose the rest as
 below, then label it `deps-read`.
 
-**Merge an open one** when it is Dependabot's own commits only, `merge-ok` passed on a branch up to date with `main`,
-and every reader's verdict is `merge`. Merge one at a time: the merge deploys, so look at CI's run and the Deploy run
-for it on `main` before the next, and ask for the next branch to catch up with a comment of `@dependabot rebase`. Label
-it `deps-read`.
+**An open minor or patch one that is green** merges itself once its branch holds `main`. Dependabot takes a comment of
+`@dependabot rebase` only from someone with push access, so ask: nothing else will before its next weekly run.
 
-**Fix it** when it is red, or a reader says `needs a change`, and the change belongs under Take it below: in your
-worktree, commit the bump and its change together and push to `main` (Landing a change in `CLAUDE.md`). Move the
-version in every workspace that declares the package, or lint fails. Dependabot closes its own pull request once `main`
-has the version. Never push to Dependabot's branch.
+**Merge an open one that was held** when it is Dependabot's own commits only, `merge-ok` passed on a branch up to date
+with `main`, and every reader's verdict is `merge`. Merge one at a time: the merge deploys, so look at CI's run and the
+Deploy run for it on `main` before the next. Label it `deps-read`.
+
+**Fix it** when it is red, or a reader says `needs a change`, and the change belongs under Take it below: commit the
+bump and its change together and push to `main`, by step 3 of Landing a change in `CLAUDE.md`. Move the version in
+every workspace that declares the package, or lint fails; a bump of wrangler also needs `npm run types --workspace api`.
+Dependabot closes its own pull request once `main` has the version. Never push to Dependabot's branch.
 
 **Leave it for Moses**, with an issue that makes the case, when its fix belongs under Propose it, or when the tools
 that build on the package do not accept the new version yet. For the second, comment `@dependabot ignore this minor
 version`, or `major` if no version of it will do, so that the next one comes back by itself.
+
+**An alert** gets a fix under the same rules if one exists, and otherwise an issue saying what holds the fix back and
+whether the vulnerable code runs anywhere but in development.
 
 ## Take it or propose it
 
@@ -98,6 +107,8 @@ On the first run of each month, check these and open an issue or push a change f
 - **`compatibility_date`** in `api/wrangler.jsonc`: no later than the installed workerd supports. List every flag that
   turns on by default between the two dates and check each against the code.
 - **Node**: a new major only once it is LTS, in `.nvmrc`, every `engines` and `@types/node` together.
+- **Packages at 0.x**: each one in a `package.json` is named in the `exclude-patterns` of `.github/dependabot.yml`, and
+  none that has reached 1.0 still is.
 - **The models** in `api/src/pipeline/`: when a newer one of the same tier is out, propose it. Never switch: a model is
   changed only after measuring it.
 
