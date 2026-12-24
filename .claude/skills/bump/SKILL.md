@@ -44,10 +44,12 @@ Never show a reader another reader's answer, or your own expectation.
 ## 3. Act
 
 **A merged pull request** is already on `main`. Fix forward what its reader found broken, take or propose the rest as
-below, then label it `deps-read`.
+below, then label it `deps-read`. One that got no reader is labelled once its checks on `main` are seen to pass.
 
 **An open minor or patch one that is green** merges itself once its branch holds `main`. Dependabot takes a comment of
 `@dependabot rebase` only from someone with push access, so ask: nothing else will before its next weekly run.
+Dependabot can take 20 minutes to answer. Ask for every rebase first, read meanwhile, and leave for next week whatever
+has not caught up an hour after you asked.
 
 **Merge an open one that was held** when it is Dependabot's own commits only, `merge-ok` passed on a branch up to date
 with `main`, and every reader's verdict is `merge`. Merge one at a time: the merge deploys, so look at CI's run and the
@@ -118,4 +120,6 @@ On the first run of each month, check these and open an issue or push a change f
   us cannot wait.
 - An unmet peer dependency holds a bump back. Never get past one with `--force`, `--legacy-peer-deps` or `overrides`.
 - Never start a paid run to test a bump.
+- A list or an action that was refused, such as the alerts in a cloud session, is said at the end, never skipped
+  silently.
 - End by saying what merged, what you pushed, what you opened and what waits for Moses, each with its link.

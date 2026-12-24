@@ -47,5 +47,5 @@ jobs:
               run: gh pr merge --auto --squash "$PR_URL"
             # Dependabot's next push to the branch may be a larger update than the one that was let through.
             - name: Or hold it for a session
-              if: steps.merge.outcome == 'skipped'
+              if: always() && steps.merge.outcome != 'success'
               run: gh pr merge --disable-auto "$PR_URL" || true
