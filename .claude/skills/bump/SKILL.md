@@ -55,24 +55,25 @@ has not caught up an hour after you asked.
 with `main`, and every reader's verdict is `merge`. Merge one at a time: the merge deploys, so look at CI's run and the
 Deploy run for it on `main` before the next. Label it `deps-read`.
 
-**Fix it** when it is red, or a reader says `needs a change`, and the change belongs under Take it below: commit the
-bump and its change together and push to `main`, by step 3 of Landing a change in `CLAUDE.md`. Move the version in
+**Fix it** when it is red, or a reader says `needs a change`: a change the bump needs is made whatever its size, unless
+it is under Leave it alone below. Commit the bump and its change together and push to `main`, by step 3 of Landing a change in `CLAUDE.md`. Move the version in
 every workspace that declares the package, or lint fails; a bump of wrangler also needs `npm run types --workspace api`.
 Dependabot closes its own pull request once `main` has the version. Never push to Dependabot's branch.
 
-**Leave it** when its fix belongs under Leave it alone below, or when the tools that build on the package do not
-accept the new version yet. For the second, comment `@dependabot ignore this minor version`, or `major` if no version
-of it will do, so that the next one comes back by itself. For the first, the pull request stays open for next week.
+**Turn it down** when its fix is under Leave it alone below, or when the tools that build on the package do not accept
+the new version yet: comment `@dependabot ignore this minor version`, or `major` if no version of it will do. Dependabot
+closes the pull request and comes back with the next version by itself. No pull request by Dependabot is left open at
+the end of a run but one still waiting on Dependabot's rebase.
 
-**An alert** gets a fix under the same rules if one exists. Otherwise it waits for one, and next week's run looks again.
+**An alert** gets a fix under the same rules if one exists. Otherwise it waits, unsaid, and next week's run looks again.
 
 ## Take it or leave it alone
 
-**Take it** when it is clearly better (it deletes code, a workaround or a dependency, or moves us to what the package's
+**Take** what a new version offers when it is clearly better (it deletes code, a workaround or a dependency, or moves us to what the package's
 docs now recommend, or a bump cannot work without it), touches 5 files or fewer unless the whole diff is one repeated
 pattern, would go unnoticed by users, and is covered by a test.
 
-**Leave it alone**, whatever its size, when it:
+**Leave it alone**, offered or needed, whatever its size, when it:
 
 - is a matter of taste or a trade-off;
 - changes what a user sees, or how the reading view behaves or performs;
@@ -92,24 +93,22 @@ A test written after a change only shows that the new version agrees with itself
 we rely on that no test would notice, write the test on the old version, see it pass, see it fail with the code broken,
 and commit it before the bump. If it has to change to pass on the new version, behavior changed: leave the bump.
 
-## No issues
+## Leave nothing for Moses
 
-Never open an issue, and never ask Moses to decide something: this exists to take work from him. What is left alone is
-one line in what the run says at the end, and nothing more.
+This exists to take work from him, so a run ends with nothing for him to read, decide or do. Never open an issue, a
+pull request or a discussion, never leave one open that you could merge or turn down, and never ask him a question or
+for a step on his Mac. What you will not do yourself, drop.
 
 ## What Dependabot cannot see
 
 On the first run of each month, check these and push a change for each that is behind and safe to take:
 
-- **The lint tools** in `scripts/install-lint-tools.sh`: version and checksum together, from each release's assets. Say
-  so at the end, since Homebrew on Moses's Mac has to move with them.
+- **The lint tools** in `scripts/install-lint-tools.sh`: version and checksum together, from each release's assets.
 - **`compatibility_date`** in `api/wrangler.jsonc`: no later than the installed workerd supports. List every flag that
   turns on by default between the two dates and check each against the code.
 - **Node**: a new major only once it is LTS, in `.nvmrc`, every `engines` and `@types/node` together.
 - **Packages at 0.x**: each one in a `package.json` is named in the `exclude-patterns` of `.github/dependabot.yml`, and
   none that has reached 1.0 still is.
-- **The models** in `api/src/pipeline/`: when a newer one of the same tier is out, say so at the end. Never switch: a model is
-  changed only after measuring it.
 
 ## Rules that hold throughout
 
@@ -117,6 +116,5 @@ On the first run of each month, check these and push a change for each that is b
   us cannot wait.
 - An unmet peer dependency holds a bump back. Never get past one with `--force`, `--legacy-peer-deps` or `overrides`.
 - Never start a paid run to test a bump.
-- A list or an action that was refused, such as the alerts in a cloud session, is said at the end, never skipped
-  silently.
-- End by saying what merged, what you pushed and what you left alone, each in a line with its link.
+- End with a few lines for the record: what merged, what you pushed, what you turned down, and any list or action
+  that was refused. None of it is a request.
