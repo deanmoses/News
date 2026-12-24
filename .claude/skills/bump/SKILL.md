@@ -1,6 +1,6 @@
 ---
 name: bump
-description: Works through Dependabot's updates, reading each updated package's release notes against the code, merging the majors that are safe, fixing what is red, proposing what is debatable, and updates what Dependabot cannot see. Use for the weekly scheduled dependency run, and whenever the user asks in any words to update, upgrade or bump dependencies, to handle or fix a Dependabot pull request, or what is outdated.
+description: Works through Dependabot's updates, reading each updated package's release notes against the code, merging the majors that are safe, fixing what is red, leaving alone what is debatable, and updates what Dependabot cannot see. Use for the weekly scheduled dependency run, and whenever the user asks in any words to update, upgrade or bump dependencies, to handle or fix a Dependabot pull request, or what is outdated.
 ---
 
 # Bump dependencies
@@ -43,7 +43,7 @@ Never show a reader another reader's answer, or your own expectation.
 
 ## 3. Act
 
-**A merged pull request** is already on `main`. Fix forward what its reader found broken, take or propose the rest as
+**A merged pull request** is already on `main`. Fix forward what its reader found broken, take or leave the rest as
 below, then label it `deps-read`. One that got no reader is labelled once its checks on `main` are seen to pass.
 
 **An open minor or patch one that is green** merges itself once its branch holds `main`. Dependabot takes a comment of
@@ -60,20 +60,19 @@ bump and its change together and push to `main`, by step 3 of Landing a change i
 every workspace that declares the package, or lint fails; a bump of wrangler also needs `npm run types --workspace api`.
 Dependabot closes its own pull request once `main` has the version. Never push to Dependabot's branch.
 
-**Leave it for Moses**, with an issue that makes the case, when its fix belongs under Propose it, or when the tools
-that build on the package do not accept the new version yet. For the second, comment `@dependabot ignore this minor
-version`, or `major` if no version of it will do, so that the next one comes back by itself.
+**Leave it** when its fix belongs under Leave it alone below, or when the tools that build on the package do not
+accept the new version yet. For the second, comment `@dependabot ignore this minor version`, or `major` if no version
+of it will do, so that the next one comes back by itself. For the first, the pull request stays open for next week.
 
-**An alert** gets a fix under the same rules if one exists, and otherwise an issue saying what holds the fix back and
-whether the vulnerable code runs anywhere but in development.
+**An alert** gets a fix under the same rules if one exists. Otherwise it waits for one, and next week's run looks again.
 
-## Take it or propose it
+## Take it or leave it alone
 
 **Take it** when it is clearly better (it deletes code, a workaround or a dependency, or moves us to what the package's
 docs now recommend, or a bump cannot work without it), touches 5 files or fewer unless the whole diff is one repeated
 pattern, would go unnoticed by users, and is covered by a test.
 
-**Propose it**, as an issue, whatever its size, when it:
+**Leave it alone**, whatever its size, when it:
 
 - is a matter of taste or a trade-off;
 - changes what a user sees, or how the reading view behaves or performs;
@@ -85,24 +84,22 @@ pattern, would go unnoticed by users, and is covered by a test.
 - uses anything experimental;
 - turns off a lint rule, loosens a type, or weakens a test.
 
-When unsure, propose. Don't adopt a feature just because it is new.
+When unsure, leave it alone. Don't adopt a feature just because it is new.
 
 ## Test before you change
 
 A test written after a change only shows that the new version agrees with itself. When a reader finds a behavior change
 we rely on that no test would notice, write the test on the old version, see it pass, see it fail with the code broken,
-and commit it before the bump. If it has to change to pass on the new version, behavior changed: propose the bump.
+and commit it before the bump. If it has to change to pass on the new version, behavior changed: leave the bump.
 
-## Issues
+## No issues
 
-One issue per proposal, held pull request or adoption worth making, titled `deps: <what>` and labelled `dependencies`,
-with what a person needs to decide without researching it: the package and versions, a link to the release note, the
-files here, what gets better and what it risks. The commit that builds it closes it. Search the open `deps:` issues
-first, and add to one that exists.
+Never open an issue, and never ask Moses to decide something: this exists to take work from him. What is left alone is
+one line in what the run says at the end, and nothing more.
 
 ## What Dependabot cannot see
 
-On the first run of each month, check these and open an issue or push a change for each that is behind:
+On the first run of each month, check these and push a change for each that is behind and safe to take:
 
 - **The lint tools** in `scripts/install-lint-tools.sh`: version and checksum together, from each release's assets. Say
   so at the end, since Homebrew on Moses's Mac has to move with them.
@@ -111,7 +108,7 @@ On the first run of each month, check these and open an issue or push a change f
 - **Node**: a new major only once it is LTS, in `.nvmrc`, every `engines` and `@types/node` together.
 - **Packages at 0.x**: each one in a `package.json` is named in the `exclude-patterns` of `.github/dependabot.yml`, and
   none that has reached 1.0 still is.
-- **The models** in `api/src/pipeline/`: when a newer one of the same tier is out, propose it. Never switch: a model is
+- **The models** in `api/src/pipeline/`: when a newer one of the same tier is out, say so at the end. Never switch: a model is
   changed only after measuring it.
 
 ## Rules that hold throughout
@@ -122,4 +119,4 @@ On the first run of each month, check these and open an issue or push a change f
 - Never start a paid run to test a bump.
 - A list or an action that was refused, such as the alerts in a cloud session, is said at the end, never skipped
   silently.
-- End by saying what merged, what you pushed, what you opened and what waits for Moses, each with its link.
+- End by saying what merged, what you pushed and what you left alone, each in a line with its link.
