@@ -34,6 +34,11 @@ echo "Dependabot alerts and security updates"
 gh api --silent -X PUT "repos/$REPO/vulnerability-alerts"
 gh api --silent -X PUT "repos/$REPO/automated-security-fixes"
 
+# The bump skill marks each of Dependabot's merged pull requests once it has read the update's release notes.
+echo "Labels"
+gh label create deps-read --repo "$REPO" --force --color ededed \
+    --description "Release notes read against the code by the bump skill"
+
 # main is guarded by two rulesets rather than branch protection, which cannot let admins push while holding everyone
 # else to a pull request. Admins, the sessions included, push to main directly: the pre-push hook has run the checks,
 # and the push deploys. Anyone else's change, Dependabot's included, comes by a pull request whose `merge-ok` check

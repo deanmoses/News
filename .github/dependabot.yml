@@ -1,6 +1,8 @@
 # Weekly dependency updates, grouped so a week's bumps arrive as a few pull requests rather than a dozen. Each pull
-# request runs CI like any other, and .github/workflows/dependabot-auto-merge.yml merges it when `merge-ok` passes. The
-# versions in scripts/install-lint-tools.sh are outside Dependabot's reach and are bumped by hand.
+# request runs CI like any other. .github/workflows/dependabot-auto-merge.yml merges a minor or patch update when
+# `merge-ok` passes; a major waits for the /bump skill, .claude/skills/bump/SKILL.md, which reads every update's release
+# notes against the code and also updates what Dependabot cannot see, such as the versions in
+# scripts/install-lint-tools.sh.
 version: 2
 updates:
     - package-ecosystem: npm
@@ -21,7 +23,8 @@ updates:
       open-pull-requests-limit: 5
 
     - package-ecosystem: github-actions
-      directory: /
+      # The root covers only .github/workflows, so a composite action's own directory is listed beside it.
+      directories: [/, /.github/actions/setup]
       schedule:
           interval: weekly
           day: monday

@@ -1,8 +1,9 @@
 name: Dependabot auto-merge
 
-# Dependabot's pull requests merge themselves once `merge-ok` passes, majors included: a broken update reaches one
-# user, who would rather fix it than review every bump. This only asks GitHub to merge when the required check is
-# green; the rulesets of scripts/github-setup.sh still decide whether it may.
+# Dependabot's minor and patch updates merge themselves once `merge-ok` passes, and are read afterwards. A major waits
+# for a session to read its release notes against the code first: the /bump skill, .claude/skills/bump/SKILL.md.
+# GitHub Actions' updates merge at any size, since a broken one fails a workflow and nothing a user runs. This only asks
+# GitHub to merge when the required check is green; the rulesets of scripts/github-setup.sh still decide whether it may.
 #
 # The merge is made with the workflow's own token, and GitHub starts no workflow for what that token does, so the
 # update is not deployed by its own merge. It goes out with the next deploy, which carries main.
@@ -29,7 +30,15 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
+            - name: Read what the update moves
+              id: update
+              uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+            # Named sizes only, so an update whose size cannot be read waits too.
             - name: Merge when merge-ok passes
+              if: >-
+                  steps.update.outputs.package-ecosystem == 'github_actions' ||
+                  steps.update.outputs.update-type == 'version-update:semver-minor' ||
+                  steps.update.outputs.update-type == 'version-update:semver-patch'
               env:
                   GH_TOKEN: ${{ github.token }}
                   PR_URL: ${{ github.event.pull_request.html_url }}
