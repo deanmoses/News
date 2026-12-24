@@ -87,8 +87,8 @@ function missingPaths(text: string, doc: string): string[] {
 
 function missingScripts(text: string): string[] {
     return [...text.matchAll(/npm run (?<script>[\w:\-]+)(?: --workspace (?<workspace>\w+))?/gv)].flatMap(
-        ({ groups }) => {
-            const { script = '', workspace } = groups ?? {};
+        ({ groups = {} }) => {
+            const { script = '', workspace } = groups;
             const among = workspace === undefined ? [...scripts.values()] : [scripts.get(workspace)];
             return among.some((names) => names?.has(script) === true)
                 ? []
