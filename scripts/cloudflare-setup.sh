@@ -59,7 +59,7 @@ echo "  id of OAUTH_KV for api/wrangler.jsonc: $id"
 # Signs the session cookie. Made here and sent straight to Cloudflare, so no copy is kept: to log the user out
 # everywhere, replace it with `openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET` from api/.
 echo "Worker secret SESSION_SECRET"
-if wrangler secret list | grep -q '"SESSION_SECRET"'; then
+if grep -q '"SESSION_SECRET"' <<<"$(wrangler secret list)"; then
     echo "  already set"
 else
     openssl rand -hex 32 | wrangler secret put SESSION_SECRET >/dev/null
@@ -118,9 +118,9 @@ zone=$(zone_api "?name=$ZONE" | node -e 'let text = ""; process.stdin.on("data",
 if [ -z "$zone" ]; then
     echo "  no such zone, or the token in .env may not read it" >&2
     exit 1
-elif zone_api "/$zone/settings/0rtt" | grep -q '"value":"on"'; then
+elif grep -q '"value":"on"' <<<"$(zone_api "/$zone/settings/0rtt")"; then
     echo "  already on"
-elif zone_api "/$zone/settings/0rtt" --request PATCH --data '{"value":"on"}' | grep -q '"value":"on"'; then
+elif grep -q '"value":"on"' <<<"$(zone_api "/$zone/settings/0rtt" --request PATCH --data '{"value":"on"}')"; then
     echo "  turned on"
 else
     echo "  could not turn it on; the token in .env may not allow it" >&2
@@ -197,7 +197,7 @@ anthropic_key() {
     [ -f "$DIR/.env" ] && sed -n 's/^ANTHROPIC_API_KEY=//p' "$DIR/.env" | tr -d "\"'" | head -n 1
 }
 echo "Worker secret ANTHROPIC_API_KEY"
-if wrangler secret list | grep -q '"ANTHROPIC_API_KEY"'; then
+if grep -q '"ANTHROPIC_API_KEY"' <<<"$(wrangler secret list)"; then
     echo "  already set"
 elif [ -n "$(anthropic_key)" ]; then
     anthropic_key | wrangler secret put ANTHROPIC_API_KEY >/dev/null

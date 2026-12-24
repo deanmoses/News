@@ -101,7 +101,7 @@ done < <(git worktree list --porcelain && echo)
 checked_out="$(git worktree list --porcelain | sed -n 's|^branch refs/heads/||p')"
 git for-each-ref --format='%(refname:short)' refs/heads | while IFS= read -r b; do
     [ "$b" = main ] && continue
-    printf '%s\n' "$checked_out" | grep -qxF "$b" && continue
+    grep -qxF "$b" <<<"$checked_out" && continue
     if landed "refs/heads/$b"; then
         echo "clean-worktrees: deleting branch $b, which has reached main"
         run git branch --quiet -D "$b"

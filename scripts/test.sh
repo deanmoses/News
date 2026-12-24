@@ -59,7 +59,7 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 # vitest's import graph cannot see it: test setup, bindings, dependencies and compiler settings.
 run_staged() {
     local workspace="$1" everything="$2" code_pattern="$3"
-    if echo "$staged" | grep -qE "$everything"; then
+    if grep -qE "$everything" <<<"$staged"; then
         echo "Staged changes affect every $workspace test; running them all."
         workspace_vitest "$workspace" run
         return

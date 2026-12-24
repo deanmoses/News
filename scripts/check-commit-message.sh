@@ -20,7 +20,7 @@ case "$subject" in
 *) ;;
 esac
 
-if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|test|chore)(\([a-z0-9-]+\))?!?: [^ ]'; then
+if ! grep -qE '^(feat|fix|docs|style|refactor|test|chore)(\([a-z0-9-]+\))?!?: [^ ]' <<<"$subject"; then
     echo "Commit subject is not a Conventional Commit:" >&2
     echo "  $subject" >&2
     echo "Expected <type>(<scope>): <description>, with type one of feat, fix, docs, style, refactor, test, chore" >&2
