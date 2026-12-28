@@ -29,7 +29,7 @@
     "dependencies": {
         "@anthropic-ai/sdk": "^1.22.0",
         "@cloudflare/workers-oauth-provider": "^1.4.2",
-        "@modelcontextprotocol/server": "^2.5.0",
+        "@modelcontextprotocol/server": "^2.6.0",
         "@news/shared": "*",
         "@simplewebauthn/server": "^14.2.1",
         "@valibot/to-json-schema": "^1.8.1",
